@@ -27,10 +27,13 @@ import type {
 } from "@shared/types";
 import {
   COMPOUND_COLORS,
+  getTextSafeConstructorColor,
   SESSION_ORDER,
   SESSION_SHORT_LABELS,
 } from "@shared/f1-constants";
 import { api } from "@/lib/api";
+import { buildLapStory } from "@/lib/lap-story";
+import { TelemetryModeToggle, TelemetryStory, type TelemetryViewMode } from "@/components/telemetry/TelemetryStory";
 import {
   alignTelemetrySeries,
   assignDistinctDriverColors,
@@ -256,6 +259,21 @@ export function TelemetryLabPage() {
 
   // Sticky Rail tab ("track" | "gg") + Copy Link toast state + retry counters
   const [railView, setRailView] = useState<RailViewMode>("track");
+  const [viewMode, setViewModeState] = useState<TelemetryViewMode>(() => {
+    try {
+      return window.localStorage.getItem("slipstream:telemetry-mode") === "pro" ? "pro" : "story";
+    } catch {
+      return "story";
+    }
+  });
+  const setViewMode = useCallback((mode: TelemetryViewMode) => {
+    setViewModeState(mode);
+    try {
+      window.localStorage.setItem("slipstream:telemetry-mode", mode);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
   const [copiedLink, setCopiedLink] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const [retryTick, setRetryTick] = useState(0);
@@ -1235,6 +1253,14 @@ export function TelemetryLabPage() {
     return computeSpeedRegimeDna(aligned.drivers, canonicalCorners);
   }, [aligned, canonicalCorners]);
 
+  const lapStory = useMemo(
+    () =>
+      aligned
+        ? buildLapStory(aligned.drivers, cornerRows, speedRegimeDna, (d) => getTextSafeConstructorColor(d.traceColor))
+        : null,
+    [aligned, cornerRows, speedRegimeDna],
+  );
+
   const straightModeZoneCount = useMemo(() => {
     const mapped = computeStraightModeDistanceRanges(aligned?.drivers[0], canonicalCorners).length;
     return mapped > 0 ? mapped : (canonicalCorners?.StraightModeStartX?.length ?? 0);
@@ -1535,7 +1561,7 @@ export function TelemetryLabPage() {
   const hasDrsOrOvertakeGeometry = (canonicalCorners?.OvertakeActivationX?.length ?? 0) > 0;
   const has2026Slot = activeSlots.some((s) => s.year >= 2026) || year >= 2026;
   const showZoneTogglePill = has2026Slot || hasStraightModeGeometry || hasDrsOrOvertakeGeometry;
-  const zoneToggleLabel = has2026Slot || hasStraightModeGeometry ? "SM 2026" : "DRS Zones";
+  const zoneToggleLabel = has2026Slot || hasStraightModeGeometry ? "Straight mode" : "DRS zones";
 
   const crossEraBanner = useMemo(
     () => buildCrossEraBannerLabel(distinctSlotYears),
@@ -1663,12 +1689,12 @@ export function TelemetryLabPage() {
                   {
                     label: zoneToggleLabel,
                     tooltip:
-                      zoneToggleLabel === "SM 2026"
+                      zoneToggleLabel === "Straight mode"
                         ? "Highlight 2026 Active-Aero Straight Mode (low-drag wing) zones on the track map and telemetry charts."
                         : "Highlight DRS activation zones on the track map and telemetry charts.",
                     active: showStraightModeZones,
                     toggle: () => setShowStraightModeZones(!showStraightModeZones),
-                    activeClass: "border-cyan-500/45 bg-cyan-500/15 text-cyan-300",
+                    activeClass: "border-white/25 bg-white/10 text-zinc-100",
                   },
                 ]
               : []),
@@ -1681,20 +1707,20 @@ export function TelemetryLabPage() {
               activeClass: "border-white/25 bg-white/10 text-zinc-100",
             },
             {
-              label: "Dirty Air",
+              label: "Dirty air",
               tooltip:
                 "Show the gap-to-car-ahead channel to spot slipstream tow and aerodynamic dirty-air turbulence.",
               active: showDirtyAirChannel,
               toggle: () => setShowDirtyAirChannel(!showDirtyAirChannel),
-              activeClass: "border-amber-500/45 bg-amber-500/15 text-amber-300",
+              activeClass: "border-white/25 bg-white/10 text-zinc-100",
             },
             {
-              label: "Elev QA",
+              label: "Elevation",
               tooltip:
                 "Overlay the track elevation profile (Z-axis) to inspect gradient changes and verify lap distance alignment.",
               active: showElevationCheck,
               toggle: () => setShowElevationCheck(!showElevationCheck),
-              activeClass: "border-sky-500/45 bg-sky-500/15 text-sky-300",
+              activeClass: "border-white/25 bg-white/10 text-zinc-100",
             },
           ].map((pill) => (
             <SimpleTooltip key={pill.label} content={pill.tooltip}>
@@ -1703,10 +1729,10 @@ export function TelemetryLabPage() {
                 aria-pressed={pill.active}
                 onClick={pill.toggle}
                 className={cn(
-                  "h-9 rounded border px-2.5 font-mono text-[11px] font-medium transition cursor-pointer sm:h-7 sm:px-2",
+                  "h-9 rounded-md border px-2.5 text-xs font-medium transition cursor-pointer sm:h-8 sm:px-3",
                   pill.active
                     ? pill.activeClass
-                    : "border-white/[0.07] bg-surface-raised text-zinc-500 hover:border-white/15 hover:text-zinc-300",
+                    : "border-white/[0.07] bg-surface-raised text-zinc-400 hover:border-white/15 hover:text-zinc-200",
                 )}
               >
                 {pill.label}
@@ -2026,6 +2052,17 @@ export function TelemetryLabPage() {
         )}
       </div>
 
+      {/* 2b. Detail level + plain-English story */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-zinc-400">
+          {viewMode === "story"
+            ? "Showing the short version. Switch to Pro for every channel and corner."
+            : "Showing every channel, table and corner."}
+        </p>
+        <TelemetryModeToggle mode={viewMode} onChange={setViewMode} />
+      </div>
+      {viewMode === "story" && <TelemetryStory story={lapStory} loading={sessionLoading || anyTelemetryLoading} />}
+
       {/* 3. Main 12-Column Pit-Wall Workspace (lg:grid-cols-12 -> stays 2-column on 1080p @ 150% DPI!) */}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <div className="space-y-2.5 lg:col-span-4 lg:sticky lg:top-[60px]">
@@ -2074,7 +2111,7 @@ export function TelemetryLabPage() {
       </div>
 
       {/* 4. Lap Telemetry Summary KPI Cards + Speed-Regime Pace DNA */}
-      {aligned?.drivers.length || anyTelemetryLoading ? (
+      {viewMode === "pro" && (aligned?.drivers.length || anyTelemetryLoading) ? (
         <section className="space-y-2.5">
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-red-400" />
@@ -2097,13 +2134,13 @@ export function TelemetryLabPage() {
       ) : null}
 
       {/* 5. Corner-by-Corner Apex Speed & Braking Comparison Table */}
-      <CornerAnalysisTable
+      {viewMode === "pro" && <CornerAnalysisTable
         rows={cornerRows}
         drivers={aligned?.drivers ?? []}
         maxDistance={aligned?.maxDistance ?? 6000}
         onInspectCorner={handleInspectCorner}
         loading={sessionLoading || anyTelemetryLoading}
-      />
+      />}
     </div>
   );
 }

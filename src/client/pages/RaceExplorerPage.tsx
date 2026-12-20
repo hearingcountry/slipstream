@@ -188,18 +188,22 @@ export function RaceExplorerPage() {
     };
   }, [year, round, reloadNonce]);
 
-  // Compute effective session (prefer store's selectedSession if available, else Race, else last available)
+  // Compute effective session (prefer an explicit ?session= deep link, then the
+  // store's selection, then Race, then the last available session).
   const availableSessions = useMemo(
     () => sortSessionsChronologically(raceDetail?.race.tiSessions ?? []),
     [raceDetail],
   );
 
+  const urlSession = searchParams.get("session");
+
   const activeSession = useMemo(() => {
     if (availableSessions.length === 0) return selectedSession || "Race";
+    if (urlSession && availableSessions.includes(urlSession)) return urlSession;
     if (availableSessions.includes(selectedSession)) return selectedSession;
     if (availableSessions.includes("Race")) return "Race";
     return availableSessions[availableSessions.length - 1];
-  }, [availableSessions, selectedSession]);
+  }, [availableSessions, selectedSession, urlSession]);
 
   // Keep store aligned when fallback session differs on a weekend without the previous session
   useEffect(() => {
@@ -207,6 +211,30 @@ export function RaceExplorerPage() {
       setSession(activeSession);
     }
   }, [availableSessions.length, activeSession, selectedSession, setSession]);
+
+  /**
+   * Selecting a session writes it to the URL so a deep link (for example the
+   * sidebar's "Overtakes & Pit Stops") always reopens on the session the
+   * shortcut promised, instead of whatever the last visited session was.
+   */
+  const handleSessionChange = useCallback(
+    (next: string) => {
+      setSession(next);
+      setSearchParams(
+        (prev) => {
+          const updated = new URLSearchParams(prev);
+          if (next === "Race") {
+            updated.delete("session");
+          } else {
+            updated.set("session", next);
+          }
+          return updated;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams, setSession],
+  );
 
   // Reset Tab 1 highlight selection when changing GP or session
   useEffect(() => {
@@ -443,7 +471,7 @@ export function RaceExplorerPage() {
         round={round}
         race={raceDetail.race}
         activeSession={activeSession}
-        onSessionChange={(sess) => setSession(sess)}
+        onSessionChange={handleSessionChange}
         sessionLoading={sessionLoading}
         weatherSummary={weatherSummary}
         sessionOvertakesCount={sessionOvertakesCount}
@@ -508,7 +536,7 @@ export function RaceExplorerPage() {
             hasRaceSession={
               availableSessions.includes("Race") && activeSession !== "Race"
             }
-            onJumpToRace={() => setSession("Race")}
+            onJumpToRace={() => handleSessionChange("Race")}
             scope={strategyScope}
             onScopeChange={handleStrategyScopeChange}
             customDrivers={strategyCustomDrivers}
@@ -546,7 +574,7 @@ export function RaceExplorerPage() {
             hasRaceSession={
               availableSessions.includes("Race") && activeSession !== "Race"
             }
-            onJumpToRace={() => setSession("Race")}
+            onJumpToRace={() => handleSessionChange("Race")}
           />
         </TabsContent>
 
@@ -567,7 +595,7 @@ export function RaceExplorerPage() {
             hasRaceSession={
               availableSessions.includes("Race") && activeSession !== "Race"
             }
-            onJumpToRace={() => setSession("Race")}
+            onJumpToRace={() => handleSessionChange("Race")}
           />
         </TabsContent>
 

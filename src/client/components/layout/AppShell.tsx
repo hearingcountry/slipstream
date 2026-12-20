@@ -3,7 +3,6 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import {
   Activity,
   Flag,
-  Gauge,
   GitCompareArrows,
   Globe2,
   Trophy,
@@ -20,6 +19,7 @@ import {
   ArrowRightLeft,
   type AppIconComponent,
 } from "@/components/ui/icons";
+import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import type { RaceSummary, SeasonSummary } from "@shared/types";
 import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
@@ -58,6 +58,37 @@ function Navigation({ items, className, year, round, onNavigate }: { items: Navi
       void api.getSeasonOverview(year).catch(() => {});
     }
   };
+
+  const currentParams = new URLSearchParams(location.search);
+
+  /**
+   * A navigation target is active when the path matches and every query key it
+   * declares also matches the live URL. Targets that declare no query key stay
+   * active only while the URL carries no competing tab/session selection, so a
+   * shortcut such as "Race Weekend" does not light up while a sub-tab is open.
+   */
+  const isTargetActive = (to: string): boolean => {
+    const [path, query = ""] = to.split("?");
+    const targetParams = new URLSearchParams(query);
+    if (location.pathname !== path) return false;
+
+    if (targetParams.has("tab")) {
+      return currentParams.get("tab") === targetParams.get("tab");
+    }
+
+    const activeTab = currentParams.get("tab");
+    if (activeTab) {
+      // Season-level tabs live on the season route; race-level tabs on the race route.
+      const tabOwner = targetParams.get("session") != null ? "race" : "season";
+      const currentOwner = location.pathname.includes("/race/") ? "race" : "season";
+      return tabOwner === currentOwner && targetParams.get("session") != null
+        ? currentParams.get("session") === targetParams.get("session")
+        : false;
+    }
+
+    return true;
+  };
+
   return (
     <nav aria-label="Main navigation" className={className}>
       {items.map(({ to, label, icon: Icon, end }) => (
@@ -68,9 +99,11 @@ function Navigation({ items, className, year, round, onNavigate }: { items: Navi
           onClick={onNavigate}
           onMouseEnter={() => prefetch(to)}
           onFocus={() => prefetch(to)}
-          className={({ isActive }) => cn(
-            "flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md border px-1 text-center text-xs leading-tight font-semibold sm:px-2.5 lg:min-h-10 lg:justify-start lg:gap-2.5 lg:px-3 lg:text-left lg:text-sm",
-            (to.includes("?") ? location.pathname === to.split("?")[0] && new URLSearchParams(location.search).get("tab") === new URLSearchParams(to.split("?")[1]).get("tab") : isActive && !(location.search.includes("tab=") && (to === `/${year}` || to === `/${year}/race/${round}`)))
+          className={cn(
+            "group/nav relative flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md border px-1 text-center text-xs leading-tight font-semibold sm:px-2.5 lg:min-h-10 lg:justify-start lg:gap-2.5 lg:px-3 lg:text-left lg:text-sm",
+            "transition-[color,background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
+            "active:scale-[0.98]",
+            isTargetActive(to)
               ? "border-white/12 bg-accent text-white"
               : "border-transparent text-muted-foreground hover:bg-white/10 hover:text-white",
           )}
@@ -171,13 +204,13 @@ export function AppShell({ children }: AppShellProps) {
       end: true,
     },
     {
-      to: `/${selectedSeason}/race/${selectedRound}`,
+      to: `/${selectedSeason}/race/${selectedRound}?session=Race`,
       label: "Race Weekend",
       icon: Flag,
       end: true,
     },
     {
-      to: `/${selectedSeason}/race/${selectedRound}/telemetry`,
+      to: `/${selectedSeason}/race/${selectedRound}/telemetry?session=Race`,
       label: "Telemetry Lab",
       icon: Activity,
       end: false,
@@ -201,37 +234,37 @@ export function AppShell({ children }: AppShellProps) {
       end: false,
     },
     {
-      to: `/${selectedSeason}/race/${selectedRound}?tab=strategy`,
+      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=strategy`,
       label: "Tyre Strategy",
       icon: Layers,
       end: false,
     },
     {
-      to: `/${selectedSeason}/race/${selectedRound}?tab=simulator`,
+      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=simulator`,
       label: "Strategy Simulator",
       icon: SlidersHorizontal,
       end: false,
     },
     {
-      to: `/${selectedSeason}/race/${selectedRound}?tab=replay`,
+      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=replay`,
       label: "Race Replay",
       icon: Play,
       end: false,
     },
     {
-      to: `/${selectedSeason}/race/${selectedRound}?tab=pace`,
+      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=pace`,
       label: "Race Pace",
       icon: Timer,
       end: false,
     },
     {
-      to: `/${selectedSeason}/race/${selectedRound}?tab=overtakes-pits`,
+      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=overtakes-pits`,
       label: "Overtakes & Pit Stops",
       icon: ArrowRightLeft,
       end: false,
     },
     {
-      to: `/${selectedSeason}/race/${selectedRound}?tab=results-feed`,
+      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=results-feed`,
       label: "Radio & Results",
       icon: Radio,
       end: false,
@@ -259,11 +292,16 @@ export function AppShell({ children }: AppShellProps) {
     : "Season Overview";
 
   const brand = (
-    <Link to={`/${selectedSeason}`} className="flex w-fit items-center gap-2.5 rounded-md">
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-white">
-        <Gauge className="size-5" />
+    <Link
+      to={`/${selectedSeason}`}
+      className="group/brand flex w-fit items-center gap-2.5 rounded-md"
+    >
+      <span className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-primary text-white shadow-[0_1px_0_rgba(255,255,255,0.18)_inset] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover/brand:scale-[1.06]">
+        <SlipstreamMark className="size-[22px]" title="Slipstream" />
       </span>
-      <span className="text-sm font-bold tracking-tight text-white">Slipstream</span>
+      <span className="font-display text-sm font-bold tracking-[-0.02em] text-white">
+        Slipstream
+      </span>
     </Link>
   );
 
@@ -352,8 +390,8 @@ export function AppShell({ children }: AppShellProps) {
           <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2 py-1.5">
             {[
               { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute },
-              { to: `/${selectedSeason}/race/${selectedRound}`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
-              { to: `/${selectedSeason}/race/${selectedRound}/telemetry`, label: "Telemetry", icon: Activity, active: isTelemetryRoute },
+              { to: `/${selectedSeason}/race/${selectedRound}?session=Race`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
+              { to: `/${selectedSeason}/race/${selectedRound}/telemetry?session=Race`, label: "Telemetry", icon: Activity, active: isTelemetryRoute },
               { to: `/atlas?year=${selectedSeason}`, label: "Atlas", icon: Globe2, active: isAtlasRoute },
             ].map(({ to, label, icon: Icon, active }) => (
               <Link key={label} to={to} aria-current={active ? "page" : undefined}
@@ -375,9 +413,12 @@ export function AppShell({ children }: AppShellProps) {
         <footer className="mt-8 border-t border-white/[0.07] bg-background py-4">
           <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-3 text-[11px] text-zinc-500 sm:px-5">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-display font-semibold text-zinc-300">SLIPSTREAM</span>
+              <span className="inline-flex items-center gap-1.5 font-display font-semibold text-zinc-300">
+                <SlipstreamMark className="size-3.5 text-red-500" title="Slipstream" />
+                SLIPSTREAM
+              </span>
               <span>·</span>
-              <span>Unofficial motorsport telemetry & analytics dashboard.</span>
+              <span>Unofficial motorsport telemetry &amp; analytics dashboard.</span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <span>

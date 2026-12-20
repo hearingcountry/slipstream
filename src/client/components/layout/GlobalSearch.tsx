@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Search } from "@/components/ui/icons";
 import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
 import type { SeasonOverviewResponse } from "@shared/types";
 
 export function GlobalSearch({ year }: { year: number }) {
@@ -124,7 +125,7 @@ export function GlobalSearch({ year }: { year: number }) {
       <Search className="size-4" /><span className="hidden sm:inline">Search</span><span className="hidden text-xs lg:inline">Ctrl K</span>
     </button>
     <dialog ref={dialog} onClose={() => { setOpen(false); setQuery(""); setCategory("all"); setArchiveLoading(false); }}
-      className="fixed inset-0 m-auto max-h-[min(80vh,700px)] w-[min(94vw,560px)] overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/70">
+      className="fixed inset-0 m-auto max-h-[min(80vh,700px)] w-[min(94vw,560px)] overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
       <div className="flex items-center gap-2 border-b border-border p-4">
         <Search className="size-5 text-muted-foreground" />
         <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} type="search"
@@ -137,7 +138,12 @@ export function GlobalSearch({ year }: { year: number }) {
         {(["all", "Driver", "Constructor", "Race"] as const).map((filter) => (
           <button key={filter} type="button" aria-pressed={category === filter}
             onClick={() => setCategory(filter)}
-            className={`rounded-md px-3 py-2 text-xs ${category === filter ? "bg-accent text-white" : "text-muted-foreground hover:text-white"}`}>
+            className={cn(
+              "rounded-md px-3 py-2 text-xs transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97]",
+              category === filter
+                ? "bg-accent text-white shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
+                : "text-muted-foreground hover:bg-white/[0.06] hover:text-white",
+            )}>
             {filter === "all" ? "All" : filter === "Race" ? "Races" : filter + "s"}
           </button>
         ))}
@@ -152,7 +158,7 @@ export function GlobalSearch({ year }: { year: number }) {
           onClick={() => dialog.current?.close()}
           onMouseEnter={() => { void item.prefetch().catch(() => {}); }}
           onFocus={() => { void item.prefetch().catch(() => {}); }}
-          className="block rounded-lg px-3 py-2.5 hover:bg-accent focus-visible:bg-accent">
+          className="block rounded-lg px-3 py-2.5 transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span className="block text-sm font-medium">{item.label}</span>
           <span className="block text-xs text-muted-foreground">{item.detail}</span>
         </Link>)}

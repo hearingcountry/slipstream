@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { SeasonOverviewResponse, SeasonSummary } from "@shared/types";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
+import { ReuiSelect } from "@/components/ui/select";
 
 export default function ConstructorPage() {
   const { constructorId } = useParams();
@@ -39,14 +40,25 @@ export default function ConstructorPage() {
     const entries = new Map(overview.entrants.map((entry) => [entry.constructorId, entry]));
     return [...entries.values()].sort((a, b) => a.teamName.localeCompare(b.teamName));
   }, [overview]);
-  const team = teams.find((entry) => entry.constructorId === constructorId);
-  const standing = overview?.constructorStandingsFinal.find((entry) => entry.constructorId === constructorId);
+  const team = teams.find((entry) => entry.constructorId === constructorId);  const standing = overview?.constructorStandingsFinal.find((entry) => entry.constructorId === constructorId);
   const drivers = [...new Map((overview?.entrants ?? [])
     .filter((entry) => entry.constructorId === constructorId)
     .map((entry) => [entry.driverId, entry])).values()];
   const reliability = overview?.reliability.find((entry) => entry.constructorId === constructorId);
   const pit = overview?.dhlTeamSummary.find((entry) => entry.constructorId === constructorId);
   const wins = overview?.races.filter((race) => race.winnerConstructorId === constructorId) ?? [];
+
+  const seasonOptions = useMemo(() => {
+    const options = seasons.map((season) => ({
+      value: String(season.year),
+      label: `${season.year} Season`,
+      sublabel: `${season.totalRounds}R`,
+    }));
+    if (!seasons.some((season) => season.year === year)) {
+      options.unshift({ value: String(year), label: `${year} Season`, sublabel: "" });
+    }
+    return options;
+  }, [seasons, year]);
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-3">
@@ -55,12 +67,17 @@ export default function ConstructorPage() {
         <h1 className="mt-1 text-3xl font-semibold tracking-tight text-white">{constructorId ? (team?.teamName ?? standing?.teamName ?? "Constructor") : "Constructors"}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{year} championship</p>
       </div>
-      <label className="flex items-center gap-2 text-sm text-muted-foreground">Season
-        <select value={year} onChange={(event) => setParams({ year: event.target.value })} className="min-h-11 rounded-lg border border-input bg-popover px-3 text-foreground">
-          {!seasons.some((season) => season.year === year) && <option value={year}>{year}</option>}
-          {seasons.map((season) => <option key={season.year} value={season.year}>{season.year}</option>)}
-        </select>
-      </label>
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <span className="hidden sm:inline">Season</span>
+        <ReuiSelect
+          ariaLabel="Select season"
+          align="end"
+          value={String(year)}
+          onValueChange={(value) => setParams({ year: value })}
+          options={seasonOptions}
+          className="min-w-[104px] sm:min-w-[116px]"
+        />
+      </div>
     </div>
     {loading && <p role="status" className="text-muted-foreground">Loading constructors…</p>}
     {error && <p role="alert" className="text-red-300">Could not load this season. Reload the page to try again.</p>}

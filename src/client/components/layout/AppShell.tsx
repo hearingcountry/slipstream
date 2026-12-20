@@ -7,11 +7,16 @@ import {
   GitCompareArrows,
   Globe2,
   Trophy,
+  Building2,
+  Radio,
+  Users,
+  Calendar,
   type AppIconComponent,
 } from "@/components/ui/icons";
 import type { RaceSummary, SeasonSummary } from "@shared/types";
 import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { GlobalSearch } from "@/components/layout/GlobalSearch";
 import { ReuiSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -26,7 +31,23 @@ interface NavigationItem {
   end: boolean;
 }
 
-function Navigation({ items, className }: { items: NavigationItem[]; className: string }) {
+function Navigation({ items, className, year, round }: { items: NavigationItem[]; className: string; year: number; round: number }) {
+  const location = useLocation();
+  const prefetch = (to: string) => {
+    if (to.includes("/race/")) {
+      void import("@/pages/RaceExplorerPage");
+      void api.getRaceDetail(year, round).catch(() => {});
+      if (to.includes("/telemetry")) void import("@/pages/TelemetryLabPage");
+    } else if (to.startsWith("/atlas")) {
+      void import("@/pages/WorldAtlasPage");
+      void api.getWorldAtlas(year).catch(() => {});
+    } else if (to.startsWith("/compare")) {
+      void import("@/pages/ComparePage");
+    } else {
+      void import("@/pages/SeasonOverviewPage");
+      void api.getSeasonOverview(year).catch(() => {});
+    }
+  };
   return (
     <nav aria-label="Main navigation" className={className}>
       {items.map(({ to, label, icon: Icon, end }) => (
@@ -34,9 +55,11 @@ function Navigation({ items, className }: { items: NavigationItem[]; className: 
           key={label}
           to={to}
           end={end}
+          onMouseEnter={() => prefetch(to)}
+          onFocus={() => prefetch(to)}
           className={({ isActive }) => cn(
             "flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md border px-1 text-center text-xs leading-tight font-semibold sm:px-2.5 lg:min-h-10 lg:justify-start lg:gap-2.5 lg:px-3 lg:text-left lg:text-sm",
-            isActive
+            (to.includes("?") ? location.pathname + location.search === to : isActive && !(to === `/${year}` && location.search))
               ? "border-white/12 bg-accent text-white"
               : "border-transparent text-muted-foreground hover:bg-white/10 hover:text-white",
           )}
@@ -147,6 +170,24 @@ export function AppShell({ children }: AppShellProps) {
       end: false,
     },
     {
+      to: `/${selectedSeason}?tab=teams`,
+      label: "Constructors",
+      icon: Building2,
+      end: false,
+    },
+    {
+      to: `/${selectedSeason}?tab=calendar`,
+      label: "Calendar",
+      icon: Calendar,
+      end: false,
+    },
+    {
+      to: `/${selectedSeason}/race/${selectedRound}?tab=results-feed`,
+      label: "Radio & Results",
+      icon: Radio,
+      end: false,
+    },
+    {
       to: "/compare",
       label: "Era Compare",
       icon: GitCompareArrows,
@@ -183,7 +224,14 @@ export function AppShell({ children }: AppShellProps) {
       </a>
       <aside className="sticky top-0 hidden h-dvh flex-col gap-8 border-r border-border bg-[#141415] px-3 py-5 lg:flex xl:px-4">
         <div className="px-2">{brand}</div>
-        <Navigation items={navItems} className="grid gap-1" />
+        <div className="min-h-0 overflow-y-auto">
+          <Navigation items={navItems} year={selectedSeason} round={selectedRound} className="grid gap-1" />
+          <button type="button" onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
+            className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-semibold text-muted-foreground hover:bg-white/10 hover:text-white">
+            <Users className="size-3.5" /> Drivers
+          </button>
+        </div>
+
       </aside>
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-40 h-14 border-b border-border bg-background/95 backdrop-blur-xl">
@@ -191,6 +239,7 @@ export function AppShell({ children }: AppShellProps) {
             <div className="lg:hidden">{brand}</div>
             <p className="hidden text-sm font-semibold text-zinc-200 lg:block">{activeSection}</p>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <GlobalSearch year={selectedSeason} />
               {showSeasonSelector && (
                 <ReuiSelect
                   ariaLabel="Select season"
@@ -218,7 +267,7 @@ export function AppShell({ children }: AppShellProps) {
         </header>
 
         <div className="border-b border-white/15 bg-card lg:hidden">
-          <Navigation items={navItems} className="grid grid-cols-3 gap-1 px-3 py-2 sm:grid-cols-5 sm:px-5" />
+          <Navigation items={navItems} year={selectedSeason} round={selectedRound} className="grid grid-cols-3 gap-1 px-3 py-2 sm:grid-cols-4 sm:px-5" />
 
           {isRaceRoute && raceOptions.length > 0 && (
             <div className="border-t border-white/[0.05] px-3 py-1.5 sm:hidden">

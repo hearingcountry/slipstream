@@ -164,7 +164,26 @@
     inset: 50% 0 50% 0;
     min-height: 24px;
     transform: translateY(-50%);
-    pointer-events: none;
+  }
+
+  /* The pseudo-element must receive the tap for the enlarged area to count. */
+  button[data-touch-target]::after,
+  a[data-touch-target]::after {
+    min-height: 44px;
+  }
+}
+
+/*
+ * Tables on small screens: row links and sort headers are 20 px tall, below a
+ * comfortable tap size. Grow them to 32 px inside the existing row height so
+ * the layout does not shift.
+ */
+@media (max-width: 1023px) {
+  td a,
+  th button {
+    display: inline-flex;
+    min-height: 32px;
+    align-items: center;
   }
 }
 

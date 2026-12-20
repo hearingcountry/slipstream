@@ -193,7 +193,7 @@ export function RaceHeroHeader({
                   <Link
                     to={`/drivers/${winnerId}`}
                     title={`Open ${race.winnerDriverName ?? winnerMeta?.fullName ?? race.winnerDriverCode} career dossier`}
-                    className="group/win inline-flex items-center gap-2 rounded-md transition hover:text-white"
+                    className="group/win inline-flex min-h-10 items-center gap-2 rounded-md transition hover:text-white sm:min-h-0"
                   >
                     {inner}
                   </Link>
@@ -313,7 +313,7 @@ export function RaceHeroHeader({
                   onClick={() => onSessionChange(sessionName)}
                   title={sessionName}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer",
+                    "inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition-all cursor-pointer sm:min-h-0 sm:px-2.5",
                     isActive
                       ? "border-brand/60 bg-brand/15 text-white shadow-sm shadow-red-950/40"
                       : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",

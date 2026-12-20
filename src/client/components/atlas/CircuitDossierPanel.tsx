@@ -606,7 +606,7 @@ export function CircuitDossierPanel({
                 href={entry.contract.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex shrink-0 items-center gap-1 font-medium text-zinc-300 transition hover:text-white"
+                className="inline-flex min-h-9 shrink-0 items-center gap-1 font-medium text-zinc-300 transition hover:text-white sm:min-h-0"
               >
                 <span>Source</span>
                 <ExternalLink className="h-2.5 w-2.5" />
@@ -631,7 +631,7 @@ export function CircuitDossierPanel({
                     href={entry.pirelliAllocation.sourceUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-0.5 text-zinc-400 hover:text-zinc-200"
+                    className="inline-flex min-h-9 items-center gap-0.5 text-zinc-400 hover:text-zinc-200 sm:min-h-0"
                   >
                     Spec
                     <ExternalLink className="h-2.5 w-2.5" />

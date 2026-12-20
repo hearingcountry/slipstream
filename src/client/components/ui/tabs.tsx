@@ -30,7 +30,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof BaseTa
     <BaseTabs.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative z-10 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 sm:py-1.5 text-xs font-medium text-zinc-400 cursor-pointer select-none",
+        "relative z-10 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md min-h-11 px-3 py-2 sm:min-h-0 sm:py-1.5 text-xs font-medium text-zinc-400 cursor-pointer select-none",
         // Selection reads as a lift, not a flat swap: the chip rises and the
         // label brightens, both animated with the app's shared easing.
         "transition-[color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",

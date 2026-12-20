@@ -425,7 +425,7 @@ export function AppShell({ children }: AppShellProps) {
                   href="https://github.com/f1db/f1db"
                   target="_blank"
                   rel="noreferrer"
-                  className="data-touch-target text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                  className="inline-flex min-h-9 items-center text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
                 >
                   F1DB (CC BY 4.0)
                 </a>
@@ -434,7 +434,7 @@ export function AppShell({ children }: AppShellProps) {
                   href="https://github.com/TracingInsights/2026"
                   target="_blank"
                   rel="noreferrer"
-                  className="data-touch-target text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                  className="inline-flex min-h-9 items-center text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
                 >
                   TracingInsights (Apache 2.0)
                 </a>
@@ -443,7 +443,7 @@ export function AppShell({ children }: AppShellProps) {
                   href="https://github.com/TracingInsights-Archive/PitStops"
                   target="_blank"
                   rel="noreferrer"
-                  className="data-touch-target text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                  className="inline-flex min-h-9 items-center text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
                 >
                   PitStops (MIT)
                 </a>

@@ -1421,7 +1421,7 @@ export function RaceReplayConsole({
                   type="button"
                   onClick={() => setSpeed(opt)}
                   className={cn(
-                    "cursor-pointer rounded-md px-2 py-1 font-mono text-[11px] font-semibold tabular-nums transition",
+                    "min-h-10 min-w-10 cursor-pointer rounded-md px-2 py-1 font-mono text-[11px] font-semibold tabular-nums transition sm:min-h-0 sm:min-w-0",
                     speed === opt
                       ? "bg-[#1d2230] text-white ring-1 ring-white/15"
                       : "text-zinc-400 hover:text-zinc-200",

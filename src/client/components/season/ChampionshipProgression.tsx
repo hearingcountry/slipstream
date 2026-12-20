@@ -2082,7 +2082,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   </button>
                 ) : (
                   <span className="font-mono text-[11px] text-zinc-500">
-                    Hover · Click to pin
+                    Hover to preview, click to pin
                   </span>
                 )}
               </div>
@@ -2181,7 +2181,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   </button>
                 ) : (
                   <span className="font-mono text-[11px] text-zinc-500">
-                    Hover · Click to pin
+                    Hover to preview, click to pin
                   </span>
                 )}
               </div>

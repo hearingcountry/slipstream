@@ -2116,7 +2116,7 @@ export function TelemetryLabPage() {
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-red-400" />
             <h2 className="font-display text-sm font-semibold text-zinc-200">
-              Lap Telemetry Summary, Theoretical Ideal & Pace DNA
+              Lap summary and best possible lap
             </h2>
           </div>
           <DriverTelemetryKpiCards

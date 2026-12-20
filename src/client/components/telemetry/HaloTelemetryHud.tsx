@@ -582,7 +582,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
       <div className="flex items-center justify-between gap-1.5 border-b border-white/[0.06] bg-surface-sunken px-2.5 py-1">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="text-[11px] font-bold text-zinc-500">
-            HALO
+            Live dashboard
           </span>
 
           <div className="inline-flex items-center gap-0.5 rounded border border-white/[0.07] bg-surface-raised p-0.5">

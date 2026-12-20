@@ -442,10 +442,10 @@ export function DriverTelemetryKpiCards({
             <div className="flex items-center gap-2">
               <Gauge className="h-3.5 w-3.5 text-red-400" />
               <span className="font-display text-xs font-semibold text-zinc-200">
-                Speed-Regime Pace DNA vs {refDriver.displayCode}
+                Where the time is won or lost vs {refDriver.displayCode}
               </span>
               <Badge variant="mono" className="px-1.5 py-0 text-[11px] text-zinc-400">
-                {compareDna[0].source === "sections" ? "Circuit Sections" : "Speed Buckets"}
+                {compareDna[0].source === "sections" ? "By circuit section" : "By speed band"}
               </Badge>
             </div>
             <span className="font-mono text-[11px] text-zinc-500">
@@ -836,9 +836,8 @@ export function CornerAnalysisTable({
             )}
           </div>
           <CardDescription className="mt-0.5">
-            Midpoint-clamped apex speed windows (≤±80m), entry/exit speeds, minimum gear, and
-            trail-brake-tolerant braking points. Click any row to zoom the cockpit straight into
-            that turn (±220m).
+            Speed at the middle of each corner, the speed going in and coming out, the gear used and
+            where each driver started braking. Click a row to zoom the chart onto that corner.
           </CardDescription>
         </div>
 

@@ -359,42 +359,38 @@ export function SeasonResultsMatrix({
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
-                All Grid ({sortedDrivers.length})
+                All drivers ({sortedDrivers.length})
               </button>
             </div>
           )}
 
-          {/* Compact Matte Luminance Legend */}
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-            <span className="rounded-[4px] bg-amber-400/24 px-1.5 py-0.5 font-mono font-bold text-amber-300">
-              P1
-            </span>
-            <span className="rounded-[4px] bg-slate-300/20 px-1.5 py-0.5 font-mono font-bold text-slate-100">
-              P2
-            </span>
-            <span className="rounded-[4px] bg-orange-400/22 px-1.5 py-0.5 font-mono font-bold text-orange-300">
-              P3
-            </span>
-            <span className="rounded-[4px] bg-emerald-500/22 px-1.5 py-0.5 font-mono text-emerald-200">
-              P4–5
-            </span>
-            <span className="rounded-[4px] bg-emerald-500/13 px-1.5 py-0.5 font-mono text-emerald-300/90">
-              P6–8
-            </span>
-            <span className="rounded-[4px] bg-emerald-500/7 px-1.5 py-0.5 font-mono text-emerald-400/80">
-              P9–10
-            </span>
-            <span className="rounded-[4px] px-1.5 py-0.5 font-mono text-zinc-500">
-              P11+
-            </span>
-            <span className="rounded-[4px] bg-red-500/14 px-1.5 py-0.5 font-mono text-red-400">
-              DNF
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-[4px] bg-purple-500/10 px-1.5 py-0.5 text-purple-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-purple-400 shadow-[0_0_6px_#a855f7]" />
-              FL
-            </span>
-          </div>
+          {/* Legend: four ideas in words instead of nine position chips */}
+          <ul aria-label="Colour key" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-300">
+            <li className="inline-flex items-center gap-1.5">
+              <span className="inline-flex gap-0.5" aria-hidden="true">
+                <span className="size-3 rounded-[3px] bg-amber-400/70" />
+                <span className="size-3 rounded-[3px] bg-slate-300/60" />
+                <span className="size-3 rounded-[3px] bg-orange-400/60" />
+              </span>
+              Podium
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <span className="size-3 rounded-[3px] bg-emerald-500/45" aria-hidden="true" />
+              Points (P4–P10)
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <span className="size-3 rounded-[3px] border border-white/20" aria-hidden="true" />
+              No points
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <span className="size-3 rounded-[3px] bg-red-500/45" aria-hidden="true" />
+              Retired (DNF)
+            </li>
+            <li className="inline-flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-purple-400" aria-hidden="true" />
+              Fastest lap
+            </li>
+          </ul>
         </div>
       </div>
 

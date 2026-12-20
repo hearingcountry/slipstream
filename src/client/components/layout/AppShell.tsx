@@ -331,7 +331,8 @@ export function AppShell({ children }: AppShellProps) {
         </div>
 
       </aside>
-      <div className="flex min-w-0 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+      {/* Bottom clearance for the mobile navigation bar (64 px + the safe-area inset). */}
+      <div className="flex min-w-0 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <header className="sticky top-0 z-40 h-14 border-b border-border bg-background/95 backdrop-blur-xl">
           <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between gap-2 px-3 sm:px-5">
             <div className="lg:hidden">{brand}</div>

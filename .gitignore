@@ -1,0 +1,15 @@
+node_modules
+dist
+.wrangler
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+.cache
+__pycache__/
+*.pem
+*.key
+migrations/seed_*.sql
+*.log
+.DS_Store

@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Term } from "@/components/ui/term";
 import { cn, formatDelta, formatLapTime } from "@/lib/utils";
 
 // ============================================================================
@@ -323,7 +324,7 @@ export function DriverTelemetryKpiCards({
                             }
                           >
                             <Wind className="h-2.5 w-2.5" />
-                            Dirty Air {stats.dirtyAirPct.toFixed(0)}%
+                            <Term word="dirty air">Dirty air</Term> {stats.dirtyAirPct.toFixed(0)}%
                             {stats.minGapAheadM != null
                               ? ` · Min ${Math.round(stats.minGapAheadM)}m`
                               : ""}
@@ -609,7 +610,7 @@ export function CornerAnalysisTable({
               className="h-2 w-2 rounded-full"
               style={{ backgroundColor: d1.traceColor }}
             />
-            {d1.displayCode} Apex
+            {d1.displayCode} <Term word="apex">Apex</Term>
           </span>
         ),
         cell: ({ row }) => {
@@ -828,7 +829,7 @@ export function CornerAnalysisTable({
         <div>
           <div className="flex items-center gap-2">
             <CornerDownRight className="h-4 w-4 text-red-400" />
-            <CardTitle>Corner-by-Corner Apex & Braking Analysis</CardTitle>
+            <CardTitle>Corner-by-corner <Term word="apex">apex</Term> &amp; braking analysis</CardTitle>
             {rows.length > 0 && (
               <Badge variant="mono" className="text-[11px]">
                 {rows.length} Corners

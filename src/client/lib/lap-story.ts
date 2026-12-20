@@ -211,7 +211,7 @@ export function buildLapStory(
   const peak = Math.max(...drivers.map((d) => d.stats.peakLatG ?? 0));
   const fact =
     peak >= 3
-      ? `In the hardest corner the drivers felt about ${peak.toFixed(1)} G sideways, so their head and helmet weighed roughly ${Math.round(peak)} times more than normal.`
+      ? `In the hardest corner the drivers felt about ${peak.toFixed(1)} G-force sideways, so their head and helmet weighed roughly ${Math.round(peak)} times more than normal.`
       : null;
 
   return {

@@ -305,7 +305,7 @@ export function WeatherChart({
             )}
           </div>
           <CardDescription>
-            Atmospheric sensors trimmed to session window{lightsOutLabel ? ` with ${isRaceLike ? "Lights Out" : "Start"} marker` : ""} in {activeSession}.
+            Track and air temperature during the {activeSession.toLowerCase()}{lightsOutLabel ? `, with the ${isRaceLike ? "lights-out" : "start"} moment marked` : ""}.
           </CardDescription>
         </div>
       </CardHeader>
@@ -333,7 +333,7 @@ export function WeatherChart({
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-sky-300">
               {summary.avgAirTemp != null ? `${summary.avgAirTemp.toFixed(1)}°C` : "—"}
             </div>
-            <div className="font-mono text-[11px] text-zinc-500">Ambient avg</div>
+            <div className="font-mono text-[11px] text-zinc-500">Average</div>
           </div>
           <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
             <div className="flex items-center gap-1 text-[11px] text-zinc-500">
@@ -353,7 +353,7 @@ export function WeatherChart({
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-zinc-100">
               {summary.maxWindSpeed != null ? `${summary.maxWindSpeed.toFixed(1)} m/s` : "—"}
             </div>
-            <div className="font-mono text-[11px] text-zinc-500">Max gust</div>
+            <div className="font-mono text-[11px] text-zinc-500">Strongest gust</div>
           </div>
         </div>
 

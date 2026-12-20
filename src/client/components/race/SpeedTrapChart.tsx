@@ -18,10 +18,10 @@ interface SpeedTrapChartProps {
 type SpeedMetric = "vst" | "vfl" | "vi1" | "vi2";
 
 const METRIC_META: Record<SpeedMetric, { label: string; short: string; desc: string }> = {
-  vst: { label: "Speed Trap", short: "VST", desc: "Main straight FIA speed trap" },
-  vfl: { label: "Finish Line", short: "VFL", desc: "Start/Finish line speed" },
-  vi1: { label: "Sector 1 Trap", short: "VI1", desc: "Intermediate 1 speed measurement" },
-  vi2: { label: "Sector 2 Trap", short: "VI2", desc: "Intermediate 2 speed measurement" },
+  vst: { label: "Speed Trap", short: "Speed trap", desc: "Top speed on the main straight" },
+  vfl: { label: "Finish Line", short: "Finish line", desc: "Speed crossing the start/finish line" },
+  vi1: { label: "Sector 1 Trap", short: "Sector 1", desc: "Speed at the end of sector 1" },
+  vi2: { label: "Sector 2 Trap", short: "Sector 2", desc: "Speed at the end of sector 2" },
 };
 
 interface DriverSpeedRow {
@@ -287,7 +287,7 @@ export function SpeedTrapChart({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Gauge className="h-4 w-4 text-red-400" />
-            <CardTitle>Speed Trap Lollipop</CardTitle>
+            <CardTitle>Top speed by driver</CardTitle>
             {topSpeed != null && sortedRows[0] && (
               <Badge
                 variant="mono"

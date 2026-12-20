@@ -185,6 +185,27 @@ export function buildLapStory(
         .join(", then ");
       findings.unshift({ tone: "neutral", text: `Order on this lap: ${order}.` });
     }
+
+    // Third driver against the reference: say where the difference came from.
+    const c = drivers[2];
+    const cRel = relative[2]?.t;
+    const dnaC = dna.find((d) => d.slotId === c.slotId) ?? dna[2];
+    if (dnaC && cRel != null && Number.isFinite(cRel) && Math.abs(cRel) >= 0.005) {
+      const cSlower = cRel > 0;
+      const sign = cSlower ? 1 : -1;
+      const rows = dnaC.buckets
+        .filter((bucket) => bucket.distanceM > 0)
+        .map((bucket) => ({ regime: bucket.regime, lost: bucket.deltaSec * sign }));
+      const main = rows.slice().sort((x, y) => y.lost - x.lost)[0];
+      const cName = toStoryDriver(c, "").name;
+      const aName = toStoryDriver(a, "").name;
+      if (main && main.lost > 0.02) {
+        findings.push({
+          tone: cSlower ? "loss" : "gain",
+          text: `${cName} was ${secs(cRel)} ${cSlower ? "slower" : "quicker"} than ${aName}, mostly on ${REGIME_PHRASE[main.regime]} (${secs(main.lost)}).`,
+        });
+      }
+    }
   }
 
   const peak = Math.max(...drivers.map((d) => d.stats.peakLatG ?? 0));

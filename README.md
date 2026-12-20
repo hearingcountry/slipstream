@@ -16,13 +16,13 @@ Slipstream is an unofficial Formula 1 analytics dashboard covering the **2018–
 | --- | --- | --- |
 | Season | `/2026` | Championship standings, points progression, results, calendar and pit-stop lab |
 | Race Weekend | `/2026/race/1` | Classifications, pit stops, tyre strategy, overtakes, radio and the 2D replay |
-| Telemetry Lab | `/2026/race/1/telemetry` | Compare laps and inspect speed, pedals, gears, aero and corner performance |
+| Telemetry Lab | `/2026/race/1/telemetry` | Compare laps in **Story** mode (a plain-English explanation of who was quicker and where) or **Pro** mode (speed, pedals, gears, aero and corner tables) |
 | Constructors | `/constructors` | Per-team directory, standings, drivers, power unit and race wins |
 | Era Compare | `/compare` | Head-to-head cross-season driver and constructor comparisons |
 | World Atlas | `/atlas` | Circuits, calendars and historical pole times |
 | Driver Dossier | `/drivers/<id>` | Career progression, seasons, teammates and Grand Prix results |
 
-Every view is reachable from the sidebar, the mobile bottom bar, or **Ctrl/⌘ K** global search across all nine seasons.
+The sidebar groups views, folds sections, and collapses to an icon rail; its state is remembered. Every view is reachable from it, the mobile bottom bar, or **Ctrl/⌘ K** global search across all nine seasons.
 
 **Deep links preserve context.** Race-weekend shortcuts such as *Overtakes & Pit Stops* or *Radio & Results* open the **Race** session directly, and the active session is written to the URL so a shared link reopens on the same data.
 
@@ -121,6 +121,14 @@ The dashboard uses same-origin Worker routes. These routes serve dashboard data 
 ## Design system
 
 Slipstream uses a **dark pit-wall palette** with a single red accent, `tabular-nums` on every animated figure, and spring-based motion.
+
+### Tokens
+
+Surfaces use three named steps (`surface-sunken`, `surface-raised`, `surface-elevated`) plus `brand` for the F1 red, defined in `src/client/index.css`. Prefer these over raw hex values. Body-size labels use sentence case with an 11 px floor; monospace is reserved for figures.
+
+### Plain-English telemetry
+
+`src/client/lib/lap-story.ts` derives the Story summary (gap in seconds, metres and car lengths, where time was won or lost, decisive corners) only from the aligned telemetry already on screen, so the text cannot disagree with the charts.
 
 ### Brand
 

@@ -343,7 +343,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
           aeroPillRef.current.style.backgroundColor = active
             ? "rgba(34, 211, 238, 0.2)"
             : "rgba(18, 21, 31, 0.92)";
-          aeroPillRef.current.style.color = active ? "#67e8f9" : "#71717a";
+          aeroPillRef.current.style.color = active ? "#67e8f9" : "#9a9aa5";
           aeroPillRef.current.style.boxShadow = active
             ? "0 0 12px rgba(34, 211, 238, 0.42), inset 0 0 6px rgba(34, 211, 238, 0.2)"
             : "none";
@@ -354,7 +354,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         }
         if (aeroSubRef.current) {
           aeroSubRef.current.textContent = subLabel;
-          aeroSubRef.current.style.color = active ? "#a5f3fc" : "#52525b";
+          aeroSubRef.current.style.color = active ? "#a5f3fc" : "#8b8b96";
         }
       };
 
@@ -366,7 +366,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         }
         if (statusTextRef.current) {
           statusTextRef.current.textContent = "LAP PEAK";
-          statusTextRef.current.style.color = "#71717a";
+          statusTextRef.current.style.color = "#9a9aa5";
         }
 
         applySpeedAndGear(fBase.peakSpeedKph, fBase.peakGear);
@@ -388,7 +388,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         }
         if (brkTextRef.current) {
           brkTextRef.current.textContent = `${Math.round(fBase.brakingPct)}%`;
-          brkTextRef.current.style.color = "#a1a1aa";
+          brkTextRef.current.style.color = "#a8a8b3";
         }
 
         if (fDrv.aeroMode === "active-aero-zones") {
@@ -420,7 +420,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
           if (refs.delta) {
             if (drv.isReference) {
               refs.delta.textContent = "REF";
-              refs.delta.style.color = "#71717a";
+              refs.delta.style.color = "#9a9aa5";
             } else {
               refs.delta.textContent = formatDelta(base.finalDeltaSec, 3);
               refs.delta.style.color =
@@ -483,7 +483,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
       }
       if (brkTextRef.current) {
         brkTextRef.current.textContent = brakeOn ? "ON" : "0%";
-        brkTextRef.current.style.color = brakeOn ? "#fca5a5" : "#71717a";
+        brkTextRef.current.style.color = brakeOn ? "#fca5a5" : "#9a9aa5";
       }
 
       if (fDrv.aeroMode === "active-aero-zones") {
@@ -527,7 +527,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         if (refs.delta) {
           if (drv.isReference) {
             refs.delta.textContent = "REF";
-            refs.delta.style.color = "#71717a";
+            refs.delta.style.color = "#9a9aa5";
           } else {
             refs.delta.textContent = formatDelta(sample.delta, 3);
             refs.delta.style.color =
@@ -840,7 +840,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               </div>
               <span
                 ref={aeroSubRef}
-                className="mt-0.5 text-[7.5px] font-semibold leading-none tracking-wider text-zinc-600 tabular-nums"
+                className="mt-0.5 text-[8.5px] font-semibold leading-none tracking-wider text-zinc-500 tabular-nums"
               >
                 {focusDriver.aeroMode === "active-aero-zones"
                   ? smZoneCount > 0

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import NumberFlow, { NumberFlowGroup, type Format } from "@number-flow/react";
 import { ArrowUpRight, Crown, Swords, Trophy } from "@/components/ui/icons";
 import type { DriverSeasonProfile } from "@shared/types";
+import { getTextSafeConstructorColor } from "@shared/f1-constants";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
@@ -141,7 +142,7 @@ function DriverCornerHeader({
               className="inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase"
               style={{
                 backgroundColor: hexToRgba(accentColor, 0.18),
-                color: accentColor,
+                color: getTextSafeConstructorColor(accentColor),
                 border: `1px solid ${hexToRgba(accentColor, 0.35)}`,
               }}
             >
@@ -369,6 +370,11 @@ export function HeadToHeadHeroCard({
   const tagA = formatDriverYearTag(driverA.driverCode, driverA.seasonYear);
   const tagB = formatDriverYearTag(driverB.driverCode, driverB.seasonYear);
 
+  // Team colours are authored for liveries; lifted variants keep them legible
+  // as 10–16 px text on the dark duel surface (WCAG AA).
+  const textColorA = getTextSafeConstructorColor(colorA);
+  const textColorB = getTextSafeConstructorColor(colorB);
+
   return (
     <Card className="relative overflow-hidden">
       {/* Dual-team gradient accent strip */}
@@ -401,9 +407,9 @@ export function HeadToHeadHeroCard({
               <span>Era Duel</span>
             </div>
             <div className="flex items-center gap-2 font-mono text-base font-bold tabular-nums sm:text-lg">
-              <span style={{ color: colorA }}>{tally.winsA}</span>
+              <span style={{ color: textColorA }}>{tally.winsA}</span>
               <span className="text-xs font-normal text-zinc-600">—</span>
-              <span style={{ color: colorB }}>{tally.winsB}</span>
+              <span style={{ color: textColorB }}>{tally.winsB}</span>
             </div>
             <div className="font-mono text-[10px] text-zinc-500">
               {tally.ties > 0 ? `${tally.ties} tied · 11 KPIs` : "11 KPIs"}
@@ -554,7 +560,7 @@ export function HeadToHeadHeroCard({
       {/* Bottom Compact Footer Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0a0c11]/70 px-4 py-2.5 text-[11px] text-zinc-400 sm:px-6">
         <span className="font-mono tabular-nums">
-          <span style={{ color: colorA }} className="font-semibold">
+          <span style={{ color: textColorA }} className="font-semibold">
             {tagA}
           </span>{" "}
           {driverA.starts} starts ({driverA.finished} fin · {driverA.dnfs} DNF)
@@ -563,7 +569,7 @@ export function HeadToHeadHeroCard({
           Click driver name to open full Career Dossier
         </span>
         <span className="font-mono tabular-nums">
-          <span style={{ color: colorB }} className="font-semibold">
+          <span style={{ color: textColorB }} className="font-semibold">
             {tagB}
           </span>{" "}
           {driverB.starts} starts ({driverB.finished} fin · {driverB.dnfs} DNF)

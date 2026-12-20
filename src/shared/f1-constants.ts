@@ -26,12 +26,14 @@ export const CONSTRUCTOR_COLORS: Record<string, string> = {
 };
 
 export const COMPOUND_COLORS: Record<string, { bg: string; text: string; border: string; short: string }> = {
-  SOFT: { bg: "#EF4444", text: "#FFFFFF", border: "#F87171", short: "S" },
+  // Soft uses a deeper red so the white glyph clears WCAG AA (4.6:1); the
+  // canonical Pirelli red stays as the border and chart series colour.
+  SOFT: { bg: "#C81E1E", text: "#FFFFFF", border: "#F87171", short: "S" },
   MEDIUM: { bg: "#EAB308", text: "#09090B", border: "#FACC15", short: "M" },
   HARD: { bg: "#F4F4F5", text: "#09090B", border: "#D4D4D8", short: "H" },
-  INTERMEDIATE: { bg: "#22C55E", text: "#09090B", border: "#4ADE80", short: "I" },
-  WET: { bg: "#3B82F6", text: "#FFFFFF", border: "#60A5FA", short: "W" },
-  UNKNOWN: { bg: "#52525B", text: "#F4F4F5", border: "#71717A", short: "?" },
+  INTERMEDIATE: { bg: "#15803D", text: "#FFFFFF", border: "#4ADE80", short: "I" },
+  WET: { bg: "#1D4ED8", text: "#FFFFFF", border: "#60A5FA", short: "W" },
+  UNKNOWN: { bg: "#4B4B54", text: "#F4F4F5", border: "#71717A", short: "?" },
 };
 
 export const MINI_SECTOR_COLORS: Record<string, { color: string; label: string }> = {
@@ -107,4 +109,57 @@ export function getPowerUnitColor(engineManufacturer: string | null | undefined)
     if (key.includes(k)) return color;
   }
   return "#94a3b8";
+}
+
+/* -------------------------------------------------------------------------- */
+/* Text-safe team colors                                                      */
+/* -------------------------------------------------------------------------- */
+
+/** Relative luminance of a hex colour (sRGB). */
+function hexLuminance(hex: string): number {
+  const clean = normalizeHexColor(hex, "#71717a").slice(1);
+  const channels = [0, 2, 4].map((offset) => {
+    const value = parseInt(clean.slice(offset, offset + 2), 16) / 255;
+    return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+function mixHex(hex: string, toward: string, amount: number): string {
+  const a = hex.replace("#", "");
+  const b = toward.replace("#", "");
+  const channels = [0, 2, 4].map((offset) => {
+    const ca = parseInt(a.slice(offset, offset + 2), 16);
+    const cb = parseInt(b.slice(offset, offset + 2), 16);
+    return Math.round(ca + (cb - ca) * amount)
+      .toString(16)
+      .padStart(2, "0");
+  });
+  return `#${channels.join("")}`;
+}
+
+/**
+ * Team colours are authored for liveries, not for 10 px type on a dark
+ * dashboard. Mid-tone colours such as Red Bull's #3671C6 only reach 3.6:1
+ * against the app background, which fails WCAG AA for body text.
+ *
+ * This lifts a colour towards white until it clears 4.5:1 while keeping its
+ * hue, so a team still reads as "blue" or "red" in a table cell.
+ */
+export function getTextSafeConstructorColor(
+  hex: string | null | undefined,
+  background = "#101011",
+): string {
+  const base = normalizeHexColor(hex, "#71717a");
+  const bgLuminance = hexLuminance(background);
+
+  let candidate = base;
+  for (let step = 0; step < 12; step++) {
+    const l1 = hexLuminance(candidate);
+    const l2 = bgLuminance;
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    if (ratio >= 4.6) return candidate;
+    candidate = mixHex(candidate, "#FFFFFF", 0.12);
+  }
+  return candidate;
 }

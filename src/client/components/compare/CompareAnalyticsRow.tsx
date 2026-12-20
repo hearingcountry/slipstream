@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Radar, TrendingUp } from "@/components/ui/icons";
 import type { DriverSeasonProfile } from "@shared/types";
+import { getTextSafeConstructorColor } from "@shared/f1-constants";
 import type { EChartsOption } from "@/lib/echarts";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { EChartBox } from "@/components/charts/EChartBox";
@@ -438,7 +439,7 @@ export function CompareAnalyticsRow({
               style={{
                 borderColor: hexToRgba(colorA, 0.35),
                 backgroundColor: hexToRgba(colorA, 0.1),
-                color: colorA,
+                color: getTextSafeConstructorColor(colorA),
               }}
             >
               <span
@@ -452,7 +453,7 @@ export function CompareAnalyticsRow({
               style={{
                 borderColor: hexToRgba(colorB, 0.35),
                 backgroundColor: hexToRgba(colorB, 0.1),
-                color: colorB,
+                color: getTextSafeConstructorColor(colorB),
               }}
             >
               <span

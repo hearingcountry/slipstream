@@ -18,7 +18,7 @@ import {
   Zap,
 } from "@/components/ui/icons";
 import type { CircuitAtlasEntry, CircuitEraPolePoint } from "@shared/types";
-import { COMPOUND_COLORS, normalizeHexColor } from "@shared/f1-constants";
+import { COMPOUND_COLORS, getTextSafeConstructorColor, normalizeHexColor } from "@shared/f1-constants";
 import type { EChartsOption } from "@/lib/echarts";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { EChartBox } from "@/components/charts/EChartBox";
@@ -90,6 +90,9 @@ function CompoundPill({
   spec: string;
 }) {
   const palette = COMPOUND_COLORS[role] ?? COMPOUND_COLORS.UNKNOWN;
+  // The compound hue is authored for a filled chip; lifted variants keep it
+  // legible as 9–12 px text on the dark dossier surface (WCAG AA).
+  const textColor = getTextSafeConstructorColor(palette.bg, "#11141d");
   return (
     <div className="flex flex-1 items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#11141d] px-2.5 py-2">
       <div className="flex items-center gap-2 min-w-0">
@@ -97,7 +100,7 @@ function CompoundPill({
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 font-mono text-[9px] font-bold"
           style={{
             borderColor: palette.bg,
-            color: palette.bg,
+            color: textColor,
             backgroundColor: hexToRgba(palette.bg, 0.12),
           }}
         >
@@ -109,7 +112,7 @@ function CompoundPill({
       </div>
       <span
         className="font-mono text-xs font-bold tabular-nums"
-        style={{ color: role === "HARD" ? "#f4f4f5" : palette.bg }}
+        style={{ color: role === "HARD" ? "#f4f4f5" : textColor }}
       >
         {spec}
       </span>

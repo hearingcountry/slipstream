@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Activity, ArrowRight, Gauge, MapPin, Timer } from "@/components/ui/icons";
 import type { DriverSeasonProfile, SharedCircuitDuel } from "@shared/types";
+import { getTextSafeConstructorColor } from "@shared/f1-constants";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -104,6 +105,11 @@ export function SharedCircuitsDuelTable({
 
   const tagA = formatDriverYearTag(driverA.driverCode, driverA.seasonYear);
   const tagB = formatDriverYearTag(driverB.driverCode, driverB.seasonYear);
+
+  // Team colours are authored for liveries; lifted variants keep them legible
+  // as 11–16 px text on the dark duel surface (WCAG AA).
+  const textColorA = getTextSafeConstructorColor(colorA);
+  const textColorB = getTextSafeConstructorColor(colorB);
 
   const paceSummary = useMemo(() => {
     const validDeltas = sharedCircuits.filter(
@@ -349,14 +355,14 @@ export function SharedCircuitsDuelTable({
             <div className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
               <span
                 className={cn(aMore ? "font-bold" : "text-zinc-400")}
-                style={aMore ? { color: colorA } : undefined}
+                style={aMore ? { color: textColorA } : undefined}
               >
                 {formatPointsValue(d.pointsA)}
               </span>
               <span className="text-zinc-600">/</span>
               <span
                 className={cn(bMore ? "font-bold" : "text-zinc-400")}
-                style={bMore ? { color: colorB } : undefined}
+                style={bMore ? { color: textColorB } : undefined}
               >
                 {formatPointsValue(d.pointsB)}
               </span>
@@ -473,11 +479,11 @@ export function SharedCircuitsDuelTable({
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] text-zinc-400">Quali Pos</span>
                   <span>
-                    <span className="font-bold" style={{ color: colorA }}>
+                    <span className="font-bold" style={{ color: textColorA }}>
                       {paceSummary.qualiWinsA}
                     </span>
                     <span className="mx-1.5 text-zinc-600">—</span>
-                    <span className="font-bold" style={{ color: colorB }}>
+                    <span className="font-bold" style={{ color: textColorB }}>
                       {paceSummary.qualiWinsB}
                     </span>
                   </span>
@@ -485,11 +491,11 @@ export function SharedCircuitsDuelTable({
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] text-zinc-400">Race Finish</span>
                   <span>
-                    <span className="font-bold" style={{ color: colorA }}>
+                    <span className="font-bold" style={{ color: textColorA }}>
                       {paceSummary.raceWinsA}
                     </span>
                     <span className="mx-1.5 text-zinc-600">—</span>
-                    <span className="font-bold" style={{ color: colorB }}>
+                    <span className="font-bold" style={{ color: textColorB }}>
                       {paceSummary.raceWinsB}
                     </span>
                   </span>
@@ -505,13 +511,13 @@ export function SharedCircuitsDuelTable({
               <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
                 <div>
                   <div className="text-[10px] text-zinc-500">{tagA}</div>
-                  <div className="text-base font-bold" style={{ color: colorA }}>
+                  <div className="text-base font-bold" style={{ color: textColorA }}>
                     {formatPointsValue(paceSummary.sharedPtsA)}
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="text-[10px] text-zinc-500">{tagB}</div>
-                  <div className="text-base font-bold" style={{ color: colorB }}>
+                  <div className="text-base font-bold" style={{ color: textColorB }}>
                     {formatPointsValue(paceSummary.sharedPtsB)}
                   </div>
                 </div>

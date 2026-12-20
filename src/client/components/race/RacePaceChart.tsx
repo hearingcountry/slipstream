@@ -87,6 +87,7 @@ export function RacePaceChart({
   corners,
   loading = false,
 }: RacePaceChartProps) {
+  const [showAllDrivers, setShowAllDrivers] = useState(false);
   const isMobile = useIsMobile();
 
   const {
@@ -1138,7 +1139,7 @@ export function RacePaceChart({
             <span className="mr-1 text-[11px] text-zinc-500">
               Drivers ({effectiveSelected.length}/{MAX_COMPARE_DRIVERS}):
             </span>
-            {orderedDrivers.map((code) => {
+            {orderedDrivers.filter((code) => showAllDrivers || effectiveSelected.includes(code)).map((code) => {
               const meta = driverMap.get(code);
               const color = meta?.teamColor ?? "#9ca3af";
               const active = effectiveSelected.includes(code);
@@ -1148,7 +1149,7 @@ export function RacePaceChart({
                   type="button"
                   onClick={() => handleToggleDriver(code)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-mono font-medium transition cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium transition cursor-pointer",
                     active
                       ? "border-white/25 bg-surface-elevated text-white shadow-sm"
                       : "border-white/[0.07] bg-surface-sunken text-zinc-500 hover:border-white/15 hover:text-zinc-200",
@@ -1165,6 +1166,16 @@ export function RacePaceChart({
                 </button>
               );
             })}
+            {orderedDrivers.length > effectiveSelected.length && (
+              <button
+                type="button"
+                onClick={() => setShowAllDrivers((value) => !value)}
+                aria-expanded={showAllDrivers}
+                className="inline-flex min-h-8 items-center rounded-md px-2.5 text-xs font-medium text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white"
+              >
+                {showAllDrivers ? "Hide other drivers" : `Add or remove drivers (${orderedDrivers.length})`}
+              </button>
+            )}
           </div>
         </CardContent>
       </Card>

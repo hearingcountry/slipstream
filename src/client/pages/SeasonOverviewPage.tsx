@@ -60,7 +60,7 @@ function SeasonOverviewSkeleton() {
 
       {/* Featured 2-Col Spotlight Skeleton */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-5 space-y-4">
+        <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-5 space-y-4">
           <Skeleton className="h-3.5 w-32" />
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-2.5 sm:gap-4">
@@ -74,7 +74,7 @@ function SeasonOverviewSkeleton() {
             <Skeleton className="h-10 w-20" />
           </div>
         </div>
-        <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-5 space-y-4">
+        <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-5 space-y-4">
           <Skeleton className="h-3.5 w-32" />
           <div className="flex items-end justify-between gap-4">
             <div className="space-y-2">
@@ -91,7 +91,7 @@ function SeasonOverviewSkeleton() {
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
-            className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-3.5 space-y-2.5"
+            className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3.5 space-y-2.5"
           >
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-6 w-28" />
@@ -253,7 +253,7 @@ export function SeasonOverviewPage() {
         >
           <Badge
             variant="primary"
-            className="border-red-500/40 bg-[#141720]/95 font-mono text-[11px] text-red-200 shadow-lg shadow-black/50 backdrop-blur-md"
+            className="border-red-500/40 bg-surface-raised/95 font-mono text-[11px] text-red-200 shadow-lg shadow-black/50 backdrop-blur-md"
           >
             <Loader2 className="h-3 w-3 animate-spin text-red-400" />
             Syncing {activeYear}…

@@ -541,7 +541,7 @@ export function PositionTraceChart({
 
         {/* 1-Click Scope Pills + Custom Reset */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0b0d12] p-0.5 text-[11px]">
+          <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px]">
             {scopeButtons.map((btn) => (
               <button
                 key={btn.id}
@@ -550,7 +550,7 @@ export function PositionTraceChart({
                 className={cn(
                   "rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
                   scope === btn.id
-                    ? "bg-[#1b1f2b] text-white ring-1 ring-white/10"
+                    ? "bg-surface-elevated text-white ring-1 ring-white/10"
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
@@ -575,7 +575,7 @@ export function PositionTraceChart({
 
       <CardContent className="space-y-3.5">
         {!loading && !hasPositionData ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/10 bg-[#0a0c11] px-6 py-12 text-center">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-white/10 bg-surface-sunken px-6 py-12 text-center">
             <AlertTriangle className="h-6 w-6 text-zinc-500" />
             <div className="space-y-1">
               <p className="text-sm font-medium text-zinc-200">
@@ -623,7 +623,7 @@ export function PositionTraceChart({
                         ? "border-white/35 bg-white/[0.12] text-white"
                         : isActive
                           ? "border-white/[0.12] bg-[#141822] text-zinc-200 hover:border-white/25 hover:text-white"
-                          : "border-white/[0.05] bg-[#0a0c11] text-zinc-500 hover:border-white/15 hover:text-zinc-200",
+                          : "border-white/[0.05] bg-surface-sunken text-zinc-500 hover:border-white/15 hover:text-zinc-200",
                     )}
                   >
                     <span

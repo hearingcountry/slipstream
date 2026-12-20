@@ -1067,7 +1067,7 @@ export function RacePaceChart({
                   label="Fuel-Corrected"
                 />
                 {!isRaceLike ? (
-                  <span className="rounded border border-white/[0.08] bg-[#131620] px-1.5 py-0.5 font-mono text-[11px] text-zinc-500">
+                  <span className="rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-[11px] text-zinc-500">
                     Race / Sprint only
                   </span>
                 ) : (
@@ -1107,25 +1107,25 @@ export function RacePaceChart({
               <Badge variant="mono" className="text-[11px]">
                 {processedLaps.length} Laps
               </Badge>
-              <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0b0d12] p-0.5 text-[11px]">
+              <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setSelectedRaceDrivers(orderedDrivers.slice(0, 3))}
-                  className="rounded-md px-2 py-0.5 text-zinc-400 transition hover:bg-[#1b1f2b] hover:text-white cursor-pointer"
+                  className="rounded-md px-2 py-0.5 text-zinc-400 transition hover:bg-surface-elevated hover:text-white cursor-pointer"
                 >
                   Top 3
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedRaceDrivers(orderedDrivers.slice(0, 6))}
-                  className="rounded-md px-2 py-0.5 text-zinc-400 transition hover:bg-[#1b1f2b] hover:text-white cursor-pointer"
+                  className="rounded-md px-2 py-0.5 text-zinc-400 transition hover:bg-surface-elevated hover:text-white cursor-pointer"
                 >
                   Top 6
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedRaceDrivers(orderedDrivers.slice(0, 8))}
-                  className="rounded-md px-2 py-0.5 text-zinc-400 transition hover:bg-[#1b1f2b] hover:text-white cursor-pointer"
+                  className="rounded-md px-2 py-0.5 text-zinc-400 transition hover:bg-surface-elevated hover:text-white cursor-pointer"
                 >
                   Top 8
                 </button>
@@ -1150,8 +1150,8 @@ export function RacePaceChart({
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-mono font-medium transition cursor-pointer",
                     active
-                      ? "border-white/25 bg-[#1b1f2b] text-white shadow-sm"
-                      : "border-white/[0.07] bg-[#0b0d13] text-zinc-500 hover:border-white/15 hover:text-zinc-200",
+                      ? "border-white/25 bg-surface-elevated text-white shadow-sm"
+                      : "border-white/[0.07] bg-surface-sunken text-zinc-500 hover:border-white/15 hover:text-zinc-200",
                   )}
                 >
                   <span
@@ -1193,7 +1193,7 @@ export function RacePaceChart({
                   return (
                     <span
                       key={comp}
-                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#12151e] px-1.5 py-0.5 text-[11px] text-zinc-300"
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 text-[11px] text-zinc-300"
                     >
                       <span
                         className="inline-flex h-3 w-3 items-center justify-center rounded-full font-mono text-[11px] font-bold"
@@ -1214,21 +1214,21 @@ export function RacePaceChart({
               className={cn(
                 "rounded-md border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer",
                 showLapDots
-                  ? "border-white/20 bg-[#1b1f2b] text-zinc-100"
-                  : "border-white/[0.08] bg-[#0b0d12] text-zinc-400 hover:text-zinc-200",
+                  ? "border-white/20 bg-surface-elevated text-zinc-100"
+                  : "border-white/[0.08] bg-surface-sunken text-zinc-400 hover:text-zinc-200",
               )}
             >
               Show Lap Dots
             </button>
 
-            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0b0d12] p-0.5 text-[11px]">
+            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px]">
               <button
                 type="button"
                 onClick={() => setBoxplotScope("all")}
                 className={cn(
                   "rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
                   boxplotScope === "all"
-                    ? "bg-[#1b1f2b] text-white"
+                    ? "bg-surface-elevated text-white"
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
@@ -1240,7 +1240,7 @@ export function RacePaceChart({
                 className={cn(
                   "rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
                   boxplotScope === "selected"
-                    ? "bg-[#1b1f2b] text-white"
+                    ? "bg-surface-elevated text-white"
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
@@ -1252,7 +1252,7 @@ export function RacePaceChart({
 
         <CardContent>
           {!loading && boxplotData.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/10 bg-[#0a0c11] py-12 text-center text-xs text-zinc-500">
+            <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
               No valid lap times match the current filter settings. Try turning off &ldquo;Clean Laps Only&rdquo;.
             </div>
           ) : (
@@ -1295,14 +1295,14 @@ export function RacePaceChart({
 
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             {/* Full-width Segmented Mode Switcher */}
-            <div className="grid w-full grid-cols-2 items-center rounded-lg border border-white/[0.08] bg-[#0b0d12] p-0.5 text-xs sm:inline-flex sm:w-auto">
+            <div className="grid w-full grid-cols-2 items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs sm:inline-flex sm:w-auto">
               <button
                 type="button"
                 onClick={() => setTraceView("pace")}
                 className={cn(
                   "inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition cursor-pointer sm:px-3",
                   traceView === "pace"
-                    ? "bg-[#1b1f2b] text-white ring-1 ring-white/10"
+                    ? "bg-surface-elevated text-white ring-1 ring-white/10"
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
@@ -1316,7 +1316,7 @@ export function RacePaceChart({
                 className={cn(
                   "inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium transition cursor-pointer sm:px-3",
                   traceView === "gap"
-                    ? "bg-[#1b1f2b] text-white ring-1 ring-white/10"
+                    ? "bg-surface-elevated text-white ring-1 ring-white/10"
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
@@ -1330,7 +1330,7 @@ export function RacePaceChart({
 
         <CardContent className="space-y-4">
           {/* Sub-bar: Solid vs Dashed Driver Legend + Gap/Pit-Window Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-[#0b0d13] px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.06] bg-surface-sunken px-3 py-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               {activeLegendCodes.map((code) => {
                 const meta = driverMap.get(code);
@@ -1419,7 +1419,7 @@ export function RacePaceChart({
           {traceView === "pace" ? (
             <>
               {!loading && Object.keys(paceLineOption).length === 0 ? (
-                <div className="rounded-xl border border-dashed border-white/10 bg-[#0a0c11] py-12 text-center text-xs text-zinc-500">
+                <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
                   No lap pace data available for the selected drivers.
                 </div>
               ) : (
@@ -1449,7 +1449,7 @@ export function RacePaceChart({
                       return (
                         <div
                           key={chip.code}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#12151e] px-2 py-1 text-[11px] font-mono"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px] font-mono"
                         >
                           <span
                             className="h-2 w-2 rounded-full"
@@ -1475,7 +1475,7 @@ export function RacePaceChart({
               )}
             </>
           ) : !loading && Object.keys(gapOption).length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/10 bg-[#0a0c11] py-12 text-center text-xs text-zinc-500">
+            <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
               Insufficient timing data to compute gap trace for {activeSession}.
             </div>
           ) : (

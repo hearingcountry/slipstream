@@ -143,7 +143,7 @@ export function RaceControlPanel({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search message, car #, driver, turn, penalty..."
-              className="h-8 w-full rounded-lg border border-white/10 bg-[#0b0d13] pl-8 pr-7 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-red-500/50 focus:outline-none"
+              className="h-8 w-full rounded-lg border border-white/10 bg-surface-sunken pl-8 pr-7 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-red-500/50 focus:outline-none"
             />
             {query && (
               <button
@@ -166,8 +166,8 @@ export function RaceControlPanel({
                 className={cn(
                   "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition cursor-pointer",
                   filter === btn.id
-                    ? "border-white/25 bg-[#1b1f2b] text-white"
-                    : "border-white/[0.07] bg-[#0b0d13] text-zinc-400 hover:text-zinc-200",
+                    ? "border-white/25 bg-surface-elevated text-white"
+                    : "border-white/[0.07] bg-surface-sunken text-zinc-400 hover:text-zinc-200",
                 )}
               >
                 <span>{btn.label}</span>
@@ -185,7 +185,7 @@ export function RaceControlPanel({
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-[#0a0c11] py-12 text-center">
+          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center">
             <Flag className="h-5 w-5 text-zinc-600" />
             <p className="text-xs text-zinc-400">
               {rows.length === 0
@@ -194,7 +194,7 @@ export function RaceControlPanel({
             </p>
           </div>
         ) : (
-          <div className="max-h-[460px] divide-y divide-white/[0.05] overflow-y-auto rounded-xl border border-white/[0.07] bg-[#0a0c11]">
+          <div className="max-h-[460px] divide-y divide-white/[0.05] overflow-y-auto rounded-xl border border-white/[0.07] bg-surface-sunken">
             {filtered.map((row) => {
               const matchedDrv = row.driverNumber
                 ? numToDriver.get(row.driverNumber)

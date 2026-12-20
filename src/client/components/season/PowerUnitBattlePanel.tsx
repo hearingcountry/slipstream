@@ -437,7 +437,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
           return (
             <article
               key={pu.engineManufacturer}
-              className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-4 transition-colors hover:border-white/[0.16]"
+              className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 p-4 transition-colors hover:border-white/[0.16]"
             >
               <div
                 className="absolute inset-x-0 top-0 h-[2.5px]"
@@ -530,7 +530,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
       </div>
 
       {/* Clean ECharts Comparison Chart (Points Bars + Reliability % Line) */}
-      <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-4">
+      <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-4">
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="font-display text-xs font-semibold text-zinc-100">

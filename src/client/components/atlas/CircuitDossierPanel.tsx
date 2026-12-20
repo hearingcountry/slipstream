@@ -65,7 +65,7 @@ function SpecTile({
   highlightClass?: string;
 }) {
   return (
-    <div className="rounded-lg border border-white/[0.07] bg-[#11141d] px-2.5 py-2">
+    <div className="rounded-lg border border-white/[0.07] bg-surface-raised px-2.5 py-2">
       <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-zinc-500">
         <span className="truncate">{label}</span>
         <span className="shrink-0 text-zinc-500">{icon}</span>
@@ -94,7 +94,7 @@ function CompoundPill({
   // legible as 9–12 px text on the dark dossier surface (WCAG AA).
   const textColor = getTextSafeConstructorColor(palette.bg, "#11141d");
   return (
-    <div className="flex flex-1 items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#11141d] px-2.5 py-2">
+    <div className="flex flex-1 items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-surface-raised px-2.5 py-2">
       <div className="flex items-center gap-2 min-w-0">
         <span
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 font-mono text-[11px] font-bold"
@@ -467,7 +467,7 @@ export function CircuitDossierPanel({
           {(entry.winnerDriverCode || entry.poleDriverCode || entry.fastestLapTime) && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               {entry.winnerDriverCode && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#131620] px-2 py-0.5 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 text-[11px]">
                   <Trophy className="h-3 w-3 text-amber-400" />
                   <span
                     className="h-2 w-2 rounded-full"
@@ -479,7 +479,7 @@ export function CircuitDossierPanel({
                 </span>
               )}
               {entry.poleDriverCode && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#131620] px-2 py-0.5 text-[11px]">
+                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 text-[11px]">
                   <Zap className="h-3 w-3 text-purple-400" />
                   <span className="text-zinc-400">Pole</span>
                   <span className="font-mono font-bold text-zinc-100">
@@ -488,13 +488,13 @@ export function CircuitDossierPanel({
                 </span>
               )}
               {entry.fastestLapTime && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#131620] px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-200">
+                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-200">
                   <Timer className="h-3 w-3 text-purple-400" />
                   {entry.fastestLapTime}
                 </span>
               )}
               {entry.overtakesCount != null && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#131620] px-2 py-0.5 font-mono text-[11px] tabular-nums text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-[11px] tabular-nums text-emerald-300">
                   {entry.overtakesCount} passes
                 </span>
               )}
@@ -698,7 +698,7 @@ export function CircuitDossierPanel({
               />
             </div>
           ) : (
-            <div className="mt-3 flex h-[120px] flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-[#090b10] px-4 text-center">
+            <div className="mt-3 flex h-[120px] flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-surface-sunken px-4 text-center">
               <Timer className="h-4 w-4 text-zinc-600" />
               <p className="mt-1.5 text-xs font-medium text-zinc-400">
                 No synced pole lap benchmarks yet

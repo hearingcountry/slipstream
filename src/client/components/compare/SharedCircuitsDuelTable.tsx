@@ -384,7 +384,7 @@ export function SharedCircuitsDuelTable({
                 setSeason(driverB.seasonYear);
                 setRound(d.roundB);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/35 bg-red-500/12 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-red-200 transition-all hover:border-red-500/70 hover:bg-[#e10600] hover:text-white hover:shadow-[0_0_16px_rgba(225,6,0,0.35)]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/35 bg-red-500/12 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-red-200 transition-all hover:border-red-500/70 hover:bg-brand hover:text-white hover:shadow-[0_0_16px_rgba(225,6,0,0.35)]"
             >
               <Activity className="h-3.5 w-3.5 shrink-0" />
               <span>Overlay Telemetry</span>
@@ -428,9 +428,9 @@ export function SharedCircuitsDuelTable({
       <CardContent className="space-y-4">
         {/* Era Pace Summary Strip */}
         {sharedCircuits.length > 0 && (
-          <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.07] bg-[#0a0c11]/90 p-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.07] bg-surface-sunken/90 p-3 sm:grid-cols-2 lg:grid-cols-4">
             {/* Avg Quali Pace Delta */}
-            <div className="flex flex-col justify-between gap-1 rounded-lg border border-white/[0.06] bg-[#0e1016]/90 px-3 py-2.5 lg:col-span-2">
+            <div className="flex flex-col justify-between gap-1 rounded-lg border border-white/[0.06] bg-surface-raised/90 px-3 py-2.5 lg:col-span-2">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
                 <Timer className="h-3.5 w-3.5 text-red-400" />
                 <span>
@@ -470,7 +470,7 @@ export function SharedCircuitsDuelTable({
             </div>
 
             {/* Shared Circuit H2H Quali & Race */}
-            <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-[#0e1016]/90 px-3 py-2.5">
+            <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-surface-raised/90 px-3 py-2.5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
                 <Gauge className="h-3.5 w-3.5 text-purple-400" />
                 <span>Shared H2H Record</span>
@@ -504,7 +504,7 @@ export function SharedCircuitsDuelTable({
             </div>
 
             {/* Shared Circuits Points Split */}
-            <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-[#0e1016]/90 px-3 py-2.5">
+            <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-surface-raised/90 px-3 py-2.5">
               <span className="text-[11px] font-semibold text-zinc-400">
                 Shared Venues Points
               </span>

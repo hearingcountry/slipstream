@@ -12,7 +12,7 @@ const badgeVariants = cva(
         success: "border-emerald-500/30 bg-emerald-500/15 text-emerald-300",
         warning: "border-amber-500/30 bg-amber-500/15 text-amber-300",
         outline: "border-white/15 bg-transparent text-zinc-300",
-        mono: "border-white/10 bg-[#141720] font-mono tabular-nums text-zinc-200",
+        mono: "border-white/10 bg-surface-raised font-mono tabular-nums text-zinc-200",
       },
     },
     defaultVariants: {

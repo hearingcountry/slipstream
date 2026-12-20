@@ -378,7 +378,7 @@ export function OvertakesPanel({
 
       <CardContent className="space-y-5">
         {!loading && !hasAnyOvertakes ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-[#0a0c11] px-6 py-12 text-center">
+          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-surface-sunken px-6 py-12 text-center">
             <Zap className="h-6 w-6 text-zinc-600" />
             <p className="text-sm font-medium text-zinc-300">
               No overtake events logged for {activeSession}
@@ -429,7 +429,7 @@ export function OvertakesPanel({
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
               <div
                 className={cn(
-                  "rounded-xl border border-white/[0.06] bg-[#0a0c12] p-3",
+                  "rounded-xl border border-white/[0.06] bg-surface-sunken p-3",
                   hotspotMap ? "xl:col-span-8" : "xl:col-span-12",
                 )}
               >
@@ -457,7 +457,7 @@ export function OvertakesPanel({
 
               {/* Wave 2: Circuit Overtake Hotspot Mini-Map */}
               {hotspotMap && (
-                <div className="flex flex-col justify-between rounded-xl border border-white/[0.06] bg-[#0a0c12] p-3 xl:col-span-4">
+                <div className="flex flex-col justify-between rounded-xl border border-white/[0.06] bg-surface-sunken p-3 xl:col-span-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
                       <Flame className="h-3.5 w-3.5 text-orange-400" />
@@ -595,12 +595,12 @@ export function OvertakesPanel({
             {/* Bottom Row: Made / Lost / Net Leaderboard + Event Ticker */}
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
               {/* Made / Lost / Net Leaderboard */}
-              <div className="space-y-3 rounded-xl border border-white/[0.06] bg-[#0b0d13] p-3 sm:p-4 xl:col-span-7">
+              <div className="space-y-3 rounded-xl border border-white/[0.06] bg-surface-sunken p-3 sm:p-4 xl:col-span-7">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-zinc-100">
                     Driver Made / Lost / Net Leaderboard
                   </span>
-                  <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#08090c] p-0.5 text-[11px] font-mono">
+                  <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px] font-mono">
                     {(["net", "made", "lost"] as LeaderboardSort[]).map((mode) => (
                       <button
                         key={mode}
@@ -609,7 +609,7 @@ export function OvertakesPanel({
                         className={cn(
                           "rounded px-2 py-0.5 transition cursor-pointer",
                           sortBy === mode
-                            ? "bg-[#1b1f2b] text-white"
+                            ? "bg-surface-elevated text-white"
                             : "text-zinc-500 hover:text-zinc-200",
                         )}
                       >
@@ -698,7 +698,7 @@ export function OvertakesPanel({
               </div>
 
               {/* Pass Event Ticker */}
-              <div className="space-y-2.5 rounded-xl border border-white/[0.06] bg-[#0b0d13] p-3 sm:p-4 xl:col-span-5">
+              <div className="space-y-2.5 rounded-xl border border-white/[0.06] bg-surface-sunken p-3 sm:p-4 xl:col-span-5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-zinc-200">
                     Recorded Pass Feed

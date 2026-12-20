@@ -54,7 +54,7 @@ type AvailableDriver = CrossSeasonCompareResponse["availableDrivers"][number];
 function DossierSkeleton() {
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-5 space-y-5">
+      <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-5 space-y-5">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-4">
             <Skeleton className="h-20 w-20 rounded-full" />
@@ -116,7 +116,7 @@ function CareerStatTile({
         "relative flex flex-col justify-between overflow-hidden rounded-lg border px-3 py-2.5",
         highlight
           ? "border-amber-400/30 bg-amber-400/[0.07]"
-          : "border-white/[0.07] bg-[#0a0c11]/85",
+          : "border-white/[0.07] bg-surface-sunken/85",
       )}
     >
       {highlight && (
@@ -684,7 +684,7 @@ export function DriverDossierPage() {
     return (
       <div className="mx-auto max-w-xl py-10">
         <Card className="overflow-hidden border-white/[0.1]">
-          <div className="h-[2.5px] w-full bg-gradient-to-r from-[#e10600] via-red-500/40 to-transparent" />
+          <div className="h-[2.5px] w-full bg-gradient-to-r from-brand via-red-500/40 to-transparent" />
           <CardContent className="flex flex-col items-center py-10 text-center space-y-4">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-red-500/30 bg-red-500/10 text-red-400">
               {isNotFound ? (
@@ -724,7 +724,7 @@ export function DriverDossierPage() {
               </Link>
               <Link
                 to="/compare"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#e10600] px-3 text-xs font-medium text-white transition hover:bg-[#ff1e17]"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white transition hover:bg-[#ff1e17]"
               >
                 <GitCompareArrows className="h-3.5 w-3.5" />
                 Open Era Compare
@@ -768,7 +768,7 @@ export function DriverDossierPage() {
             onClick={() => {
               if (latestSeason) setSeason(latestSeason.seasonYear);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#12151e] px-2.5 py-1 text-zinc-300 transition hover:border-white/20 hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-surface-raised px-2.5 py-1 text-zinc-300 transition hover:border-white/20 hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{latestSeason?.seasonYear ?? selectedSeason} Season</span>
@@ -915,7 +915,7 @@ export function DriverDossierPage() {
 
               <Link
                 to={compareUrl}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[#e10600] px-4 text-xs font-semibold text-white shadow-md shadow-red-950/50 transition-all hover:bg-[#ff1e17] hover:shadow-[0_0_20px_rgba(225,6,0,0.4)]"
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-xs font-semibold text-white shadow-md shadow-red-950/50 transition-all hover:bg-[#ff1e17] hover:shadow-[0_0_20px_rgba(225,6,0,0.4)]"
               >
                 <GitCompareArrows className="h-4 w-4" />
                 <span>
@@ -1021,7 +1021,7 @@ export function DriverDossierPage() {
             return (
               <div
                 key={s.seasonYear}
-                className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 transition-all hover:border-white/20 hover:bg-[#12151f]"
+                className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 transition-all hover:border-white/20 hover:bg-surface-raised"
               >
                 <div
                   className="h-[3px] w-full"
@@ -1140,7 +1140,7 @@ export function DriverDossierPage() {
                 </Link>
 
                 {/* Subtle bottom action strip */}
-                <div className="flex items-center justify-between border-t border-white/[0.05] bg-[#090b10]/80 px-3 py-1.5 font-mono text-[11px]">
+                <div className="flex items-center justify-between border-t border-white/[0.05] bg-surface-sunken/80 px-3 py-1.5 font-mono text-[11px]">
                   <Link
                     to={`/${s.seasonYear}`}
                     onClick={() => setSeason(s.seasonYear)}
@@ -1234,7 +1234,7 @@ export function DriverDossierPage() {
                 onChange={(e) => setCircuitFilter(e.target.value)}
                 placeholder="Filter circuit..."
                 aria-label="Filter circuits"
-                className="h-8 w-44 rounded-lg border border-white/10 bg-[#12151e] pl-8 pr-2.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-red-500/45 focus:outline-none"
+                className="h-8 w-44 rounded-lg border border-white/10 bg-surface-raised pl-8 pr-2.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-red-500/45 focus:outline-none"
               />
             </div>
           </div>

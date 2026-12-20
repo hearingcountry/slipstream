@@ -372,7 +372,7 @@ export function GgTractionCircle({
 
         {/* Peak G Summary Footer */}
         {driversWithAcc.length > 0 && (
-          <div className="border-t border-white/[0.07] bg-[#0a0c11] px-3 py-2.5 space-y-1.5">
+          <div className="border-t border-white/[0.07] bg-surface-sunken px-3 py-2.5 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold text-zinc-500">
               <span>Traction Envelope Peaks</span>
               <span className="font-mono text-zinc-600">Hover cockpit to track live dot</span>

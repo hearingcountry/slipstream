@@ -83,7 +83,7 @@ function SplitBar({ label, leftVal, rightVal, teamColor }: SplitBarProps) {
               }}
             />
             {leftPct > 0 && rightPct > 0 && (
-              <div className="h-full w-[2px] shrink-0 bg-[#0e1016]" />
+              <div className="h-full w-[2px] shrink-0 bg-surface-raised" />
             )}
             <div
               className="h-full transition-all duration-300"
@@ -395,7 +395,7 @@ export function TeammateH2HSection({
         </div>
 
         {teammateH2H.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 py-10 text-center text-xs text-zinc-500">
+          <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 py-10 text-center text-xs text-zinc-500">
             No teammate head-to-head matchups available for {year}.
           </div>
         ) : (
@@ -426,7 +426,7 @@ export function TeammateH2HSection({
               return (
                 <article
                   key={team.constructorId}
-                  className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-4 transition-colors hover:border-white/[0.15]"
+                  className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 p-4 transition-colors hover:border-white/[0.15]"
                 >
                   <div
                     className="absolute inset-x-0 top-0 h-[2px]"
@@ -629,13 +629,13 @@ export function TeammateH2HSection({
         </div>
 
         {sortedReliability.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 py-10 text-center text-xs text-zinc-500">
+          <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 py-10 text-center text-xs text-zinc-500">
             No reliability statistics available for {year}.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {/* Left 7 Cols: 100% Normalized Completion Rate Horizontal Bar */}
-            <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-4 lg:col-span-7">
+            <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-4 lg:col-span-7">
               <div className="mb-1 flex items-center justify-between gap-2">
                 <div>
                   <h3 className="font-display text-xs font-semibold text-zinc-100">
@@ -655,7 +655,7 @@ export function TeammateH2HSection({
             </div>
 
             {/* Right 5 Cols: Attrition Leaders / DNF Breakdown */}
-            <div className="flex flex-col rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-4 lg:col-span-5">
+            <div className="flex flex-col rounded-xl border border-white/[0.08] bg-surface-raised/95 p-4 lg:col-span-5">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <AlertTriangle className="h-3.5 w-3.5 text-red-400" />

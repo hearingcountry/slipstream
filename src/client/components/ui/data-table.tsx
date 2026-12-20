@@ -65,7 +65,7 @@ export function DataTable<TData>({
       }
     >
       <table className="w-full border-collapse text-left text-xs">
-        <thead className="sticky top-0 z-10 bg-[#0b0d13] text-[11px] font-semibold text-zinc-400 shadow-[0_1px_0_rgba(255,255,255,0.07)]">
+        <thead className="sticky top-0 z-10 bg-surface-sunken text-[11px] font-semibold text-zinc-400 shadow-[0_1px_0_rgba(255,255,255,0.07)]">
           {table.getHeaderGroups().map((hg) => (
             <tr key={hg.id}>
               {hg.headers.map((header) => {
@@ -84,7 +84,7 @@ export function DataTable<TData>({
                         : undefined
                     }
                     className={cn(
-                      "whitespace-nowrap select-none bg-[#0b0d13]",
+                      "whitespace-nowrap select-none bg-surface-sunken",
                       compact ? "px-2 py-2 sm:px-2.5" : "px-2.5 py-2.5 sm:px-3.5",
                     )}
                   >
@@ -114,7 +114,7 @@ export function DataTable<TData>({
             </tr>
           ))}
         </thead>
-        <tbody className="divide-y divide-white/[0.05] bg-[#0e1016]">
+        <tbody className="divide-y divide-white/[0.05] bg-surface-raised">
           {table.getRowModel().rows.length === 0 ? (
             <tr>
               <td colSpan={columns.length} className="px-4 py-8 text-center text-zinc-500">

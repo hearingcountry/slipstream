@@ -139,7 +139,7 @@ const AUDIO_OPTIONS: ReadonlyArray<{
   {
     id: "engine",
     label: "V6",
-    activeClass: "bg-[#e10600]/28 text-red-100 border-[#e10600]/60",
+    activeClass: "bg-brand/28 text-red-100 border-brand/60",
   },
   {
     id: "surge",
@@ -339,9 +339,9 @@ const TimingTower = memo(function TimingTower({
         onClick={onToggleOpen}
         aria-expanded={false}
         title="Expand timing tower (D)"
-        className="pointer-events-auto inline-flex items-center gap-2 rounded-lg border border-white/[0.11] border-l-2 border-l-[#e10600] bg-[#090c12]/88 px-2.5 py-1.5 backdrop-blur-xl shadow-[0_10px_28px_rgba(0,0,0,0.62)] transition hover:border-white/25 hover:bg-[#0f1420]/92 cursor-pointer"
+        className="pointer-events-auto inline-flex items-center gap-2 rounded-lg border border-white/[0.11] border-l-2 border-l-[#e10600] bg-surface-sunken/88 px-2.5 py-1.5 backdrop-blur-xl shadow-[0_10px_28px_rgba(0,0,0,0.62)] transition hover:border-white/25 hover:bg-[#0f1420]/92 cursor-pointer"
       >
-        <ListOrdered className="h-3.5 w-3.5 text-[#e10600]" />
+        <ListOrdered className="h-3.5 w-3.5 text-brand" />
         <span className="font-display text-[11px] font-bold text-white">
           GRID
         </span>
@@ -362,7 +362,7 @@ const TimingTower = memo(function TimingTower({
   return (
     <aside
       aria-label="F1 Broadcast Timing Tower"
-      className="pointer-events-auto flex max-h-full w-[228px] flex-col overflow-hidden rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-[#090c12]/88 backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.72)]"
+      className="pointer-events-auto flex max-h-full w-[228px] flex-col overflow-hidden rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.72)]"
     >
       {/* Tower Header */}
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.025] px-2.5 py-1.5">
@@ -443,7 +443,7 @@ const TimingTower = memo(function TimingTower({
                         {drv.driverCode}
                       </span>
                       {isSelected && mode === "onboard" && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#e10600] shadow-[0_0_6px_#e10600]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-brand shadow-[0_0_6px_#e10600]" />
                       )}
                     </div>
                     <p className="truncate text-[11px] font-medium text-zinc-400">
@@ -627,10 +627,10 @@ const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
   return (
     <section
       aria-label="Onboard Telemetry Dock"
-      className="pointer-events-auto w-full max-w-[740px] overflow-hidden rounded-lg border border-white/[0.11] bg-[#090c12]/90 backdrop-blur-xl shadow-[0_18px_48px_rgba(0,0,0,0.8)]"
+      className="pointer-events-auto w-full max-w-[740px] overflow-hidden rounded-lg border border-white/[0.11] bg-surface-sunken/90 backdrop-blur-xl shadow-[0_18px_48px_rgba(0,0,0,0.8)]"
     >
       {/* Top Edge: 15-LED Horizontal RPM Shift Light Strip */}
-      <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-[#05070c]/85 px-3 py-1.5">
+      <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-sunken/85 px-3 py-1.5">
         {/* Driver Tag */}
         <div className="flex shrink-0 items-center gap-1.5">
           <span
@@ -767,7 +767,7 @@ const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
           {/* Sharp Framed Gear Box */}
           <div
             className={cn(
-              "flex h-[52px] min-w-[50px] flex-col items-center justify-center rounded-md border bg-[#05070c] px-2 transition-colors",
+              "flex h-[52px] min-w-[50px] flex-col items-center justify-center rounded-md border bg-surface-sunken px-2 transition-colors",
               atRedline
                 ? "border-t-2 border-white/20 border-t-[#e10600] shadow-[0_0_16px_rgba(225,6,0,0.28)]"
                 : "border-white/[0.14]",
@@ -822,7 +822,7 @@ const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
                 <>
                   <TurnDirectionGlyph
                     direction={snapshot.nextCorner.direction}
-                    className="shrink-0 text-[#e10600]"
+                    className="shrink-0 text-brand"
                   />
                   <span className="truncate font-display text-[11px] font-bold text-zinc-100 tabular-nums">
                     NEXT {snapshot.nextCorner.label.toUpperCase()}{" "}
@@ -862,7 +862,7 @@ const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
       </div>
 
       {/* Bottom Edge: Docked Interactive Sector-Colored Lap Scrubber */}
-      <div className="flex items-center gap-2.5 border-t border-white/[0.08] bg-[#05070c]/88 px-3 py-1.5">
+      <div className="flex items-center gap-2.5 border-t border-white/[0.08] bg-surface-sunken/88 px-3 py-1.5">
         {/* Play / Pause */}
         <button
           type="button"
@@ -872,7 +872,7 @@ const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
           className={cn(
             "flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition cursor-pointer",
             isPaused
-              ? "border-[#e10600]/65 bg-[#e10600]/22 text-white shadow-[0_0_12px_rgba(225,6,0,0.35)]"
+              ? "border-brand/65 bg-brand/22 text-white shadow-[0_0_12px_rgba(225,6,0,0.35)]"
               : "border-white/12 bg-white/[0.05] text-zinc-100 hover:border-white/28 hover:bg-white/10",
           )}
         >
@@ -893,7 +893,7 @@ const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
           onPointerUp={handleScrubberPointerUp}
           onPointerCancel={handleScrubberPointerUp}
           onKeyDown={handleScrubberKeyDown}
-          className="group relative flex h-8 flex-1 touch-none items-center cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#e10600]"
+          className="group relative flex h-8 flex-1 touch-none items-center cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-brand"
         >
           {/* 3-Sector Base Track */}
           <div className="relative flex h-[6px] w-full overflow-hidden rounded-[2px] bg-white/10">
@@ -973,7 +973,7 @@ const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
                 className={cn(
                   "rounded-[3px] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums transition cursor-pointer",
                   active
-                    ? "bg-[#e10600] text-white"
+                    ? "bg-brand text-white"
                     : "text-zinc-400 hover:text-white",
                 )}
               >
@@ -1009,7 +1009,7 @@ const CircuitSpecBar = memo(function CircuitSpecBar({
   return (
     <section
       aria-label="Circuit Specifications and View Controls"
-      className="pointer-events-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-[#090c12]/88 px-3.5 py-2 backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.72)]"
+      className="pointer-events-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 px-3.5 py-2 backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.72)]"
     >
       {/* Telemetry Metrics */}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
@@ -1098,7 +1098,7 @@ const CircuitSpecBar = memo(function CircuitSpecBar({
           className={cn(
             "inline-flex h-7 items-center gap-1 rounded border px-2 font-display text-[11px] font-bold transition cursor-pointer",
             isPaused
-              ? "border-[#e10600]/65 bg-[#e10600]/22 text-white"
+              ? "border-brand/65 bg-brand/22 text-white"
               : "border-white/10 bg-white/[0.04] text-zinc-200 hover:border-white/25 hover:bg-white/10 hover:text-white",
           )}
         >
@@ -1271,9 +1271,9 @@ export const NightFlightHud = memo(function NightFlightHud({
           type="button"
           onClick={() => setZenHud(false)}
           title="Show Pit-Wall HUD (H)"
-          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-white/15 border-t-2 border-t-[#e10600] bg-[#090c12]/85 px-2.5 py-1.5 font-display text-[11px] font-bold text-white backdrop-blur-xl shadow-[0_10px_28px_rgba(0,0,0,0.65)] transition hover:border-white/30 cursor-pointer"
+          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-white/15 border-t-2 border-t-[#e10600] bg-surface-sunken/85 px-2.5 py-1.5 font-display text-[11px] font-bold text-white backdrop-blur-xl shadow-[0_10px_28px_rgba(0,0,0,0.65)] transition hover:border-white/30 cursor-pointer"
         >
-          <Eye className="h-3.5 w-3.5 text-[#e10600]" />
+          <Eye className="h-3.5 w-3.5 text-brand" />
           <span>SHOW HUD</span>
           <KeyCap>H</KeyCap>
         </button>
@@ -1286,10 +1286,10 @@ export const NightFlightHud = memo(function NightFlightHud({
       {/* =====================================================================
           ZONE A — Top Unified Pit-Wall Command Bar
          ===================================================================== */}
-      <header className="pointer-events-auto flex w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-[#090c12]/88 px-2 py-1.5 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.7)] sm:px-3">
+      <header className="pointer-events-auto flex w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 px-2 py-1.5 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.7)] sm:px-3">
         {/* Left: Brand Badge + Round Switcher + Mode Segmented Control */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <div className="inline-flex shrink-0 items-center rounded-[5px] bg-[#e10600] px-2 py-1 font-display text-[11px] sm:text-[11px] font-bold text-white shadow-[0_0_14px_rgba(225,6,0,0.4)]">
+          <div className="inline-flex shrink-0 items-center rounded-[5px] bg-brand px-2 py-1 font-display text-[11px] sm:text-[11px] font-bold text-white shadow-[0_0_14px_rgba(225,6,0,0.4)]">
             SLIPSTREAM 3D
           </div>
 
@@ -1327,7 +1327,7 @@ export const NightFlightHud = memo(function NightFlightHud({
           <div
             role="tablist"
             aria-label="3D Telemetry View Mode"
-            className="inline-flex shrink-0 items-center rounded-md border border-white/[0.1] bg-[#05070c]/90 p-0.5"
+            className="inline-flex shrink-0 items-center rounded-md border border-white/[0.1] bg-surface-sunken/90 p-0.5"
           >
             <button
               type="button"
@@ -1337,7 +1337,7 @@ export const NightFlightHud = memo(function NightFlightHud({
               className={cn(
                 "rounded-[4px] px-2 py-1 font-display text-[11px] font-bold transition cursor-pointer",
                 mode === "track"
-                  ? "bg-[#e10600] text-white shadow-[0_0_10px_rgba(225,6,0,0.45)]"
+                  ? "bg-brand text-white shadow-[0_0_10px_rgba(225,6,0,0.45)]"
                   : "text-zinc-400 hover:text-white",
               )}
             >
@@ -1357,7 +1357,7 @@ export const NightFlightHud = memo(function NightFlightHud({
               className={cn(
                 "rounded-[4px] px-2 py-1 font-display text-[11px] font-bold transition",
                 mode === "onboard"
-                  ? "bg-[#e10600] text-white shadow-[0_0_10px_rgba(225,6,0,0.45)] cursor-pointer"
+                  ? "bg-brand text-white shadow-[0_0_10px_rgba(225,6,0,0.45)] cursor-pointer"
                   : hasDrivers
                     ? "text-zinc-400 hover:text-white cursor-pointer"
                     : "text-zinc-600 cursor-not-allowed",
@@ -1380,7 +1380,7 @@ export const NightFlightHud = memo(function NightFlightHud({
             className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.03] px-2 py-1 font-display text-[11px] font-bold text-zinc-300 transition hover:border-white/25 hover:bg-white/[0.08] hover:text-white"
           >
             <span>RACE WEEKEND</span>
-            <ArrowUpRight className="h-3 w-3 text-[#e10600]" />
+            <ArrowUpRight className="h-3 w-3 text-brand" />
           </Link>
         </div>
 
@@ -1390,7 +1390,7 @@ export const NightFlightHud = memo(function NightFlightHud({
           <div
             role="group"
             aria-label="Scene Atmosphere"
-            className="hidden items-center rounded-md border border-white/[0.09] bg-[#05070c]/85 p-0.5 lg:inline-flex"
+            className="hidden items-center rounded-md border border-white/[0.09] bg-surface-sunken/85 p-0.5 lg:inline-flex"
           >
             {ATMOSPHERE_OPTIONS.map((opt) => {
               const active = atmosphere === opt.id;
@@ -1431,7 +1431,7 @@ export const NightFlightHud = memo(function NightFlightHud({
           <div
             role="group"
             aria-label="Telemetry Audio Mode"
-            className="hidden items-center rounded-md border border-white/[0.09] bg-[#05070c]/85 p-0.5 lg:inline-flex"
+            className="hidden items-center rounded-md border border-white/[0.09] bg-surface-sunken/85 p-0.5 lg:inline-flex"
           >
             {AUDIO_OPTIONS.map((opt) => {
               const active = audioMode === opt.id;
@@ -1459,7 +1459,7 @@ export const NightFlightHud = memo(function NightFlightHud({
             className={cn(
               "inline-flex h-7 items-center gap-1 rounded-md border px-2 font-display text-[11px] font-bold transition lg:hidden cursor-pointer",
               audioMode !== "off"
-                ? "border-[#e10600]/55 bg-[#e10600]/20 text-red-100"
+                ? "border-brand/55 bg-brand/20 text-red-100"
                 : "border-white/[0.09] bg-white/[0.04] text-zinc-400 hover:text-white",
             )}
           >
@@ -1487,7 +1487,7 @@ export const NightFlightHud = memo(function NightFlightHud({
           >
             <span
               className={cn(
-                "h-2 w-2 rounded-full bg-[#e10600]",
+                "h-2 w-2 rounded-full bg-brand",
                 isRecording && "animate-pulse shadow-[0_0_8px_#ef4444]",
               )}
             />
@@ -1526,7 +1526,7 @@ export const NightFlightHud = memo(function NightFlightHud({
             type="button"
             onClick={onExit}
             title={mode === "onboard" ? "Return to Circuit overview (Esc)" : "Exit to Race Weekend (Esc)"}
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-white/12 bg-white/[0.06] px-2 font-display text-[11px] font-bold text-zinc-100 transition hover:border-[#e10600]/60 hover:bg-[#e10600]/22 hover:text-white cursor-pointer"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-white/12 bg-white/[0.06] px-2 font-display text-[11px] font-bold text-zinc-100 transition hover:border-brand/60 hover:bg-brand/22 hover:text-white cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">EXIT</span>
@@ -1603,7 +1603,7 @@ export const NightFlightHud = memo(function NightFlightHud({
             <div
               role="group"
               aria-label="Camera Presets"
-              className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.1] bg-[#090c12]/88 p-1 backdrop-blur-xl shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
+              className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.1] bg-surface-sunken/88 p-1 backdrop-blur-xl shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
             >
               {CAMERA_PILLS.map((cam) => {
                 const isOrbit = cam.id === "orbit";
@@ -1621,7 +1621,7 @@ export const NightFlightHud = memo(function NightFlightHud({
                     className={cn(
                       "rounded-[5px] px-2 py-1 font-display text-[11px] font-bold transition",
                       isActive
-                        ? "bg-[#e10600] text-white shadow-[0_0_12px_rgba(225,6,0,0.45)] cursor-pointer"
+                        ? "bg-brand text-white shadow-[0_0_12px_rgba(225,6,0,0.45)] cursor-pointer"
                         : isDisabled
                           ? "text-zinc-600 cursor-not-allowed"
                           : "text-zinc-400 hover:bg-white/[0.06] hover:text-white cursor-pointer",
@@ -1647,11 +1647,11 @@ export const NightFlightHud = memo(function NightFlightHud({
                 className={cn(
                   "inline-flex h-[34px] items-center gap-1.5 rounded-lg border px-2.5 font-display text-[11px] font-bold backdrop-blur-xl shadow-[0_12px_32px_rgba(0,0,0,0.7)] transition cursor-pointer",
                   layersOpen
-                    ? "border-[#e10600]/70 bg-[#140a0d]/92 text-white"
-                    : "border-white/[0.1] bg-[#090c12]/88 text-zinc-200 hover:border-white/25 hover:text-white",
+                    ? "border-brand/70 bg-[#140a0d]/92 text-white"
+                    : "border-white/[0.1] bg-surface-sunken/88 text-zinc-200 hover:border-white/25 hover:text-white",
                 )}
               >
-                <Layers className="h-3.5 w-3.5 text-[#e10600]" />
+                <Layers className="h-3.5 w-3.5 text-brand" />
                 <span>LAYERS</span>
               </button>
 
@@ -1659,7 +1659,7 @@ export const NightFlightHud = memo(function NightFlightHud({
                 <div
                   role="dialog"
                   aria-label="Scene Layers Inspector"
-                  className="absolute right-0 bottom-full z-40 mb-2 w-[264px] overflow-hidden rounded-lg border border-white/[0.12] border-t-2 border-t-[#e10600] bg-[#090c12]/96 backdrop-blur-2xl shadow-[0_22px_56px_rgba(0,0,0,0.9)]"
+                  className="absolute right-0 bottom-full z-40 mb-2 w-[264px] overflow-hidden rounded-lg border border-white/[0.12] border-t-2 border-t-[#e10600] bg-surface-sunken/96 backdrop-blur-2xl shadow-[0_22px_56px_rgba(0,0,0,0.9)]"
                 >
                   {/* Popover Header */}
                   <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.025] px-3 py-2">
@@ -1710,7 +1710,7 @@ export const NightFlightHud = memo(function NightFlightHud({
                             className={cn(
                               "relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition-colors",
                               enabled
-                                ? "border-[#e10600]/80 bg-[#e10600]/35"
+                                ? "border-brand/80 bg-brand/35"
                                 : "border-white/15 bg-white/[0.06]",
                             )}
                           >
@@ -1718,7 +1718,7 @@ export const NightFlightHud = memo(function NightFlightHud({
                               className={cn(
                                 "h-2.5 w-2.5 rounded-full transition-transform",
                                 enabled
-                                  ? "translate-x-3.5 bg-[#e10600] shadow-[0_0_8px_#e10600]"
+                                  ? "translate-x-3.5 bg-brand shadow-[0_0_8px_#e10600]"
                                   : "translate-x-0.5 bg-zinc-500",
                               )}
                             />
@@ -1756,7 +1756,7 @@ export const NightFlightHud = memo(function NightFlightHud({
                   </div>
 
                   {/* CC BY 4.0 3D Model Credit Footer */}
-                  <div className="border-t border-white/[0.07] bg-[#05070c]/85 px-3 py-2 font-mono text-[11px] leading-relaxed text-zinc-500">
+                  <div className="border-t border-white/[0.07] bg-surface-sunken/85 px-3 py-2 font-mono text-[11px] leading-relaxed text-zinc-500">
                     3D F226/F222: CarlosCG31 (CC BY 4.0) via interactive-f1 (MIT)
                   </div>
                 </div>

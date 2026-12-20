@@ -566,7 +566,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
 
   if (loading && !aligned) {
     return (
-      <Card className="overflow-hidden border-white/[0.08] bg-[#0e1016] p-2.5">
+      <Card className="overflow-hidden border-white/[0.08] bg-surface-raised p-2.5">
         <Skeleton className="h-[118px] w-full rounded-lg" />
       </Card>
     );
@@ -577,15 +577,15 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
   }
 
   return (
-    <Card className="overflow-hidden border-white/[0.08] bg-[#0e1016]">
+    <Card className="overflow-hidden border-white/[0.08] bg-surface-raised">
       {/* Compact Broadcast Header: Halo label + Driver Switcher Pills + Live/Peak Distance */}
-      <div className="flex items-center justify-between gap-1.5 border-b border-white/[0.06] bg-[#0a0c11] px-2.5 py-1">
+      <div className="flex items-center justify-between gap-1.5 border-b border-white/[0.06] bg-surface-sunken px-2.5 py-1">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="text-[11px] font-bold text-zinc-500">
             HALO
           </span>
 
-          <div className="inline-flex items-center gap-0.5 rounded border border-white/[0.07] bg-[#12151f] p-0.5">
+          <div className="inline-flex items-center gap-0.5 rounded border border-white/[0.07] bg-surface-raised p-0.5">
             {drivers.map((drv, idx) => {
               const active = idx === focusIndex;
               return (
@@ -777,7 +777,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
           <div className="flex items-center justify-between gap-1.5">
             {/* Throttle Vertical Column (GPU scaleY) */}
             <div className="flex items-center gap-1.5">
-              <div className="relative h-[34px] w-2.5 overflow-hidden rounded-[3px] border border-white/[0.08] bg-[#08090c]">
+              <div className="relative h-[34px] w-2.5 overflow-hidden rounded-[3px] border border-white/[0.08] bg-surface-sunken">
                 <div
                   ref={thrBarRef}
                   className="h-full w-full origin-bottom [transform:scaleY(0)] bg-[#10b981] will-change-transform"
@@ -798,7 +798,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
 
             {/* Brake Vertical Column (GPU scaleY) */}
             <div className="flex items-center gap-1.5">
-              <div className="relative h-[34px] w-2.5 overflow-hidden rounded-[3px] border border-white/[0.08] bg-[#08090c]">
+              <div className="relative h-[34px] w-2.5 overflow-hidden rounded-[3px] border border-white/[0.08] bg-surface-sunken">
                 <div
                   ref={brkBarRef}
                   className="h-full w-full origin-bottom [transform:scaleY(0)] bg-[#ef4444] will-change-transform"
@@ -820,7 +820,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
             {/* Active Aero / Straight Mode (2026+) / DRS (<2026) Pill */}
             <div
               ref={aeroPillRef}
-              className="flex h-[34px] min-w-[40px] shrink-0 flex-col items-center justify-center rounded-md border border-white/[0.08] bg-[#12151f]/90 px-1.5 font-mono text-zinc-500 transition-none"
+              className="flex h-[34px] min-w-[40px] shrink-0 flex-col items-center justify-center rounded-md border border-white/[0.08] bg-surface-raised/90 px-1.5 font-mono text-zinc-500 transition-none"
               title={
                 focusDriver.aeroMode === "active-aero-zones"
                   ? "2026 Straight Mode active-aero zones (derived from circuit geometry)"
@@ -895,7 +895,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
 
       {/* 4. Compact Live Compare Mode Strip (when >= 2 drivers loaded) */}
       {drivers.length >= 2 && (
-        <div className="space-y-0.5 border-t border-white/[0.06] bg-[#0a0c11]/95 px-2.5 py-1">
+        <div className="space-y-0.5 border-t border-white/[0.06] bg-surface-sunken/95 px-2.5 py-1">
           {drivers.map((drv, idx) => {
             const base = baselines[idx];
             const isFocused = idx === focusIndex;

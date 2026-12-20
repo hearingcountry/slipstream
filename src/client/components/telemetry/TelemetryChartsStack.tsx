@@ -1394,7 +1394,7 @@ export function TelemetryChartsStack({
       }}
     >
       {/* Top Cockpit Header (~36px) */}
-      <div className="flex min-h-[36px] flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-[#0b0d13] px-3 py-1.5">
+      <div className="flex min-h-[36px] flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-surface-sunken px-3 py-1.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <Activity className="h-3.5 w-3.5 text-red-400 shrink-0" />
           <span className="font-display text-xs font-semibold tracking-tight text-zinc-100">
@@ -1405,7 +1405,7 @@ export function TelemetryChartsStack({
             {drivers.map((drv) => (
               <span
                 key={`cockpit-pill-${drv.slotId}-${drv.lapNumber}`}
-                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#131620] px-1.5 py-0.5 font-mono text-[11px]"
+                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-[11px]"
               >
                 <span
                   className={cn(
@@ -1486,7 +1486,7 @@ export function TelemetryChartsStack({
       </div>
 
       {/* Pinned Responsive Live Readout Strip (min-h-38px mobile multi-row, fixed 38px desktop, ZERO 60Hz re-renders!) */}
-      <div className="min-h-[38px] border-b border-white/[0.07] bg-[#090b10] px-2.5 py-1.5 md:h-[38px] md:overflow-hidden md:px-3 md:py-0">
+      <div className="min-h-[38px] border-b border-white/[0.07] bg-surface-sunken px-2.5 py-1.5 md:h-[38px] md:overflow-hidden md:px-3 md:py-0">
         {/* Idle Baseline Row (visible when hoverDistance === null) */}
         <div
           ref={idleRowRef}
@@ -1638,7 +1638,7 @@ export function TelemetryChartsStack({
       </div>
 
       {/* ONE Single Multi-Grid ECharts Canvas */}
-      <div className="px-1 pt-1 pb-0.5 bg-[#0e1016]">
+      <div className="px-1 pt-1 pb-0.5 bg-surface-raised">
         <div
           ref={chartContainerRef}
           style={{ height: `${canvasHeight}px` }}
@@ -1648,7 +1648,7 @@ export function TelemetryChartsStack({
 
       {/* Subtle notice if an optional channel was toggled ON but absent in this lap's payload */}
       {((showDirtyAirChannel && !hasDirtyAirData) || (showElevationCheck && !hasElevationData)) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0a0c11] px-3 py-1.5 text-[11px] text-zinc-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-surface-sunken px-3 py-1.5 text-[11px] text-zinc-500">
           {showDirtyAirChannel && !hasDirtyAirData && (
             <span>Dirty Air: No car within 250m (or channel omitted) on selected laps.</span>
           )}

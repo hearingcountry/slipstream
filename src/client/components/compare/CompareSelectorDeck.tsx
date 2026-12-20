@@ -267,7 +267,7 @@ export function CompareSelectorDeck({
   return (
     <section className="space-y-3">
       {/* Top Featured Era Duels Bar (1-click presets) */}
-      <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-2.5 sm:p-3">
+      <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-2.5 sm:p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
             <Flame className="h-3.5 w-3.5 text-red-400" />
@@ -297,7 +297,7 @@ export function CompareSelectorDeck({
                   isActive
                     ? "border-red-500/45 bg-gradient-to-br from-red-500/[0.14] via-[#151822] to-[#11141c] shadow-[0_0_20px_rgba(225,6,0,0.12)]"
                     : isAvailable
-                      ? "border-white/[0.08] bg-[#12151e]/80 hover:border-white/20 hover:bg-[#171b27]"
+                      ? "border-white/[0.08] bg-surface-raised/80 hover:border-white/20 hover:bg-[#171b27]"
                       : "border-white/[0.05] bg-[#10121a]/60",
                 )}
               >
@@ -327,7 +327,7 @@ export function CompareSelectorDeck({
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-stretch">
         {/* Side A Selector Card */}
         <div
-          className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-3 sm:p-3.5"
+          className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3 sm:p-3.5"
           style={{
             backgroundImage: `radial-gradient(ellipse 70% 90% at 10% 0%, ${hexToRgba(colorA, 0.13)}, transparent 72%)`,
           }}
@@ -414,7 +414,7 @@ export function CompareSelectorDeck({
 
         {/* Side B Selector Card */}
         <div
-          className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-3 sm:p-3.5"
+          className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3 sm:p-3.5"
           style={{
             backgroundImage: `radial-gradient(ellipse 70% 90% at 90% 0%, ${hexToRgba(colorB, 0.13)}, transparent 72%)`,
           }}

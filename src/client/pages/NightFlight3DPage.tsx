@@ -1141,11 +1141,11 @@ export function NightFlight3DPage() {
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-[#04060b] text-white select-none"
+      className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-surface-sunken text-white select-none"
     >
       {/* 1. Telemetry Loading State */}
       {!error && (loadStage !== "ready" || !circuit) && (
-        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#04060b] px-6">
+        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6">
           {/* Subtle sector atmosphere glows */}
           <div
             className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full blur-[140px] opacity-20"
@@ -1164,9 +1164,9 @@ export function NightFlight3DPage() {
           <div className="absolute top-5 left-5 z-10">
             <Link
               to={`/${activeYear}/race/${activeRound}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#090c12]/88 px-3.5 py-1.5 font-display text-[11px] font-bold text-zinc-200 backdrop-blur-xl transition hover:border-white/28 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-surface-sunken/88 px-3.5 py-1.5 font-display text-[11px] font-bold text-zinc-200 backdrop-blur-xl transition hover:border-white/28 hover:text-white"
             >
-              <ArrowLeft className="h-3.5 w-3.5 text-[#e10600]" />
+              <ArrowLeft className="h-3.5 w-3.5 text-brand" />
               <span>Race Weekend</span>
             </Link>
           </div>
@@ -1226,8 +1226,8 @@ export function NightFlight3DPage() {
             </div>
 
             {/* Eyebrow */}
-            <div className="mb-2 inline-flex items-center gap-2 rounded-md border border-white/12 bg-[#090c12]/85 px-3 py-1 text-[11px] font-bold text-zinc-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#e10600] animate-pulse shadow-[0_0_10px_#e10600]" />
+            <div className="mb-2 inline-flex items-center gap-2 rounded-md border border-white/12 bg-surface-sunken/85 px-3 py-1 text-[11px] font-bold text-zinc-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-brand animate-pulse shadow-[0_0_10px_#e10600]" />
               <span>
                 SLIPSTREAM 3D · {activeYear} ROUND {activeRound}
               </span>
@@ -1244,7 +1244,7 @@ export function NightFlight3DPage() {
             )}
 
             {/* Pulsing Sector Progress Steps */}
-            <div className="mt-8 w-full rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-[#090c12]/88 p-4 backdrop-blur-xl shadow-[0_24px_60px_rgba(0,0,0,0.82)]">
+            <div className="mt-8 w-full rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 p-4 backdrop-blur-xl shadow-[0_24px_60px_rgba(0,0,0,0.82)]">
               <div className="flex flex-col gap-2.5">
                 {LOADING_STEPS.map((step, idx) => {
                   const isDone = activeStageIndex > idx;
@@ -1324,13 +1324,13 @@ export function NightFlight3DPage() {
 
       {/* 2. Error State (Full-Viewport #04060b with Retry + Back Controls) */}
       {error && !circuit && (
-        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#04060b] px-6">
+        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6">
           <div
             className="pointer-events-none absolute top-1/3 h-80 w-80 rounded-full blur-[140px] opacity-18"
             style={{ backgroundColor: SECTOR_NEON_HEX[1] }}
           />
 
-          <div className="relative z-10 w-full max-w-md rounded-lg border border-red-500/25 border-t-2 border-t-[#e10600] bg-[#090c12]/92 p-6 text-center backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
+          <div className="relative z-10 w-full max-w-md rounded-lg border border-red-500/25 border-t-2 border-t-[#e10600] bg-surface-sunken/92 p-6 text-center backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-red-500/40 bg-red-500/15 text-red-400 shadow-[0_0_24px_rgba(239,68,68,0.25)]">
               <AlertTriangle className="h-6 w-6" />
             </div>
@@ -1359,7 +1359,7 @@ export function NightFlight3DPage() {
                 <button
                   type="button"
                   onClick={() => navigateToRound(latestAvailableRound)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#e10600]/55 bg-[#e10600]/20 px-4 py-2 font-display text-xs font-bold text-red-100 transition hover:border-[#e10600] hover:bg-[#e10600]/30 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-brand/55 bg-brand/20 px-4 py-2 font-display text-xs font-bold text-red-100 transition hover:border-brand hover:bg-brand/30 cursor-pointer"
                 >
                   <Flag className="h-3.5 w-3.5" />
                   <span>Open Round {latestAvailableRound}</span>
@@ -1445,7 +1445,7 @@ export function NightFlight3DPage() {
 
           {/* Subtle non-blocking background rival hydration pill (positioned cleanly below Zone A) */}
           {hydratingRivals && (
-            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-sky-400/25 bg-[#090c12]/88 px-3 py-1 text-[11px] font-bold text-sky-200/90 backdrop-blur-xl sm:inline-flex">
+            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-sky-400/25 bg-surface-sunken/88 px-3 py-1 text-[11px] font-bold text-sky-200/90 backdrop-blur-xl sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse shadow-[0_0_8px_#38bdf8]" />
               <span>Hydrating Top 10 Rivals</span>
             </div>
@@ -1453,7 +1453,7 @@ export function NightFlight3DPage() {
 
           {/* Subtle Circuit Diorama notice when an un-run/legacy race has no car telemetry yet */}
           {!hydratingRivals && driverLaps.length === 0 && (
-            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-amber-400/30 bg-[#090c12]/88 px-3.5 py-1 text-[11px] font-bold text-amber-200/90 backdrop-blur-xl md:inline-flex">
+            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-amber-400/30 bg-surface-sunken/88 px-3.5 py-1 text-[11px] font-bold text-amber-200/90 backdrop-blur-xl md:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
               <span>Circuit Overview · No Session Telemetry Yet</span>
             </div>
@@ -1470,13 +1470,13 @@ export function NightFlight3DPage() {
             "pointer-events-none fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg border px-4 py-2 font-display text-xs font-bold backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.78)] transition-all",
             toast.tone === "success"
               ? "border-emerald-400/45 bg-[#06110e]/92 text-emerald-200"
-              : "border-white/20 bg-[#090c12]/92 text-zinc-100",
+              : "border-white/20 bg-surface-sunken/92 text-zinc-100",
           )}
         >
           {toast.tone === "success" ? (
             <Film className="h-3.5 w-3.5 text-emerald-400" />
           ) : (
-            <Sparkles className="h-3.5 w-3.5 text-[#e10600]" />
+            <Sparkles className="h-3.5 w-3.5 text-brand" />
           )}
           <span>{toast.message}</span>
         </div>

@@ -1283,7 +1283,7 @@ export function RaceReplayConsole({
 
   if (loading) {
     return (
-      <Card className="overflow-hidden border-white/[0.08] bg-[#0e1016]">
+      <Card className="overflow-hidden border-white/[0.08] bg-surface-raised">
         <CardContent className="space-y-4 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -1309,9 +1309,9 @@ export function RaceReplayConsole({
 
   if (!isRaceLike) {
     return (
-      <Card className="border-white/[0.08] bg-[#0e1016]">
+      <Card className="border-white/[0.08] bg-surface-raised">
         <CardContent className="flex flex-col items-center justify-center gap-4 px-6 py-14 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[#141722] text-red-400">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-surface-raised text-red-400">
             <Play className="h-5 w-5" />
           </div>
           <div className="space-y-1.5">
@@ -1339,7 +1339,7 @@ export function RaceReplayConsole({
 
   if (!model || !uiState) {
     return (
-      <Card className="border-white/[0.08] bg-[#0e1016]">
+      <Card className="border-white/[0.08] bg-surface-raised">
         <CardContent className="flex flex-col items-center justify-center gap-3 px-6 py-14 text-center">
           <AlertTriangle className="h-7 w-7 text-amber-400/80" />
           <div className="space-y-1">
@@ -1371,9 +1371,9 @@ export function RaceReplayConsole({
       : null;
 
   return (
-    <Card className="overflow-hidden border-white/[0.08] bg-[#0e1016]">
+    <Card className="overflow-hidden border-white/[0.08] bg-surface-raised">
       {/* Top Race Director Control Bar */}
-      <div className="border-b border-white/[0.08] bg-[#0a0c11] px-3.5 py-3 sm:px-4">
+      <div className="border-b border-white/[0.08] bg-surface-sunken px-3.5 py-3 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Playback Controls + Speed Selector */}
           <div className="flex flex-wrap items-center gap-2">
@@ -1411,7 +1411,7 @@ export function RaceReplayConsole({
 
             {/* Speed Selector Pills */}
             <div
-              className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#08090c] p-0.5"
+              className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5"
               role="group"
               aria-label="Playback speed"
             >
@@ -1435,7 +1435,7 @@ export function RaceReplayConsole({
 
           {/* Live Race Status Readout (Lap, Clock, Track Flag) */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#12151e] px-2.5 py-1 font-mono text-xs tabular-nums">
+            <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-surface-raised px-2.5 py-1 font-mono text-xs tabular-nums">
               <span className="text-[11px] font-semibold tracking-wider text-zinc-500">
                 LAP
               </span>
@@ -1444,7 +1444,7 @@ export function RaceReplayConsole({
               <span className="text-zinc-400">{uiState.totalLaps}</span>
             </div>
 
-            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#12151e] px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-zinc-200">
+            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-raised px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-zinc-200">
               <span ref={liveClockRef}>
                 {formatReplayRaceClock(uiState.elapsedSec)}
               </span>
@@ -1534,7 +1534,7 @@ export function RaceReplayConsole({
             {/* Hover / Drag Floating Time Preview */}
             {hoverPreview && (
               <div
-                className="pointer-events-none absolute -top-6 z-20 -translate-x-1/2 rounded border border-white/15 bg-[#08090c]/95 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-200 shadow-lg whitespace-nowrap"
+                className="pointer-events-none absolute -top-6 z-20 -translate-x-1/2 rounded border border-white/15 bg-surface-sunken/95 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-200 shadow-lg whitespace-nowrap"
                 style={{
                   left: `${Math.max(7, Math.min(93, hoverPreview.frac * 100))}%`,
                 }}
@@ -1567,7 +1567,7 @@ export function RaceReplayConsole({
               {/* Imperative 60fps progress fill */}
               <div
                 ref={scrubberFillRef}
-                className="pointer-events-none absolute inset-0 origin-left bg-gradient-to-r from-[#e10600] to-[#ff4d47]"
+                className="pointer-events-none absolute inset-0 origin-left bg-gradient-to-r from-brand to-[#ff4d47]"
                 style={{
                   transform: `scaleX(${uiState.progressFrac.toFixed(4)})`,
                   willChange: "transform",
@@ -1578,7 +1578,7 @@ export function RaceReplayConsole({
             {/* Imperative 60fps Playhead Thumb */}
             <div
               ref={scrubberThumbRef}
-              className="pointer-events-none absolute top-1/2 z-20 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#e10600] shadow-[0_0_10px_rgba(225,6,0,0.7)] transition-transform group-hover:scale-115"
+              className="pointer-events-none absolute top-1/2 z-20 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand shadow-[0_0_10px_rgba(225,6,0,0.7)] transition-transform group-hover:scale-115"
               style={{
                 left: `${(uiState.progressFrac * 100).toFixed(3)}%`,
               }}
@@ -1625,7 +1625,7 @@ export function RaceReplayConsole({
       {/* Main Responsive Pit-Wall Split Workspace */}
       <div className="grid grid-cols-1 divide-y divide-white/[0.08] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
         {/* Left: 60fps HTML5 2D Circuit Canvas + Docked RCM / Overtake Ticker */}
-        <div className="flex flex-col bg-[#08090c] lg:col-span-7 xl:col-span-8">
+        <div className="flex flex-col bg-surface-sunken lg:col-span-7 xl:col-span-8">
           {/* Circuit Header Micro-Bar */}
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2 text-[11px]">
             <div className="flex min-w-0 items-center gap-2">
@@ -1657,7 +1657,7 @@ export function RaceReplayConsole({
             />
 
             {/* Subtle Corner Telemetry Legend Overlay */}
-            <div className="pointer-events-none absolute right-2.5 bottom-2.5 flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#08090c]/85 px-2 py-1 font-mono text-[11px] text-zinc-400 backdrop-blur-xs">
+            <div className="pointer-events-none absolute right-2.5 bottom-2.5 flex items-center gap-2 rounded-md border border-white/[0.08] bg-surface-sunken/85 px-2 py-1 font-mono text-[11px] text-zinc-400 backdrop-blur-xs">
               {model.track.pitLane && (
                 <span className="inline-flex items-center gap-1">
                   <span className="inline-block h-0.5 w-3 border-t border-dashed border-slate-400" />
@@ -1672,7 +1672,7 @@ export function RaceReplayConsole({
           </div>
 
           {/* Synced Mini Race Control & Live Overtake Ticker */}
-          <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#0b0d13] px-3.5 py-2">
+          <div className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-surface-sunken px-3.5 py-2">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <RadioTower className="h-3.5 w-3.5 shrink-0 text-sky-400" />
               {uiState.latestRcm ? (

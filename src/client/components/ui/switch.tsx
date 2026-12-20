@@ -23,7 +23,7 @@ export function Switch({ checked, onCheckedChange, label, className, disabled }:
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
-        className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-white/12 bg-[#161922] p-0.5 transition-colors data-[checked]:border-red-500/50 data-[checked]:bg-[#e10600]"
+        className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-white/12 bg-[#161922] p-0.5 transition-colors data-[checked]:border-red-500/50 data-[checked]:bg-brand"
       >
         <BaseSwitch.Thumb className="block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform data-[checked]:translate-x-4" />
       </BaseSwitch.Root>

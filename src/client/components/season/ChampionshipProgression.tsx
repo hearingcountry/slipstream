@@ -147,7 +147,7 @@ function ChartControlHeader({
         <div
           role="group"
           aria-label="Championship visualization mode"
-          className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#08090c] p-0.5 text-[11px]"
+          className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px]"
         >
           <button
             type="button"
@@ -156,7 +156,7 @@ function ChartControlHeader({
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
               viewMode === "trajectory"
-                ? "bg-[#1b1f2b] text-white ring-1 ring-white/10 shadow-sm"
+                ? "bg-surface-elevated text-white ring-1 ring-white/10 shadow-sm"
                 : "text-zinc-400 hover:text-zinc-200",
             )}
           >
@@ -170,7 +170,7 @@ function ChartControlHeader({
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
               viewMode === "bar-race"
-                ? "bg-[#1b1f2b] text-white ring-1 ring-white/10 shadow-sm"
+                ? "bg-surface-elevated text-white ring-1 ring-white/10 shadow-sm"
                 : "text-zinc-400 hover:text-zinc-200",
             )}
           >
@@ -223,7 +223,7 @@ function ChartControlHeader({
 
       {/* Compact Season Playback Control Bar */}
       {rounds.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border border-white/[0.07] bg-[#08090c]/85 px-2.5 py-2 sm:flex-row sm:items-center sm:gap-3 sm:px-3">
+        <div className="flex flex-col gap-2 rounded-lg border border-white/[0.07] bg-surface-sunken/85 px-2.5 py-2 sm:flex-row sm:items-center sm:gap-3 sm:px-3">
           <div className="flex items-center justify-between gap-2 sm:justify-start">
             <div className="flex items-center gap-1.5">
               <button
@@ -235,7 +235,7 @@ function ChartControlHeader({
                   "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
                   isPlaying
                     ? "border border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25"
-                    : "bg-[#e10600] text-white hover:bg-[#ff1e17] shadow-[0_0_12px_rgba(225,6,0,0.28)]",
+                    : "bg-brand text-white hover:bg-[#ff1e17] shadow-[0_0_12px_rgba(225,6,0,0.28)]",
                 )}
               >
                 {isPlaying ? (
@@ -1984,14 +1984,14 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             )}
 
             {activeTab === "drivers" && (
-              <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0e1016] p-0.5 text-[11px]">
+              <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-[11px]">
                 <button
                   type="button"
                   onClick={() => setShowAllDrivers(false)}
                   className={cn(
                     "rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
                     !showAllDrivers
-                      ? "bg-[#1b1f2b] text-zinc-100 ring-1 ring-white/10"
+                      ? "bg-surface-elevated text-zinc-100 ring-1 ring-white/10"
                       : "text-zinc-400 hover:text-zinc-200",
                   )}
                 >
@@ -2003,7 +2003,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   className={cn(
                     "rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
                     showAllDrivers
-                      ? "bg-[#1b1f2b] text-zinc-100 ring-1 ring-white/10"
+                      ? "bg-surface-elevated text-zinc-100 ring-1 ring-white/10"
                       : "text-zinc-400 hover:text-zinc-200",
                   )}
                 >
@@ -2028,7 +2028,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         {/* Drivers Workspace */}
         <TabsContent value="drivers">
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-3 sm:p-4 xl:col-span-8">
+            <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3 sm:p-4 xl:col-span-8">
               <ChartControlHeader
                 viewMode={viewMode}
                 onViewModeChange={handleViewModeChange}
@@ -2060,7 +2060,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               )}
             </div>
 
-            <div className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 xl:col-span-4">
+            <div className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 xl:col-span-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-semibold text-zinc-300">
@@ -2123,7 +2123,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         {/* Constructors Workspace */}
         <TabsContent value="constructors">
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-3 sm:p-4 xl:col-span-8">
+            <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3 sm:p-4 xl:col-span-8">
               <ChartControlHeader
                 viewMode={viewMode}
                 onViewModeChange={handleViewModeChange}
@@ -2159,7 +2159,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               )}
             </div>
 
-            <div className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 xl:col-span-4">
+            <div className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 xl:col-span-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-semibold text-zinc-300">

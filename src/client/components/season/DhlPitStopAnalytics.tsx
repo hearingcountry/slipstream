@@ -666,7 +666,7 @@ export function DhlPitStopAnalytics({
       {/* Row 1: Balanced 7 + 5 Split — BOTH Charts Matched to height={380} */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Left 7 Cols: Horizontal Boxplot + Season Best Dot + Grid Median Reference */}
-        <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-4 xl:col-span-7">
+        <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-4 xl:col-span-7">
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-xs font-semibold text-zinc-100">
@@ -693,7 +693,7 @@ export function DhlPitStopAnalytics({
         </div>
 
         {/* Right 5 Cols: DHL Pit Stop Points Horizontal Bars (Matched height={380}) */}
-        <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-4 xl:col-span-5">
+        <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-4 xl:col-span-5">
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-xs font-semibold text-zinc-100">
@@ -721,7 +721,7 @@ export function DhlPitStopAnalytics({
       </div>
 
       {/* Row 2: Full-Width 12-Col Top 15 Fastest Stationary Pit Stops Table */}
-      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95">
+      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
           <div>
             <h3 className="font-display text-xs font-semibold text-zinc-100">

@@ -1529,8 +1529,8 @@ export function TrackDominanceMap({
       </CardHeader>
 
       {/* Track Color Mode Pills */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0a0c11] px-3 py-1.5">
-        <div className="inline-flex items-center rounded-md border border-white/[0.08] bg-[#12151f] p-0.5">
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] bg-surface-sunken px-3 py-1.5">
+        <div className="inline-flex items-center rounded-md border border-white/[0.08] bg-surface-raised p-0.5">
           {TRACK_MODE_TABS.map((tab) => {
             const active = trackColorMode === tab.id;
             return (
@@ -1541,7 +1541,7 @@ export function TrackDominanceMap({
                 className={cn(
                   "data-touch-target rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer",
                   active
-                    ? "bg-[#e10600] text-white shadow-sm"
+                    ? "bg-brand text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-100",
                 )}
               >
@@ -1602,7 +1602,7 @@ export function TrackDominanceMap({
           {/* Subtle S/F + Pit badge */}
           {geometry && (
             <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-1 text-[11px] text-zinc-500">
-              <span className="inline-flex items-center gap-1 rounded border border-white/[0.06] bg-[#08090c]/85 px-1.5 py-0.5">
+              <span className="inline-flex items-center gap-1 rounded border border-white/[0.06] bg-surface-sunken/85 px-1.5 py-0.5">
                 <Flag className="h-2.5 w-2.5 text-red-400" />
                 S/F
               </span>
@@ -1617,7 +1617,7 @@ export function TrackDominanceMap({
 
         {/* 60fps Ghost Car Lap Replay Bar (Fixed Height, Zero Layout Bounce) */}
         {aligned && refDriver && lapDurationSec > 1 && (
-          <div className="border-t border-white/[0.07] bg-[#090b10] px-3 py-2 space-y-1.5">
+          <div className="border-t border-white/[0.07] bg-surface-sunken px-3 py-2 space-y-1.5">
             <div className="flex items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5">
                 <button
@@ -1626,8 +1626,8 @@ export function TrackDominanceMap({
                   className={cn(
                     "data-touch-target inline-flex h-6 items-center gap-1 rounded-md border px-2 font-mono text-[11px] font-semibold transition cursor-pointer",
                     isPlaying
-                      ? "border-red-500/50 bg-[#e10600] text-white"
-                      : "border-white/12 bg-[#141722] text-zinc-200 hover:border-white/25",
+                      ? "border-red-500/50 bg-brand text-white"
+                      : "border-white/12 bg-surface-raised text-zinc-200 hover:border-white/25",
                   )}
                   title={isPlaying ? "Pause Ghost Car Replay" : "Play 60fps Ghost Car Lap Replay"}
                 >
@@ -1636,7 +1636,7 @@ export function TrackDominanceMap({
                 </button>
 
                 {/* Speed Selector: 0.5x | 1x | 2x */}
-                <div className="inline-flex items-center rounded border border-white/[0.08] bg-[#12151f] p-0.5">
+                <div className="inline-flex items-center rounded border border-white/[0.08] bg-surface-raised p-0.5">
                   {REPLAY_SPEEDS.map((spd) => (
                     <button
                       key={spd}
@@ -1657,7 +1657,7 @@ export function TrackDominanceMap({
 
               {/* Sync Mode: Distance vs Time (Ghost Race!) */}
               <div
-                className="inline-flex items-center rounded border border-white/[0.08] bg-[#12151f] p-0.5"
+                className="inline-flex items-center rounded border border-white/[0.08] bg-surface-raised p-0.5"
                 title="Dist: align cars at equal distance · Time: real-time Ghost Race separation"
               >
                 {(["distance", "time"] as const).map((mode) => (
@@ -1697,7 +1697,7 @@ export function TrackDominanceMap({
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                   <div
                     ref={replayBarFillRef}
-                    className="h-full w-full origin-left rounded-full bg-[#e10600] will-change-transform"
+                    className="h-full w-full origin-left rounded-full bg-brand will-change-transform"
                     style={{ transform: "scaleX(0)" }}
                   />
                 </div>
@@ -1713,7 +1713,7 @@ export function TrackDominanceMap({
         )}
 
         {/* Fixed-Height Color Mode Legend / Dominance Split Footer (ZERO Hover Bounce!) */}
-        <div className="border-t border-white/[0.07] bg-[#0e1016] px-3 py-2.5 space-y-2">
+        <div className="border-t border-white/[0.07] bg-surface-raised px-3 py-2.5 space-y-2">
           {trackColorMode === "speed" ? (
             <div className="space-y-1">
               <div className="flex items-center justify-between font-mono text-[11px] text-zinc-400">
@@ -1785,7 +1785,7 @@ export function TrackDominanceMap({
                   {dominance.driverSummaries.map((sum) => (
                     <div
                       key={`legend-${sum.slotId}`}
-                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#131620] px-1.5 py-0.5 font-mono text-[11px] tabular-nums"
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-[11px] tabular-nums"
                     >
                       <span
                         className="h-2 w-2 rounded-full"

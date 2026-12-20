@@ -121,7 +121,7 @@ export function EChartBox({
           type="button"
           onClick={handleExportPng}
           title="Export high-DPI PNG"
-          className="data-touch-target absolute right-1.5 top-1 z-10 hidden sm:inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#0b0d12]/85 px-1.5 py-1 text-[11px] font-medium text-zinc-400 opacity-0 backdrop-blur transition hover:border-white/25 hover:text-zinc-100 hover:opacity-100 group-hover/chart:opacity-90 cursor-pointer"
+          className="data-touch-target absolute right-1.5 top-1 z-10 hidden sm:inline-flex items-center gap-1 rounded-md border border-white/10 bg-surface-sunken/85 px-1.5 py-1 text-[11px] font-medium text-zinc-400 opacity-0 backdrop-blur transition hover:border-white/25 hover:text-zinc-100 hover:opacity-100 group-hover/chart:opacity-90 cursor-pointer"
         >
           <Download className="h-2.5 w-2.5" />
           PNG

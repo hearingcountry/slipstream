@@ -284,7 +284,7 @@ export function TeamRadioPanel({
             ))}
           </div>
         ) : clips.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-[#0a0c11] py-12 text-center">
+          <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center">
             <Mic className="h-5 w-5 text-zinc-600" />
             <p className="text-xs text-zinc-400">
               No Team Radio audio clips available for {activeSession}.
@@ -300,8 +300,8 @@ export function TeamRadioPanel({
                 className={cn(
                   "inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer",
                   effectiveDriver === "ALL"
-                    ? "border-white/25 bg-[#1b1f2b] text-white"
-                    : "border-white/[0.07] bg-[#0b0d13] text-zinc-400 hover:text-zinc-200",
+                    ? "border-white/25 bg-surface-elevated text-white"
+                    : "border-white/[0.07] bg-surface-sunken text-zinc-400 hover:text-zinc-200",
                 )}
               >
                 All Drivers
@@ -319,8 +319,8 @@ export function TeamRadioPanel({
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-mono transition cursor-pointer",
                       active
-                        ? "border-white/25 bg-[#1b1f2b] text-white"
-                        : "border-white/[0.07] bg-[#0b0d13] text-zinc-400 hover:border-white/15 hover:text-zinc-200",
+                        ? "border-white/25 bg-surface-elevated text-white"
+                        : "border-white/[0.07] bg-surface-sunken text-zinc-400 hover:border-white/15 hover:text-zinc-200",
                     )}
                   >
                     <span
@@ -356,7 +356,7 @@ export function TeamRadioPanel({
                   <div
                     key={clip.id}
                     className={cn(
-                      "relative flex flex-col gap-2 overflow-hidden rounded-xl border bg-[#0b0d13] p-3 pl-4 transition",
+                      "relative flex flex-col gap-2 overflow-hidden rounded-xl border bg-surface-sunken p-3 pl-4 transition",
                       isActive
                         ? "border-white/20 bg-[#10131d]"
                         : "border-white/[0.07] hover:border-white/15",

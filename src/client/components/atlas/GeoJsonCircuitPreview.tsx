@@ -219,7 +219,7 @@ export function GeoJsonCircuitPreview({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#090b10]",
+        "relative overflow-hidden rounded-xl border border-white/[0.08] bg-surface-sunken",
         className,
       )}
     >
@@ -386,11 +386,11 @@ export function GeoJsonCircuitPreview({
       </div>
 
       {/* Bottom Micro-Caption */}
-      <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.05] bg-[#0b0d13]/80 px-3 py-1.5 text-[11px] font-mono text-zinc-500">
+      <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.05] bg-surface-sunken/80 px-3 py-1.5 text-[11px] font-mono text-zinc-500">
         <span className="inline-flex items-center gap-1.5">
           {projectedGeo ? (
             <>
-              <span className="h-2 w-2 rounded-full bg-[#e10600] ring-2 ring-[#e10600]/30" />
+              <span className="h-2 w-2 rounded-full bg-brand ring-2 ring-brand/30" />
               <span className="text-zinc-400">Start / Finish</span>
             </>
           ) : (

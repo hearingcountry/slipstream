@@ -302,7 +302,7 @@ export function SpeedTrapChart({
           </CardDescription>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-0.5">
+        <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5">
           {(["vst", "vfl", "vi1", "vi2"] as SpeedMetric[]).map((metric) => {
             const avail = availableMetrics.includes(metric);
             const active = effectiveMetric === metric;
@@ -315,7 +315,7 @@ export function SpeedTrapChart({
                 className={cn(
                   "rounded-md px-2 py-1 text-[11px] font-mono font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-30",
                   active
-                    ? "bg-[#1b1f2b] text-white ring-1 ring-white/10"
+                    ? "bg-surface-elevated text-white ring-1 ring-white/10"
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
@@ -328,7 +328,7 @@ export function SpeedTrapChart({
 
       <CardContent className="flex flex-1 flex-col justify-center">
         {!loading && sortedRows.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/10 bg-[#0a0c11] py-12 text-center text-xs text-zinc-500">
+          <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
             No speed trap telemetry recorded for {activeSession}.
           </div>
         ) : (

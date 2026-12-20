@@ -670,7 +670,7 @@ export function WorldCalendarMap({
           <div
             role="group"
             aria-label="Pin color mode"
-            className="inline-flex items-center rounded-lg border border-white/[0.09] bg-[#0a0c11] p-0.5"
+            className="inline-flex items-center rounded-lg border border-white/[0.09] bg-surface-sunken p-0.5"
           >
             <button
               type="button"
@@ -699,7 +699,7 @@ export function WorldCalendarMap({
           </div>
 
           {/* Flight Arcs Switch */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0a0c11] px-2.5 py-1">
+          <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-surface-sunken px-2.5 py-1">
             <Plane className="h-3 w-3 text-sky-400" />
             <Switch
               checked={showFlightArcs}
@@ -712,7 +712,7 @@ export function WorldCalendarMap({
       </CardHeader>
 
       <CardContent className="p-0">
-        <div className="relative h-[360px] sm:h-[450px] lg:h-[510px] w-full overflow-hidden bg-[#090b10]">
+        <div className="relative h-[360px] sm:h-[450px] lg:h-[510px] w-full overflow-hidden bg-surface-sunken">
           {/* Subtle Pit-Wall Ocean Radar Grid */}
           <div
             className="pointer-events-none absolute inset-0"
@@ -729,7 +729,7 @@ export function WorldCalendarMap({
 
           {/* Loading Overlay while world-atlas dynamically resolves */}
           {!mapReady && !mapError && (
-            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-[#090b10]/90">
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-surface-sunken/90">
               <Loader2 className="h-5 w-5 animate-spin text-red-400" />
               <span className="font-mono text-xs text-zinc-400">
                 Initializing world vector projection…
@@ -739,7 +739,7 @@ export function WorldCalendarMap({
 
           {/* Error Overlay */}
           {mapError && (
-            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-[#090b10]/95 p-6 text-center">
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-surface-sunken/95 p-6 text-center">
               <p className="text-xs font-medium text-red-300">
                 Unable to render world atlas geometry
               </p>
@@ -853,11 +853,11 @@ export function WorldCalendarMap({
                 <span className="relative flex h-2.5 w-2.5 items-center justify-center">
                   <span
                     className={cn(
-                      "absolute inline-flex h-full w-full rounded-full bg-[#e10600]/55",
+                      "absolute inline-flex h-full w-full rounded-full bg-brand/55",
                       !reducedMotion && "animate-ping",
                     )}
                   />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#e10600] ring-1 ring-white" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-brand ring-1 ring-white" />
                 </span>
                 Selected
               </span>

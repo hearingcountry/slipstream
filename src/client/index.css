@@ -22,6 +22,16 @@
   --color-zinc-600: #8b8b96;
   --color-zinc-700: #6f6f7a;
 
+  /*
+   * Surface and brand tokens. Roughly twenty near-identical hard-coded darks
+   * were collapsed into three steps so depth is consistent: sunken (wells and
+   * chart canvases), raised (panels and chips), elevated (hover and borders).
+   */
+  --color-surface-sunken: #0a0c11;
+  --color-surface-raised: #10131a;
+  --color-surface-elevated: #1b1f2b;
+  --color-brand: #e10600;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

@@ -982,14 +982,14 @@ export function QualiSectorShootout({
   return (
     <section
       aria-label="Qualifying Sector Shootout"
-      className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#0a0c11] shadow-lg shadow-black/40"
+      className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-surface-sunken shadow-lg shadow-black/40"
     >
       <style>{SHOOTOUT_STYLES}</style>
 
       {/* Pit-Wall Top Telemetry Hairline Accent */}
       <div
         aria-hidden="true"
-        className="h-[2px] w-full bg-gradient-to-r from-purple-500/75 via-[#e10600]/65 to-transparent"
+        className="h-[2px] w-full bg-gradient-to-r from-purple-500/75 via-brand/65 to-transparent"
       />
 
       <div className="space-y-3 p-3 sm:p-4">
@@ -1019,12 +1019,12 @@ export function QualiSectorShootout({
             )}
 
             {/* Live Lap Clock Pill */}
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#0e1016] px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-300">
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-300">
               <Timer
                 className={cn(
                   "h-3 w-3 shrink-0",
                   playbackStatus === "playing"
-                    ? "animate-pulse text-[#e10600]"
+                    ? "animate-pulse text-brand"
                     : "text-purple-400",
                 )}
               />
@@ -1035,7 +1035,7 @@ export function QualiSectorShootout({
           <div className="flex items-center gap-1.5">
             <Link
               to={telemetryUrl}
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/12 bg-[#12151e] px-2.5 text-[11px] font-medium text-zinc-200 transition hover:border-purple-400/45 hover:bg-[#171b27] hover:text-white"
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/12 bg-surface-raised px-2.5 text-[11px] font-medium text-zinc-200 transition hover:border-purple-400/45 hover:bg-[#171b27] hover:text-white"
             >
               <span>Inspect in Telemetry Lab</span>
               <ArrowUpRight className="h-3 w-3 text-purple-300" />
@@ -1046,7 +1046,7 @@ export function QualiSectorShootout({
               onClick={handleToggleCollapse}
               aria-expanded={isExpanded}
               aria-label={isExpanded ? "Collapse sector shootout" : "Expand sector shootout"}
-              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-[#12151e] text-zinc-400 transition hover:border-white/20 hover:text-zinc-100"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-surface-raised text-zinc-400 transition hover:border-white/20 hover:text-zinc-100"
             >
               {isExpanded ? (
                 <ChevronUp className="h-3.5 w-3.5" />
@@ -1059,7 +1059,7 @@ export function QualiSectorShootout({
 
         {/* Collapsed Compact Summary Strip */}
         {!isExpanded && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#0e1016] px-3 py-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2 text-xs">
             <div className="flex flex-wrap items-center gap-2 font-mono">
               <span className="inline-flex items-center gap-1.5">
                 <span
@@ -1282,7 +1282,7 @@ export function QualiSectorShootout({
                   <div
                     key={`${dIdx}-${driver.code}`}
                     className={cn(
-                      "relative overflow-hidden rounded-lg border bg-[#0e1016] p-2.5 transition-colors sm:px-3 sm:py-2.5",
+                      "relative overflow-hidden rounded-lg border bg-surface-raised p-2.5 transition-colors sm:px-3 sm:py-2.5",
                       lane.isWinner
                         ? "border-purple-500/35 bg-[#10121a]"
                         : "border-white/[0.07]",
@@ -1581,7 +1581,7 @@ export function QualiSectorShootout({
                           </span>
                         </span>
                       )}
-                    <span className="inline-flex items-center gap-1.5 rounded border border-white/10 bg-[#0e1016] px-2 py-0.5 text-zinc-200">
+                    <span className="inline-flex items-center gap-1.5 rounded border border-white/10 bg-surface-raised px-2 py-0.5 text-zinc-200">
                       <span className="text-zinc-500">MARGIN</span>
                       {absFinalGap < 0.0005 ? (
                         <span className="font-bold text-zinc-100">DEAD HEAT (0.000s)</span>

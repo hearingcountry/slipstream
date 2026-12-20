@@ -313,7 +313,7 @@ export function WeatherChart({
       <CardContent className="flex flex-1 flex-col justify-between gap-4">
         {/* Weather KPI Strip */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-lg border border-white/[0.06] bg-[#11141d] px-3 py-2">
+          <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
             <div className="text-[11px] text-zinc-500">
               Track Temp
             </div>
@@ -326,7 +326,7 @@ export function WeatherChart({
               </div>
             )}
           </div>
-          <div className="rounded-lg border border-white/[0.06] bg-[#11141d] px-3 py-2">
+          <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
             <div className="text-[11px] text-zinc-500">
               Air Temp
             </div>
@@ -335,7 +335,7 @@ export function WeatherChart({
             </div>
             <div className="font-mono text-[11px] text-zinc-500">Ambient avg</div>
           </div>
-          <div className="rounded-lg border border-white/[0.06] bg-[#11141d] px-3 py-2">
+          <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
             <div className="flex items-center gap-1 text-[11px] text-zinc-500">
               <Droplets className="h-3 w-3 text-cyan-400" />
               Humidity
@@ -345,7 +345,7 @@ export function WeatherChart({
             </div>
             <div className="font-mono text-[11px] text-zinc-500">Relative</div>
           </div>
-          <div className="rounded-lg border border-white/[0.06] bg-[#11141d] px-3 py-2">
+          <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
             <div className="flex items-center gap-1 text-[11px] text-zinc-500">
               <Wind className="h-3 w-3 text-zinc-400" />
               Peak Wind
@@ -358,7 +358,7 @@ export function WeatherChart({
         </div>
 
         {!loading && parsedSamples.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-white/10 bg-[#0a0c11] py-12 text-center text-xs text-zinc-500">
+          <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
             Weather telemetry stream is not available for {activeSession}.
           </div>
         ) : (

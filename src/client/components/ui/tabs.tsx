@@ -15,7 +15,7 @@ function TabsList({
     <BaseTabs.List
       data-slot="tabs-list"
       className={cn(
-        "relative inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-1",
+        "relative inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-surface-sunken p-1",
         className,
       )}
       {...props}
@@ -35,7 +35,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof BaseTa
         // label brightens, both animated with the app's shared easing.
         "transition-[color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
         "hover:bg-white/[0.05] hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        "data-[selected]:bg-[#1b1f2b] data-[selected]:text-zinc-50 data-[selected]:shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] data-[selected]:ring-1 data-[selected]:ring-white/10",
+        "data-[selected]:bg-surface-elevated data-[selected]:text-zinc-50 data-[selected]:shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] data-[selected]:ring-1 data-[selected]:ring-white/10",
         "data-[selected]:-translate-y-px",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
         className,

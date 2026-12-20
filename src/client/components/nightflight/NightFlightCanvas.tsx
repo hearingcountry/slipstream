@@ -849,7 +849,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
   if (webglError) {
     return (
-      <div className="relative flex h-full w-full items-center justify-center bg-[#04060b] p-6 text-center">
+      <div className="relative flex h-full w-full items-center justify-center bg-surface-sunken p-6 text-center">
         <div className="max-w-md rounded-xl border border-white/10 bg-slate-950/90 p-6 shadow-2xl backdrop-blur-md">
           <p className="text-xs text-rose-400">WebGL Renderer Unavailable</p>
           <p className="mt-2 text-sm text-slate-300">{webglError}</p>
@@ -860,7 +860,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
   }
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#04060b] select-none">
+    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-surface-sunken select-none">
       <canvas ref={webglCanvasRef} className="block h-full w-full touch-none" />
       <canvas ref={overlayCanvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
     </div>

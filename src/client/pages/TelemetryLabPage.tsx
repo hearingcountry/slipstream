@@ -1544,14 +1544,14 @@ export function TelemetryLabPage() {
 
   // Top Rail Switcher (2D Track | G-G Circle) embedded directly in Sticky Rail Header
   const railHeaderSwitcher = (
-    <div className="inline-flex items-center rounded-md border border-white/[0.08] bg-[#12151f] p-0.5">
+    <div className="inline-flex items-center rounded-md border border-white/[0.08] bg-surface-raised p-0.5">
       <button
         type="button"
         onClick={() => setRailView("track")}
         className={cn(
           "data-touch-target inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer",
           railView === "track"
-            ? "bg-[#e10600] text-white shadow-sm"
+            ? "bg-brand text-white shadow-sm"
             : "text-zinc-400 hover:text-zinc-100",
         )}
       >
@@ -1564,7 +1564,7 @@ export function TelemetryLabPage() {
         className={cn(
           "data-touch-target inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer",
           railView === "gg"
-            ? "bg-[#e10600] text-white shadow-sm"
+            ? "bg-brand text-white shadow-sm"
             : "text-zinc-400 hover:text-zinc-100",
         )}
       >
@@ -1577,11 +1577,11 @@ export function TelemetryLabPage() {
   return (
     <div className="space-y-3">
       {/* 1. Single Compact Command Bar — GP Badge + Inline Session Pills + Cross-Era Badge + Weather + Toggle Pills + Copy Link */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-[#0e1016]/95 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-surface-raised/95 px-3 py-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Link
             to={`/${year}/race/${round}`}
-            className="inline-flex h-9 items-center gap-1 rounded-md border border-white/10 bg-[#141720] px-2.5 text-[11px] font-medium text-zinc-300 transition hover:border-white/20 hover:text-white sm:h-7 sm:px-2"
+            className="inline-flex h-9 items-center gap-1 rounded-md border border-white/10 bg-surface-raised px-2.5 text-[11px] font-medium text-zinc-300 transition hover:border-white/20 hover:text-white sm:h-7 sm:px-2"
             title="Back to Race Weekend"
           >
             <ArrowLeft className="h-3 w-3" />
@@ -1614,8 +1614,8 @@ export function TelemetryLabPage() {
                     className={cn(
                       "data-touch-target h-9 rounded border px-2.5 font-mono text-[11px] font-semibold transition cursor-pointer sm:h-7 sm:px-2",
                       isActive
-                        ? "border-red-500/50 bg-[#e10600] text-white shadow-sm shadow-red-950/60"
-                        : "border-white/[0.08] bg-[#131620] text-zinc-400 hover:border-white/20 hover:text-zinc-100",
+                        ? "border-red-500/50 bg-brand text-white shadow-sm shadow-red-950/60"
+                        : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",
                     )}
                   >
                     {SESSION_SHORT_LABELS[ses] ?? ses}
@@ -1642,7 +1642,7 @@ export function TelemetryLabPage() {
         <div className="flex flex-wrap items-center gap-1.5">
           {weatherSummary && (
             <div
-              className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#090b10] px-2 py-0.5 font-mono text-[11px] text-zinc-300 xl:inline-flex tabular-nums"
+              className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-sunken px-2 py-0.5 font-mono text-[11px] text-zinc-300 xl:inline-flex tabular-nums"
               title={`Air ${weatherSummary.air.toFixed(1)}°C · Track ${weatherSummary.track.toFixed(1)}°C`}
             >
               <Thermometer className="h-3 w-3 text-amber-400" />
@@ -1706,7 +1706,7 @@ export function TelemetryLabPage() {
                   "h-9 rounded border px-2.5 font-mono text-[11px] font-medium transition cursor-pointer sm:h-7 sm:px-2",
                   pill.active
                     ? pill.activeClass
-                    : "border-white/[0.07] bg-[#12151f] text-zinc-500 hover:border-white/15 hover:text-zinc-300",
+                    : "border-white/[0.07] bg-surface-raised text-zinc-500 hover:border-white/15 hover:text-zinc-300",
                 )}
               >
                 {pill.label}
@@ -1756,7 +1756,7 @@ export function TelemetryLabPage() {
                 to={`/${year}/race/${round}`}
                 className={cn(
                   buttonVariants({ variant: "outline", size: "sm" }),
-                  "h-8 border-white/15 bg-[#12151f]/80 text-zinc-200 hover:border-white/25 hover:text-white",
+                  "h-8 border-white/15 bg-surface-raised/80 text-zinc-200 hover:border-white/25 hover:text-white",
                 )}
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -1802,7 +1802,7 @@ export function TelemetryLabPage() {
                 <div
                   key={spec.uid}
                   className={cn(
-                    "relative flex min-w-0 w-full flex-col justify-center overflow-hidden rounded-xl border bg-[#0e1016]/95 px-2.5 py-2 pl-3.5 sm:min-w-[295px] sm:w-auto sm:flex-1",
+                    "relative flex min-w-0 w-full flex-col justify-center overflow-hidden rounded-xl border bg-surface-raised/95 px-2.5 py-2 pl-3.5 sm:min-w-[295px] sm:w-auto sm:flex-1",
                     isSlotCrossYear ? "border-amber-400/25" : "border-white/[0.08]",
                   )}
                 >
@@ -1835,7 +1835,7 @@ export function TelemetryLabPage() {
                           size="sm"
                         />
                       ) : (
-                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#141720] font-mono text-[11px] text-zinc-400">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-surface-raised font-mono text-[11px] text-zinc-400">
                           {spec.driverCode || "—"}
                         </div>
                       )}
@@ -1854,7 +1854,7 @@ export function TelemetryLabPage() {
                             ? spec.year >= 2026
                               ? "border-cyan-400/45 bg-cyan-500/12 text-cyan-200 hover:border-cyan-400/65"
                               : "border-amber-400/45 bg-amber-500/12 text-amber-200 hover:border-amber-400/65"
-                            : "border-white/10 bg-[#141722] text-zinc-300",
+                            : "border-white/10 bg-surface-raised text-zinc-300",
                         )}
                       />
                     ) : isCrossYearMode ? (
@@ -1905,7 +1905,7 @@ export function TelemetryLabPage() {
                           "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition cursor-pointer disabled:cursor-default sm:h-7 sm:w-7",
                           isOnFastest
                             ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-300"
-                            : "border-white/10 bg-[#141720] text-zinc-400 hover:border-white/25 hover:text-amber-300",
+                            : "border-white/10 bg-surface-raised text-zinc-400 hover:border-white/25 hover:text-amber-300",
                         )}
                         aria-label={
                           isOnFastest
@@ -1926,7 +1926,7 @@ export function TelemetryLabPage() {
                         <button
                           type="button"
                           onClick={handleSwapPrimaryDrivers}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/10 bg-[#141720] text-zinc-400 transition hover:border-white/25 hover:text-white cursor-pointer sm:h-7 sm:w-7"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/10 bg-surface-raised text-zinc-400 transition hover:border-white/25 hover:text-white cursor-pointer sm:h-7 sm:w-7"
                           aria-label="Swap reference driver 1 and compare driver 2"
                           title="Swap Reference Driver 1 ↔ Driver 2"
                         >
@@ -2015,7 +2015,7 @@ export function TelemetryLabPage() {
               <button
                 type="button"
                 onClick={handleAddDriver}
-                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/14 bg-[#0b0d13]/80 px-3.5 text-xs font-medium text-zinc-400 transition hover:border-red-500/45 hover:bg-[#121520] hover:text-zinc-100 cursor-pointer sm:min-h-[48px] sm:w-auto"
+                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/14 bg-surface-sunken/80 px-3.5 text-xs font-medium text-zinc-400 transition hover:border-red-500/45 hover:bg-[#121520] hover:text-zinc-100 cursor-pointer sm:min-h-[48px] sm:w-auto"
                 title="Add another driver or cross-era season overlay (up to 3 slots)"
               >
                 <Plus className="h-3.5 w-3.5 text-red-400" />

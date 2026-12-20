@@ -44,7 +44,7 @@ function AtlasKpiTile({
   children: React.ReactNode;
 }) {
   return (
-    <div className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-3.5 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] transition-colors hover:border-white/[0.15]">
+    <div className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3.5 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] transition-colors hover:border-white/[0.15]">
       <div
         className="absolute inset-x-0 top-0 h-[2px]"
         style={{ backgroundColor: accentColor }}
@@ -84,7 +84,7 @@ function WorldAtlasSkeleton() {
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
-            className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-3.5 space-y-2.5"
+            className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3.5 space-y-2.5"
           >
             <Skeleton className="h-3 w-28" />
             <Skeleton className="h-7 w-32" />
@@ -577,7 +577,7 @@ export function WorldAtlasPage() {
       </div>
 
       {/* Atlas Upstream Open-Data Attribution Bar */}
-      <footer className="rounded-xl border border-white/[0.07] bg-[#0b0d13]/85 px-4 py-3 text-[11px] text-zinc-500">
+      <footer className="rounded-xl border border-white/[0.07] bg-surface-sunken/85 px-4 py-3 text-[11px] text-zinc-500">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] text-zinc-400">
             Atlas Geospatial &amp; Contract Sources

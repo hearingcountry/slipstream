@@ -119,7 +119,7 @@ export function RoundTimelineStrip({
         {/* Inbound / Outbound Air-Freight Leg Telemetry */}
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-zinc-400">
           {inboundLeg && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.07] bg-[#11141d] px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-0.5">
               <Plane className="h-2.5 w-2.5 text-sky-400" />
               <span className="text-zinc-500">From</span>
               <span className="text-zinc-200">{formatShortGpLabel(inboundLeg.fromName)}</span>
@@ -129,7 +129,7 @@ export function RoundTimelineStrip({
             </span>
           )}
           {outboundLeg && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.07] bg-[#11141d] px-2 py-0.5">
+            <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-0.5">
               <span className="text-zinc-500">Next</span>
               <span className="text-zinc-200">{formatShortGpLabel(outboundLeg.toName)}</span>
               <span className="text-red-300">
@@ -166,8 +166,8 @@ export function RoundTimelineStrip({
               className={cn(
                 "group flex shrink-0 flex-col items-start justify-between rounded-lg border px-2.5 py-2 text-left transition-all min-w-[108px] cursor-pointer",
                 isSelected
-                  ? "border-[#e10600]/65 bg-[#e10600]/14 shadow-sm shadow-red-950/50"
-                  : "border-white/[0.07] bg-[#11141d]/90 hover:border-white/20 hover:bg-[#161a26]",
+                  ? "border-brand/65 bg-brand/14 shadow-sm shadow-red-950/50"
+                  : "border-white/[0.07] bg-surface-raised/90 hover:border-white/20 hover:bg-[#161a26]",
               )}
             >
               <div className="flex w-full items-center justify-between gap-1.5">

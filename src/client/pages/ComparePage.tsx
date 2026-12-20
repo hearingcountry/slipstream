@@ -38,7 +38,7 @@ function parseSelectionFromParams(searchParams: URLSearchParams): CompareSelecti
 function ComparePageSkeleton() {
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 p-5 space-y-5">
+      <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-5 space-y-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto_1fr] items-center">
           <div className="flex items-center gap-3">
             <Skeleton className="h-16 w-16 rounded-full" />

@@ -400,7 +400,7 @@ export function RaceExplorerPage() {
   if (raceLoading) {
     return (
       <div className="space-y-5">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#0e1016] p-5 space-y-3.5">
+        <div className="rounded-2xl border border-white/[0.08] bg-surface-raised p-5 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-2 flex-1">
               <Skeleton className="h-5 w-40" />

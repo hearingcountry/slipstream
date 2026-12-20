@@ -401,7 +401,7 @@ export function HeadToHeadHeroCard({
           <DriverCornerHeader profile={driverA} accentColor={colorA} align="left" />
 
           {/* Center VS Emblem & Metric Tally */}
-          <div className="flex flex-row items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0a0c11]/85 px-3 py-2 sm:flex-col sm:justify-center sm:px-4 sm:py-3">
+          <div className="flex flex-row items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-surface-sunken/85 px-3 py-2 sm:flex-col sm:justify-center sm:px-4 sm:py-3">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
               <Swords className="h-3.5 w-3.5 text-red-400" />
               <span>Era Duel</span>
@@ -558,7 +558,7 @@ export function HeadToHeadHeroCard({
       </NumberFlowGroup>
 
       {/* Bottom Compact Footer Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-[#0a0c11]/70 px-4 py-2.5 text-[11px] text-zinc-400 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-surface-sunken/70 px-4 py-2.5 text-[11px] text-zinc-400 sm:px-6">
         <span className="font-mono tabular-nums">
           <span style={{ color: textColorA }} className="font-semibold">
             {tagA}

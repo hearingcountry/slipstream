@@ -81,14 +81,14 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
           </p>
         </div>
 
-        <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0e1016] p-0.5 text-[11px]">
+        <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-[11px]">
           <button
             type="button"
             onClick={() => setFilter("all")}
             className={cn(
               "rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
               filter === "all"
-                ? "bg-[#1b1f2b] text-zinc-100 ring-1 ring-white/10"
+                ? "bg-surface-elevated text-zinc-100 ring-1 ring-white/10"
                 : "text-zinc-400 hover:text-zinc-200",
             )}
           >
@@ -101,7 +101,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
               className={cn(
                 "inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
                 filter === "sprint"
-                  ? "bg-[#1b1f2b] text-amber-300 ring-1 ring-amber-500/25"
+                  ? "bg-surface-elevated text-amber-300 ring-1 ring-amber-500/25"
                   : "text-zinc-400 hover:text-zinc-200",
               )}
             >
@@ -116,7 +116,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
               className={cn(
                 "rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
                 filter === "completed"
-                  ? "bg-[#1b1f2b] text-emerald-300 ring-1 ring-emerald-500/25"
+                  ? "bg-surface-elevated text-emerald-300 ring-1 ring-emerald-500/25"
                   : "text-zinc-400 hover:text-zinc-200",
               )}
             >
@@ -127,7 +127,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
       </div>
 
       {visibleRaces.length === 0 ? (
-        <div className="rounded-xl border border-white/[0.08] bg-[#0e1016]/95 py-10 text-center text-xs text-zinc-500">
+        <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 py-10 text-center text-xs text-zinc-500">
           No Grand Prix rounds match the current filter.
         </div>
       ) : (
@@ -154,7 +154,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
             return (
               <article
                 key={race.round}
-                className="group/card relative flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 transition-all duration-200 hover:border-white/[0.17] hover:bg-[#11141d]"
+                className="group/card relative flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 transition-all duration-200 hover:border-white/[0.17] hover:bg-surface-raised"
               >
                 {/* Crisp Top Hairline Accent */}
                 <div
@@ -167,7 +167,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                 {/* Compact Horizontal 2-Zone Interior */}
                 <div className="flex flex-1 gap-3 p-3 sm:gap-3.5 sm:p-3.5">
                   {/* Left Zone: Square Track Blueprint Box */}
-                  <div className="relative flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center self-center overflow-hidden rounded-lg border border-white/[0.06] bg-[#090b10] p-2 sm:p-2.5">
+                  <div className="relative flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center self-center overflow-hidden rounded-lg border border-white/[0.06] bg-surface-sunken p-2 sm:p-2.5">
                     <div
                       className="pointer-events-none absolute inset-0 opacity-45"
                       style={{
@@ -358,7 +358,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                 </div>
 
                 {/* Full-Width Card Footer Strip */}
-                <div className="flex items-center gap-1.5 border-t border-white/[0.06] bg-[#0b0d13]/60 px-2.5 py-2 sm:gap-2 sm:px-3">
+                <div className="flex items-center gap-1.5 border-t border-white/[0.06] bg-surface-sunken/60 px-2.5 py-2 sm:gap-2 sm:px-3">
                   <Link
                     to={`/${year}/race/${race.round}`}
                     onClick={() => setRound(race.round)}

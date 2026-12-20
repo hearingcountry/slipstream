@@ -925,14 +925,14 @@ export function ClassificationPanel({
 
               {/* Wave 2: Q1 / Q2 / Q3 Segment Filter Pills */}
               {availableQualiSegments.length > 0 && (
-                <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-0.5 text-[11px] font-mono">
+                <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px] font-mono">
                   <button
                     type="button"
                     onClick={() => setQualiSegFilter("ALL")}
                     className={cn(
                       "rounded-md px-2 py-1 transition cursor-pointer",
                       effectiveQualiSeg === "ALL"
-                        ? "bg-[#1b1f2b] text-white"
+                        ? "bg-surface-elevated text-white"
                         : "text-zinc-400 hover:text-zinc-200",
                     )}
                   >
@@ -946,7 +946,7 @@ export function ClassificationPanel({
                       className={cn(
                         "rounded-md px-2 py-1 transition cursor-pointer",
                         effectiveQualiSeg === seg
-                          ? "bg-[#1b1f2b] text-purple-300 ring-1 ring-purple-500/30"
+                          ? "bg-surface-elevated text-purple-300 ring-1 ring-purple-500/30"
                           : "text-zinc-400 hover:text-zinc-200",
                       )}
                     >
@@ -1051,7 +1051,7 @@ export function ClassificationPanel({
                     {trackLimitsTally.turns.slice(0, 6).map((t) => (
                       <span
                         key={t.turn}
-                        className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#0b0d13] px-1.5 py-0.5 font-mono text-[11px] text-zinc-300"
+                        className="inline-flex items-center gap-1 rounded border border-white/10 bg-surface-sunken px-1.5 py-0.5 font-mono text-[11px] text-zinc-300"
                       >
                         <span className="text-sky-300 font-semibold">T{t.turn}</span>
                         <span className="text-zinc-500">·</span>
@@ -1071,7 +1071,7 @@ export function ClassificationPanel({
                     "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] transition",
                     isStrikeWarn
                       ? "border-rose-500/40 bg-rose-500/15 text-rose-200 hover:border-rose-400/60"
-                      : "border-white/[0.08] bg-[#0e1016] text-zinc-200 hover:border-white/25",
+                      : "border-white/[0.08] bg-surface-raised text-zinc-200 hover:border-white/25",
                   );
                   const inner = (
                     <>

@@ -247,7 +247,7 @@ export function DriverTelemetryKpiCards({
                 </div>
 
                 {/* Hero Lap Time + Sector Splits (Purple / Green) */}
-                <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-[#0a0c12] px-3 py-2">
+                <div className="space-y-1.5 rounded-lg border border-white/[0.06] bg-surface-sunken px-3 py-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div className="flex items-baseline gap-2">
                       <span className="font-mono text-lg font-bold tracking-tight text-white tabular-nums">
@@ -340,7 +340,7 @@ export function DriverTelemetryKpiCards({
 
                 {/* Speed & G-Force Metrics */}
                 <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
-                  <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#11141d] px-2 py-1.5 sm:px-2.5">
+                  <div className="min-w-0 rounded-lg border border-white/[0.06] bg-surface-raised px-2 py-1.5 sm:px-2.5">
                     <div className="truncate text-[11px] text-zinc-500 sm:text-[11px]">
                       Top Speed
                     </div>
@@ -360,7 +360,7 @@ export function DriverTelemetryKpiCards({
                     </div>
                   </div>
 
-                  <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#11141d] px-2 py-1.5 sm:px-2.5">
+                  <div className="min-w-0 rounded-lg border border-white/[0.06] bg-surface-raised px-2 py-1.5 sm:px-2.5">
                     <div className="truncate text-[11px] text-zinc-500 sm:text-[11px]">
                       Peak G
                     </div>
@@ -375,7 +375,7 @@ export function DriverTelemetryKpiCards({
                     </div>
                   </div>
 
-                  <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#11141d] px-2 py-1.5 sm:px-2.5">
+                  <div className="min-w-0 rounded-lg border border-white/[0.06] bg-surface-raised px-2 py-1.5 sm:px-2.5">
                     <div className="truncate text-[11px] text-zinc-500 sm:text-[11px]">
                       {aeroTileTitle}
                     </div>
@@ -438,7 +438,7 @@ export function DriverTelemetryKpiCards({
       {/* Wave 2: Speed-Regime Pace DNA Horizontal Comparison Strip */}
       {compareDna.length > 0 && (
         <Card className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-[#0b0d13] px-4 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] bg-surface-sunken px-4 py-2">
             <div className="flex items-center gap-2">
               <Gauge className="h-3.5 w-3.5 text-red-400" />
               <span className="font-display text-xs font-semibold text-zinc-200">
@@ -807,7 +807,7 @@ export function CornerAnalysisTable({
             slotId ? d.slotId === slotId : d.displayCode === code,
           );
           return (
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-[#141722] px-2 py-0.5 font-mono text-[11px] font-bold text-zinc-100">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-[11px] font-bold text-zinc-100">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: drv?.traceColor ?? "#e10600" }}

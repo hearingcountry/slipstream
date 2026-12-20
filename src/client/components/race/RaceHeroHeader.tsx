@@ -98,14 +98,14 @@ export function RaceHeroHeader({
     weatherSummary.avgHumidity != null;
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0e1016]/95 shadow-[0_1px_0_rgba(255,255,255,0.04)_inset]">
+    <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface-raised/95 shadow-[0_1px_0_rgba(255,255,255,0.04)_inset]">
       {/* Subtle racing telemetry header glow */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#e10600]/70 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -right-24 -top-24 h-52 w-52 rounded-full bg-[#e10600]/[0.06] blur-3xl"
+        className="pointer-events-none absolute -right-24 -top-24 h-52 w-52 rounded-full bg-brand/[0.06] blur-3xl"
         aria-hidden="true"
       />
 
@@ -157,7 +157,7 @@ export function RaceHeroHeader({
             {/* Unified Specs + Winner + Weather Strip */}
             <div className="flex flex-wrap items-center gap-1.5">
               {displayLaps != null && (
-                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#131620] px-2 py-1 text-[11px]">
+                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px]">
                   <Flag className="h-3 w-3 text-zinc-500" />
                   <span className="text-zinc-400">Laps</span>
                   <span className="font-mono font-semibold tabular-nums text-zinc-100">
@@ -167,7 +167,7 @@ export function RaceHeroHeader({
               )}
 
               {race.courseLengthKm != null && (
-                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#131620] px-2 py-1 text-[11px]">
+                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px]">
                   <Route className="h-3 w-3 text-zinc-500" />
                   <span className="font-mono font-semibold tabular-nums text-zinc-100">
                     {race.courseLengthKm.toFixed(3)} km
@@ -176,7 +176,7 @@ export function RaceHeroHeader({
               )}
 
               {race.turns != null && (
-                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#131620] px-2 py-1 text-[11px]">
+                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px]">
                   <Gauge className="h-3 w-3 text-zinc-500" />
                   <span className="font-mono font-semibold tabular-nums text-zinc-100">
                     {race.turns}
@@ -187,7 +187,7 @@ export function RaceHeroHeader({
 
               {pirelliAllocation && (
                 <div
-                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#131620] px-1.5 py-0.5 text-[11px]"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 text-[11px]"
                   title={`Pirelli Allocation: Hard ${pirelliAllocation.hard} · Medium ${pirelliAllocation.medium} · Soft ${pirelliAllocation.soft}`}
                 >
                   <span className="px-0.5 font-semibold text-zinc-500">
@@ -224,7 +224,7 @@ export function RaceHeroHeader({
               )}
 
               {overtakesDisplay != null && (
-                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#131620] px-2 py-1 text-[11px]">
+                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px]">
                   <Zap className="h-3 w-3 text-emerald-400" />
                   <span className="text-zinc-400">{overtakesDisplay.label}</span>
                   <span className="font-mono font-semibold tabular-nums text-emerald-300">
@@ -256,12 +256,12 @@ export function RaceHeroHeader({
                   <Link
                     to={`/drivers/${winnerId}`}
                     title={`Open ${race.winnerDriverName ?? winnerMeta?.fullName ?? race.winnerDriverCode} Career Dossier`}
-                    className="group/win inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#131620] py-0.5 pl-1 pr-2 text-[11px] transition hover:border-white/25 hover:bg-[#191d2b]"
+                    className="group/win inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface-raised py-0.5 pl-1 pr-2 text-[11px] transition hover:border-white/25 hover:bg-[#191d2b]"
                   >
                     {inner}
                   </Link>
                 ) : (
-                  <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#131620] py-0.5 pl-1 pr-2 text-[11px]">
+                  <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface-raised py-0.5 pl-1 pr-2 text-[11px]">
                     {inner}
                   </div>
                 );
@@ -315,7 +315,7 @@ export function RaceHeroHeader({
           {/* Circuit blueprint and Telemetry Lab */}
           <div className="flex shrink-0 flex-row items-center gap-2.5 lg:flex-row">
             {normalizedCircuitSvg && (
-              <div className="relative flex h-[82px] w-[112px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#0a0c11] p-2 sm:h-[84px] sm:w-[144px]">
+              <div className="relative flex h-[82px] w-[112px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-surface-sunken p-2 sm:h-[84px] sm:w-[144px]">
                 <div
                   className="pointer-events-none absolute inset-0 opacity-30"
                   style={{
@@ -383,14 +383,14 @@ export function RaceHeroHeader({
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer",
                     isActive
-                      ? "border-[#e10600]/60 bg-[#e10600]/15 text-white shadow-sm shadow-red-950/40"
-                      : "border-white/[0.08] bg-[#12151e] text-zinc-400 hover:border-white/20 hover:text-zinc-100",
+                      ? "border-brand/60 bg-brand/15 text-white shadow-sm shadow-red-950/40"
+                      : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",
                   )}
                 >
                   <span
                     className={cn(
                       "h-1.5 w-1.5 rounded-full transition-colors",
-                      isActive ? "bg-[#e10600]" : "bg-zinc-600",
+                      isActive ? "bg-brand" : "bg-zinc-600",
                     )}
                   />
                   <span>{displayLabel}</span>

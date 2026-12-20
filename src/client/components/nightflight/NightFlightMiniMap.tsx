@@ -301,7 +301,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
   return (
     <div
       className={cn(
-        "relative w-[224px] overflow-hidden rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-[#090c12]/88 backdrop-blur-xl shadow-[0_14px_36px_rgba(0,0,0,0.72)]",
+        "relative w-[224px] overflow-hidden rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 backdrop-blur-xl shadow-[0_14px_36px_rgba(0,0,0,0.72)]",
         className,
       )}
     >

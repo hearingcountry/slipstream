@@ -437,7 +437,7 @@ export function PitStopsPanel({
 
         {/* Full-Width Segmented Switcher */}
         {hasAny && (
-          <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0b0d12] p-0.5 text-xs">
+          <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs">
             <button
               type="button"
               disabled={pitStopsDhl.length === 0}
@@ -445,7 +445,7 @@ export function PitStopsPanel({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-35",
                 activeView === "dhl"
-                  ? "bg-[#1b1f2b] text-white ring-1 ring-white/10"
+                  ? "bg-surface-elevated text-white ring-1 ring-white/10"
                   : "text-zinc-400 hover:text-zinc-200",
               )}
             >
@@ -461,7 +461,7 @@ export function PitStopsPanel({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-35",
                 activeView === "fia"
-                  ? "bg-[#1b1f2b] text-white ring-1 ring-white/10"
+                  ? "bg-surface-elevated text-white ring-1 ring-white/10"
                   : "text-zinc-400 hover:text-zinc-200",
               )}
             >
@@ -476,12 +476,12 @@ export function PitStopsPanel({
 
       <CardContent className="space-y-5">
         {!hasAny ? (
-          <div className="rounded-xl border border-dashed border-white/10 bg-[#0a0c11] py-12 text-center text-xs text-zinc-500">
+          <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
             No official DHL or FIA pit stop timings recorded for this Grand Prix yet.
           </div>
         ) : activeView === "dhl" ? (
           <div className="space-y-4">
-            <div className="rounded-xl border border-white/[0.06] bg-[#0a0c12] p-3.5">
+            <div className="rounded-xl border border-white/[0.06] bg-surface-sunken p-3.5">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-amber-300">
                   Top 10 Fastest Stationary Stops (DHL)
@@ -504,7 +504,7 @@ export function PitStopsPanel({
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-xl border border-white/[0.06] bg-[#0a0c12] p-3.5">
+            <div className="rounded-xl border border-white/[0.06] bg-surface-sunken p-3.5">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-200">
                   Top 10 Fastest Pit-Lane Transits (FIA)

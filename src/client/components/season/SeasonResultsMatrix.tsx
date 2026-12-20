@@ -135,7 +135,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
   return (
     <tr className="group/row border-b border-white/[0.045] transition-colors hover:bg-white/[0.025]">
       {/* Sticky Left Driver Column with subtle edge shadow */}
-      <td className="sticky left-0 z-10 border-r border-white/[0.07] bg-[#0e1016] px-2 sm:px-3 py-1.5 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.75)] transition-colors group-hover/row:bg-[#141720]">
+      <td className="sticky left-0 z-10 border-r border-white/[0.07] bg-surface-raised px-2 sm:px-3 py-1.5 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.75)] transition-colors group-hover/row:bg-surface-raised">
         <div className="flex min-w-[80px] sm:min-w-[152px] items-center gap-1.5 sm:gap-2">
           <span className="w-4 shrink-0 text-right font-mono text-[11px] tabular-nums text-zinc-500">
             {driver.finalPosition}
@@ -273,7 +273,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
       })}
 
       {/* Sticky Right Total Points Column */}
-      <td className="sticky right-0 z-10 border-l border-white/[0.07] bg-[#0e1016] px-2 sm:px-3 py-1.5 text-right shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.75)] transition-colors group-hover/row:bg-[#141720]">
+      <td className="sticky right-0 z-10 border-l border-white/[0.07] bg-surface-raised px-2 sm:px-3 py-1.5 text-right shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.75)] transition-colors group-hover/row:bg-surface-raised">
         <span className="font-mono text-xs font-bold tabular-nums text-white">
           {formatPoints(driver.totalPoints)}
         </span>
@@ -336,14 +336,14 @@ export function SeasonResultsMatrix({
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Quick Filter Pills: Top 12 | All Grid */}
           {sortedDrivers.length > 12 && (
-            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#0e1016] p-0.5 text-[11px]">
+            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-[11px]">
               <button
                 type="button"
                 onClick={() => setGridFilter("top12")}
                 className={cn(
                   "rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
                   gridFilter === "top12"
-                    ? "bg-[#1b1f2b] text-zinc-100 ring-1 ring-white/10"
+                    ? "bg-surface-elevated text-zinc-100 ring-1 ring-white/10"
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
@@ -355,7 +355,7 @@ export function SeasonResultsMatrix({
                 className={cn(
                   "rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
                   gridFilter === "all"
-                    ? "bg-[#1b1f2b] text-zinc-100 ring-1 ring-white/10"
+                    ? "bg-surface-elevated text-zinc-100 ring-1 ring-white/10"
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
@@ -399,7 +399,7 @@ export function SeasonResultsMatrix({
       </div>
 
       {/* Single Clean Bordered Surface */}
-      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95">
+      <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95">
         {visibleDrivers.length === 0 || sortedRaces.length === 0 ? (
           <div className="px-5 py-10 text-center text-xs text-zinc-500">
             No race results matrix data available for {year}.
@@ -408,8 +408,8 @@ export function SeasonResultsMatrix({
           <div className="w-full overflow-x-auto">
             <table className="w-full border-collapse text-xs">
               <thead>
-                <tr className="border-b border-white/[0.07] bg-[#0b0d13]">
-                  <th className="sticky left-0 z-20 border-r border-white/[0.07] bg-[#0b0d13] px-2 sm:px-3 py-2 text-left text-[11px] font-semibold text-zinc-400 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.75)]">
+                <tr className="border-b border-white/[0.07] bg-surface-sunken">
+                  <th className="sticky left-0 z-20 border-r border-white/[0.07] bg-surface-sunken px-2 sm:px-3 py-2 text-left text-[11px] font-semibold text-zinc-400 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.75)]">
                     Driver
                   </th>
                   {sortedRaces.map((race) => {
@@ -433,7 +433,7 @@ export function SeasonResultsMatrix({
                       </th>
                     );
                   })}
-                  <th className="sticky right-0 z-20 border-l border-white/[0.07] bg-[#0b0d13] px-2 sm:px-3 py-2 text-right text-[11px] font-semibold text-zinc-400 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.75)]">
+                  <th className="sticky right-0 z-20 border-l border-white/[0.07] bg-surface-sunken px-2 sm:px-3 py-2 text-right text-[11px] font-semibold text-zinc-400 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.75)]">
                     Pts
                   </th>
                 </tr>

@@ -1,0 +1,149 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+
+export type TrackColorMode = "dominance" | "speed" | "gear" | "pedals";
+export type TelemetrySyncMode = "distance" | "time";
+
+interface SlipstreamState {
+  // Active navigation & filters
+  selectedSeason: number;
+  selectedRound: number;
+  selectedSession: string;
+
+  // Race Explorer filters
+  fuelCorrected: boolean;
+  cleanLapsOnly: boolean;
+  selectedRaceDrivers: string[];
+
+  // Telemetry Lab state (shared with 2D Track Dominance Map & Cockpit)
+  telemetryDrivers: string[];
+  telemetryLaps: Record<string, number>;
+  hoverDistance: number | null;
+  showStraightModeZones: boolean;
+  showCornerNumbers: boolean;
+  showElevationCheck: boolean;
+  showDirtyAirChannel: boolean;
+  trackColorMode: TrackColorMode;
+  telemetrySyncMode: TelemetrySyncMode;
+  telemetryZoomRange: [number, number] | null;
+
+  // Actions
+  setSeason: (year: number) => void;
+  setRound: (round: number) => void;
+  setSession: (session: string) => void;
+  setFuelCorrected: (val: boolean) => void;
+  setCleanLapsOnly: (val: boolean) => void;
+  setSelectedRaceDrivers: (drivers: string[]) => void;
+  toggleRaceDriver: (code: string) => void;
+  setTelemetryDrivers: (drivers: string[]) => void;
+  setTelemetryLap: (driverCode: string, lap: number) => void;
+  setHoverDistance: (distance: number | null) => void;
+  setShowStraightModeZones: (val: boolean) => void;
+  setShowCornerNumbers: (val: boolean) => void;
+  setShowElevationCheck: (val: boolean) => void;
+  setShowDirtyAirChannel: (val: boolean) => void;
+  setTrackColorMode: (mode: TrackColorMode) => void;
+  setTelemetrySyncMode: (mode: TelemetrySyncMode) => void;
+  setTelemetryZoomRange: (range: [number, number] | null) => void;
+}
+
+export const useSlipstreamStore = create<SlipstreamState>()(
+  persist(
+    (set) => ({
+      selectedSeason: 2026,
+      selectedRound: 1,
+      selectedSession: "Race",
+
+      fuelCorrected: false,
+      cleanLapsOnly: true,
+      selectedRaceDrivers: [],
+
+      telemetryDrivers: [],
+      telemetryLaps: {},
+      hoverDistance: null,
+      showStraightModeZones: true,
+      showCornerNumbers: true,
+      showElevationCheck: false,
+      showDirtyAirChannel: false,
+      trackColorMode: "dominance",
+      telemetrySyncMode: "distance",
+      telemetryZoomRange: null,
+
+      setSeason: (year) =>
+        set((s) =>
+          s.selectedSeason === year
+            ? s
+            : {
+                selectedSeason: year,
+                selectedRound: 1,
+                selectedRaceDrivers: [],
+                telemetryDrivers: [],
+                telemetryLaps: {},
+                hoverDistance: null,
+                telemetryZoomRange: null,
+              },
+        ),
+      setRound: (round) =>
+        set((s) =>
+          s.selectedRound === round
+            ? s
+            : {
+                selectedRound: round,
+                selectedRaceDrivers: [],
+                telemetryDrivers: [],
+                telemetryLaps: {},
+                hoverDistance: null,
+                telemetryZoomRange: null,
+              },
+        ),
+      setSession: (session) =>
+        set((s) =>
+          s.selectedSession === session
+            ? s
+            : {
+                selectedSession: session,
+                telemetryLaps: {},
+                hoverDistance: null,
+                telemetryZoomRange: null,
+              },
+        ),
+      setFuelCorrected: (val) => set({ fuelCorrected: val }),
+      setCleanLapsOnly: (val) => set({ cleanLapsOnly: val }),
+      setSelectedRaceDrivers: (drivers) => set({ selectedRaceDrivers: drivers }),
+      toggleRaceDriver: (code) =>
+        set((state) => {
+          const exists = state.selectedRaceDrivers.includes(code);
+          return {
+            selectedRaceDrivers: exists
+              ? state.selectedRaceDrivers.filter((d) => d !== code)
+              : [...state.selectedRaceDrivers, code],
+          };
+        }),
+      setTelemetryDrivers: (drivers) => set({ telemetryDrivers: drivers.slice(0, 3) }),
+      setTelemetryLap: (driverCode, lap) =>
+        set((state) => ({
+          telemetryLaps: { ...state.telemetryLaps, [driverCode]: lap },
+        })),
+      setHoverDistance: (distance) =>
+        set((state) => (state.hoverDistance === distance ? state : { hoverDistance: distance })),
+      setShowStraightModeZones: (val) => set({ showStraightModeZones: val }),
+      setShowCornerNumbers: (val) => set({ showCornerNumbers: val }),
+      setShowElevationCheck: (val) => set({ showElevationCheck: val }),
+      setShowDirtyAirChannel: (val) => set({ showDirtyAirChannel: val }),
+      setTrackColorMode: (mode) => set({ trackColorMode: mode }),
+      setTelemetrySyncMode: (mode) => set({ telemetrySyncMode: mode }),
+      setTelemetryZoomRange: (range) => set({ telemetryZoomRange: range }),
+    }),
+    {
+      name: "slipstream-preferences-v2",
+      partialize: (state) => ({
+        selectedSeason: state.selectedSeason,
+        fuelCorrected: state.fuelCorrected,
+        cleanLapsOnly: state.cleanLapsOnly,
+        showStraightModeZones: state.showStraightModeZones,
+        showCornerNumbers: state.showCornerNumbers,
+        trackColorMode: state.trackColorMode,
+      }),
+    },
+  ),
+);

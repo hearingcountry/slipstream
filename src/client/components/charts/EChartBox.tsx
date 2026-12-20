@@ -1,0 +1,131 @@
+import { useEffect, useRef } from "react";
+import { Download } from "@/components/ui/icons";
+import { echarts, SLIPSTREAM_ECHARTS_THEME, type ECharts, type EChartsOption } from "@/lib/echarts";
+import { cn } from "@/lib/utils";
+
+export interface EChartBoxProps {
+  option: EChartsOption;
+  className?: string;
+  height?: number | string;
+  group?: string;
+  loading?: boolean;
+  exportName?: string;
+  notMerge?: boolean;
+  onChartReady?: (instance: ECharts) => void;
+  onAxisPointerUpdate?: (axisValue: number | string | null) => void;
+  onMouseLeave?: () => void;
+}
+
+export function EChartBox({
+  option,
+  className,
+  height = 360,
+  group,
+  loading = false,
+  exportName,
+  notMerge = true,
+  onChartReady,
+  onAxisPointerUpdate,
+  onMouseLeave,
+}: EChartBoxProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<ECharts | null>(null);
+  const onAxisPointerRef = useRef(onAxisPointerUpdate);
+  onAxisPointerRef.current = onAxisPointerUpdate;
+  const onChartReadyRef = useRef(onChartReady);
+  onChartReadyRef.current = onChartReady;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const chart = echarts.init(el, SLIPSTREAM_ECHARTS_THEME, { renderer: "canvas" });
+    chartRef.current = chart;
+
+    if (group) {
+      chart.group = group;
+      echarts.connect(group);
+    }
+
+    const handleAxisPointer = (event: unknown) => {
+      if (!onAxisPointerRef.current) return;
+      const ev = event as { axesInfo?: Array<{ value?: number | string }> };
+      const val = ev?.axesInfo?.[0]?.value ?? null;
+      onAxisPointerRef.current(val);
+    };
+
+    chart.on("updateAxisPointer", handleAxisPointer);
+    onChartReadyRef.current?.(chart);
+
+    let rafId = 0;
+    const observer = new ResizeObserver(() => {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        chart.resize();
+      });
+    });
+    observer.observe(el);
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      observer.disconnect();
+      chart.off("updateAxisPointer", handleAxisPointer);
+      chart.dispose();
+      chartRef.current = null;
+    };
+  }, [group]);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    if (loading) {
+      chart.showLoading("default", {
+        text: "Loading telemetry...",
+        color: "#e10600",
+        textColor: "#a1a1aa",
+        maskColor: "rgba(8, 9, 12, 0.72)",
+      });
+    } else {
+      chart.hideLoading();
+      chart.setOption(option, { notMerge, lazyUpdate: true });
+    }
+  }, [option, loading, notMerge]);
+
+  const handleExportPng = () => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    const url = chart.getDataURL({
+      type: "png",
+      pixelRatio: 2,
+      backgroundColor: "#0e1016",
+    });
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${exportName ?? "slipstream-chart"}.png`;
+    link.click();
+  };
+
+  return (
+    <div
+      className={cn("relative w-full group/chart", className)}
+      onMouseLeave={onMouseLeave}
+    >
+      {exportName && (
+        <button
+          type="button"
+          onClick={handleExportPng}
+          title="Export high-DPI PNG"
+          className="absolute right-1.5 top-1 z-10 hidden sm:inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#0b0d12]/85 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400 opacity-0 backdrop-blur transition hover:border-white/25 hover:text-zinc-100 hover:opacity-100 group-hover/chart:opacity-90 cursor-pointer"
+        >
+          <Download className="h-2.5 w-2.5" />
+          PNG
+        </button>
+      )}
+      <div
+        ref={containerRef}
+        style={{ height: typeof height === "number" ? `${height}px` : height }}
+        className="w-full"
+      />
+    </div>
+  );
+}

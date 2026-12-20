@@ -1,0 +1,283 @@
+import { useEffect, useState } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import {
+  Activity,
+  Flag,
+  Gauge,
+  GitCompareArrows,
+  Globe2,
+  Trophy,
+  type AppIconComponent,
+} from "@/components/ui/icons";
+import type { RaceSummary, SeasonSummary } from "@shared/types";
+import { api } from "@/lib/api";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { ReuiSelect } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+
+interface AppShellProps {
+  children: React.ReactNode;
+}
+
+interface NavigationItem {
+  to: string;
+  label: string;
+  icon: AppIconComponent;
+  end: boolean;
+}
+
+function Navigation({ items, className }: { items: NavigationItem[]; className: string }) {
+  return (
+    <nav aria-label="Main navigation" className={className}>
+      {items.map(({ to, label, icon: Icon, end }) => (
+        <NavLink
+          key={label}
+          to={to}
+          end={end}
+          className={({ isActive }) => cn(
+            "flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md border px-1 text-center text-xs leading-tight font-semibold sm:px-2.5 lg:min-h-10 lg:justify-start lg:gap-2.5 lg:px-3 lg:text-left lg:text-sm",
+            isActive
+              ? "border-white/12 bg-accent text-white"
+              : "border-transparent text-muted-foreground hover:bg-white/10 hover:text-white",
+          )}
+        >
+          <Icon aria-hidden="true" className="hidden size-3.5 shrink-0 min-[380px]:block" />
+          <span>{label}</span>
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
+export function AppShell({ children }: AppShellProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { selectedSeason, selectedRound, setSeason, setRound } = useSlipstreamStore();
+
+  const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
+  const [races, setRaces] = useState<RaceSummary[]>([]);
+
+  const cleanPath = location.pathname.replace(/\/+$/, "") || "/";
+
+  useEffect(() => {
+    api
+      .getSeasons()
+      .then((res) => setSeasons(res.seasons))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    let current = true;
+    setRaces([]);
+    api
+      .getSeasonRaces(selectedSeason, false)
+      .then((res) => {
+        if (current) setRaces(res.races);
+      })
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [selectedSeason]);
+
+  const seasonOptions =
+    seasons.length > 0
+      ? seasons.map((s) => ({
+          value: String(s.year),
+          label: `${s.year} Season`,
+          sublabel: `${s.totalRounds}R`,
+        }))
+      : [{ value: String(selectedSeason), label: `${selectedSeason} Season` }];
+
+  const raceOptions = races.map((r) => ({
+    value: String(r.round),
+    label: `R${String(r.round).padStart(2, "0")} · ${r.shortName.replace(/ Grand Prix$/i, "")}`,
+    sublabel: r.date.slice(5),
+    dotColor: r.winnerTeamColor ?? undefined,
+  }));
+
+  const isTelemetryRoute = location.pathname.includes("/telemetry");
+  const isRaceRoute = location.pathname.includes("/race/");
+  const isAtlasRoute = location.pathname.startsWith("/atlas");
+  const isCompareRoute = cleanPath === "/compare" || cleanPath.startsWith("/compare/");
+  const isDriverRoute = cleanPath === "/drivers" || cleanPath.startsWith("/drivers/");
+  const showSeasonSelector = !isCompareRoute && !isDriverRoute;
+
+  const handleSeasonChange = (val: string) => {
+    const nextYear = Number(val);
+    setSeason(nextYear);
+    if (isTelemetryRoute) {
+      navigate(`/${nextYear}/race/1/telemetry`);
+    } else if (isRaceRoute) {
+      navigate(`/${nextYear}/race/1`);
+    } else if (isAtlasRoute) {
+      navigate(`/atlas?year=${nextYear}`);
+    } else {
+      navigate(`/${nextYear}`);
+    }
+  };
+
+  const handleRoundChange = (val: string) => {
+    const nextRound = Number(val);
+    setRound(nextRound);
+    if (isTelemetryRoute) {
+      navigate(`/${selectedSeason}/race/${nextRound}/telemetry`);
+    } else {
+      navigate(`/${selectedSeason}/race/${nextRound}`);
+    }
+  };
+
+  const navItems = [
+    {
+      to: `/${selectedSeason}`,
+      label: "Season",
+      icon: Trophy,
+      end: true,
+    },
+    {
+      to: `/${selectedSeason}/race/${selectedRound}`,
+      label: "Race Weekend",
+      icon: Flag,
+      end: true,
+    },
+    {
+      to: `/${selectedSeason}/race/${selectedRound}/telemetry`,
+      label: "Telemetry Lab",
+      icon: Activity,
+      end: false,
+    },
+    {
+      to: "/compare",
+      label: "Era Compare",
+      icon: GitCompareArrows,
+      end: false,
+    },
+    {
+      to: `/atlas?year=${selectedSeason}`,
+      label: "World Atlas",
+      icon: Globe2,
+      end: false,
+    },
+  ];
+
+  const activeSection = isTelemetryRoute ? "Telemetry Lab"
+    : isRaceRoute ? "Race Weekend"
+    : isAtlasRoute ? "World Atlas"
+    : isCompareRoute ? "Era Compare"
+    : isDriverRoute ? "Driver Dossier"
+    : "Season Overview";
+
+  const brand = (
+    <Link to={`/${selectedSeason}`} className="flex w-fit items-center gap-2.5 rounded-md">
+      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-white">
+        <Gauge className="size-5" />
+      </span>
+      <span className="text-sm font-bold tracking-tight text-white">Slipstream</span>
+    </Link>
+  );
+
+  return (
+    <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[208px_minmax(0,1fr)] xl:grid-cols-[228px_minmax(0,1fr)]">
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-card focus:p-3">
+        Skip to content
+      </a>
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-8 border-r border-border bg-[#141415] px-3 py-5 lg:flex xl:px-4">
+        <div className="px-2">{brand}</div>
+        <Navigation items={navItems} className="grid gap-1" />
+      </aside>
+      <div className="flex min-w-0 flex-col">
+        <header className="sticky top-0 z-40 h-14 border-b border-border bg-background/95 backdrop-blur-xl">
+          <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between gap-2 px-3 sm:px-5">
+            <div className="lg:hidden">{brand}</div>
+            <p className="hidden text-sm font-semibold text-zinc-200 lg:block">{activeSection}</p>
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {showSeasonSelector && (
+                <ReuiSelect
+                  ariaLabel="Select season"
+                  align="end"
+                  value={String(selectedSeason)}
+                  onValueChange={handleSeasonChange}
+                  options={seasonOptions}
+                  className="min-w-[104px] sm:min-w-[116px]"
+                />
+              )}
+
+              {isRaceRoute && raceOptions.length > 0 && (
+                <ReuiSelect
+                  ariaLabel="Select Grand Prix"
+                  align="end"
+                  value={String(selectedRound)}
+                  onValueChange={handleRoundChange}
+                  options={raceOptions}
+                  className="hidden min-w-[140px] max-w-[175px] sm:inline-flex xl:min-w-[160px] xl:max-w-[215px]"
+                />
+              )}
+
+            </div>
+          </div>
+        </header>
+
+        <div className="border-b border-white/15 bg-card lg:hidden">
+          <Navigation items={navItems} className="grid grid-cols-3 gap-1 px-3 py-2 sm:grid-cols-5 sm:px-5" />
+
+          {isRaceRoute && raceOptions.length > 0 && (
+            <div className="border-t border-white/[0.05] px-3 py-1.5 sm:hidden">
+              <ReuiSelect
+                ariaLabel="Select Grand Prix"
+                value={String(selectedRound)}
+                onValueChange={handleRoundChange}
+                options={raceOptions}
+                className="w-full"
+              />
+            </div>
+          )}
+        </div>
+
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1520px] flex-1 scroll-mt-16 px-3 py-4 sm:px-5 sm:py-5">
+          {children}
+        </main>
+
+        <footer className="mt-8 border-t border-white/[0.07] bg-background py-4">
+          <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-3 text-[11px] text-zinc-500 sm:px-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display font-semibold text-zinc-300">SLIPSTREAM</span>
+              <span>·</span>
+              <span>Unofficial motorsport telemetry & analytics dashboard.</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <span>
+                Data:{" "}
+                <a
+                  href="https://github.com/f1db/f1db"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                >
+                  F1DB (CC BY 4.0)
+                </a>
+                ,{" "}
+                <a
+                  href="https://github.com/TracingInsights/2026"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                >
+                  TracingInsights (Apache 2.0)
+                </a>
+                ,{" "}
+                <a
+                  href="https://github.com/TracingInsights-Archive/PitStops"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                >
+                  PitStops (MIT)
+                </a>
+              </span>
+            </div>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,141 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", monospace;
+  --color-zinc-500: #a1a1aa;
+  --color-zinc-600: #92929d;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Full Dark Pit-Wall Telemetry Palette (Soft Off-Whites, Zero Halation) */
+:root,
+.dark {
+  --radius: 0.625rem;
+  --interaction-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --background: #101011;
+  --foreground: #e6e8ec;
+  --card: #19191b;
+  --card-foreground: #e6e8ec;
+  --popover: #202023;
+  --popover-foreground: #e6e8ec;
+  --primary: #c5161c;
+  --primary-foreground: #ffffff;
+  --secondary: #262628;
+  --secondary-foreground: #e4e4e7;
+  --muted: #222225;
+  --muted-foreground: #b0b7c7;
+  --accent: #2a2a2e;
+  --accent-foreground: #f4f4f6;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --border: rgba(255, 255, 255, 0.12);
+  --input: rgba(255, 255, 255, 0.38);
+  --ring: #fda4af;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  :where(a, button, select, input, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  html,
+  body {
+    @apply bg-background text-foreground font-sans;
+    color-scheme: dark;
+  }
+
+  /* Keep numeric columns stable as values change. */
+  .tabular-nums,
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .font-mono {
+    letter-spacing: 0.025em;
+  }
+
+  .font-display {
+    letter-spacing: 0.012em;
+  }
+}
+
+/* Custom thin dark scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #101011;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #232836;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #363d52;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .press-feedback {
+    transition: transform 100ms var(--interaction-ease-out);
+  }
+
+  .press-feedback:active:not(:focus-visible) {
+    transform: scale(0.97);
+    transition-duration: 160ms;
+  }
+}
+
+/* Accessibility: respect system reduced-motion preference globally */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

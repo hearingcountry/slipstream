@@ -194,7 +194,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                     ) : (
                       <div className="relative z-10 flex flex-col items-center gap-1 text-zinc-600">
                         <Gauge className="h-5 w-5" />
-                        <span className="font-mono text-[9px] uppercase">{shortCode}</span>
+                        <span className="font-mono text-[9.5px] uppercase">{shortCode}</span>
                       </div>
                     )}
                   </div>

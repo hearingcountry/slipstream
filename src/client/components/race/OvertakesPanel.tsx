@@ -738,7 +738,7 @@ export function OvertakesPanel({
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
                           {ev.sector != null && ev.sector >= 1 && ev.sector <= 3 && (
-                            <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9px] text-zinc-400">
+                            <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9.5px] text-zinc-400">
                               S{ev.sector}
                             </span>
                           )}

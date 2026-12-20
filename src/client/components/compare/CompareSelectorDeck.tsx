@@ -435,7 +435,7 @@ export function CompareSelectorDeck({
               {isContrastOverride && (
                 <span
                   title="High-visibility contrast accent automatically applied for same driver/team comparison"
-                  className="inline-flex items-center gap-1 rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-amber-300"
+                  className="inline-flex items-center gap-1 rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-amber-300"
                 >
                   <Sparkles className="h-2.5 w-2.5" />
                   Contrast

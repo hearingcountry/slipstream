@@ -422,7 +422,7 @@ export function SeasonResultsMatrix({
                           title={`Open R${race.round} ${race.shortName}`}
                           className="group/hdr mx-auto flex w-9 cursor-pointer flex-col items-center justify-center rounded-md py-1 transition hover:bg-white/[0.08]"
                         >
-                          <span className="inline-flex items-center gap-0.5 font-mono text-[9px] text-zinc-500 group-hover/hdr:text-red-400">
+                          <span className="inline-flex items-center gap-0.5 font-mono text-[9.5px] text-zinc-500 group-hover/hdr:text-red-400">
                             R{race.round}
                             <ArrowUpRight className="h-2.5 w-2.5 opacity-0 transition-opacity group-hover/hdr:opacity-100" />
                           </span>

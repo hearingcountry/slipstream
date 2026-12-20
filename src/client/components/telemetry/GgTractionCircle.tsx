@@ -360,10 +360,10 @@ export function GgTractionCircle({
             <div className="relative mx-auto aspect-square w-full max-w-[330px]">
               <div ref={chartContainerRef} className="h-full w-full" />
               {/* Subtle quadrant directional guides */}
-              <span className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 font-mono text-[8.5px] uppercase tracking-wider text-emerald-400/70">
+              <span className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 font-mono text-[9.5px] uppercase tracking-wider text-emerald-400/70">
                 Accel (+G)
               </span>
-              <span className="pointer-events-none absolute left-1/2 bottom-1 -translate-x-1/2 font-mono text-[8.5px] uppercase tracking-wider text-red-400/70">
+              <span className="pointer-events-none absolute left-1/2 bottom-1 -translate-x-1/2 font-mono text-[9.5px] uppercase tracking-wider text-red-400/70">
                 Braking (−G)
               </span>
             </div>

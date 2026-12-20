@@ -1196,7 +1196,7 @@ export function RacePaceChart({
                       className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-[#12151e] px-1.5 py-0.5 text-[10px] text-zinc-300"
                     >
                       <span
-                        className="inline-flex h-3 w-3 items-center justify-center rounded-full font-mono text-[8px] font-bold"
+                        className="inline-flex h-3 w-3 items-center justify-center rounded-full font-mono text-[9.5px] font-bold"
                         style={{ backgroundColor: palette.bg, color: palette.text }}
                       >
                         {palette.short}
@@ -1357,7 +1357,7 @@ export function RacePaceChart({
                     />
                     <span>{code}</span>
                     {isRef && (
-                      <span className="text-[9px] font-normal text-zinc-400">(Ref)</span>
+                      <span className="text-[9.5px] font-normal text-zinc-400">(Ref)</span>
                     )}
                   </span>
                 );
@@ -1457,7 +1457,7 @@ export function RacePaceChart({
                           />
                           <span className="font-semibold text-zinc-100">{chip.code}</span>
                           <span
-                            className="rounded px-1 text-[9px] font-bold"
+                            className="rounded px-1 text-[9.5px] font-bold"
                             style={{ backgroundColor: palette.bg, color: palette.text }}
                           >
                             {palette.short}

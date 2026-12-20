@@ -463,7 +463,7 @@ export function ClassificationPanel({
               {penalty > 0 && (
                 <span
                   title={`${penalty}-place grid penalty`}
-                  className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0 font-mono text-[9px] font-bold tabular-nums text-rose-300"
+                  className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0 font-mono text-[9.5px] font-bold tabular-nums text-rose-300"
                 >
                   −{penalty}
                 </span>

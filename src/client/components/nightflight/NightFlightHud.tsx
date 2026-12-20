@@ -243,7 +243,7 @@ function KeyCap({ children, className }: { children: ReactNode; className?: stri
   return (
     <kbd
       className={cn(
-        "inline-flex items-center justify-center rounded-[3px] border border-white/15 bg-white/[0.06] px-1 py-[1px] font-mono text-[8.5px] font-bold leading-none tracking-wider text-zinc-400",
+        "inline-flex items-center justify-center rounded-[3px] border border-white/15 bg-white/[0.06] px-1 py-[1px] font-mono text-[9.5px] font-bold leading-none tracking-wider text-zinc-400",
         className,
       )}
     >
@@ -446,7 +446,7 @@ const TimingTower = memo(function TimingTower({
                         <span className="h-1.5 w-1.5 rounded-full bg-[#e10600] shadow-[0_0_6px_#e10600]" />
                       )}
                     </div>
-                    <p className="truncate text-[9px] font-medium uppercase tracking-wider text-zinc-400">
+                    <p className="truncate text-[9.5px] font-medium uppercase tracking-wider text-zinc-400">
                       {drv.surname || drv.driverName}
                     </p>
                   </div>
@@ -742,7 +742,7 @@ const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
               />
               {aeroLabel}
             </span>
-            <span className="font-mono text-[9px] font-semibold uppercase tracking-wider text-zinc-500">
+            <span className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-500">
               {snapshot.drsActive ? "OPEN" : "CLOSED"}
             </span>
           </div>
@@ -773,7 +773,7 @@ const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
                 : "border-white/[0.14]",
             )}
           >
-            <span className="font-mono text-[8px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+            <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.18em] text-zinc-500">
               GEAR
             </span>
             <span className="font-display text-[22px] font-bold leading-none tabular-nums text-white">
@@ -1014,7 +1014,7 @@ const CircuitSpecBar = memo(function CircuitSpecBar({
       {/* Telemetry Metrics */}
       <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
         <div className="flex items-baseline gap-1.5">
-          <span className="font-display text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-500">
+          <span className="font-display text-[9.5px] font-bold uppercase tracking-[0.15em] text-zinc-500">
             LENGTH
           </span>
           <span className="font-mono text-xs font-bold tabular-nums text-white">
@@ -1025,7 +1025,7 @@ const CircuitSpecBar = memo(function CircuitSpecBar({
         <span className="h-3.5 w-px bg-white/10" aria-hidden="true" />
 
         <div className="flex items-baseline gap-1.5">
-          <span className="font-display text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-500">
+          <span className="font-display text-[9.5px] font-bold uppercase tracking-[0.15em] text-zinc-500">
             TURNS
           </span>
           <span className="font-mono text-xs font-bold tabular-nums text-white">
@@ -1036,7 +1036,7 @@ const CircuitSpecBar = memo(function CircuitSpecBar({
         <span className="hidden h-3.5 w-px bg-white/10 sm:block" aria-hidden="true" />
 
         <div className="hidden items-baseline gap-1.5 sm:flex">
-          <span className="font-display text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-500">
+          <span className="font-display text-[9.5px] font-bold uppercase tracking-[0.15em] text-zinc-500">
             STRAIGHT
           </span>
           <span className="font-mono text-xs font-bold tabular-nums text-white">
@@ -1047,7 +1047,7 @@ const CircuitSpecBar = memo(function CircuitSpecBar({
         <span className="hidden h-3.5 w-px bg-white/10 md:block" aria-hidden="true" />
 
         <div className="hidden items-baseline gap-1.5 md:flex">
-          <span className="font-display text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-500">
+          <span className="font-display text-[9.5px] font-bold uppercase tracking-[0.15em] text-zinc-500">
             TOP SPEED
           </span>
           <span className="font-mono text-xs font-bold tabular-nums text-white">
@@ -1058,7 +1058,7 @@ const CircuitSpecBar = memo(function CircuitSpecBar({
         <span className="hidden h-3.5 w-px bg-white/10 xl:block" aria-hidden="true" />
 
         <div className="hidden items-baseline gap-1.5 xl:flex">
-          <span className="font-display text-[9px] font-bold uppercase tracking-[0.15em] text-zinc-500">
+          <span className="font-display text-[9.5px] font-bold uppercase tracking-[0.15em] text-zinc-500">
             ELEV Δ
           </span>
           <span className="font-mono text-xs font-bold tabular-nums text-white">
@@ -1446,7 +1446,7 @@ export const NightFlightHud = memo(function NightFlightHud({
                   )}
                 >
                   <span>{opt.label}</span>
-                  {opt.id === "off" && <KeyCap className="text-[7.5px]">M</KeyCap>}
+                  {opt.id === "off" && <KeyCap className="text-[9.5px]">M</KeyCap>}
                 </button>
               );
             })}
@@ -1730,7 +1730,7 @@ export const NightFlightHud = memo(function NightFlightHud({
 
                   {/* Mobile-only Atmosphere quick row (<md) */}
                   <div className="border-t border-white/[0.08] px-3 py-2 md:hidden">
-                    <p className="mb-1.5 font-display text-[9px] font-bold uppercase tracking-[0.16em] text-zinc-500">
+                    <p className="mb-1.5 font-display text-[9.5px] font-bold uppercase tracking-[0.16em] text-zinc-500">
                       ATMOSPHERE
                     </p>
                     <div className="grid grid-cols-3 gap-1">
@@ -1756,7 +1756,7 @@ export const NightFlightHud = memo(function NightFlightHud({
                   </div>
 
                   {/* CC BY 4.0 3D Model Credit Footer */}
-                  <div className="border-t border-white/[0.07] bg-[#05070c]/85 px-3 py-2 font-mono text-[8.5px] leading-relaxed text-zinc-500">
+                  <div className="border-t border-white/[0.07] bg-[#05070c]/85 px-3 py-2 font-mono text-[9.5px] leading-relaxed text-zinc-500">
                     3D F226/F222: CarlosCG31 (CC BY 4.0) via interactive-f1 (MIT)
                   </div>
                 </div>

@@ -1339,7 +1339,7 @@ export function PitStrategySimulator({
                         <SimpleTooltip
                           content={`Tyre reaches age L${endAge}, exceeding circuit cliff L${cliffAge} (+${paceModel.compounds[st.compound].cliffExtraSlope.toFixed(2)}s/lap extra drop-off).`}
                         >
-                          <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/35 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-rose-300 cursor-help">
+                          <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/35 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-rose-300 cursor-help">
                             <Flame className="h-2.5 w-2.5" />
                             CLIFF
                           </span>
@@ -1384,7 +1384,7 @@ export function PitStrategySimulator({
                               </span>
                             </span>
                             {allocTag && (
-                              <span className="font-mono text-[9px] text-zinc-500">
+                              <span className="font-mono text-[9.5px] text-zinc-500">
                                 {allocTag}
                               </span>
                             )}
@@ -1405,7 +1405,7 @@ export function PitStrategySimulator({
                           {stopRejoin && (
                             <span
                               className={cn(
-                                "rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tabular-nums",
+                                "rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tabular-nums",
                                 getConditionPillStyle(stopRejoin.condition),
                               )}
                             >
@@ -1600,7 +1600,7 @@ export function PitStrategySimulator({
 
             <div className="grid grid-cols-3 gap-1.5">
               <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1.5 text-center">
-                <div className="text-[9px] font-semibold uppercase text-emerald-400/90">
+                <div className="text-[9.5px] font-semibold uppercase text-emerald-400/90">
                   Green
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
@@ -1608,7 +1608,7 @@ export function PitStrategySimulator({
                 </div>
               </div>
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1.5 text-center">
-                <div className="text-[9px] font-semibold uppercase text-amber-300">
+                <div className="text-[9.5px] font-semibold uppercase text-amber-300">
                   VSC
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
@@ -1616,7 +1616,7 @@ export function PitStrategySimulator({
                 </div>
               </div>
               <div className="rounded-lg border border-orange-500/20 bg-orange-500/[0.06] px-2 py-1.5 text-center">
-                <div className="text-[9px] font-semibold uppercase text-orange-300">
+                <div className="text-[9.5px] font-semibold uppercase text-orange-300">
                   SC
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
@@ -1665,7 +1665,7 @@ export function PitStrategySimulator({
                         S{r.stopNumber} @ L{r.pitLap}{" "}
                         <span
                           className={cn(
-                            "text-[9px]",
+                            "text-[9.5px]",
                             r.condition === "SC"
                               ? "text-orange-300"
                               : r.condition === "VSC"
@@ -1782,18 +1782,18 @@ export function PitStrategySimulator({
                         {cStyle.short}
                         {allocTag ? `·${allocTag}` : ""}
                       </span>
-                      <span className="font-mono text-[9px] text-zinc-500 tabular-nums">
+                      <span className="font-mono text-[9.5px] text-zinc-500 tabular-nums">
                         {fmtSignedSec(cp.offsetSec, 2)}
                       </span>
                     </div>
                     <div className="mt-1 font-mono text-[11px] font-bold text-zinc-100 tabular-nums">
                       +{cp.degSlopeSecPerLap.toFixed(3)}
-                      <span className="text-[9px] font-normal text-zinc-400">
+                      <span className="text-[9.5px] font-normal text-zinc-400">
                         {" "}
                         s/lap
                       </span>
                     </div>
-                    <div className="font-mono text-[9px] text-zinc-500 tabular-nums">
+                    <div className="font-mono text-[9.5px] text-zinc-500 tabular-nums">
                       Cliff L{cp.cliffAge} · {cp.sampleCount}L
                     </div>
                   </div>

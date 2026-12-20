@@ -203,7 +203,7 @@ export function DriverTelemetryKpiCards({
                           <Badge
                             variant="outline"
                             className={cn(
-                              "px-1 py-0 font-mono text-[9px] shrink-0",
+                              "px-1 py-0 font-mono text-[9.5px] shrink-0",
                               drv.seasonYear >= 2026
                                 ? "border-cyan-500/40 bg-cyan-500/12 text-cyan-300"
                                 : "border-amber-500/40 bg-amber-500/12 text-amber-300",
@@ -213,7 +213,7 @@ export function DriverTelemetryKpiCards({
                           </Badge>
                         )}
                         {drv.isReference && (
-                          <Badge variant="outline" className="px-1 py-0 text-[9px] shrink-0">
+                          <Badge variant="outline" className="px-1 py-0 text-[9.5px] shrink-0">
                             REF
                           </Badge>
                         )}
@@ -341,7 +341,7 @@ export function DriverTelemetryKpiCards({
                 {/* Speed & G-Force Metrics */}
                 <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#11141d] px-2 py-1.5 sm:px-2.5">
-                    <div className="truncate text-[9px] uppercase tracking-wider text-zinc-500 sm:text-[9.5px]">
+                    <div className="truncate text-[9.5px] uppercase tracking-wider text-zinc-500 sm:text-[9.5px]">
                       Top Speed
                     </div>
                     <div
@@ -355,13 +355,13 @@ export function DriverTelemetryKpiCards({
                         km/h
                       </span>
                     </div>
-                    <div className="truncate font-mono text-[8.5px] text-zinc-500 tabular-nums sm:text-[9.5px]">
+                    <div className="truncate font-mono text-[9.5px] text-zinc-500 tabular-nums sm:text-[9.5px]">
                       Avg {Math.round(stats.avgSpeedKph)} · Min {Math.round(stats.minSpeedKph)}
                     </div>
                   </div>
 
                   <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#11141d] px-2 py-1.5 sm:px-2.5">
-                    <div className="truncate text-[9px] uppercase tracking-wider text-zinc-500 sm:text-[9.5px]">
+                    <div className="truncate text-[9.5px] uppercase tracking-wider text-zinc-500 sm:text-[9.5px]">
                       Peak G
                     </div>
                     <div className="mt-0.5 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
@@ -370,13 +370,13 @@ export function DriverTelemetryKpiCards({
                         lat
                       </span>
                     </div>
-                    <div className="truncate font-mono text-[8.5px] text-zinc-500 tabular-nums sm:text-[9.5px]">
+                    <div className="truncate font-mono text-[9.5px] text-zinc-500 tabular-nums sm:text-[9.5px]">
                       Brk {stats.peakBrakeG != null ? `${stats.peakBrakeG.toFixed(1)}G` : "—"}
                     </div>
                   </div>
 
                   <div className="min-w-0 rounded-lg border border-white/[0.06] bg-[#11141d] px-2 py-1.5 sm:px-2.5">
-                    <div className="truncate text-[9px] uppercase tracking-wider text-zinc-500 sm:text-[9.5px]">
+                    <div className="truncate text-[9.5px] uppercase tracking-wider text-zinc-500 sm:text-[9.5px]">
                       {aeroTileTitle}
                     </div>
                     <div className="mt-0.5 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
@@ -385,7 +385,7 @@ export function DriverTelemetryKpiCards({
                         shifts
                       </span>
                     </div>
-                    <div className="truncate font-mono text-[8.5px] text-cyan-400 tabular-nums sm:text-[9.5px]">
+                    <div className="truncate font-mono text-[9.5px] text-cyan-400 tabular-nums sm:text-[9.5px]">
                       {aeroSubText}
                     </div>
                   </div>

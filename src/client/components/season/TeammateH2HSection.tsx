@@ -498,7 +498,7 @@ export function TeammateH2HSection({
                         </div>
                       </Link>
 
-                      <span className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-zinc-500">
+                      <span className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tracking-wider text-zinc-500">
                         VS
                       </span>
 

@@ -489,7 +489,7 @@ export function TyreStrategyChart({
                 className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#12151e] px-2 py-0.5 text-[10px] font-medium text-zinc-200"
               >
                 <span
-                  className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full font-mono text-[9px] font-bold"
+                  className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full font-mono text-[9.5px] font-bold"
                   style={{ backgroundColor: palette.bg, color: palette.text }}
                 >
                   {palette.short}

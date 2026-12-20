@@ -1320,13 +1320,13 @@ export function QualiSectorShootout({
                               <span className="font-mono text-xs font-bold tracking-tight text-zinc-100">
                                 {driver.code}
                               </span>
-                              <span className="rounded bg-white/[0.05] px-1 py-0 font-mono text-[9px] tabular-nums text-zinc-400">
+                              <span className="rounded bg-white/[0.05] px-1 py-0 font-mono text-[9.5px] tabular-nums text-zinc-400">
                                 L{driver.lapNumber}
                               </span>
                               {compoundSpec && driver.compound !== "UNKNOWN" && (
                                 <span
                                   title={`${driver.compound}${driver.tyreLife != null ? ` (${driver.tyreLife}L)` : ""}`}
-                                  className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full font-mono text-[8px] font-bold"
+                                  className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full font-mono text-[9.5px] font-bold"
                                   style={{
                                     backgroundColor: compoundSpec.bg,
                                     color: compoundSpec.text,
@@ -1339,7 +1339,7 @@ export function QualiSectorShootout({
                             <div className="flex items-center gap-1.5 truncate text-[10px] text-zinc-500">
                               <span className="truncate">{driver.teamName}</span>
                               {lane.isTeammateSecondary && (
-                                <span className="shrink-0 rounded border border-amber-400/35 bg-amber-400/10 px-1 font-mono text-[8px] font-semibold text-amber-300">
+                                <span className="shrink-0 rounded border border-amber-400/35 bg-amber-400/10 px-1 font-mono text-[9.5px] font-semibold text-amber-300">
                                   T-CAM
                                 </span>
                               )}
@@ -1433,7 +1433,7 @@ export function QualiSectorShootout({
                                   {sec.stamped ? (
                                     <DeltaFlowBadge delta={sec.cumDelta} compact />
                                   ) : (
-                                    <span className="font-mono text-[9px] text-zinc-700">
+                                    <span className="font-mono text-[9.5px] text-zinc-700">
                                       ···
                                     </span>
                                   )}
@@ -1513,7 +1513,7 @@ export function QualiSectorShootout({
                       <div className="hidden w-[116px] shrink-0 flex-col items-end justify-center gap-1 md:flex">
                         <div className="flex items-center gap-1">
                           {lane.isWinner && (
-                            <span className="rounded border border-purple-500/40 bg-purple-500/15 px-1 py-0 font-mono text-[9px] font-bold text-purple-200">
+                            <span className="rounded border border-purple-500/40 bg-purple-500/15 px-1 py-0 font-mono text-[9.5px] font-bold text-purple-200">
                               {driver.positionNumber === 1 ? "POLE" : "WIN"}
                             </span>
                           )}

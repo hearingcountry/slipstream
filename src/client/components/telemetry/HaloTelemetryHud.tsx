@@ -581,7 +581,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
       {/* Compact Broadcast Header: Halo label + Driver Switcher Pills + Live/Peak Distance */}
       <div className="flex items-center justify-between gap-1.5 border-b border-white/[0.06] bg-[#0a0c11] px-2.5 py-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-zinc-500">
+          <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-zinc-500">
             HALO
           </span>
 
@@ -594,7 +594,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                   type="button"
                   onClick={() => setFocusedSlotId(drv.slotId)}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded px-1.5 py-0 font-mono text-[9.5px] font-bold transition cursor-pointer whitespace-nowrap",
+                    "data-touch-target inline-flex items-center gap-1 rounded px-1.5 py-0 font-mono text-[9.5px] font-bold transition cursor-pointer whitespace-nowrap",
                     active
                       ? "bg-white/14 text-white"
                       : "text-zinc-500 hover:text-zinc-200",
@@ -760,7 +760,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               ))}
             </div>
 
-            <div className="flex items-center justify-between font-mono text-[9px] leading-none tabular-nums">
+            <div className="flex items-center justify-between font-mono text-[9.5px] leading-none tabular-nums">
               <span className="uppercase tracking-wider text-zinc-500">RPM</span>
               <span
                 ref={rpmTextRef}
@@ -784,7 +784,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                 />
               </div>
               <div className="flex flex-col justify-center leading-tight">
-                <span className="font-mono text-[8px] font-semibold uppercase tracking-wider text-zinc-500">
+                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-500">
                   THR
                 </span>
                 <span
@@ -805,7 +805,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                 />
               </div>
               <div className="flex flex-col justify-center leading-tight">
-                <span className="font-mono text-[8px] font-semibold uppercase tracking-wider text-zinc-500">
+                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-500">
                   BRK
                 </span>
                 <span
@@ -840,7 +840,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               </div>
               <span
                 ref={aeroSubRef}
-                className="mt-0.5 text-[8.5px] font-semibold leading-none tracking-wider text-zinc-500 tabular-nums"
+                className="mt-0.5 text-[9.5px] font-semibold leading-none tracking-wider text-zinc-500 tabular-nums"
               >
                 {focusDriver.aeroMode === "active-aero-zones"
                   ? smZoneCount > 0
@@ -867,7 +867,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               <div className="pointer-events-none absolute inset-x-1 top-1/2 h-px -translate-y-1/2 bg-white/[0.08]" />
               <div className="pointer-events-none absolute inset-y-1 left-1/2 w-px -translate-x-1/2 bg-white/[0.08]" />
               {/* Subtle ±5G label */}
-              <span className="pointer-events-none absolute right-1 top-0.5 font-mono text-[6.5px] leading-none text-zinc-600">
+              <span className="pointer-events-none absolute right-1 top-0.5 font-mono text-[9.5px] leading-none text-zinc-600">
                 5G
               </span>
               {/* GPU-composited live G-Force vector ball */}
@@ -932,7 +932,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                     >
                       {base ? Math.round(base.peakSpeedKph) : "—"}
                     </span>
-                    <span className="text-[8px] text-zinc-500">kph</span>
+                    <span className="text-[9.5px] text-zinc-500">kph</span>
                   </span>
 
                   <span

@@ -1549,7 +1549,7 @@ export function TelemetryLabPage() {
         type="button"
         onClick={() => setRailView("track")}
         className={cn(
-          "inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold transition cursor-pointer",
+          "data-touch-target inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold transition cursor-pointer",
           railView === "track"
             ? "bg-[#e10600] text-white shadow-sm"
             : "text-zinc-400 hover:text-zinc-100",
@@ -1562,7 +1562,7 @@ export function TelemetryLabPage() {
         type="button"
         onClick={() => setRailView("gg")}
         className={cn(
-          "inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold transition cursor-pointer",
+          "data-touch-target inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold transition cursor-pointer",
           railView === "gg"
             ? "bg-[#e10600] text-white shadow-sm"
             : "text-zinc-400 hover:text-zinc-100",
@@ -1612,7 +1612,7 @@ export function TelemetryLabPage() {
                     type="button"
                     onClick={() => handleSelectSession(ses)}
                     className={cn(
-                      "h-9 rounded border px-2.5 font-mono text-[10px] font-semibold transition cursor-pointer sm:h-7 sm:px-2",
+                      "data-touch-target h-9 rounded border px-2.5 font-mono text-[10px] font-semibold transition cursor-pointer sm:h-7 sm:px-2",
                       isActive
                         ? "border-red-500/50 bg-[#e10600] text-white shadow-sm shadow-red-950/60"
                         : "border-white/[0.08] bg-[#131620] text-zinc-400 hover:border-white/20 hover:text-zinc-100",
@@ -1650,7 +1650,7 @@ export function TelemetryLabPage() {
               <span className="text-zinc-600">/</span>
               <span className="text-zinc-200">{weatherSummary.track.toFixed(0)}°C</span>
               {weatherSummary.rain && (
-                <span className="rounded bg-sky-500/20 px-1 text-[9px] font-bold text-sky-300">
+                <span className="rounded bg-sky-500/20 px-1 text-[9.5px] font-bold text-sky-300">
                   WET
                 </span>
               )}
@@ -1835,7 +1835,7 @@ export function TelemetryLabPage() {
                           size="sm"
                         />
                       ) : (
-                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#141720] font-mono text-[9px] text-zinc-400">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#141720] font-mono text-[9.5px] text-zinc-400">
                           {spec.driverCode || "—"}
                         </div>
                       )}

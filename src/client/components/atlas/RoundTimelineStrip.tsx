@@ -187,7 +187,7 @@ export function RoundTimelineStrip({
                     R{String(c.round).padStart(2, "0")}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-0.5 font-mono text-[9px] tabular-nums text-zinc-500">
+                <span className="inline-flex items-center gap-0.5 font-mono text-[9.5px] tabular-nums text-zinc-500">
                   {c.hasSprint && <Zap className="h-2.5 w-2.5 text-amber-400" />}
                   {formatDateShort(c.date)}
                 </span>

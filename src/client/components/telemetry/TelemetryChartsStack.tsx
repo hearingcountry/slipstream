@@ -1421,7 +1421,7 @@ export function TelemetryChartsStack({
                 <strong className="text-zinc-100">{drv.displayCode}</strong>
                 <span className="text-zinc-500">L{drv.lapNumber}</span>
                 {drv.isReference && (
-                  <span className="rounded bg-white/10 px-1 text-[8px] font-bold text-zinc-300">
+                  <span className="rounded bg-white/10 px-1 text-[9.5px] font-bold text-zinc-300">
                     REF
                   </span>
                 )}
@@ -1536,7 +1536,7 @@ export function TelemetryChartsStack({
                     <span className="hidden text-zinc-500 md:inline">·</span>
                     <span className="text-zinc-300">
                       {Math.round(drv.stats.maxSpeedKph)}
-                      <span className="ml-0.5 text-[9px] text-zinc-500">km/h</span>
+                      <span className="ml-0.5 text-[9.5px] text-zinc-500">km/h</span>
                     </span>
                   </div>
                 </div>
@@ -1590,7 +1590,7 @@ export function TelemetryChartsStack({
                     >
                       —
                     </span>
-                    <span className="hidden text-[9px] text-zinc-500 sm:inline">km/h</span>
+                    <span className="hidden text-[9.5px] text-zinc-500 sm:inline">km/h</span>
                     <span
                       ref={(el) => setDriverReadoutRef(drv.slotId, "delta", el)}
                       className="min-w-[44px] text-right font-semibold"
@@ -1614,20 +1614,20 @@ export function TelemetryChartsStack({
                     </span>
                     <span
                       ref={(el) => setDriverReadoutRef(drv.slotId, "brake", el)}
-                      className="rounded px-1 py-0 text-[8.5px] font-bold"
+                      className="rounded px-1 py-0 text-[9.5px] font-bold"
                     >
                       BRK
                     </span>
                     <span
                       ref={(el) => setDriverReadoutRef(drv.slotId, "drs", el)}
-                      className="rounded px-1 py-0 text-[8.5px] font-bold"
+                      className="rounded px-1 py-0 text-[9.5px] font-bold"
                     >
                       {aeroBadgeText}
                     </span>
                     <span
                       ref={(el) => setDriverReadoutRef(drv.slotId, "gap", el)}
                       style={{ display: "none" }}
-                      className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0 text-[9px] font-semibold"
+                      className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0 text-[9.5px] font-semibold"
                     />
                   </div>
                 </div>

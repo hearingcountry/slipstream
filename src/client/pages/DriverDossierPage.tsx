@@ -1046,7 +1046,7 @@ export function DriverDossierPage() {
                         <div className="font-mono text-base font-bold leading-none tabular-nums text-white group-hover:text-red-300 transition-colors">
                           {s.seasonYear}
                         </div>
-                        <div className="mt-0.5 font-mono text-[9px] text-zinc-500 uppercase">
+                        <div className="mt-0.5 font-mono text-[9.5px] text-zinc-500 uppercase">
                           {getEraLabel(s.seasonYear)}
                         </div>
                       </div>
@@ -1112,7 +1112,7 @@ export function DriverDossierPage() {
                       <div className="text-xs font-bold text-white">
                         {formatPointsValue(s.points)}
                       </div>
-                      <div className="text-[9px] text-zinc-500 uppercase">Pts</div>
+                      <div className="text-[9.5px] text-zinc-500 uppercase">Pts</div>
                     </div>
                     <div>
                       <div
@@ -1123,7 +1123,7 @@ export function DriverDossierPage() {
                       >
                         {s.wins}
                       </div>
-                      <div className="text-[9px] text-zinc-500 uppercase">Wins</div>
+                      <div className="text-[9.5px] text-zinc-500 uppercase">Wins</div>
                     </div>
                     <div>
                       <div
@@ -1134,7 +1134,7 @@ export function DriverDossierPage() {
                       >
                         {s.poles}
                       </div>
-                      <div className="text-[9px] text-zinc-500 uppercase">Poles</div>
+                      <div className="text-[9.5px] text-zinc-500 uppercase">Poles</div>
                     </div>
                   </div>
                 </Link>

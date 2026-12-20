@@ -865,7 +865,7 @@ export function WorldCalendarMap({
           </div>
 
           {/* Bottom-Right Subtle Interaction Hint */}
-          <div className="pointer-events-none absolute bottom-3 right-3 z-20 hidden rounded-md border border-white/[0.07] bg-[#0a0d14]/80 px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-zinc-500 backdrop-blur-sm xl:block">
+          <div className="pointer-events-none absolute bottom-3 right-3 z-20 hidden rounded-md border border-white/[0.07] bg-[#0a0d14]/80 px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider text-zinc-500 backdrop-blur-sm xl:block">
             Drag to pan · Scroll to zoom · {geoCircuits.length} GPS beacons
           </div>
         </div>

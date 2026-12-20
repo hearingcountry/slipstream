@@ -115,7 +115,6 @@
   width: 7px;
   height: 7px;
 }
-
 ::-webkit-scrollbar-track {
   background: #101011;
 }
@@ -127,6 +126,31 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: #363d52;
+}
+
+/*
+ * Touch target floor.
+ *
+ * Dense telemetry surfaces pack 10 px micro-toggles into tight rows, which
+ * clears the visual density but drops below the 24 px minimum hit area on a
+ * touch device. Pseudo-elements extend the tappable region without changing
+ * the layout, so nothing shifts.
+ */
+@media (pointer: coarse) {
+  button[data-touch-target],
+  a[data-touch-target] {
+    position: relative;
+  }
+
+  button[data-touch-target]::after,
+  a[data-touch-target]::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 50% 0;
+    min-height: 24px;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

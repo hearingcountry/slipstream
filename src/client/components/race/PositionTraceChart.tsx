@@ -636,10 +636,10 @@ export function PositionTraceChart({
                     />
                     <span>{entry.code}</span>
                     {entry.isPl && (
-                      <span className="text-[9px] text-amber-400">PL</span>
+                      <span className="text-[9.5px] text-amber-400">PL</span>
                     )}
                     {entry.isRetiredEarly && (
-                      <span className="text-[9px] text-red-400">✕</span>
+                      <span className="text-[9.5px] text-red-400">✕</span>
                     )}
                   </button>
                 );

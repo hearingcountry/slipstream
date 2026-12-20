@@ -1814,14 +1814,14 @@ export function RaceReplayConsole({
                     <span className="flex w-11 shrink-0 items-center gap-1 font-mono text-[11px] font-bold tracking-tight text-zinc-100">
                       <span>{code}</span>
                       {isOvertaking && (
-                        <span className="text-[9px] text-emerald-400">▲</span>
+                        <span className="text-[9.5px] text-emerald-400">▲</span>
                       )}
                     </span>
 
                     {/* Pirelli Tyre Compound Badge + Tyre Age */}
                     <span className="inline-flex w-12 shrink-0 items-center gap-1">
                       <span
-                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[9px] font-extrabold leading-none"
+                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[9.5px] font-extrabold leading-none"
                         style={{
                           backgroundColor: compStyle.bg,
                           color: compStyle.text,
@@ -1838,15 +1838,15 @@ export function RaceReplayConsole({
                     {/* Status Pill: PIT / OUT / FIN */}
                     <span className="flex min-w-[30px] shrink-0 items-center">
                       {car.retired ? (
-                        <span className="rounded border border-red-500/35 bg-red-500/15 px-1 py-0 font-mono text-[9px] font-bold text-red-300">
+                        <span className="rounded border border-red-500/35 bg-red-500/15 px-1 py-0 font-mono text-[9.5px] font-bold text-red-300">
                           OUT
                         </span>
                       ) : car.inPit ? (
-                        <span className="rounded border border-sky-400/40 bg-sky-500/20 px-1 py-0 font-mono text-[9px] font-bold text-sky-200">
+                        <span className="rounded border border-sky-400/40 bg-sky-500/20 px-1 py-0 font-mono text-[9.5px] font-bold text-sky-200">
                           PIT
                         </span>
                       ) : car.finished && !car.isLeader ? (
-                        <span className="rounded border border-white/15 bg-white/[0.08] px-1 py-0 font-mono text-[9px] font-semibold text-zinc-300">
+                        <span className="rounded border border-white/15 bg-white/[0.08] px-1 py-0 font-mono text-[9.5px] font-semibold text-zinc-300">
                           FIN
                         </span>
                       ) : null}

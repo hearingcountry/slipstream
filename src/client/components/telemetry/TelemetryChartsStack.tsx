@@ -18,6 +18,7 @@ import {
   toFiniteNumber,
   type AlignedTelemetryBundle,
 } from "@/lib/telemetry-math";
+import { chartWatermarkContext, stampWatermarkOnDataUrl } from "@/lib/watermark";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { useIsMobile } from "@/hooks/useViewport";
 import { Card } from "@/components/ui/card";
@@ -1335,7 +1336,7 @@ export function TelemetryChartsStack({
     }
   }, [setTelemetryZoomRange]);
 
-  const handleExportPng = useCallback(() => {
+  const handleExportPng = useCallback(async () => {
     const chart = chartRef.current;
     if (!chart) return;
     const suffix = (sessionName ?? "session").toLowerCase().replace(/\s+/g, "-");
@@ -1348,8 +1349,12 @@ export function TelemetryChartsStack({
       pixelRatio: 2,
       backgroundColor: "#0e1016",
     });
+    const watermarked = await stampWatermarkOnDataUrl(
+      url,
+      chartWatermarkContext(`Cockpit · ${driverCodes || "lap"} · ${suffix}`),
+    );
     const link = document.createElement("a");
-    link.href = url;
+    link.href = watermarked ?? url;
     link.download = `slipstream-cockpit-${driverCodes || "lap"}-${suffix}.png`;
     link.click();
   }, [sessionName, drivers]);

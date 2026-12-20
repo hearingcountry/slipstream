@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
+import { drawCanvasWatermark } from "@/lib/watermark";
 import { cn } from "@/lib/utils";
 import {
   isRaceLikeSession,
@@ -719,6 +720,14 @@ function drawReplayFrame(
 
     ctx.restore();
   }
+
+  // 8. Slipstream signature — the replay is the app's flagship moving image,
+  //    so every frame carries a discreet source mark.
+  drawCanvasWatermark(ctx, width, height, {
+    height: isMobile ? 13 : 16,
+    opacity: 0.6,
+    context: "Slipstream",
+  });
 }
 
 // ============================================================

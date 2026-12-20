@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { watermarkImageElement } from "@/lib/watermark";
 import { cn } from "@/lib/utils";
 
 function isValidUrl(val: string | null | undefined): val is string {
@@ -38,10 +39,12 @@ export function DriverAvatar({
   className,
 }: DriverAvatarProps) {
   const [srcIdx, setSrcIdx] = useState(0);
+  const [watermarked, setWatermarked] = useState<string | null>(null);
 
   // Reset image fallback index when props change on unkeyed/sorted rows
   useEffect(() => {
     setSrcIdx(0);
+    setWatermarked(null);
   }, [year, code, driverImagePath, headshotUrl]);
 
   const candidates: string[] = [];
@@ -61,6 +64,14 @@ export function DriverAvatar({
   const activeSrc = srcIdx < candidates.length ? candidates[srcIdx] : null;
   const initials = (code || name?.slice(0, 3) || "?").toUpperCase().slice(0, 3);
 
+  // Headshots carry a discreet Slipstream signature so a shared portrait
+  // still identifies its source. Falls back to the raw asset on failure.
+  const handleLoad = (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = event.currentTarget;
+    const stamped = watermarkImageElement(img);
+    if (stamped) setWatermarked(stamped);
+  };
+
   return (
     <span
       className={cn(
@@ -75,11 +86,15 @@ export function DriverAvatar({
     >
       {activeSrc ? (
         <img
-          src={activeSrc}
+          src={watermarked ?? activeSrc}
           alt={name ?? code}
           loading="lazy"
           decoding="async"
-          onError={() => setSrcIdx((i) => i + 1)}
+          onLoad={handleLoad}
+          onError={() => {
+            setWatermarked(null);
+            setSrcIdx((i) => i + 1);
+          }}
           className="h-full w-full object-cover object-top"
         />
       ) : (
@@ -98,19 +113,30 @@ interface TeamCarRenderProps {
 
 export function TeamCarRender({ year, teamName, carImagePath, className }: TeamCarRenderProps) {
   const [failed, setFailed] = useState(false);
+  const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
     setFailed(false);
+    setSrc(null);
   }, [year, carImagePath]);
 
   if (failed || !isValidUrl(carImagePath)) return null;
 
+  // Watermark the livery so a screenshot of the dashboard still credits
+  // Slipstream. Falls back to the raw asset when the image cannot be read.
+  const handleLoad = (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = event.currentTarget;
+    const stamped = watermarkImageElement(img);
+    if (stamped) setSrc(stamped);
+  };
+
   return (
     <img
-      src={api.getTiAssetUrl(year, carImagePath)}
+      src={src ?? api.getTiAssetUrl(year, carImagePath)}
       alt={`${teamName} ${year} car`}
       loading="lazy"
       decoding="async"
+      onLoad={handleLoad}
       onError={() => setFailed(true)}
       className={cn("h-auto w-full object-contain select-none pointer-events-none", className)}
     />

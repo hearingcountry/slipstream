@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Download } from "@/components/ui/icons";
 import { echarts, SLIPSTREAM_ECHARTS_THEME, type ECharts, type EChartsOption } from "@/lib/echarts";
+import { chartWatermarkContext, stampWatermarkOnDataUrl } from "@/lib/watermark";
 import { cn } from "@/lib/utils";
 
 export interface EChartBoxProps {
@@ -91,7 +92,7 @@ export function EChartBox({
     }
   }, [option, loading, notMerge]);
 
-  const handleExportPng = () => {
+  const handleExportPng = async () => {
     const chart = chartRef.current;
     if (!chart) return;
     const url = chart.getDataURL({
@@ -99,8 +100,13 @@ export function EChartBox({
       pixelRatio: 2,
       backgroundColor: "#0e1016",
     });
+
+    // Stamp the Slipstream signature onto the exported chart so a shared
+    // PNG still identifies where it came from.
+    const watermarked = await stampWatermarkOnDataUrl(url, chartWatermarkContext(exportName));
+
     const link = document.createElement("a");
-    link.href = url;
+    link.href = watermarked ?? url;
     link.download = `${exportName ?? "slipstream-chart"}.png`;
     link.click();
   };

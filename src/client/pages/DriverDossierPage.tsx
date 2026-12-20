@@ -741,12 +741,31 @@ export function DriverDossierPage() {
   const dobInfo = formatDateOfBirth(driver.dateOfBirth);
   const firstYear = seasonsAsc[0]?.seasonYear;
   const lastYear = latestSeason?.seasonYear;
-  const syncedCareerTotalsLabel =
+  const careerTotalsLabel =
     firstYear != null && lastYear != null
       ? firstYear === lastYear
-        ? `Synced Career Totals (${firstYear} Season)`
-        : `Synced Career Totals (${firstYear}–${lastYear})`
-      : "Synced Career Totals";
+        ? `Career totals (${firstYear} season)`
+        : `Career totals (${firstYear}–${lastYear})`
+      : "Career totals";
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const careerSummary = (() => {
+    const first = driver.fullName.split(" ").slice(-1)[0];
+    const parts: string[] = [];
+    if (careerTotals.championships > 0)
+      parts.push(plural(careerTotals.championships, "world title"));
+    parts.push(plural(careerTotals.wins, "win"));
+    parts.push(plural(careerTotals.podiums, "podium"));
+    const span =
+      careerTotals.seasonsSynced === 1
+        ? "in the one season we have"
+        : `across the ${careerTotals.seasonsSynced} seasons we have`;
+    const now = latestSeason
+      ? ` In ${latestSeason.seasonYear} ${first} drives for ${latestSeason.teamName}${
+          latestSeason.finalPosition ? ` and finished P${latestSeason.finalPosition} in the championship` : ""
+        }.`
+      : "";
+    return `${first} has ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " and " : ""}${parts[parts.length - 1]} from ${plural(careerTotals.starts, "start")} ${span}.${now}`;
+  })();
   const circuitsWonCount = dossier.circuitStats.filter((c) => c.wins > 0).length;
 
   const timelineGridClass =
@@ -775,7 +794,7 @@ export function DriverDossierPage() {
           </Link>
           <span className="text-zinc-600">/</span>
           <span className="font-mono text-[11px] text-zinc-400">
-            Driver Dossier · {driver.code}
+            Driver profile · {driver.code}
           </span>
         </div>
 
@@ -792,9 +811,8 @@ export function DriverDossierPage() {
           )}
           {firstYear != null && lastYear != null && (
             <Badge variant="mono" className="text-[11px]">
-              Synced Span: {firstYear === lastYear ? firstYear : `${firstYear} → ${lastYear}`} (
-              {careerTotals.seasonsSynced}{" "}
-              {careerTotals.seasonsSynced === 1 ? "Season" : "Seasons"})
+              {firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`} ·{" "}
+              {plural(careerTotals.seasonsSynced, "season")}
             </Badge>
           )}
         </div>
@@ -835,7 +853,7 @@ export function DriverDossierPage() {
                 />
                 {careerTotals.championships > 0 && (
                   <span
-                    title={`${careerTotals.championships}x World Drivers' Champion (synced eras)`}
+                    title={`${careerTotals.championships}x World Drivers' Champion (seasons in our data)`}
                     className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border border-amber-400/50 bg-[#15120a] text-amber-400 shadow-lg"
                   >
                     <Crown className="h-3.5 w-3.5" />
@@ -874,6 +892,7 @@ export function DriverDossierPage() {
                 <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
                   {driver.fullName}
                 </h1>
+                <p className="max-w-xl text-sm leading-snug text-zinc-300">{careerSummary}</p>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
                   {countryName && (
@@ -929,7 +948,7 @@ export function DriverDossierPage() {
           {/* Animated Career Totals Stat Strip */}
           <div className="space-y-2">
             <h2 className="text-[11px] font-semibold text-zinc-400">
-              {syncedCareerTotalsLabel}
+              {careerTotalsLabel}
             </h2>
             <NumberFlowGroup>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
@@ -997,17 +1016,17 @@ export function DriverDossierPage() {
         </CardContent>
       </Card>
 
-      {/* Multi-Season Timeline Cards (2021 -> 2026) */}
+      {/* Season cards */}
       <section className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Award className="h-4 w-4 text-red-400" />
             <h2 className="font-display text-sm font-semibold tracking-tight text-zinc-100">
-              Multi-Season Career Timeline
+              Career, season by season
             </h2>
           </div>
           <span className="font-mono text-[11px] text-zinc-500">
-            Click any season card to jump to that championship overview
+            Open a season card to see that year’s championship
           </span>
         </div>
 
@@ -1172,10 +1191,10 @@ export function DriverDossierPage() {
           <div className="space-y-0.5">
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-400" />
-              Season-over-Season Championship Trajectory
+              Points and championship finish by season
             </CardTitle>
             <CardDescription>
-              Total season points (team-colored bars, left axis) overlaid with WDC championship finish (inverted line, right axis)
+              Bars show points scored each season. The line shows where they finished in the championship, so higher is better.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px]">
@@ -1184,11 +1203,11 @@ export function DriverDossierPage() {
                 className="inline-block h-2.5 w-2.5 rounded-sm"
                 style={{ backgroundColor: accentColor }}
               />
-              Points (Bars)
+              Points
             </span>
             <span className="inline-flex items-center gap-1.5 text-amber-300">
               <span className="inline-block h-[2.5px] w-3.5 rounded-full bg-amber-400" />
-              WDC Pos (Inverted)
+              Championship finish
             </span>
           </div>
         </CardHeader>
@@ -1213,10 +1232,10 @@ export function DriverDossierPage() {
           <div className="space-y-0.5">
             <CardTitle className="flex items-center gap-2">
               <MapPin className="h-4 w-4 text-red-400" />
-              Circuit Mastery Leaderboard
+              Best and worst circuits
             </CardTitle>
             <CardDescription>
-              Career performance across every circuit raced in synced seasons — click any row to jump to their latest Race Weekend there
+              Career results at every circuit in our data. Select a row to open their latest race there.
             </CardDescription>
           </div>
 

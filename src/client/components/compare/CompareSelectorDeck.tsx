@@ -266,15 +266,15 @@ export function CompareSelectorDeck({
 
   return (
     <section className="space-y-3">
-      {/* Top Featured Era Duels Bar (1-click presets) */}
+      {/* Featured matchups (one-click presets) */}
       <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-2.5 sm:p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
             <Flame className="h-3.5 w-3.5 text-red-400" />
-            Featured Era Duels
+            Famous matchups
           </div>
           <span className="hidden text-[11px] text-zinc-500 sm:inline">
-            1-click cross-regulation benchmarks
+            One click, different eras of F1
           </span>
         </div>
 
@@ -342,7 +342,7 @@ export function CompareSelectorDeck({
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: colorA, boxShadow: `0 0 8px ${colorA}` }}
               />
-              Side A · Baseline
+              Driver A
             </span>
             <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[11px] text-zinc-400">
               {getEraLabel(selection.yearA)}
@@ -429,16 +429,16 @@ export function CompareSelectorDeck({
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: colorB, boxShadow: `0 0 8px ${colorB}` }}
               />
-              Side B · Challenger
+              Driver B
             </span>
             <div className="flex items-center gap-1.5">
               {isContrastOverride && (
                 <span
-                  title="High-visibility contrast accent automatically applied for same driver/team comparison"
+                  title="Same driver or team on both sides, so one colour was changed to keep them apart"
                   className="inline-flex items-center gap-1 rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-300"
                 >
                   <Sparkles className="h-2.5 w-2.5" />
-                  Contrast
+                  Colour adjusted
                 </span>
               )}
               <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[11px] text-zinc-400">

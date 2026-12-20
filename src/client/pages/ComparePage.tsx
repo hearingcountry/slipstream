@@ -168,6 +168,26 @@ export function ComparePage() {
     [data, selection],
   );
 
+  const summary = useMemo(() => {
+    if (!data) return null;
+    const side = (p: CrossSeasonCompareResponse["driverA"]) => {
+      const last = p.driverName.split(" ").slice(-1)[0];
+      const finish = p.finalPosition ? `, finishing P${p.finalPosition}` : "";
+      return `${last} scored ${p.points} points in ${p.seasonYear}${finish}`;
+    };
+    const shared = data.sharedCircuits.length;
+    const circuits =
+      shared > 0
+        ? ` ${shared} circuit${shared === 1 ? " was" : "s were"} raced in both seasons, so you can compare lap by lap.`
+        : " No circuit was raced in both seasons.";
+    if (data.driverA.driverId === data.driverB.driverId) {
+      const pos = (p: CrossSeasonCompareResponse["driverA"]) => (p.finalPosition ? ` (P${p.finalPosition})` : "");
+      const last = data.driverA.driverName.split(" ").slice(-1)[0];
+      return `${last} scored ${data.driverA.points} points in ${data.driverA.seasonYear}${pos(data.driverA)} and ${data.driverB.points} in ${data.driverB.seasonYear}${pos(data.driverB)}.${circuits}`;
+    }
+    return `${side(data.driverA)}; ${side(data.driverB)}.${circuits}`;
+  }, [data]);
+
   const handleResetDefault = useCallback(() => {
     handleChangeSelection(DEFAULT_COMPARE_SELECTION);
   }, [handleChangeSelection]);
@@ -179,18 +199,19 @@ export function ComparePage() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-400">
             <GitCompareArrows className="h-3.5 w-3.5" />
-            Cross-Season &amp; Cross-Era Comparator
+            Compare drivers across seasons
           </div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-[26px]">
-            Head-to-Head Era Telemetry Duel
+            Head-to-head: any driver, any season
           </h1>
+          {summary && <p className="max-w-2xl pt-1 text-sm leading-snug text-zinc-300">{summary}</p>}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
           {loading && data && (
             <Badge variant="primary" className="font-mono text-[11px]">
               <Loader2 className="h-3 w-3 animate-spin" />
-              Updating Duel
+              Updating
             </Badge>
           )}
           {data && (
@@ -200,7 +221,7 @@ export function ComparePage() {
                 {formatDriverYearTag(data.driverB.driverCode, data.driverB.seasonYear)}
               </Badge>
               <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
-                {data.sharedCircuits.length} Shared Circuits
+                {data.sharedCircuits.length} shared circuits
               </Badge>
             </>
           )}
@@ -248,7 +269,7 @@ export function ComparePage() {
                 onClick={handleResetDefault}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Reset Default
+                Reset
               </Button>
             </div>
           </CardContent>

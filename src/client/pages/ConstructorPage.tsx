@@ -38,7 +38,13 @@ export default function ConstructorPage() {
   const teams = useMemo(() => {
     if (!overview) return [];
     const entries = new Map(overview.entrants.map((entry) => [entry.constructorId, entry]));
-    return [...entries.values()].sort((a, b) => a.teamName.localeCompare(b.teamName));
+    const position = new Map(overview.constructorStandingsFinal.map((row) => [row.constructorId, row.position]));
+    // Best championship position first; teams without standings fall back to A-Z.
+    return [...entries.values()].sort(
+      (a, b) =>
+        (position.get(a.constructorId) ?? 99) - (position.get(b.constructorId) ?? 99) ||
+        a.teamName.localeCompare(b.teamName),
+    );
   }, [overview]);
   const team = teams.find((entry) => entry.constructorId === constructorId);  const standing = overview?.constructorStandingsFinal.find((entry) => entry.constructorId === constructorId);
   const drivers = [...new Map((overview?.entrants ?? [])
@@ -47,6 +53,26 @@ export default function ConstructorPage() {
   const reliability = overview?.reliability.find((entry) => entry.constructorId === constructorId);
   const pit = overview?.dhlTeamSummary.find((entry) => entry.constructorId === constructorId);
   const wins = overview?.races.filter((race) => race.winnerConstructorId === constructorId) ?? [];
+
+  const standings = useMemo(
+    () => (overview?.constructorStandingsFinal ?? []).slice().sort((x, y) => x.position - y.position),
+    [overview],
+  );
+  const summary = useMemo(() => {
+    if (!overview) return null;
+    if (!constructorId) {
+      const [first, second] = standings;
+      if (!first) return null;
+      return second
+        ? `${first.teamName} won the ${year} constructors’ championship with ${first.points} points, ${first.points - second.points} ahead of ${second.teamName}.`
+        : `${first.teamName} leads the ${year} constructors’ championship with ${first.points} points.`;
+    }
+    if (!standing) return null;
+    const name = team?.teamName ?? standing.teamName;
+    const winText = standing.wins === 1 ? "1 win" : `${standing.wins} wins`;
+    const finish = reliability ? `, and its cars finished ${reliability.completionRate.toFixed(0)}% of the races they started` : "";
+    return `${name} finished ${year} in position ${standing.position} with ${standing.points} points and ${winText}${finish}.`;
+  }, [overview, constructorId, standings, standing, team, reliability, year]);
 
   const seasonOptions = useMemo(() => {
     const options = seasons.map((season) => ({
@@ -66,6 +92,7 @@ export default function ConstructorPage() {
         <Link to={`/constructors?year=${year}`} className="text-sm text-muted-foreground hover:text-white">Constructors</Link>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight text-white">{constructorId ? (team?.teamName ?? standing?.teamName ?? "Constructor") : "Constructors"}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{year} championship</p>
+        {summary && <p className="mt-3 max-w-2xl text-base leading-snug text-zinc-200">{summary}</p>}
       </div>
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
         <span className="hidden sm:inline">Season</span>
@@ -85,7 +112,7 @@ export default function ConstructorPage() {
       <label className="block max-w-md">
         <span className="sr-only">Search constructors</span>
         <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)}
-          placeholder="Search constructors" className="min-h-11 w-full rounded-lg border border-input bg-popover px-3 text-sm text-foreground" />
+          placeholder="Search constructors" className="min-h-11 w-full rounded-lg border border-input bg-popover px-3 text-sm text-foreground placeholder:text-zinc-400" />
       </label>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {teams.filter((entry) => entry.teamName.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase())).map((entry) => {

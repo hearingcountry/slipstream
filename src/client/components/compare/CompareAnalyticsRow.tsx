@@ -47,7 +47,7 @@ export function CompareAnalyticsRow({
   const labelA = formatDriverYearTag(driverA.driverCode, driverA.seasonYear);
   const labelB = formatDriverYearTag(driverB.driverCode, driverB.seasonYear);
 
-  // 1. 6-Axis Driver DNA Radar Chart Option
+  // 1. Driver profile in six skills Chart Option
   const radarOption = useMemo<EChartsOption>(() => {
     const valsA = RADAR_AXES.map((axis) => clampRadarScore(driverA.radar[axis.key]));
     const valsB = RADAR_AXES.map((axis) => clampRadarScore(driverB.radar[axis.key]));
@@ -148,7 +148,7 @@ export function CompareAnalyticsRow({
     };
   }, [colorA, colorB, driverA.radar, driverB.radar, isMobile, labelA, labelB, prefersReducedMotion]);
 
-  // 2. Overlaid Cumulative Championship Points Progression Option
+  // 2. Overlaid Points through the season Option
   const progressionOption = useMemo<EChartsOption>(() => {
     const mapA = new Map(driverA.progression.map((p) => [p.round, p]));
     const mapB = new Map(driverB.progression.map((p) => [p.round, p]));
@@ -392,7 +392,7 @@ export function CompareAnalyticsRow({
               6-Axis Driver DNA Radar
             </CardTitle>
             <CardDescription>
-              Normalized 0–100 season profile across pace, racecraft &amp; reliability
+              Each skill is scored 0–100 for that season. A bigger shape is a stronger all-round season.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
@@ -430,7 +430,7 @@ export function CompareAnalyticsRow({
               Cumulative Championship Points Progression
             </CardTitle>
             <CardDescription>
-              Round-by-round title trajectory — solid ({labelA}) vs dashed ({labelB})
+              Running points total after each race. Solid line: {labelA}. Dashed line: {labelB}.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">

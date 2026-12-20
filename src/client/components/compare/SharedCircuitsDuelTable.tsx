@@ -373,7 +373,7 @@ export function SharedCircuitsDuelTable({
       {
         id: "telemetry",
         enableSorting: false,
-        header: "Telemetry Overlay",
+        header: "Lap overlay",
         cell: ({ row }) => {
           const d = row.original;
           const url = buildTelemetryOverlayUrl(d, driverA, driverB);
@@ -387,7 +387,7 @@ export function SharedCircuitsDuelTable({
               className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/35 bg-red-500/12 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-red-200 transition-all hover:border-red-500/70 hover:bg-brand hover:text-white hover:shadow-[0_0_16px_rgba(225,6,0,0.35)]"
             >
               <Activity className="h-3.5 w-3.5 shrink-0" />
-              <span>Overlay Telemetry</span>
+              <span>Overlay laps</span>
               <ArrowRight className="h-3 w-3 shrink-0" />
             </Link>
           );
@@ -413,15 +413,15 @@ export function SharedCircuitsDuelTable({
         <div className="space-y-0.5">
           <CardTitle className="flex items-center gap-2">
             <MapPin className="h-4 w-4 text-red-400" />
-            Shared Circuits Head-to-Head Era Duel
+            Circuits they both raced
           </CardTitle>
           <CardDescription>
-            Circuits raced in both {driverA.seasonYear} &amp; {driverB.seasonYear} — click any circuit to launch unified cross-era telemetry &amp; 2D track dominance
+            Circuits raced in both {driverA.seasonYear} &amp; {driverB.seasonYear} . Pick a circuit to overlay their fastest laps and see who was quicker where.
           </CardDescription>
         </div>
         <Badge variant="mono" className="text-[11px]">
           {sharedCircuits.length}{" "}
-          {sharedCircuits.length === 1 ? "Shared Circuit" : "Shared Circuits"}
+          {sharedCircuits.length === 1 ? "shared circuit" : "shared circuits"}
         </Badge>
       </CardHeader>
 

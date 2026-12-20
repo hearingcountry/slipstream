@@ -404,7 +404,7 @@ export function HeadToHeadHeroCard({
           <div className="flex flex-row items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-surface-sunken/85 px-3 py-2 sm:flex-col sm:justify-center sm:px-4 sm:py-3">
             <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
               <Swords className="h-3.5 w-3.5 text-red-400" />
-              <span>Era Duel</span>
+              <span>Measures won</span>
             </div>
             <div className="flex items-center gap-2 font-mono text-base font-bold tabular-nums sm:text-lg">
               <span style={{ color: textColorA }}>{tally.winsA}</span>
@@ -412,7 +412,7 @@ export function HeadToHeadHeroCard({
               <span style={{ color: textColorB }}>{tally.winsB}</span>
             </div>
             <div className="font-mono text-[11px] text-zinc-500">
-              {tally.ties > 0 ? `${tally.ties} tied · 11 KPIs` : "11 KPIs"}
+              {tally.ties > 0 ? `${tally.ties} tied · 11 measures` : "11 measures"}
             </div>
           </div>
 

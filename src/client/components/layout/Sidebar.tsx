@@ -59,16 +59,6 @@ function usePersistedFlag(key: string, initial: boolean): [boolean, (next: boole
   return [value, update];
 }
 
-const RACE_VIEWS: Array<{ tab: string | null; label: string }> = [
-  { tab: null, label: "Strategy" },
-  { tab: "simulator", label: "Simulator" },
-  { tab: "replay", label: "Replay" },
-  { tab: "pace", label: "Pace & gaps" },
-  { tab: "overtakes-pits", label: "Overtakes & pits" },
-  { tab: "speed-weather", label: "Speed & weather" },
-  { tab: "results-feed", label: "Results & radio" },
-];
-
 const itemBase =
   "group/nav relative flex min-h-10 w-full min-w-0 items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98]";
 const itemIdle = "text-zinc-400 hover:bg-white/[0.07] hover:text-white";
@@ -159,7 +149,6 @@ export function Sidebar({
   races,
 }: SidebarProps) {
   const location = useLocation();
-  const params = new URLSearchParams(location.search);
   const path = location.pathname.replace(/\/+$/, "") || "/";
 
   const isTelemetry = path.includes("/telemetry");
@@ -172,7 +161,6 @@ export function Sidebar({
 
   const [exploreOpen, setExploreOpen] = usePersistedFlag("slipstream:nav:explore", true);
   const [titleOpen, setTitleOpen] = usePersistedFlag("slipstream:nav:title", true);
-  const [raceOpen, setRaceOpen] = usePersistedFlag("slipstream:nav:race", true);
 
   const [favourites, setFavourites] = useState<FavouriteDriver[]>([]);
   useEffect(() => {
@@ -209,7 +197,6 @@ export function Sidebar({
     .sort((a, b) => b.round - a.round)[0];
 
   const raceBase = `/${year}/race/${round}`;
-  const activeRaceTab = params.get("tab");
 
   return (
     <aside
@@ -267,52 +254,7 @@ export function Sidebar({
 
       <nav aria-label="Main navigation" className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-2">
         <NavItem to={`/${year}`} label="Season" icon={Trophy} active={isSeason} collapsed={collapsed} end />
-        <div className="relative">
-          <NavItem
-            to={`${raceBase}?session=Race`}
-            label="Race weekend"
-            icon={Flag}
-            active={isRace}
-            collapsed={collapsed}
-          />
-          {!collapsed && (
-            <button
-              type="button"
-              aria-label={raceOpen ? "Hide race views" : "Show race views"}
-              aria-expanded={raceOpen}
-              aria-controls="nav-race-views"
-              onClick={() => setRaceOpen(!raceOpen)}
-              className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-md text-zinc-400 hover:bg-white/10 hover:text-white"
-            >
-              <ChevronDown
-                aria-hidden="true"
-                className={cn("size-3.5 transition-transform duration-200", !raceOpen && "-rotate-90")}
-              />
-            </button>
-          )}
-        </div>
-        {!collapsed && (
-          <Collapsible open={raceOpen && isRace} id="nav-race-views">
-            <div className="ml-[18px] space-y-0.5 border-l border-border py-0.5 pl-2">
-              {RACE_VIEWS.map(({ tab, label }) => {
-                const active = isRace && (tab == null ? !activeRaceTab || activeRaceTab === "strategy" : activeRaceTab === tab);
-                return (
-                  <Link
-                    key={label}
-                    to={`${raceBase}?session=Race${tab ? `&tab=${tab}` : ""}`}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex min-h-9 items-center rounded-md px-2.5 text-[13px] transition-colors",
-                      active ? "bg-white/[0.09] font-medium text-white" : "text-zinc-400 hover:bg-white/[0.07] hover:text-white",
-                    )}
-                  >
-                    {label}
-                  </Link>
-                );
-              })}
-            </div>
-          </Collapsible>
-        )}
+        <NavItem to={`${raceBase}?session=Race`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
         <NavItem
           to={`${raceBase}/telemetry?session=Race`}
           label="Telemetry lab"

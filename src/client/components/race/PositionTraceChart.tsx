@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { ECharts, EChartsOption } from "@/lib/echarts";
 import { AlertTriangle, RotateCcw, TrendingUp } from "@/components/ui/icons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,6 +52,7 @@ export function PositionTraceChart({
   onResetHighlight,
   highlightedSet,
 }: PositionTraceChartProps) {
+  const [showAllChips, setShowAllChips] = useState(false);
   const isMobile = useIsMobile();
   const toggleDriverRef = useRef<(code: string) => void>(onToggleCustomDriver);
   toggleDriverRef.current = onToggleCustomDriver;
@@ -604,7 +605,7 @@ export function PositionTraceChart({
 
             {/* Multi-Driver Interactive Selection Strip */}
             <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-3">
-              {driverSeriesData.map((entry) => {
+              {(showAllChips ? driverSeriesData : driverSeriesData.filter((entry) => highlightedSet === null || highlightedSet.has(entry.code))).map((entry) => {
                 const color = entry.meta?.teamColor ?? "#9ca3af";
                 const isSecond = entry.meta?.isTeammateSecond ?? false;
                 const isActive =
@@ -618,7 +619,7 @@ export function PositionTraceChart({
                     onClick={() => onToggleCustomDriver(entry.code)}
                     title={`Toggle ${entry.meta?.fullName ?? entry.code}${entry.isPl ? " (Pit Lane Start)" : ""}`}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-mono font-medium transition cursor-pointer",
+                      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition cursor-pointer",
                       isPinned
                         ? "border-white/35 bg-white/[0.12] text-white"
                         : isActive
@@ -644,6 +645,16 @@ export function PositionTraceChart({
                   </button>
                 );
               })}
+              {driverSeriesData.length > 8 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllChips((value) => !value)}
+                  aria-expanded={showAllChips}
+                  className="inline-flex min-h-8 items-center rounded-md px-2.5 text-xs font-medium text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white"
+                >
+                  {showAllChips ? "Show fewer drivers" : `Show all ${driverSeriesData.length} drivers`}
+                </button>
+              )}
             </div>
           </>
         )}

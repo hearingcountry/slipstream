@@ -11,6 +11,12 @@ import {
   Radio,
   Users,
   Calendar,
+  Wrench,
+  Play,
+  Timer,
+  Layers,
+  SlidersHorizontal,
+  ArrowRightLeft,
   type AppIconComponent,
 } from "@/components/ui/icons";
 import type { RaceSummary, SeasonSummary } from "@shared/types";
@@ -35,16 +41,16 @@ function Navigation({ items, className, year, round }: { items: NavigationItem[]
   const location = useLocation();
   const prefetch = (to: string) => {
     if (to.includes("/race/")) {
-      void import("@/pages/RaceExplorerPage");
+      void import("@/pages/RaceExplorerPage").catch(() => {});
       void api.getRaceDetail(year, round).catch(() => {});
-      if (to.includes("/telemetry")) void import("@/pages/TelemetryLabPage");
+      if (to.includes("/telemetry")) void import("@/pages/TelemetryLabPage").catch(() => {});
     } else if (to.startsWith("/atlas")) {
-      void import("@/pages/WorldAtlasPage");
+      void import("@/pages/WorldAtlasPage").catch(() => {});
       void api.getWorldAtlas(year).catch(() => {});
     } else if (to.startsWith("/compare")) {
-      void import("@/pages/ComparePage");
+      void import("@/pages/ComparePage").catch(() => {});
     } else {
-      void import("@/pages/SeasonOverviewPage");
+      void import("@/pages/SeasonOverviewPage").catch(() => {});
       void api.getSeasonOverview(year).catch(() => {});
     }
   };
@@ -59,7 +65,7 @@ function Navigation({ items, className, year, round }: { items: NavigationItem[]
           onFocus={() => prefetch(to)}
           className={({ isActive }) => cn(
             "flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md border px-1 text-center text-xs leading-tight font-semibold sm:px-2.5 lg:min-h-10 lg:justify-start lg:gap-2.5 lg:px-3 lg:text-left lg:text-sm",
-            (to.includes("?") ? location.pathname + location.search === to : isActive && !(to === `/${year}` && location.search))
+            (to.includes("?") ? location.pathname === to.split("?")[0] && new URLSearchParams(location.search).get("tab") === new URLSearchParams(to.split("?")[1]).get("tab") : isActive && !(location.search.includes("tab=") && (to === `/${year}` || to === `/${year}/race/${round}`)))
               ? "border-white/12 bg-accent text-white"
               : "border-transparent text-muted-foreground hover:bg-white/10 hover:text-white",
           )}
@@ -176,9 +182,45 @@ export function AppShell({ children }: AppShellProps) {
       end: false,
     },
     {
+      to: `/${selectedSeason}?tab=pitstops`,
+      label: "Season Pit Stops",
+      icon: Wrench,
+      end: false,
+    },
+    {
       to: `/${selectedSeason}?tab=calendar`,
       label: "Calendar",
       icon: Calendar,
+      end: false,
+    },
+    {
+      to: `/${selectedSeason}/race/${selectedRound}?tab=strategy`,
+      label: "Tyre Strategy",
+      icon: Layers,
+      end: false,
+    },
+    {
+      to: `/${selectedSeason}/race/${selectedRound}?tab=simulator`,
+      label: "Strategy Simulator",
+      icon: SlidersHorizontal,
+      end: false,
+    },
+    {
+      to: `/${selectedSeason}/race/${selectedRound}?tab=replay`,
+      label: "Race Replay",
+      icon: Play,
+      end: false,
+    },
+    {
+      to: `/${selectedSeason}/race/${selectedRound}?tab=pace`,
+      label: "Race Pace",
+      icon: Timer,
+      end: false,
+    },
+    {
+      to: `/${selectedSeason}/race/${selectedRound}?tab=overtakes-pits`,
+      label: "Overtakes & Pit Stops",
+      icon: ArrowRightLeft,
       end: false,
     },
     {
@@ -267,7 +309,7 @@ export function AppShell({ children }: AppShellProps) {
         </header>
 
         <div className="border-b border-white/15 bg-card lg:hidden">
-          <Navigation items={navItems} year={selectedSeason} round={selectedRound} className="grid grid-cols-3 gap-1 px-3 py-2 sm:grid-cols-4 sm:px-5" />
+          <Navigation items={navItems} year={selectedSeason} round={selectedRound} className="flex gap-1 overflow-x-auto px-3 py-2 sm:px-5 [&_a]:shrink-0 [&_a]:whitespace-nowrap [&_a]:px-3" />
 
           {isRaceRoute && raceOptions.length > 0 && (
             <div className="border-t border-white/[0.05] px-3 py-1.5 sm:hidden">

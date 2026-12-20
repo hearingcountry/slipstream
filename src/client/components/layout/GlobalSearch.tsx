@@ -7,6 +7,7 @@ import type { SeasonOverviewResponse } from "@shared/types";
 export function GlobalSearch({ year }: { year: number }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<"all" | "Driver" | "Constructor" | "Race">("all");
   const [data, setData] = useState<SeasonOverviewResponse | null>(null);
   const [archives, setArchives] = useState<SeasonOverviewResponse[]>([]);
   const [archiveLoading, setArchiveLoading] = useState(false);
@@ -52,14 +53,22 @@ export function GlobalSearch({ year }: { year: number }) {
   }, [open, year]);
 
   useEffect(() => {
-    if (!open || query.trim().length < 2) return;
+    if (!open || query.trim().length < 2) {
+      setArchiveLoading(false);
+      return;
+    }
     let current = true;
     setArchiveLoading(true);
     setArchiveError(false);
     api.getSeasons().then(async ({ seasons }) => {
-      const results = await Promise.allSettled(
-        seasons.filter((season) => season.year !== year).map((season) => api.getSeasonOverview(season.year)),
-      );
+      const remaining = seasons.filter((season) => season.year !== year);
+      const results: PromiseSettledResult<SeasonOverviewResponse>[] = [];
+      for (let offset = 0; offset < remaining.length; offset += 3) {
+        if (!current) return;
+        results.push(...await Promise.allSettled(
+          remaining.slice(offset, offset + 3).map((season) => api.getSeasonOverview(season.year)),
+        ));
+      }
       if (current) {
         setArchives(results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []));
         setArchiveError(results.some((result) => result.status === "rejected"));
@@ -96,16 +105,17 @@ export function GlobalSearch({ year }: { year: number }) {
       }
       for (const race of season.races) races.push({
         label: race.shortName,
-        detail: `${seasonYear} · Round ${race.round} · ${race.circuitName}`,
+        detail: `Race · ${seasonYear} · Round ${race.round} · ${race.circuitName}`,
         to: `/${seasonYear}/race/${race.round}`,
         prefetch: () => api.getRaceDetail(seasonYear, race.round),
       });
     }
     const needle = query.trim().toLocaleLowerCase();
     return [...drivers.values(), ...teams.values(), ...races]
-      .filter((item) => `${item.label} ${item.detail}`.toLocaleLowerCase().includes(needle))
+      .filter((item) => (category === "all" || item.detail.startsWith(category + " ·")) &&
+        `${item.label} ${item.detail}`.toLocaleLowerCase().includes(needle))
       .slice(0, 30);
-  }, [data, archives, query, year]);
+  }, [data, archives, query, year, category]);
 
   return <>
     <button type="button" onClick={() => { dialog.current?.showModal(); setOpen(true); }}
@@ -113,7 +123,7 @@ export function GlobalSearch({ year }: { year: number }) {
       aria-label="Search drivers, constructors and races">
       <Search className="size-4" /><span className="hidden sm:inline">Search</span><span className="hidden text-xs lg:inline">Ctrl K</span>
     </button>
-    <dialog ref={dialog} onClose={() => { setOpen(false); setQuery(""); }}
+    <dialog ref={dialog} onClose={() => { setOpen(false); setQuery(""); setCategory("all"); setArchiveLoading(false); }}
       className="fixed inset-0 m-auto max-h-[min(80vh,700px)] w-[min(94vw,560px)] overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/70">
       <div className="flex items-center gap-2 border-b border-border p-4">
         <Search className="size-5 text-muted-foreground" />
@@ -123,7 +133,16 @@ export function GlobalSearch({ year }: { year: number }) {
         <button type="button" onClick={() => dialog.current?.close()} className="rounded p-2 text-xs text-muted-foreground hover:text-white">Close</button>
       </div>
       <p className="px-4 pt-3 text-xs text-muted-foreground">Showing {year} first. Enter at least two characters to search all available seasons.</p>
-      <div className="max-h-[60vh] overflow-y-auto p-2">
+      <div className="flex flex-wrap gap-1 px-4 pt-3" role="group" aria-label="Filter search results">
+        {(["all", "Driver", "Constructor", "Race"] as const).map((filter) => (
+          <button key={filter} type="button" aria-pressed={category === filter}
+            onClick={() => setCategory(filter)}
+            className={`rounded-md px-3 py-2 text-xs ${category === filter ? "bg-accent text-white" : "text-muted-foreground hover:text-white"}`}>
+            {filter === "all" ? "All" : filter === "Race" ? "Races" : filter + "s"}
+          </button>
+        ))}
+      </div>
+      <div className="max-h-[55vh] overflow-y-auto p-2">
         {archiveLoading && <p className="p-3 text-sm text-muted-foreground" role="status">Searching other seasons…</p>}
         {archiveError && <p className="p-3 text-sm text-amber-300" role="status">Some seasons could not be searched. Reopen search to retry.</p>}
         {loading && <p className="p-3 text-sm text-muted-foreground" role="status">Loading search…</p>}

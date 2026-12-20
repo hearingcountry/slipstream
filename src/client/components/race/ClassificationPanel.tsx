@@ -1,0 +1,1199 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  AlertOctagon,
+  ArrowDown,
+  ArrowUp,
+  Minus,
+  Sparkles,
+  Trophy,
+  Zap,
+} from "@/components/ui/icons";
+import type {
+  DotdRow,
+  EntrantInfo,
+  QualifyingResultRow,
+  RaceResultRow,
+} from "@shared/types";
+import { getConstructorColor, MINI_SECTOR_COLORS } from "@shared/f1-constants";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { DataTable } from "@/components/ui/data-table";
+import { DriverAvatar } from "@/components/ui/driver-avatar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn, formatDelta, formatLapTime, formatMillisLap } from "@/lib/utils";
+import type { DriverMeta, ParsedLap } from "./race-utils";
+import { QualiSectorShootout } from "./QualiSectorShootout";
+
+interface ClassificationPanelProps {
+  year: number;
+  round: number;
+  entrants: EntrantInfo[];
+  driverMap: Map<string, DriverMeta>;
+  parsedLaps: ParsedLap[];
+  raceResults: RaceResultRow[];
+  qualifyingResults: QualifyingResultRow[];
+  sprintResults: RaceResultRow[];
+  sprintQualifyingResults: QualifyingResultRow[];
+  driverOfTheDay: DotdRow[];
+  activeSession: string;
+}
+
+type ClassificationTab = "race" | "qualifying" | "sprint" | "sprintQuali";
+
+interface DriverTelemetrySummary {
+  bestLapSec: number | null;
+  bestLapNum: number | null;
+  ms1: string[];
+  ms2: string[];
+  ms3: string[];
+  miniSectors: string[];
+  bestS1: number | null;
+  bestS2: number | null;
+  bestS3: number | null;
+  idealSec: number | null;
+  leftOnTableSec: number | null;
+}
+
+function getInitialSubTab(
+  activeSession: string,
+  hasRace: boolean,
+  hasQuali: boolean,
+  hasSprint: boolean,
+  hasSprintQuali: boolean,
+): ClassificationTab {
+  if (activeSession === "Qualifying" && hasQuali) return "qualifying";
+  if (activeSession === "Sprint" && hasSprint) return "sprint";
+  if (
+    (activeSession === "Sprint Qualifying" || activeSession === "Sprint Shootout") &&
+    hasSprintQuali
+  ) {
+    return "sprintQuali";
+  }
+  if (hasRace) return "race";
+  if (hasQuali) return "qualifying";
+  if (hasSprint) return "sprint";
+  if (hasSprintQuali) return "sprintQuali";
+  return "race";
+}
+
+function MiniSectorStrip({
+  ms1,
+  ms2,
+  ms3,
+  miniSectors,
+  lapNum,
+}: {
+  ms1: string[];
+  ms2: string[];
+  ms3: string[];
+  miniSectors: string[];
+  lapNum: number | null;
+}) {
+  if (miniSectors.length === 0) {
+    return <span className="font-mono text-[10px] text-zinc-600">—</span>;
+  }
+
+  const groups =
+    ms1.length > 0 || ms2.length > 0 || ms3.length > 0
+      ? [
+          { sector: 1, blocks: ms1 },
+          { sector: 2, blocks: ms2 },
+          { sector: 3, blocks: ms3 },
+        ].filter((g) => g.blocks.length > 0)
+      : [{ sector: 0, blocks: miniSectors }];
+
+  return (
+    <div
+      className="inline-flex items-center gap-1"
+      title={lapNum != null ? `Best Lap #${lapNum} Mini-Sectors` : "Mini-Sectors"}
+    >
+      {groups.map((grp) => (
+        <div key={grp.sector} className="inline-flex items-center gap-[2px]">
+          {grp.blocks.map((code, idx) => {
+            const spec = MINI_SECTOR_COLORS[code] ?? MINI_SECTOR_COLORS["7"];
+            return (
+              <span
+                key={`${grp.sector}-${idx}`}
+                className="inline-block h-2.5 w-[5px] rounded-[1.5px]"
+                style={{ backgroundColor: spec.color }}
+                title={`${grp.sector ? `S${grp.sector} · ` : ""}Mini #${idx + 1}: ${spec.label}`}
+              />
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ClassificationPanel({
+  year,
+  round,
+  entrants,
+  driverMap,
+  parsedLaps,
+  raceResults,
+  qualifyingResults,
+  sprintResults,
+  sprintQualifyingResults,
+  driverOfTheDay,
+  activeSession,
+}: ClassificationPanelProps) {
+  const defaultTab = getInitialSubTab(
+    activeSession,
+    raceResults.length > 0,
+    qualifyingResults.length > 0,
+    sprintResults.length > 0,
+    sprintQualifyingResults.length > 0,
+  );
+  const [subTab, setSubTab] = useState<ClassificationTab>(defaultTab);
+  const [qualiSegFilter, setQualiSegFilter] = useState<string>("ALL");
+
+  // P1 Fix: Sync subTab cleanly whenever activeSession or round changes!
+  useEffect(() => {
+    setSubTab(defaultTab);
+    setQualiSegFilter("ALL");
+  }, [activeSession, round, defaultTab]);
+
+  const hasSubTabData: Record<ClassificationTab, boolean> = {
+    race: raceResults.length > 0,
+    qualifying: qualifyingResults.length > 0,
+    sprint: sprintResults.length > 0,
+    sprintQuali: sprintQualifyingResults.length > 0,
+  };
+  const effectiveSubTab: ClassificationTab = hasSubTabData[subTab] ? subTab : defaultTab;
+
+  // Avatar lookup map (driverCode -> entrant)
+  const entrantByCode = useMemo(() => {
+    const m = new Map<string, EntrantInfo>();
+    for (const e of entrants) {
+      m.set(e.driverCode.toUpperCase(), e);
+    }
+    return m;
+  }, [entrants]);
+
+  // Does parsedLaps match the currently active classification sub-tab?
+  const telemetryMatchesTab =
+    (effectiveSubTab === "race" && activeSession === "Race") ||
+    (effectiveSubTab === "qualifying" && activeSession === "Qualifying") ||
+    (effectiveSubTab === "sprint" && activeSession === "Sprint") ||
+    (effectiveSubTab === "sprintQuali" &&
+      (activeSession === "Sprint Qualifying" || activeSession === "Sprint Shootout"));
+
+  // Available Q1/Q2/Q3 or SQ1/SQ2/SQ3 segments in parsedLaps
+  const availableQualiSegments = useMemo(() => {
+    if (
+      !telemetryMatchesTab ||
+      (effectiveSubTab !== "qualifying" && effectiveSubTab !== "sprintQuali")
+    ) {
+      return [] as string[];
+    }
+    const segs = new Set<string>();
+    for (const l of parsedLaps) {
+      if (l.qualiSegment) segs.add(l.qualiSegment);
+    }
+    const order = ["Q1", "Q2", "Q3", "SQ1", "SQ2", "SQ3"];
+    return [...segs].sort((a, b) => {
+      const ia = order.indexOf(a);
+      const ib = order.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      return a.localeCompare(b);
+    });
+  }, [parsedLaps, telemetryMatchesTab, effectiveSubTab]);
+
+  const effectiveQualiSeg =
+    qualiSegFilter === "ALL" || availableQualiSegments.includes(qualiSegFilter)
+      ? qualiSegFilter
+      : "ALL";
+
+  // Wave 2: Per-driver Best Lap Mini-Sectors + Qualifying Ideal Lap & Left on Table
+  const { driverTelemetryMap, hasAnyMiniSectors, hasAnyIdealLap } = useMemo(() => {
+    const map = new Map<string, DriverTelemetrySummary>();
+    if (!telemetryMatchesTab || parsedLaps.length === 0) {
+      return {
+        driverTelemetryMap: map,
+        hasAnyMiniSectors: false,
+        hasAnyIdealLap: false,
+      };
+    }
+
+    const isQualiView =
+      effectiveSubTab === "qualifying" || effectiveSubTab === "sprintQuali";
+
+    const byDriver = new Map<string, ParsedLap[]>();
+    for (const l of parsedLaps) {
+      if (isQualiView && effectiveQualiSeg !== "ALL" && l.qualiSegment !== effectiveQualiSeg) {
+        continue;
+      }
+      const arr = byDriver.get(l.driverCode) ?? [];
+      arr.push(l);
+      byDriver.set(l.driverCode, arr);
+    }
+
+    let anyMini = false;
+    let anyIdeal = false;
+
+    for (const [code, drvLaps] of byDriver.entries()) {
+      let bestLap: ParsedLap | null = null;
+      let bestS1: number | null = null;
+      let bestS2: number | null = null;
+      let bestS3: number | null = null;
+
+      for (const l of drvLaps) {
+        if (l.isDeleted) continue;
+        if (l.timeSec != null && l.timeSec > 0) {
+          if (!bestLap || l.timeSec < (bestLap.timeSec ?? Number.POSITIVE_INFINITY)) {
+            bestLap = l;
+          }
+        }
+        if (l.s1 != null && l.s1 > 0 && (bestS1 == null || l.s1 < bestS1)) {
+          bestS1 = l.s1;
+        }
+        if (l.s2 != null && l.s2 > 0 && (bestS2 == null || l.s2 < bestS2)) {
+          bestS2 = l.s2;
+        }
+        if (l.s3 != null && l.s3 > 0 && (bestS3 == null || l.s3 < bestS3)) {
+          bestS3 = l.s3;
+        }
+      }
+
+      // If best lap lacks mini-sectors, fallback to fastest valid lap that has mini-sectors
+      let miniLap = bestLap;
+      if (!miniLap || miniLap.miniSectors.length === 0) {
+        for (const l of drvLaps) {
+          if (l.isDeleted || l.miniSectors.length === 0 || l.timeSec == null) continue;
+          if (!miniLap || miniLap.miniSectors.length === 0 || l.timeSec < (miniLap.timeSec ?? Number.POSITIVE_INFINITY)) {
+            miniLap = l;
+          }
+        }
+      }
+
+      const idealSec =
+        bestS1 != null && bestS2 != null && bestS3 != null
+          ? bestS1 + bestS2 + bestS3
+          : null;
+      const actualSec = bestLap?.timeSec ?? null;
+      const leftOnTableSec =
+        idealSec != null && actualSec != null
+          ? Math.max(0, actualSec - idealSec)
+          : null;
+
+      const msList = miniLap?.miniSectors ?? [];
+      if (msList.length > 0) anyMini = true;
+      if (idealSec != null) anyIdeal = true;
+
+      map.set(code, {
+        bestLapSec: actualSec,
+        bestLapNum: miniLap?.lap ?? bestLap?.lap ?? null,
+        ms1: miniLap?.ms1 ?? [],
+        ms2: miniLap?.ms2 ?? [],
+        ms3: miniLap?.ms3 ?? [],
+        miniSectors: msList,
+        bestS1,
+        bestS2,
+        bestS3,
+        idealSec,
+        leftOnTableSec,
+      });
+    }
+
+    return {
+      driverTelemetryMap: map,
+      hasAnyMiniSectors: anyMini,
+      hasAnyIdealLap: anyIdeal,
+    };
+  }, [parsedLaps, telemetryMatchesTab, effectiveSubTab, effectiveQualiSeg]);
+
+  // Wave 2: Track Limits Offender Tally (parsed from `del` & `delR`)
+  const trackLimitsTally = useMemo(() => {
+    if (parsedLaps.length === 0) return null;
+    const deleted = parsedLaps.filter((l) => l.isDeleted);
+    if (deleted.length === 0) return null;
+
+    const byDriver = new Map<string, number>();
+    const byTurn = new Map<number, number>();
+    let trackLimitCount = 0;
+
+    for (const l of deleted) {
+      byDriver.set(l.driverCode, (byDriver.get(l.driverCode) ?? 0) + 1);
+      const reason = l.deletedReason ?? "";
+      if (reason.toUpperCase().includes("TRACK LIMITS")) {
+        trackLimitCount += 1;
+      }
+      const turnMatch = reason.match(/TURN\s*(\d+)/i);
+      if (turnMatch) {
+        const turnNum = Number(turnMatch[1]);
+        if (Number.isInteger(turnNum) && turnNum > 0) {
+          byTurn.set(turnNum, (byTurn.get(turnNum) ?? 0) + 1);
+        }
+      }
+    }
+
+    const drivers = [...byDriver.entries()]
+      .map(([code, count]) => ({ code, count }))
+      .sort((a, b) => b.count - a.count || a.code.localeCompare(b.code));
+
+    const turns = [...byTurn.entries()]
+      .map(([turn, count]) => ({ turn, count }))
+      .sort((a, b) => b.count - a.count || a.turn - b.turn);
+
+    return {
+      totalDeleted: deleted.length,
+      trackLimitCount,
+      drivers,
+      turns,
+    };
+  }, [parsedLaps]);
+
+  const raceColumns = useMemo<ColumnDef<RaceResultRow, unknown>[]>(() => {
+    const cols: ColumnDef<RaceResultRow, unknown>[] = [
+      {
+        accessorKey: "positionDisplayOrder",
+        header: "Pos",
+        cell: ({ row }) => {
+          const r = row.original;
+          const posStyle =
+            r.positionNumber === 1
+              ? "text-amber-300 font-bold"
+              : r.positionNumber === 2
+                ? "text-zinc-200 font-bold"
+                : r.positionNumber === 3
+                  ? "text-orange-300 font-bold"
+                  : r.positionNumber == null
+                    ? "text-red-400 font-semibold"
+                    : "text-zinc-300 font-medium";
+          return (
+            <span className={cn("font-mono tabular-nums", posStyle)}>
+              {r.positionText}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "driverName",
+        header: "Driver",
+        cell: ({ row }) => {
+          const r = row.original;
+          const code = r.driverCode.toUpperCase();
+          const meta = driverMap.get(code);
+          const ent = entrantByCode.get(code);
+          const color = getConstructorColor(r.constructorId, r.teamColor);
+          return (
+            <div className="flex items-center gap-2">
+              <Link
+                to={`/drivers/${r.driverId}`}
+                title={`Open ${r.driverName} Career Dossier`}
+                className="group/drv inline-flex items-center gap-2 transition hover:text-white"
+              >
+                <DriverAvatar
+                  year={year}
+                  code={code}
+                  name={r.driverName}
+                  teamColor={color}
+                  driverImagePath={meta?.driverImagePath ?? ent?.driverImagePath}
+                  headshotUrl={meta?.headshotUrl ?? ent?.headshotUrl}
+                  size="xs"
+                  className="transition-transform group-hover/drv:scale-105"
+                />
+                <span className="font-mono font-bold text-zinc-100 transition-colors group-hover/drv:text-red-300">
+                  {code}
+                </span>
+                <span className="hidden text-zinc-300 underline-offset-2 group-hover/drv:text-white group-hover/drv:underline sm:inline">
+                  {r.driverName}
+                </span>
+              </Link>
+              {r.fastestLap && (
+                <Badge
+                  variant="outline"
+                  className="border-purple-500/40 bg-purple-500/15 py-0 text-[10px] text-purple-300"
+                >
+                  <Zap className="h-2.5 w-2.5" />
+                  FL
+                </Badge>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "teamName",
+        header: "Team",
+        cell: ({ row }) => {
+          const color = getConstructorColor(
+            row.original.constructorId,
+            row.original.teamColor,
+          );
+          return (
+            <div className="flex items-center gap-1.5">
+              <span className="h-3 w-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+              <span className="text-zinc-400">{row.original.teamName}</span>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "gridPosition",
+        header: "Grid",
+        cell: ({ row }) => {
+          const r = row.original;
+          const isPl = r.gridPositionText?.toUpperCase() === "PL";
+          const hasValidGrid = r.gridPosition != null && r.gridPosition > 0;
+          const penalty = r.gridPenaltyPositions ?? 0;
+
+          return (
+            <div className="inline-flex items-center gap-1">
+              {isPl ? (
+                <span
+                  title="Pit Lane Start"
+                  className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0 font-mono text-[10px] font-bold text-amber-300"
+                >
+                  PL
+                </span>
+              ) : hasValidGrid ? (
+                <span className="font-mono tabular-nums text-zinc-400">
+                  P{r.gridPosition}
+                </span>
+              ) : (
+                <span className="font-mono tabular-nums text-zinc-500">
+                  {r.gridPositionText?.trim() || "—"}
+                </span>
+              )}
+              {penalty > 0 && (
+                <span
+                  title={`${penalty}-place grid penalty`}
+                  className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0 font-mono text-[9px] font-bold tabular-nums text-rose-300"
+                >
+                  −{penalty}
+                </span>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "positionsGained",
+        header: "+/-",
+        cell: ({ row }) => {
+          const g = row.original.positionsGained;
+          if (g == null || g === 0) {
+            return (
+              <span className="inline-flex items-center gap-0.5 font-mono text-zinc-500">
+                <Minus className="h-3 w-3" />
+              </span>
+            );
+          }
+          if (g > 0) {
+            return (
+              <span className="inline-flex items-center gap-0.5 font-mono font-semibold tabular-nums text-emerald-400">
+                <ArrowUp className="h-3 w-3" />
+                {g}
+              </span>
+            );
+          }
+          return (
+            <span className="inline-flex items-center gap-0.5 font-mono font-semibold tabular-nums text-red-400">
+              <ArrowDown className="h-3 w-3" />
+              {Math.abs(g)}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "laps",
+        header: "Laps",
+        cell: ({ row }) => (
+          <span className="font-mono tabular-nums text-zinc-400">
+            {row.original.laps ?? "—"}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "gapMillis",
+        header: "Time / Gap",
+        cell: ({ row }) => {
+          const r = row.original;
+          if (r.reasonRetired) {
+            return (
+              <span className="font-mono text-[11px] text-red-300">{r.reasonRetired}</span>
+            );
+          }
+          if (r.positionNumber === 1) {
+            return (
+              <span className="font-mono font-semibold tabular-nums text-zinc-100">
+                {r.timeText ?? "Winner"}
+              </span>
+            );
+          }
+          return (
+            <span className="font-mono tabular-nums text-zinc-300">
+              {r.gapText ?? r.timeText ?? "—"}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "fastestLapTime",
+        header: "Best Lap",
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <span
+              className={cn(
+                "font-mono tabular-nums",
+                r.fastestLap ? "font-bold text-purple-300" : "text-zinc-400",
+              )}
+            >
+              {r.fastestLapTime ?? "—"}
+            </span>
+          );
+        },
+      },
+    ];
+
+    if (hasAnyMiniSectors) {
+      cols.push({
+        id: "miniSectors",
+        header: "Best Lap Mini-Sectors",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const tel = driverTelemetryMap.get(row.original.driverCode.toUpperCase());
+          return (
+            <MiniSectorStrip
+              ms1={tel?.ms1 ?? []}
+              ms2={tel?.ms2 ?? []}
+              ms3={tel?.ms3 ?? []}
+              miniSectors={tel?.miniSectors ?? []}
+              lapNum={tel?.bestLapNum ?? null}
+            />
+          );
+        },
+      });
+    }
+
+    cols.push({
+      accessorKey: "points",
+      header: "Pts",
+      cell: ({ row }) =>
+        row.original.points > 0 ? (
+          <span className="font-mono font-bold tabular-nums text-emerald-300">
+            {row.original.points}
+          </span>
+        ) : (
+          <span className="font-mono text-zinc-600">0</span>
+        ),
+    });
+
+    return cols;
+  }, [driverMap, entrantByCode, year, hasAnyMiniSectors, driverTelemetryMap]);
+
+  const qualiColumns = useMemo<ColumnDef<QualifyingResultRow, unknown>[]>(() => {
+    const cols: ColumnDef<QualifyingResultRow, unknown>[] = [
+      {
+        accessorKey: "positionDisplayOrder",
+        header: "Pos",
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <span
+              className={cn(
+                "font-mono tabular-nums",
+                r.positionNumber === 1 ? "font-bold text-purple-300" : "text-zinc-300",
+              )}
+            >
+              {r.positionText}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "driverName",
+        header: "Driver",
+        cell: ({ row }) => {
+          const r = row.original;
+          const code = r.driverCode.toUpperCase();
+          const meta = driverMap.get(code);
+          const ent = entrantByCode.get(code);
+          const color = getConstructorColor(r.constructorId, r.teamColor);
+          return (
+            <div className="flex items-center gap-2">
+              <Link
+                to={`/drivers/${r.driverId}`}
+                title={`Open ${r.driverName} Career Dossier`}
+                className="group/drv inline-flex items-center gap-2 transition hover:text-white"
+              >
+                <DriverAvatar
+                  year={year}
+                  code={code}
+                  name={r.driverName}
+                  teamColor={color}
+                  driverImagePath={meta?.driverImagePath ?? ent?.driverImagePath}
+                  headshotUrl={meta?.headshotUrl ?? ent?.headshotUrl}
+                  size="xs"
+                  className="transition-transform group-hover/drv:scale-105"
+                />
+                <span className="font-mono font-bold text-zinc-100 transition-colors group-hover/drv:text-red-300">
+                  {code}
+                </span>
+                <span className="hidden text-zinc-300 underline-offset-2 group-hover/drv:text-white group-hover/drv:underline sm:inline">
+                  {r.driverName}
+                </span>
+              </Link>
+              {r.positionNumber === 1 && (
+                <Badge
+                  variant="outline"
+                  className="border-purple-500/40 bg-purple-500/15 py-0 text-[10px] text-purple-300"
+                >
+                  POLE
+                </Badge>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "teamName",
+        header: "Team",
+        cell: ({ row }) => {
+          const color = getConstructorColor(
+            row.original.constructorId,
+            row.original.teamColor,
+          );
+          return (
+            <div className="flex items-center gap-1.5">
+              <span className="h-3 w-1 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+              <span className="text-zinc-400">{row.original.teamName}</span>
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "q1Millis",
+        header: effectiveSubTab === "sprintQuali" ? "SQ1" : "Q1",
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              "font-mono tabular-nums",
+              effectiveQualiSeg === "Q1" || effectiveQualiSeg === "SQ1"
+                ? "font-semibold text-zinc-100"
+                : "text-zinc-300",
+            )}
+          >
+            {row.original.q1Text ?? formatMillisLap(row.original.q1Millis)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "q2Millis",
+        header: effectiveSubTab === "sprintQuali" ? "SQ2" : "Q2",
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              "font-mono tabular-nums",
+              effectiveQualiSeg === "Q2" || effectiveQualiSeg === "SQ2"
+                ? "font-semibold text-zinc-100"
+                : "text-zinc-300",
+            )}
+          >
+            {row.original.q2Text ?? formatMillisLap(row.original.q2Millis)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "q3Millis",
+        header: effectiveSubTab === "sprintQuali" ? "SQ3" : "Q3",
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              "font-mono tabular-nums",
+              row.original.positionNumber === 1
+                ? "font-bold text-purple-300"
+                : "font-semibold text-zinc-100",
+            )}
+          >
+            {row.original.q3Text ?? formatMillisLap(row.original.q3Millis)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "gapMillis",
+        header: "Gap",
+        cell: ({ row }) => {
+          const r = row.original;
+          if (r.positionNumber === 1) {
+            return <span className="font-mono text-purple-300">POLE</span>;
+          }
+          if (r.gapMillis == null) return <span className="text-zinc-600">—</span>;
+          return (
+            <span className="font-mono tabular-nums text-zinc-400">
+              {formatDelta(r.gapMillis / 1000, 3)}
+            </span>
+          );
+        },
+      },
+    ];
+
+    // Wave 2: Qualifying Theoretical Ideal vs Actual Lap ("Left on Table")
+    if (hasAnyIdealLap) {
+      cols.push({
+        id: "idealLap",
+        header: effectiveQualiSeg === "ALL" ? "Ideal / Table" : `${effectiveQualiSeg} Ideal`,
+        enableSorting: false,
+        cell: ({ row }) => {
+          const tel = driverTelemetryMap.get(row.original.driverCode.toUpperCase());
+          if (!tel?.idealSec) {
+            return <span className="font-mono text-zinc-600">—</span>;
+          }
+          const officialBestSec =
+            effectiveQualiSeg === "ALL" && row.original.bestMillis != null
+              ? row.original.bestMillis / 1000
+              : tel.bestLapSec;
+          const left =
+            officialBestSec != null
+              ? Math.max(0, officialBestSec - tel.idealSec)
+              : (tel.leftOnTableSec ?? 0);
+          const deltaColor =
+            left < 0.05
+              ? "text-emerald-400"
+              : left < 0.18
+                ? "text-amber-300"
+                : "text-rose-300";
+
+          return (
+            <div className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+              <span className="text-zinc-200">{formatLapTime(tel.idealSec)}</span>
+              {left >= 0.001 ? (
+                <span
+                  title={`Theoretical best S1+S2+S3 was ${left.toFixed(3)}s faster than actual best lap`}
+                  className={cn("text-[10px] font-semibold", deltaColor)}
+                >
+                  −{left.toFixed(3)}s
+                </span>
+              ) : (
+                <span
+                  title="Driver stitched all 3 personal best sectors on a single lap!"
+                  className="text-[10px] font-semibold text-emerald-400"
+                >
+                  0.000s
+                </span>
+              )}
+            </div>
+          );
+        },
+      });
+    }
+
+    // Wave 2: 24-Block Broadcast Mini-Sector Strip
+    if (hasAnyMiniSectors) {
+      cols.push({
+        id: "miniSectors",
+        header:
+          effectiveQualiSeg === "ALL"
+            ? "Best Lap Mini-Sectors"
+            : `${effectiveQualiSeg} Mini-Sectors`,
+        enableSorting: false,
+        cell: ({ row }) => {
+          const tel = driverTelemetryMap.get(row.original.driverCode.toUpperCase());
+          return (
+            <MiniSectorStrip
+              ms1={tel?.ms1 ?? []}
+              ms2={tel?.ms2 ?? []}
+              ms3={tel?.ms3 ?? []}
+              miniSectors={tel?.miniSectors ?? []}
+              lapNum={tel?.bestLapNum ?? null}
+            />
+          );
+        },
+      });
+    }
+
+    cols.push({
+      accessorKey: "laps",
+      header: "Laps",
+      cell: ({ row }) => (
+        <span className="font-mono tabular-nums text-zinc-400">
+          {row.original.laps ?? "—"}
+        </span>
+      ),
+    });
+
+    return cols;
+  }, [
+    driverMap,
+    entrantByCode,
+    year,
+    effectiveSubTab,
+    effectiveQualiSeg,
+    hasAnyIdealLap,
+    hasAnyMiniSectors,
+    driverTelemetryMap,
+  ]);
+
+  const sortedDotd = useMemo(
+    () => [...driverOfTheDay].sort((a, b) => a.position - b.position),
+    [driverOfTheDay],
+  );
+  const maxDotdPct = Math.max(1, ...sortedDotd.map((row) => row.percentage ?? 0));
+  const winner = sortedDotd.find((row) => row.position === 1);
+
+  return (
+    <div className="space-y-5">
+      <Card>
+        <CardHeader>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Trophy className="h-4 w-4 text-amber-400" />
+              <CardTitle>Official Weekend Classification</CardTitle>
+              {hasAnyMiniSectors && (
+                <Badge
+                  variant="outline"
+                  className="border-purple-500/35 bg-purple-500/10 font-mono text-[10px] text-purple-300"
+                >
+                  24-Block Mini-Sectors
+                </Badge>
+              )}
+            </div>
+            <CardDescription>
+              Official FIA results with grid penalty badges, broadcast mini-sector strips, and Qualifying theoretical ideal laps.
+            </CardDescription>
+          </div>
+
+          {/* Mini-Sector Legend when active */}
+          {hasAnyMiniSectors && (
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-zinc-400">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-1.5 rounded-[1px] bg-[#A855F7]" />
+                Best
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-1.5 rounded-[1px] bg-[#22C55E]" />
+                PB
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-1.5 rounded-[1px] bg-[#EAB308]" />
+                Slower
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2.5 w-1.5 rounded-[1px] bg-[#38BDF8]" />
+                Pit
+              </span>
+            </div>
+          )}
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <Tabs
+            value={effectiveSubTab}
+            onValueChange={(val) => setSubTab(val as ClassificationTab)}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <TabsList>
+                <TabsTrigger value="race" disabled={raceResults.length === 0}>
+                  Race
+                  {raceResults.length > 0 && (
+                    <span className="font-mono text-[10px] text-zinc-500">
+                      {raceResults.length}
+                    </span>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger value="qualifying" disabled={qualifyingResults.length === 0}>
+                  Qualifying
+                  {qualifyingResults.length > 0 && (
+                    <span className="font-mono text-[10px] text-zinc-500">
+                      {qualifyingResults.length}
+                    </span>
+                  )}
+                </TabsTrigger>
+                {sprintResults.length > 0 && (
+                  <TabsTrigger value="sprint">
+                    Sprint
+                    <span className="font-mono text-[10px] text-zinc-500">
+                      {sprintResults.length}
+                    </span>
+                  </TabsTrigger>
+                )}
+                {sprintQualifyingResults.length > 0 && (
+                  <TabsTrigger value="sprintQuali">
+                    Sprint Qualifying
+                    <span className="font-mono text-[10px] text-zinc-500">
+                      {sprintQualifyingResults.length}
+                    </span>
+                  </TabsTrigger>
+                )}
+              </TabsList>
+
+              {/* Wave 2: Q1 / Q2 / Q3 Segment Filter Pills */}
+              {availableQualiSegments.length > 0 && (
+                <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#0b0d12] p-0.5 text-[11px] font-mono">
+                  <button
+                    type="button"
+                    onClick={() => setQualiSegFilter("ALL")}
+                    className={cn(
+                      "rounded-md px-2 py-1 transition cursor-pointer",
+                      effectiveQualiSeg === "ALL"
+                        ? "bg-[#1b1f2b] text-white"
+                        : "text-zinc-400 hover:text-zinc-200",
+                    )}
+                  >
+                    All
+                  </button>
+                  {availableQualiSegments.map((seg) => (
+                    <button
+                      key={seg}
+                      type="button"
+                      onClick={() => setQualiSegFilter(seg)}
+                      className={cn(
+                        "rounded-md px-2 py-1 transition cursor-pointer",
+                        effectiveQualiSeg === seg
+                          ? "bg-[#1b1f2b] text-purple-300 ring-1 ring-purple-500/30"
+                          : "text-zinc-400 hover:text-zinc-200",
+                      )}
+                    >
+                      {seg}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <TabsContent value="race">
+              <DataTable
+                data={raceResults}
+                columns={raceColumns}
+                compact
+                initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
+                emptyMessage="Official Race classification not yet available."
+              />
+            </TabsContent>
+
+            <TabsContent value="qualifying" className="space-y-4">
+              {telemetryMatchesTab && effectiveSubTab === "qualifying" && (
+                <QualiSectorShootout
+                  year={year}
+                  round={round}
+                  qualiSessionName={activeSession}
+                  qualiSegmentFilter={effectiveQualiSeg}
+                  qualifyingResults={qualifyingResults}
+                  parsedLaps={parsedLaps}
+                  driverMap={driverMap}
+                  entrantByCode={entrantByCode}
+                />
+              )}
+              <DataTable
+                data={qualifyingResults}
+                columns={qualiColumns}
+                compact
+                initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
+                emptyMessage="Official Qualifying classification not yet available."
+              />
+            </TabsContent>
+
+            {sprintResults.length > 0 && (
+              <TabsContent value="sprint">
+                <DataTable
+                  data={sprintResults}
+                  columns={raceColumns}
+                  compact
+                  initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
+                  emptyMessage="Sprint classification unavailable."
+                />
+              </TabsContent>
+            )}
+
+            {sprintQualifyingResults.length > 0 && (
+              <TabsContent value="sprintQuali" className="space-y-4">
+                {telemetryMatchesTab && effectiveSubTab === "sprintQuali" && (
+                  <QualiSectorShootout
+                    year={year}
+                    round={round}
+                    qualiSessionName={activeSession}
+                    qualiSegmentFilter={effectiveQualiSeg}
+                    qualifyingResults={sprintQualifyingResults}
+                    parsedLaps={parsedLaps}
+                    driverMap={driverMap}
+                    entrantByCode={entrantByCode}
+                  />
+                )}
+                <DataTable
+                  data={sprintQualifyingResults}
+                  columns={qualiColumns}
+                  compact
+                  initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
+                  emptyMessage="Sprint Qualifying classification unavailable."
+                />
+              </TabsContent>
+            )}
+          </Tabs>
+
+          {/* Wave 2: Track Limits Offender & Turn Tally Strip */}
+          {trackLimitsTally && (
+            <div className="space-y-2.5 rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertOctagon className="h-3.5 w-3.5 text-sky-400" />
+                  <span className="font-display text-xs font-semibold text-zinc-100">
+                    Deleted Laps &amp; Track Limits Tally ({activeSession})
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className="border-sky-500/35 bg-sky-500/15 py-0 font-mono text-[10px] text-sky-200"
+                  >
+                    {trackLimitsTally.totalDeleted} Deleted
+                  </Badge>
+                </div>
+
+                {trackLimitsTally.turns.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                      Hotspot Turns:
+                    </span>
+                    {trackLimitsTally.turns.slice(0, 6).map((t) => (
+                      <span
+                        key={t.turn}
+                        className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#0b0d13] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300"
+                      >
+                        <span className="text-sky-300 font-semibold">T{t.turn}</span>
+                        <span className="text-zinc-500">·</span>
+                        <span className="tabular-nums font-bold text-white">{t.count}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {trackLimitsTally.drivers.map((d) => {
+                  const meta = driverMap.get(d.code);
+                  const resolvedId = meta?.driverId ?? entrantByCode.get(d.code)?.driverId ?? null;
+                  const isStrikeWarn = d.count >= 3;
+                  const badgeClass = cn(
+                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] transition",
+                    isStrikeWarn
+                      ? "border-rose-500/40 bg-rose-500/15 text-rose-200 hover:border-rose-400/60"
+                      : "border-white/[0.08] bg-[#0e1016] text-zinc-200 hover:border-white/25",
+                  );
+                  const inner = (
+                    <>
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: meta?.teamColor ?? "#9ca3af" }}
+                      />
+                      <span className="font-bold">{d.code}</span>
+                      <span
+                        className={cn(
+                          "tabular-nums font-bold",
+                          isStrikeWarn ? "text-rose-300" : "text-sky-300",
+                        )}
+                      >
+                        ×{d.count}
+                      </span>
+                    </>
+                  );
+                  return resolvedId ? (
+                    <Link
+                      key={d.code}
+                      to={`/drivers/${resolvedId}`}
+                      title={`Open ${meta?.fullName ?? d.code} Career Dossier`}
+                      className={badgeClass}
+                    >
+                      {inner}
+                    </Link>
+                  ) : (
+                    <span key={d.code} className={badgeClass}>
+                      {inner}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Driver of the Day Horizontal Vote Bars */}
+      {sortedDotd.length > 0 && (
+        <Card>
+          <CardHeader>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Sparkles className="h-4 w-4 text-amber-400" />
+                <CardTitle>Driver of the Day — Fan Vote</CardTitle>
+                {winner && (
+                  <Badge variant="warning" className="font-mono">
+                    Winner: {winner.driverCode}
+                    {winner.percentage != null && ` (${winner.percentage.toFixed(1)}%)`}
+                  </Badge>
+                )}
+              </div>
+              <CardDescription>
+                Official post-race fan poll results.
+              </CardDescription>
+            </div>
+          </CardHeader>
+
+          <CardContent className="space-y-3">
+            {sortedDotd.map((row) => {
+              const code = row.driverCode.toUpperCase();
+              const meta = driverMap.get(code);
+              const ent = entrantByCode.get(code);
+              const color = getConstructorColor(row.constructorId, row.teamColor);
+
+              return (
+                <div key={row.driverId} className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span
+                        className={cn(
+                          "w-5 shrink-0 font-mono text-[11px] tabular-nums",
+                          row.position === 1
+                            ? "font-bold text-amber-300"
+                            : "text-zinc-500",
+                        )}
+                      >
+                        #{row.position}
+                      </span>
+                      <Link
+                        to={`/drivers/${row.driverId}`}
+                        title={`Open ${row.driverName} Career Dossier`}
+                        className="group/drv flex min-w-0 items-center gap-2 transition hover:text-white"
+                      >
+                        <DriverAvatar
+                          year={year}
+                          code={code}
+                          name={row.driverName}
+                          teamColor={color}
+                          driverImagePath={meta?.driverImagePath ?? ent?.driverImagePath}
+                          headshotUrl={meta?.headshotUrl ?? ent?.headshotUrl}
+                          size="sm"
+                          className="transition-transform group-hover/drv:scale-105"
+                        />
+                        <span className="shrink-0 font-mono font-bold text-zinc-100 transition-colors group-hover/drv:text-red-300">
+                          {code}
+                        </span>
+                        <span className="min-w-0 truncate text-zinc-300 underline-offset-2 group-hover/drv:text-white group-hover/drv:underline">
+                          {row.driverName}
+                        </span>
+                      </Link>
+                    </div>
+                    <span className="shrink-0 font-mono font-bold tabular-nums text-zinc-100">
+                      {row.percentage == null ? "Vote share unavailable" : `${row.percentage.toFixed(1)}%`}
+                    </span>
+                  </div>
+                  {row.percentage != null && (
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${(row.percentage / maxDotdPct) * 100}%`, backgroundColor: color }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  );
+}

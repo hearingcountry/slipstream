@@ -18,6 +18,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Resizes proxied avatar and car images to display size (falls back to the original if unavailable).
+  "images": { "binding": "IMAGES" },
   "observability": {
     "enabled": true,
     "logs": {

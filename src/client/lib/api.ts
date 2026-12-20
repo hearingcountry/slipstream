@@ -140,11 +140,12 @@ export const api = {
   getCircuitGeoJson: () =>
     fetchJson<GeoJSON.FeatureCollection>("/api/v1/external/circuit-geojson"),
 
-  getTiAssetUrl: (year: number, relativePath: string) => {
+  getTiAssetUrl: (year: number, relativePath: string, width?: number) => {
     const clean = relativePath.replace(/^\/+/, "");
-    return `/api/v1/assets/ti/${year}/${clean
+    const path = `/api/v1/assets/ti/${year}/${clean
       .split("/")
       .map((s) => encodeURIComponent(s))
       .join("/")}`;
+    return width ? `${path}?w=${width}` : path;
   },
 };

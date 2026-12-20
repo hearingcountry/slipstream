@@ -516,6 +516,31 @@ telemetryRoutes.get("/assets/ti/:year/*", async (c) => {
   });
 
   if (result.ok) {
+    // Optional on-the-fly downscale: ?w=96 returns a small WebP instead of a
+    // multi-hundred-kilobyte original. Any failure serves the original.
+    const width = Number(c.req.query("w"));
+    const isImage = (result.response.headers.get("content-type") ?? "").startsWith("image/");
+    if (isImage && Number.isInteger(width) && width >= 16 && width <= 640 && c.env.IMAGES && result.response.body) {
+      const cache = (caches as unknown as { default: Cache }).default;
+      const cacheKey = new Request(c.req.url);
+      const hit = await cache.match(cacheKey);
+      if (hit) return hit;
+      try {
+        const out = await c.env.IMAGES.input(result.response.clone().body as ReadableStream)
+          .transform({ width })
+          .output({ format: "image/webp", quality: 80 });
+        const resized = new Response(out.image(), {
+          headers: {
+            "content-type": "image/webp",
+            "cache-control": "public, max-age=86400, s-maxage=604800",
+          },
+        });
+        c.executionCtx.waitUntil(cache.put(cacheKey, resized.clone()));
+        return resized;
+      } catch {
+        return result.response;
+      }
+    }
     return result.response;
   }
 

@@ -22,6 +22,15 @@ interface DriverAvatarProps {
   mark?: boolean;
 }
 
+/** Source width to request per avatar size: about 2x the CSS pixels for sharp high-DPI screens. */
+const SOURCE_WIDTH: Record<NonNullable<DriverAvatarProps["size"]>, number> = {
+  xs: 48,
+  sm: 64,
+  md: 96,
+  lg: 128,
+  xl: 192,
+};
+
 const SIZE_CLASSES: Record<NonNullable<DriverAvatarProps["size"]>, string> = {
   // Initials scale with the badge, so the smallest chip keeps a readable
   // glyph without overflowing its circle.
@@ -33,6 +42,14 @@ const SIZE_CLASSES: Record<NonNullable<DriverAvatarProps["size"]>, string> = {
 };
 
 /** The signature is only legible once the chip is big enough to carry it. */
+const PIXEL_SIZE: Record<NonNullable<DriverAvatarProps["size"]>, number> = {
+  xs: 20,
+  sm: 24,
+  md: 32,
+  lg: 44,
+  xl: 64,
+};
+
 const MARK_SIZE: Record<NonNullable<DriverAvatarProps["size"]>, "xs" | "sm" | "md" | null> = {
   xs: null,
   sm: null,
@@ -65,9 +82,9 @@ export function DriverAvatar({
       .replace(/^images\/drivers\//i, "images/headshots/")
       .replace(/\.webp$/i, ".png");
     if (headshotPath !== driverImagePath) {
-      candidates.push(api.getTiAssetUrl(year, headshotPath));
+      candidates.push(api.getTiAssetUrl(year, headshotPath, SOURCE_WIDTH[size]));
     }
-    candidates.push(api.getTiAssetUrl(year, driverImagePath));
+    candidates.push(api.getTiAssetUrl(year, driverImagePath, SOURCE_WIDTH[size]));
   }
   if (isValidUrl(headshotUrl)) {
     candidates.push(headshotUrl);
@@ -95,6 +112,9 @@ export function DriverAvatar({
           alt={name ?? code}
           loading="lazy"
           decoding="async"
+          fetchPriority="low"
+          width={PIXEL_SIZE[size]}
+          height={PIXEL_SIZE[size]}
           onError={() => setSrcIdx((i) => i + 1)}
           className="h-full w-full object-cover object-top"
         />
@@ -133,7 +153,7 @@ export function TeamCarRender({
   return (
     <span className="relative inline-block">
       <img
-        src={api.getTiAssetUrl(year, carImagePath)}
+        src={api.getTiAssetUrl(year, carImagePath, 480)}
         alt={`${teamName} ${year} car`}
         loading="lazy"
         decoding="async"

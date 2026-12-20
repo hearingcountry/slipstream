@@ -6,7 +6,12 @@
 @theme inline {
   --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "Cascadia Code", monospace;
+  /*
+   * "Mono" now resolves to the sans family. Tabular figures are forced on
+   * .font-mono below, so columns of numbers still align, while labels and
+   * sentences that were set in monospace read as normal text.
+   */
+  --font-mono: "Geist", ui-sans-serif, system-ui, sans-serif;
 
   /*
    * Small-text floor.
@@ -112,7 +117,7 @@
   }
 
   .font-mono {
-    letter-spacing: 0.025em;
+    letter-spacing: 0;
   }
 
   .font-display {

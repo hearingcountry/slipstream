@@ -1,24 +1,38 @@
 # Slipstream
 
-Slipstream is an unofficial Formula 1 analytics dashboard for the 2018–2026 seasons. The React frontend and Hono API run on Cloudflare Workers with Static Assets. Cloudflare D1 stores the season snapshots.
+[![Live dashboard](https://img.shields.io/badge/live-slipstream.dicky--suryananda.workers.dev-c5161c)](https://slipstream.dicky-suryananda.workers.dev/2026)
+[![Deploy](https://img.shields.io/badge/deploy-Cloudflare%20Workers-f38020)](https://developers.cloudflare.com/workers/)
+[![License](https://img.shields.io/badge/data-CC%20BY%204.0-3b82f6)](#data-sources-and-credits)
+
+Slipstream is an unofficial Formula 1 analytics dashboard covering the **2018–2026** seasons. A React frontend and Hono API run on Cloudflare Workers with Static Assets; Cloudflare D1 stores the season snapshots.
 
 [Open the live Slipstream dashboard](https://slipstream.dicky-suryananda.workers.dev/2026)
+
+---
 
 ## Explore
 
 | View | Route | What you can explore |
 | --- | --- | --- |
-| Season | `/2026` | Championship standings, points progression, results and calendar |
-| Race Weekend | `/2026/race/1` | Classifications, pit stops, strategy and 2D replay |
-| Telemetry Lab | `/2026/race/1/telemetry` | Compare laps and inspect speed, pedals, gears and corner performance |
-| Era Compare | `/compare` | Cross-season driver comparisons |
+| Season | `/2026` | Championship standings, points progression, results, calendar and pit-stop lab |
+| Race Weekend | `/2026/race/1` | Classifications, pit stops, tyre strategy, overtakes, radio and the 2D replay |
+| Telemetry Lab | `/2026/race/1/telemetry` | Compare laps and inspect speed, pedals, gears, aero and corner performance |
+| Constructors | `/constructors` | Per-team directory, standings, drivers, power unit and race wins |
+| Era Compare | `/compare` | Head-to-head cross-season driver and constructor comparisons |
 | World Atlas | `/atlas` | Circuits, calendars and historical pole times |
+| Driver Dossier | `/drivers/<id>` | Career progression, seasons, teammates and Grand Prix results |
+
+Every view is reachable from the sidebar, the mobile bottom bar, or **Ctrl/⌘ K** global search across all nine seasons.
+
+**Deep links preserve context.** Race-weekend shortcuts such as *Overtakes & Pit Stops* or *Radio & Results* open the **Race** session directly, and the active session is written to the URL so a shared link reopens on the same data.
 
 Night Flight 3D is disabled. Legacy links redirect to the corresponding Race Weekend or the season dashboard. The 2D replay remains available when the race has supporting data.
 
+---
+
 ## Run locally
 
-Use Node.js 24 and pnpm 10. From the repository root:
+Use **Node.js 24** and **pnpm 10**. From the repository root:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -27,14 +41,21 @@ pnpm run sync --archive
 pnpm dev
 ```
 
-Open <http://localhost:5173/2026>. The archive command imports all nine seasons. To refresh one season, use a command such as `pnpm run sync --season 2025`.
+Open <http://localhost:5173/2026>.
+
+- `pnpm run sync --archive` imports all nine seasons (2018–2026).
+- `pnpm run sync --season 2025` refreshes a single season.
+- `pnpm db:migrate:local` applies the D1 migrations to the local database.
+
+---
 
 ## Data refresh
 
-The importer downloads F1DB releases, discovers TracingInsights sessions, and merges DHL pit-stop data. It writes `.cache/seeds/seed_<year>.sql` and replaces the selected season's snapshot in D1. Use `--force-refresh` to check for a new F1DB release and re-download the upstream files used by the importer. Use `--skip-d1` to generate SQL only.
+The importer downloads F1DB releases, discovers TracingInsights sessions, and merges DHL pit-stop data. It writes `.cache/seeds/seed_<year>.sql` and replaces the selected season's snapshot in D1.
 
 ```sh
-pnpm run sync --season 2026 --force-refresh
+pnpm run sync --season 2026 --force-refresh   # check for a new upstream release
+pnpm run sync --season 2026 --skip-d1         # generate SQL only
 ```
 
 Session telemetry and auxiliary datasets such as circuit geometry are fetched on demand by the Worker. Upstream publishing and cache expiry determine when those changes become visible. A season sync updates D1 independently of the frontend deployment.
@@ -58,11 +79,13 @@ To import a single race, pass `--race 2024_Monaco_Grand_Prix`. For a deployment,
 
 ### Scheduled sync on GitHub
 
-The [Sync Formula 1 data workflow](.github/workflows/sync-data.yml) fetches upstream data and reapplies the selected season snapshot twice daily at 00:23 and 12:23 UTC (07:23 and 19:23 WIB). It runs on the default branch. Use **Actions → Sync Formula 1 data → Run workflow** for an immediate refresh or to backfill another season. [GitHub Actions scheduling reference](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
+The [Sync Formula 1 data workflow](.github/workflows/sync-data.yml) fetches upstream data and reapplies the selected season snapshot twice daily at **00:23 and 12:23 UTC** (07:23 and 19:23 WIB). It runs on the default branch. Use **Actions → Sync Formula 1 data → Run workflow** for an immediate refresh or to backfill another season. [GitHub Actions scheduling reference](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
 1. Create the Cloudflare D1 database and set its UUID in `wrangler.jsonc` on the default branch.
 2. Add GitHub Actions secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Scope the token to the target account with D1 edit permission. GitHub supplies `GITHUB_TOKEN` for upstream reads.
 3. Set the Actions repository variable `ENABLE_DATA_SYNC` to `true`. Optionally set `SYNC_SEASON` to override the default of `2026`.
+
+---
 
 ## Deploy to Cloudflare Workers
 
@@ -91,7 +114,72 @@ pnpm build
 pnpm exec wrangler deploy --dry-run
 ```
 
-The dashboard uses same-origin Worker routes. These routes serve dashboard data to unauthenticated visitors on a public site.
+The dashboard uses same-origin Worker routes. These routes serve dashboard data to unauthenticated visitors on a public site. The API documentation routes (`/api/docs`, `/api/openapi.json`) are intentionally disabled and return `404`.
+
+---
+
+## Design system
+
+Slipstream uses a **dark pit-wall palette** with a single red accent, `tabular-nums` on every animated figure, and spring-based motion.
+
+### Brand
+
+The Slipstream mark is three converging streamlines feeding a solid aero tow device — the draft the app is named after. It is drawn as inline SVG so it inherits `currentColor` and stays crisp from a 16 px favicon to the 40 px sidebar chip.
+
+| Asset | Path |
+| --- | --- |
+| Symbol | `src/client/assets/brand/slipstream-symbol.svg` |
+| App icon | `src/client/assets/brand/slipstream-icon.svg` |
+| React component | `src/client/components/brand/SlipstreamMark.tsx` |
+
+### Accessibility
+
+The interface is held to WCAG AA, which matters most on the dense telemetry surfaces:
+
+- Micro labels keep a **4.5:1** contrast ratio against the app background. The zinc scale is remapped to pit-wall greys for exactly this reason.
+- Team and compound colours are authored for liveries, so they are **lifted toward white** before being used as text.
+- Dense micro-toggles are marked with `data-touch-target` and receive a **24 px hit-area floor** on coarse pointers without any layout shift.
+- The small-text floor is **9.5 px**; avatar initials scale with their chip so the smallest badge stays legible.
+- `prefers-reduced-motion` disables every non-essential animation.
+
+### Motion
+
+Interactions follow spring physics rather than generic easing, so nothing pops. The presets live in `src/client/lib/motion.ts` and are shared across tabs, navigation and the command palette:
+
+| Preset | Stiffness / damping | Used for |
+| --- | --- | --- |
+| `follow` | 900 / 50 | Pointer-tracking elements |
+| `settle` | 280 / 22 | Releasing a drag, landing on a value |
+| `soft` | 260 / 24 | Panels, sheets, layout shifts |
+| `lead` + `trail` | 620 / 36 + 190 / 19 | Rubber-band pills and docks |
+| `pop` | 520 / 16 | Icon and badge selection |
+
+### Watermarks
+
+Every image the product hands out carries a discreet Slipstream signature: chart PNG exports, the cockpit telemetry export, driver headshots, car liveries, and every frame of the race replay canvas. In-page media uses a DOM overlay so the original asset stays cacheable; exports composite the mark into the file.
+
+---
+
+## Project structure
+
+```
+src/
+  client/            React frontend (routes, components, hooks, store)
+    components/
+      brand/         Logo, favicon and media watermark
+      layout/        App shell, sidebar, global search
+      race/          Race weekend panels and replay engine
+      season/        Season overview panels
+      telemetry/     Telemetry lab panels and HUD
+    lib/             API client, chart theme, motion and watermark helpers
+    pages/           Route-level screens
+  shared/            Types and the shared motorsport palette
+  worker/            Hono API, routes, schemas and services
+migrations/          D1 migrations
+scripts/             Importers for seasons and radio transcripts
+```
+
+---
 
 ## Data sources and credits
 

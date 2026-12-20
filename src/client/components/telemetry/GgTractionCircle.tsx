@@ -336,7 +336,7 @@ export function GgTractionCircle({
             </span>
           )}
         </div>
-        <Badge variant="mono" className="text-[9.5px] px-1.5 py-0">
+        <Badge variant="mono" className="text-[11px] px-1.5 py-0">
           1G–5G Rings
         </Badge>
       </CardHeader>
@@ -360,10 +360,10 @@ export function GgTractionCircle({
             <div className="relative mx-auto aspect-square w-full max-w-[330px]">
               <div ref={chartContainerRef} className="h-full w-full" />
               {/* Subtle quadrant directional guides */}
-              <span className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 font-mono text-[9.5px] uppercase tracking-wider text-emerald-400/70">
+              <span className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 text-[11px] text-emerald-400/70">
                 Accel (+G)
               </span>
-              <span className="pointer-events-none absolute left-1/2 bottom-1 -translate-x-1/2 font-mono text-[9.5px] uppercase tracking-wider text-red-400/70">
+              <span className="pointer-events-none absolute left-1/2 bottom-1 -translate-x-1/2 text-[11px] text-red-400/70">
                 Braking (−G)
               </span>
             </div>
@@ -373,7 +373,7 @@ export function GgTractionCircle({
         {/* Peak G Summary Footer */}
         {driversWithAcc.length > 0 && (
           <div className="border-t border-white/[0.07] bg-[#0a0c11] px-3 py-2.5 space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-1 text-[9.5px] font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold text-zinc-500">
               <span>Traction Envelope Peaks</span>
               <span className="font-mono text-zinc-600">Hover cockpit to track live dot</span>
             </div>
@@ -381,7 +381,7 @@ export function GgTractionCircle({
               {driversWithAcc.map((drv) => (
                 <div
                   key={`gg-peak-${drv.slotId}`}
-                  className="flex items-center justify-between gap-2 rounded-md border border-white/[0.06] bg-[#10131b] px-2.5 py-1 font-mono text-[10.5px] tabular-nums"
+                  className="flex items-center justify-between gap-2 rounded-md border border-white/[0.06] bg-[#10131b] px-2.5 py-1 font-mono text-[11px] tabular-nums"
                 >
                   <span className="inline-flex items-center gap-1.5 font-bold text-zinc-100">
                     <span
@@ -390,7 +390,7 @@ export function GgTractionCircle({
                     />
                     {drv.displayCode}
                   </span>
-                  <div className="flex items-center gap-2 text-[10px] sm:gap-3">
+                  <div className="flex items-center gap-2 text-[11px] sm:gap-3">
                     <span className="text-zinc-400">
                       Lat{" "}
                       <strong className="text-zinc-100">

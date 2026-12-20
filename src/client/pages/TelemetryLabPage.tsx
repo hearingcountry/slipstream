@@ -1549,7 +1549,7 @@ export function TelemetryLabPage() {
         type="button"
         onClick={() => setRailView("track")}
         className={cn(
-          "data-touch-target inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold transition cursor-pointer",
+          "data-touch-target inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer",
           railView === "track"
             ? "bg-[#e10600] text-white shadow-sm"
             : "text-zinc-400 hover:text-zinc-100",
@@ -1562,7 +1562,7 @@ export function TelemetryLabPage() {
         type="button"
         onClick={() => setRailView("gg")}
         className={cn(
-          "data-touch-target inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold transition cursor-pointer",
+          "data-touch-target inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer",
           railView === "gg"
             ? "bg-[#e10600] text-white shadow-sm"
             : "text-zinc-400 hover:text-zinc-100",
@@ -1589,7 +1589,7 @@ export function TelemetryLabPage() {
           </Link>
 
           <div className="flex items-center gap-1.5 min-w-0">
-            <Badge variant="primary" className="px-1.5 py-0 font-mono text-[10px]">
+            <Badge variant="primary" className="px-1.5 py-0 font-mono text-[11px]">
               R{String(round).padStart(2, "0")}
             </Badge>
             <h1 className="font-display text-sm font-bold tracking-tight text-white truncate max-w-[170px] sm:max-w-[220px]">
@@ -1612,7 +1612,7 @@ export function TelemetryLabPage() {
                     type="button"
                     onClick={() => handleSelectSession(ses)}
                     className={cn(
-                      "data-touch-target h-9 rounded border px-2.5 font-mono text-[10px] font-semibold transition cursor-pointer sm:h-7 sm:px-2",
+                      "data-touch-target h-9 rounded border px-2.5 font-mono text-[11px] font-semibold transition cursor-pointer sm:h-7 sm:px-2",
                       isActive
                         ? "border-red-500/50 bg-[#e10600] text-white shadow-sm shadow-red-950/60"
                         : "border-white/[0.08] bg-[#131620] text-zinc-400 hover:border-white/20 hover:text-zinc-100",
@@ -1623,7 +1623,7 @@ export function TelemetryLabPage() {
                 );
               })
             ) : (
-              <Badge variant="outline" className="text-[10px] text-zinc-500">
+              <Badge variant="outline" className="text-[11px] text-zinc-500">
                 No sessions synced
               </Badge>
             )}
@@ -1631,7 +1631,7 @@ export function TelemetryLabPage() {
 
           {/* Sleek Cross-Era Mode Indicator Pill when comparing across multiple seasons */}
           {crossEraBanner && (
-            <div className="inline-flex items-center gap-1.5 rounded-md border border-cyan-400/35 bg-gradient-to-r from-cyan-500/15 via-sky-500/10 to-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-200 shadow-sm shadow-cyan-950/40">
+            <div className="inline-flex items-center gap-1.5 rounded-md border border-cyan-400/35 bg-gradient-to-r from-cyan-500/15 via-sky-500/10 to-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 shadow-sm shadow-cyan-950/40">
               <Layers className="h-3 w-3 shrink-0 text-cyan-300" />
               <span className="truncate">{crossEraBanner}</span>
             </div>
@@ -1642,7 +1642,7 @@ export function TelemetryLabPage() {
         <div className="flex flex-wrap items-center gap-1.5">
           {weatherSummary && (
             <div
-              className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#090b10] px-2 py-0.5 font-mono text-[10px] text-zinc-300 xl:inline-flex tabular-nums"
+              className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-[#090b10] px-2 py-0.5 font-mono text-[11px] text-zinc-300 xl:inline-flex tabular-nums"
               title={`Air ${weatherSummary.air.toFixed(1)}°C · Track ${weatherSummary.track.toFixed(1)}°C`}
             >
               <Thermometer className="h-3 w-3 text-amber-400" />
@@ -1650,7 +1650,7 @@ export function TelemetryLabPage() {
               <span className="text-zinc-600">/</span>
               <span className="text-zinc-200">{weatherSummary.track.toFixed(0)}°C</span>
               {weatherSummary.rain && (
-                <span className="rounded bg-sky-500/20 px-1 text-[9.5px] font-bold text-sky-300">
+                <span className="rounded bg-sky-500/20 px-1 text-[11px] font-bold text-sky-300">
                   WET
                 </span>
               )}
@@ -1703,7 +1703,7 @@ export function TelemetryLabPage() {
                 aria-pressed={pill.active}
                 onClick={pill.toggle}
                 className={cn(
-                  "h-9 rounded border px-2.5 font-mono text-[10px] font-medium transition cursor-pointer sm:h-7 sm:px-2",
+                  "h-9 rounded border px-2.5 font-mono text-[11px] font-medium transition cursor-pointer sm:h-7 sm:px-2",
                   pill.active
                     ? pill.activeClass
                     : "border-white/[0.07] bg-[#12151f] text-zinc-500 hover:border-white/15 hover:text-zinc-300",
@@ -1719,7 +1719,7 @@ export function TelemetryLabPage() {
             size="sm"
             onClick={handleCopyShareLink}
             className={cn(
-              "h-9 px-2.5 font-mono text-[10px] sm:h-7 sm:px-2",
+              "h-9 px-2.5 font-mono text-[11px] sm:h-7 sm:px-2",
               copiedLink && "border-emerald-500/40 text-emerald-300",
             )}
             title="Copy shareable telemetry URL (includes cross-era compare params)"
@@ -1835,7 +1835,7 @@ export function TelemetryLabPage() {
                           size="sm"
                         />
                       ) : (
-                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#141720] font-mono text-[9.5px] text-zinc-400">
+                        <div className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-[#141720] font-mono text-[11px] text-zinc-400">
                           {spec.driverCode || "—"}
                         </div>
                       )}
@@ -1849,7 +1849,7 @@ export function TelemetryLabPage() {
                         onValueChange={(nextYear) => handleSlotYearChange(idx, nextYear)}
                         options={circuitYearOptions}
                         className={cn(
-                          "order-1 h-8 min-h-0 min-w-[68px] max-w-[76px] shrink-0 gap-1 px-1.5 font-mono text-[10.5px] font-bold sm:h-7",
+                          "order-1 h-8 min-h-0 min-w-[68px] max-w-[76px] shrink-0 gap-1 px-1.5 font-mono text-[11px] font-bold sm:h-7",
                           isSlotCrossYear
                             ? spec.year >= 2026
                               ? "border-cyan-400/45 bg-cyan-500/12 text-cyan-200 hover:border-cyan-400/65"
@@ -1860,7 +1860,7 @@ export function TelemetryLabPage() {
                     ) : isCrossYearMode ? (
                       <span
                         className={cn(
-                          "order-1 inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 font-mono text-[10px] font-bold",
+                          "order-1 inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 font-mono text-[11px] font-bold",
                           spec.year >= 2026
                             ? "border-cyan-400/35 bg-cyan-500/10 text-cyan-300"
                             : "border-amber-400/35 bg-amber-500/10 text-amber-300",
@@ -1889,7 +1889,7 @@ export function TelemetryLabPage() {
                       options={lapOptions}
                       disabled={!resolved || lapOptions.length === 0}
                       placeholder={eraCtx?.loading ? "Syncing..." : "Lap..."}
-                      className="order-last h-8 min-h-0 w-full basis-full min-w-0 px-2 font-mono text-[10.5px] sm:order-2 sm:h-7 sm:w-auto sm:basis-auto sm:min-w-[104px] sm:max-w-[152px] sm:flex-1"
+                      className="order-last h-8 min-h-0 w-full basis-full min-w-0 px-2 font-mono text-[11px] sm:order-2 sm:h-7 sm:w-auto sm:basis-auto sm:min-w-[104px] sm:max-w-[152px] sm:flex-1"
                     />
 
                     {/* Action buttons: Row 1 right edge on <sm, inline right edge on sm+ */}
@@ -1955,7 +1955,7 @@ export function TelemetryLabPage() {
 
                   {/* Cross-Year Session Error Recovery */}
                   {eraCtx?.error && (
-                    <div className="mt-1.5 flex items-center justify-between gap-2 rounded border border-red-500/25 bg-red-950/30 px-2 py-0.5 text-[10px] text-red-300">
+                    <div className="mt-1.5 flex items-center justify-between gap-2 rounded border border-red-500/25 bg-red-950/30 px-2 py-0.5 text-[11px] text-red-300">
                       <span className="truncate">
                         {spec.year} session unavailable
                       </span>
@@ -1981,7 +1981,7 @@ export function TelemetryLabPage() {
 
                   {/* Per-Slot Telemetry Error Recovery with Instant Retry */}
                   {!eraCtx?.error && resolved && cacheEntry?.error && (
-                    <div className="mt-1.5 flex items-center justify-between gap-2 rounded border border-red-500/25 bg-red-950/30 px-2 py-0.5 text-[10px] text-red-300">
+                    <div className="mt-1.5 flex items-center justify-between gap-2 rounded border border-red-500/25 bg-red-950/30 px-2 py-0.5 text-[11px] text-red-300">
                       <span className="truncate">
                         {resolved.displayCode} Lap {resolved.lapNumber} telemetry failed
                       </span>
@@ -2078,7 +2078,7 @@ export function TelemetryLabPage() {
         <section className="space-y-2.5">
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-red-400" />
-            <h2 className="font-display text-sm font-semibold uppercase tracking-wider text-zinc-200">
+            <h2 className="font-display text-sm font-semibold text-zinc-200">
               Lap Telemetry Summary, Theoretical Ideal & Pace DNA
             </h2>
           </div>

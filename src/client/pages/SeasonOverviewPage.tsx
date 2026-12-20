@@ -295,7 +295,7 @@ export function SeasonOverviewPage() {
               <TabsTrigger value="calendar">
                 <Calendar className="h-3.5 w-3.5 text-red-400" />
                 Calendar
-                <span className="ml-0.5 font-mono text-[10px] text-zinc-500">
+                <span className="ml-0.5 font-mono text-[11px] text-zinc-500">
                   {overview.races.length}
                 </span>
               </TabsTrigger>

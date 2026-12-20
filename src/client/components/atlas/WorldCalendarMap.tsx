@@ -792,7 +792,7 @@ export function WorldCalendarMap({
 
           {/* Bottom-Left Floating Color Legend Overlay */}
           <div className="pointer-events-none absolute bottom-3 left-3 z-20 max-w-[calc(100%-24px)]">
-            <div className="pointer-events-auto inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-white/10 bg-[#0a0d14]/88 px-3 py-2 text-[10px] backdrop-blur-md shadow-lg shadow-black/50">
+            <div className="pointer-events-auto inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-white/10 bg-[#0a0d14]/88 px-3 py-2 text-[11px] backdrop-blur-md shadow-lg shadow-black/50">
               {colorMode === "contract" ? (
                 <>
                   {PRIMARY_CONTRACT_STATUSES.map((statusKey) => {
@@ -865,7 +865,7 @@ export function WorldCalendarMap({
           </div>
 
           {/* Bottom-Right Subtle Interaction Hint */}
-          <div className="pointer-events-none absolute bottom-3 right-3 z-20 hidden rounded-md border border-white/[0.07] bg-[#0a0d14]/80 px-2 py-1 font-mono text-[9.5px] uppercase tracking-wider text-zinc-500 backdrop-blur-sm xl:block">
+          <div className="pointer-events-none absolute bottom-3 right-3 z-20 hidden rounded-md border border-white/[0.07] bg-[#0a0d14]/80 px-2 py-1 text-[11px] text-zinc-500 backdrop-blur-sm xl:block">
             Drag to pan · Scroll to zoom · {geoCircuits.length} GPS beacons
           </div>
         </div>

@@ -454,7 +454,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
                 {/* Supplier Header + Rank */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                    <span className="text-[11px] font-semibold text-zinc-500">
                       P{idx + 1} Supplier
                     </span>
                     <h3 className="truncate font-display text-sm font-bold text-white">
@@ -465,7 +465,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
                     <div className="font-mono text-xl font-bold leading-none tabular-nums text-white">
                       {formatPoints(pu.points)}
                     </div>
-                    <div className="mt-0.5 font-mono text-[9.5px] uppercase text-zinc-500">
+                    <div className="mt-0.5 text-[11px] text-zinc-500">
                       pts
                     </div>
                   </div>
@@ -478,7 +478,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
                     return (
                       <span
                         key={team.constructorId}
-                        className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-medium text-zinc-300"
+                        className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-1.5 py-0.5 text-[11px] font-medium text-zinc-300"
                       >
                         <span
                           className="h-1.5 w-1.5 shrink-0 rounded-full"
@@ -495,19 +495,19 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
               <div className="relative mt-3.5 space-y-2 border-t border-white/[0.06] pt-3">
                 <div className="grid grid-cols-3 gap-2 font-mono text-xs tabular-nums">
                   <div>
-                    <div className="font-sans text-[9.5px] font-semibold tracking-wider text-zinc-500 uppercase">
+                    <div className="font-sans text-[11px] font-semibold text-zinc-500">
                       Wins
                     </div>
                     <div className="font-bold text-zinc-100">{pu.wins}</div>
                   </div>
                   <div>
-                    <div className="font-sans text-[9.5px] font-semibold tracking-wider text-zinc-500 uppercase">
+                    <div className="font-sans text-[11px] font-semibold text-zinc-500">
                       Poles
                     </div>
                     <div className="font-bold text-zinc-100">{pu.poles}</div>
                   </div>
                   <div>
-                    <div className="font-sans text-[9.5px] font-semibold tracking-wider text-zinc-500 uppercase">
+                    <div className="font-sans text-[11px] font-semibold text-zinc-500">
                       Podiums
                     </div>
                     <div className="font-bold text-zinc-100">{pu.podiums}</div>
@@ -540,7 +540,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
               Combined constructor championship points (bars) paired with classified finish reliability (dashed line)
             </p>
           </div>
-          <span className="font-mono text-[10px] text-zinc-500">
+          <span className="font-mono text-[11px] text-zinc-500">
             Hover any supplier for full mileage & podium breakdown
           </span>
         </div>

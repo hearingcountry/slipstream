@@ -180,7 +180,7 @@ function ChartControlHeader({
         </div>
 
         {activeRound != null && (
-          <div className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-[10.5px] tabular-nums text-zinc-200">
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-[11px] tabular-nums text-zinc-200">
             <span
               className={cn(
                 "h-1.5 w-1.5 shrink-0 rounded-full",
@@ -280,13 +280,13 @@ function ChartControlHeader({
               </button>
             </div>
 
-            <span className="font-mono text-[10px] tabular-nums text-zinc-500 sm:hidden">
+            <span className="font-mono text-[11px] tabular-nums text-zinc-500 sm:hidden">
               {activeIdx + 1}/{rounds.length}
             </span>
           </div>
 
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="shrink-0 font-mono text-[10px] tabular-nums text-zinc-500">
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-500">
               R{String(firstRound).padStart(2, "0")}
             </span>
             <input
@@ -311,7 +311,7 @@ function ChartControlHeader({
                 background: `linear-gradient(to right, #e10600 0%, #e10600 ${progressPct}%, rgba(255,255,255,0.09) ${progressPct}%, rgba(255,255,255,0.09) 100%)`,
               }}
             />
-            <span className="shrink-0 font-mono text-[10px] tabular-nums text-zinc-400">
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-400">
               R{String(lastRound).padStart(2, "0")}
             </span>
           </div>
@@ -1767,7 +1767,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                     <LineStyleBadge lineType={row.original.lineType} color={color} />
                     <ArrowUpRight className="h-2.5 w-2.5 shrink-0 text-zinc-500 opacity-0 transition-opacity group-hover/drv:opacity-100 group-hover/drv:text-red-400" />
                   </div>
-                  <span className="max-w-[132px] truncate text-[10px] text-zinc-400 group-hover/drv:text-zinc-200 group-hover/drv:underline underline-offset-2">
+                  <span className="max-w-[132px] truncate text-[11px] text-zinc-400 group-hover/drv:text-zinc-200 group-hover/drv:underline underline-offset-2">
                     {row.original.driverName}
                   </span>
                 </div>
@@ -1799,9 +1799,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               {formatPoints(row.original.points)}
             </span>
             {row.original.position === 1 || row.original.gapToLeader === 0 ? (
-              <span className="text-[9.5px] font-semibold text-emerald-400">LDR</span>
+              <span className="text-[11px] font-semibold text-emerald-400">LDR</span>
             ) : (
-              <span className="text-[10px] text-zinc-500">
+              <span className="text-[11px] text-zinc-500">
                 -{formatPoints(row.original.gapToLeader)}
               </span>
             )}
@@ -1894,9 +1894,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               {formatPoints(row.original.points)}
             </span>
             {row.original.position === 1 || row.original.gapToLeader === 0 ? (
-              <span className="text-[9.5px] font-semibold text-emerald-400">LDR</span>
+              <span className="text-[11px] font-semibold text-emerald-400">LDR</span>
             ) : (
-              <span className="text-[10px] text-zinc-500">
+              <span className="text-[11px] text-zinc-500">
                 -{formatPoints(row.original.gapToLeader)}
               </span>
             )}
@@ -2063,11 +2063,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             <div className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 xl:col-span-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold tracking-wider text-zinc-300 uppercase">
+                  <span className="text-[11px] font-semibold text-zinc-300">
                     WDC Standings
                   </span>
                   {driverIsMidSeason && activeDriverRound != null && (
-                    <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-red-300">
+                    <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-red-300">
                       As of R{String(activeDriverRound).padStart(2, "0")}
                     </span>
                   )}
@@ -2076,12 +2076,12 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="font-mono text-[10px] font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
+                    className="font-mono text-[11px] font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
                   >
                     Jump to Final
                   </button>
                 ) : (
-                  <span className="font-mono text-[10px] text-zinc-500">
+                  <span className="font-mono text-[11px] text-zinc-500">
                     Hover · Click to pin
                   </span>
                 )}
@@ -2162,11 +2162,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             <div className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0e1016]/95 xl:col-span-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold tracking-wider text-zinc-300 uppercase">
+                  <span className="text-[11px] font-semibold text-zinc-300">
                     WCC Standings
                   </span>
                   {constructorIsMidSeason && activeConstructorRound != null && (
-                    <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-red-300">
+                    <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-red-300">
                       As of R{String(activeConstructorRound).padStart(2, "0")}
                     </span>
                   )}
@@ -2175,12 +2175,12 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="font-mono text-[10px] font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
+                    className="font-mono text-[11px] font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
                   >
                     Jump to Final
                   </button>
                 ) : (
-                  <span className="font-mono text-[10px] text-zinc-500">
+                  <span className="font-mono text-[11px] text-zinc-500">
                     Hover · Click to pin
                   </span>
                 )}

@@ -508,14 +508,14 @@ export function PositionTraceChart({
             <TrendingUp className="h-4 w-4 text-red-400" />
             <CardTitle>Lap-by-Lap Position Trace</CardTitle>
             {hasGridColumn && (
-              <Badge variant="mono" className="text-[10px]">
+              <Badge variant="mono" className="text-[11px]">
                 Grid → Lap {totalLaps}
               </Badge>
             )}
             {trackStatusBands.some((b) => b.status === "4") && (
               <Badge
                 variant="warning"
-                className="border-orange-500/35 bg-orange-500/15 py-0 text-[10px] text-orange-300"
+                className="border-orange-500/35 bg-orange-500/15 py-0 text-[11px] text-orange-300"
               >
                 SC
               </Badge>
@@ -523,13 +523,13 @@ export function PositionTraceChart({
             {trackStatusBands.some((b) => b.status === "6") && (
               <Badge
                 variant="warning"
-                className="border-amber-500/35 bg-amber-500/15 py-0 text-[10px] text-amber-300"
+                className="border-amber-500/35 bg-amber-500/15 py-0 text-[11px] text-amber-300"
               >
                 VSC
               </Badge>
             )}
             {trackStatusBands.some((b) => b.status === "5") && (
-              <Badge variant="primary" className="py-0 text-[10px]">
+              <Badge variant="primary" className="py-0 text-[11px]">
                 RED
               </Badge>
             )}
@@ -636,10 +636,10 @@ export function PositionTraceChart({
                     />
                     <span>{entry.code}</span>
                     {entry.isPl && (
-                      <span className="text-[9.5px] text-amber-400">PL</span>
+                      <span className="text-[11px] text-amber-400">PL</span>
                     )}
                     {entry.isRetiredEarly && (
-                      <span className="text-[9.5px] text-red-400">✕</span>
+                      <span className="text-[11px] text-red-400">✕</span>
                     )}
                   </button>
                 );

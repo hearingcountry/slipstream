@@ -310,7 +310,7 @@ export function PitStopsPanel({
         header: "DHL Pts",
         cell: ({ row }) =>
           row.original.dhlPoints > 0 ? (
-            <Badge variant="warning" className="py-0 font-mono text-[10px]">
+            <Badge variant="warning" className="py-0 font-mono text-[11px]">
               +{row.original.dhlPoints}
             </Badge>
           ) : (
@@ -412,20 +412,20 @@ export function PitStopsPanel({
             <Wrench className="h-4 w-4 text-amber-400" />
             <CardTitle>Pit Stop Execution</CardTitle>
             {fastestDhl && (
-              <Badge variant="warning" className="font-mono text-[10px]">
+              <Badge variant="warning" className="font-mono text-[11px]">
                 <Award className="h-3 w-3" />
                 DHL: {fastestDhl.driverCode ?? fastestDhl.driverSurname}{" "}
                 {fastestDhl.durationSec.toFixed(2)}s
               </Badge>
             )}
             {fastestFia?.pitLaneTimeSec != null && (
-              <Badge variant="mono" className="text-[10px]">
+              <Badge variant="mono" className="text-[11px]">
                 <Clock className="h-3 w-3 text-emerald-400" />
                 FIA: {fastestFia.driverCode} {fastestFia.pitLaneTimeSec.toFixed(2)}s
               </Badge>
             )}
             {medianFia != null && (
-              <Badge variant="outline" className="font-mono text-[10px] text-zinc-400">
+              <Badge variant="outline" className="font-mono text-[11px] text-zinc-400">
                 Median Lane: {medianFia.toFixed(2)}s
               </Badge>
             )}
@@ -450,7 +450,7 @@ export function PitStopsPanel({
               )}
             >
               <span>DHL Stationary</span>
-              <span className="font-mono text-[10px] text-zinc-500">
+              <span className="font-mono text-[11px] text-zinc-500">
                 {pitStopsDhl.length}
               </span>
             </button>
@@ -466,7 +466,7 @@ export function PitStopsPanel({
               )}
             >
               <span>FIA Pit-Lane</span>
-              <span className="font-mono text-[10px] text-zinc-500">
+              <span className="font-mono text-[11px] text-zinc-500">
                 {pitStopsFia.length}
               </span>
             </button>
@@ -486,7 +486,7 @@ export function PitStopsPanel({
                 <span className="text-xs font-semibold text-amber-300">
                   Top 10 Fastest Stationary Stops (DHL)
                 </span>
-                <span className="font-mono text-[10px] text-zinc-500">
+                <span className="font-mono text-[11px] text-zinc-500">
                   Wheels-Off Execution
                 </span>
               </div>
@@ -509,7 +509,7 @@ export function PitStopsPanel({
                 <span className="text-xs font-semibold text-zinc-200">
                   Top 10 Fastest Pit-Lane Transits (FIA)
                 </span>
-                <span className="font-mono text-[10px] text-zinc-500">
+                <span className="font-mono text-[11px] text-zinc-500">
                   Pit Entry → Pit Exit
                 </span>
               </div>

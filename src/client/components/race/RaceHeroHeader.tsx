@@ -116,22 +116,22 @@ export function RaceHeroHeader({
           <div className="min-w-0 flex-1 space-y-2.5">
             {/* Compact Eyebrow Row */}
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="primary" className="font-mono uppercase tracking-wider text-[10px]">
+              <Badge variant="primary" className="text-[11px]">
                 R{String(race.round).padStart(2, "0")} · {year}
               </Badge>
               {race.hasSprint && (
-                <Badge variant="warning" className="uppercase tracking-wider text-[10px]">
+                <Badge variant="warning" className="text-[11px]">
                   <Zap className="h-2.5 w-2.5" />
                   Sprint
                 </Badge>
               )}
               {race.circuitType && (
-                <Badge variant="outline" className="capitalize text-[10px] text-zinc-400">
+                <Badge variant="outline" className="capitalize text-[11px] text-zinc-400">
                   {race.circuitType.toLowerCase()}
                 </Badge>
               )}
               {race.direction && (
-                <Badge variant="outline" className="capitalize text-[10px] text-zinc-400">
+                <Badge variant="outline" className="capitalize text-[11px] text-zinc-400">
                   <Compass className="h-2.5 w-2.5 text-zinc-500" />
                   {race.direction.toLowerCase()}
                 </Badge>
@@ -187,10 +187,10 @@ export function RaceHeroHeader({
 
               {pirelliAllocation && (
                 <div
-                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#131620] px-1.5 py-0.5 text-[10px]"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#131620] px-1.5 py-0.5 text-[11px]"
                   title={`Pirelli Allocation: Hard ${pirelliAllocation.hard} · Medium ${pirelliAllocation.medium} · Soft ${pirelliAllocation.soft}`}
                 >
-                  <span className="px-0.5 font-semibold uppercase tracking-wider text-zinc-500">
+                  <span className="px-0.5 font-semibold text-zinc-500">
                     Pirelli
                   </span>
                   <span className="inline-flex items-center gap-1 rounded border border-zinc-200/30 bg-zinc-100/12 px-1.5 py-0.5 font-mono font-bold tabular-nums text-zinc-100">
@@ -273,7 +273,7 @@ export function RaceHeroHeader({
                   {weatherSummary.avgTrackTemp != null && (
                     <Badge
                       variant="mono"
-                      className="gap-1 border-orange-500/20 bg-orange-500/10 py-0.5 text-[10px] text-orange-300"
+                      className="gap-1 border-orange-500/20 bg-orange-500/10 py-0.5 text-[11px] text-orange-300"
                     >
                       <Thermometer className="h-2.5 w-2.5" />
                       {weatherSummary.avgTrackTemp.toFixed(1)}°C Trk
@@ -282,13 +282,13 @@ export function RaceHeroHeader({
                   {weatherSummary.avgAirTemp != null && (
                     <Badge
                       variant="mono"
-                      className="gap-1 border-sky-500/20 bg-sky-500/10 py-0.5 text-[10px] text-sky-300"
+                      className="gap-1 border-sky-500/20 bg-sky-500/10 py-0.5 text-[11px] text-sky-300"
                     >
                       {weatherSummary.avgAirTemp.toFixed(1)}°C Air
                     </Badge>
                   )}
                   {weatherSummary.avgHumidity != null && (
-                    <Badge variant="mono" className="gap-1 py-0.5 text-[10px] text-zinc-300">
+                    <Badge variant="mono" className="gap-1 py-0.5 text-[11px] text-zinc-300">
                       <Droplets className="h-2.5 w-2.5 text-cyan-400" />
                       {Math.round(weatherSummary.avgHumidity)}%
                     </Badge>
@@ -296,13 +296,13 @@ export function RaceHeroHeader({
                   {weatherSummary.hasRain ? (
                     <Badge
                       variant="primary"
-                      className="gap-1 border-blue-500/35 bg-blue-500/20 py-0.5 text-[10px] text-blue-200"
+                      className="gap-1 border-blue-500/35 bg-blue-500/20 py-0.5 text-[11px] text-blue-200"
                     >
                       <CloudRain className="h-2.5 w-2.5" />
                       Wet
                     </Badge>
                   ) : (
-                    <Badge variant="success" className="gap-1 py-0.5 text-[10px]">
+                    <Badge variant="success" className="gap-1 py-0.5 text-[11px]">
                       <Sun className="h-2.5 w-2.5" />
                       Dry
                     </Badge>
@@ -357,7 +357,7 @@ export function RaceHeroHeader({
         {/* Session Switcher Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
+            <span className="mr-1 text-[11px] font-semibold text-zinc-500">
               Session
             </span>
             {orderedSessions.map((sessionName) => {
@@ -396,7 +396,7 @@ export function RaceHeroHeader({
                   <span>{displayLabel}</span>
                   {displayLabel !== shortLabel &&
                     shortLabel !== sessionName.toUpperCase() && (
-                      <span className="hidden font-mono text-[10px] text-zinc-500 sm:inline">
+                      <span className="hidden font-mono text-[11px] text-zinc-500 sm:inline">
                         {shortLabel}
                       </span>
                     )}

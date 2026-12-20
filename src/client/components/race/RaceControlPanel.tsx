@@ -122,7 +122,7 @@ export function RaceControlPanel({
             <RadioTower className="h-4 w-4 text-amber-400" />
             <CardTitle>FIA Race Control Feed</CardTitle>
             {rows.length > 0 && (
-              <Badge variant="mono" className="text-[10px]">
+              <Badge variant="mono" className="text-[11px]">
                 {filtered.length}/{rows.length} Messages
               </Badge>
             )}
@@ -171,7 +171,7 @@ export function RaceControlPanel({
                 )}
               >
                 <span>{btn.label}</span>
-                <span className="font-mono text-[10px] text-zinc-500">{btn.count}</span>
+                <span className="font-mono text-[11px] text-zinc-500">{btn.count}</span>
               </button>
             ))}
           </div>
@@ -208,21 +208,21 @@ export function RaceControlPanel({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={cn(
-                          "inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide",
+                          "inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-bold",
                           BADGE_STYLE[row.badgeType],
                         )}
                       >
                         {row.badgeType}
                       </span>
                       {row.lap != null && (
-                        <Badge variant="mono" className="py-0 text-[10px]">
+                        <Badge variant="mono" className="py-0 text-[11px]">
                           {row.lap === 0 ? "Pre-Race" : `Lap ${row.lap}`}
                         </Badge>
                       )}
                       {row.sector != null && (
                         <Badge
                           variant="outline"
-                          className="py-0 font-mono text-[10px] text-zinc-400"
+                          className="py-0 font-mono text-[11px] text-zinc-400"
                         >
                           Sector {row.sector}
                         </Badge>
@@ -230,14 +230,14 @@ export function RaceControlPanel({
                       {row.driverNumber && (
                         <Badge
                           variant="outline"
-                          className="py-0 font-mono text-[10px] text-zinc-300"
+                          className="py-0 font-mono text-[11px] text-zinc-300"
                         >
                           Car #{row.driverNumber}
                           {matchedDrv ? ` · ${matchedDrv.code}` : ""}
                         </Badge>
                       )}
                     </div>
-                    <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+                    <span className="font-mono text-[11px] tabular-nums text-zinc-500">
                       {formatUtcTimeShort(row.time)}
                     </span>
                   </div>

@@ -194,7 +194,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                     ) : (
                       <div className="relative z-10 flex flex-col items-center gap-1 text-zinc-600">
                         <Gauge className="h-5 w-5" />
-                        <span className="font-mono text-[9.5px] uppercase">{shortCode}</span>
+                        <span className="text-[11px]">{shortCode}</span>
                       </div>
                     )}
                   </div>
@@ -204,23 +204,23 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                     {/* Meta Row: Round + Date + Sprint/CircuitType */}
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-zinc-200">
+                        <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-zinc-200">
                           R{String(race.round).padStart(2, "0")}
                         </span>
-                        <span className="font-mono text-[10.5px] tabular-nums text-zinc-400">
+                        <span className="font-mono text-[11px] tabular-nums text-zinc-400">
                           {formatDateShort(race.date)}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1">
                         {race.hasSprint && (
-                          <Badge variant="warning" className="px-1.5 py-0 text-[9.5px]">
+                          <Badge variant="warning" className="px-1.5 py-0 text-[11px]">
                             <Zap className="h-2.5 w-2.5" />
                             Sprint
                           </Badge>
                         )}
                         {circuitTypeLabel && (
-                          <span className="rounded bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9.5px] text-zinc-500">
+                          <span className="rounded bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-zinc-500">
                             {circuitTypeLabel}
                           </span>
                         )}
@@ -235,7 +235,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                       <p className="mt-0.5 truncate text-[11px] text-zinc-400">
                         {race.circuitName}
                         {circuitMetaParts.length > 0 && (
-                          <span className="ml-1.5 font-mono text-[10px] text-zinc-500">
+                          <span className="ml-1.5 font-mono text-[11px] text-zinc-500">
                             · {circuitMetaParts.join(" · ")}
                           </span>
                         )}
@@ -266,11 +266,11 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                               size="xs"
                             />
                             <Trophy className="h-2.5 w-2.5 shrink-0 text-amber-400" />
-                            <span className="font-mono text-[10.5px] font-bold text-white group-hover/win:underline underline-offset-2">
+                            <span className="font-mono text-[11px] font-bold text-white group-hover/win:underline underline-offset-2">
                               {race.winnerDriverCode ?? "—"}
                             </span>
                             {race.winnerDriverName && (
-                              <span className="truncate text-[10.5px] text-zinc-300 group-hover/win:text-white">
+                              <span className="truncate text-[11px] text-zinc-300 group-hover/win:text-white">
                                 {getSurname(race.winnerDriverName)}
                               </span>
                             )}
@@ -294,25 +294,25 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                               size="xs"
                             />
                             <Trophy className="h-2.5 w-2.5 shrink-0 text-amber-400" />
-                            <span className="font-mono text-[10.5px] font-bold text-white">
+                            <span className="font-mono text-[11px] font-bold text-white">
                               {race.winnerDriverCode ?? "—"}
                             </span>
                             {race.winnerDriverName && (
-                              <span className="truncate text-[10.5px] text-zinc-300">
+                              <span className="truncate text-[11px] text-zinc-300">
                                 {getSurname(race.winnerDriverName)}
                               </span>
                             )}
                           </div>
                         )
                       ) : (
-                        <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] text-zinc-500">
+                        <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] text-zinc-500">
                           Scheduled
                         </span>
                       )}
                     </div>
 
                     {/* Compact Pole / FL / Overtakes Mini-Row */}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[10px] tabular-nums text-zinc-400">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
                       <span>
                         <span className="text-zinc-500">POLE </span>
                         {race.poleDriverId && race.poleDriverCode ? (

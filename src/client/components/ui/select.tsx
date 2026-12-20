@@ -86,7 +86,7 @@ export function ReuiSelect({
                     )}
                     <span className="truncate">{opt.label}</span>
                     {opt.sublabel && (
-                      <span className="ml-1 shrink-0 font-mono text-[10px] text-zinc-500">
+                      <span className="ml-1 shrink-0 font-mono text-[11px] text-zinc-500">
                         {opt.sublabel}
                       </span>
                     )}

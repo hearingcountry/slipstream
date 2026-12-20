@@ -1436,7 +1436,7 @@ export function RaceReplayConsole({
           {/* Live Race Status Readout (Lap, Clock, Track Flag) */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#12151e] px-2.5 py-1 font-mono text-xs tabular-nums">
-              <span className="text-[10px] font-semibold tracking-wider text-zinc-500">
+              <span className="text-[11px] font-semibold tracking-wider text-zinc-500">
                 LAP
               </span>
               <span className="font-bold text-white">{uiState.leaderLap}</span>
@@ -1486,7 +1486,7 @@ export function RaceReplayConsole({
                   size="xs"
                 />
                 <span className="font-mono font-bold">{followedDriver}</span>
-                <span className="font-mono text-[10px] tabular-nums text-zinc-300">
+                <span className="font-mono text-[11px] tabular-nums text-zinc-300">
                   {followedCar.retired ? "OUT" : `P${followedCar.rank + 1}`}
                 </span>
                 <X className="h-3 w-3 text-zinc-400" />
@@ -1534,7 +1534,7 @@ export function RaceReplayConsole({
             {/* Hover / Drag Floating Time Preview */}
             {hoverPreview && (
               <div
-                className="pointer-events-none absolute -top-6 z-20 -translate-x-1/2 rounded border border-white/15 bg-[#08090c]/95 px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-zinc-200 shadow-lg whitespace-nowrap"
+                className="pointer-events-none absolute -top-6 z-20 -translate-x-1/2 rounded border border-white/15 bg-[#08090c]/95 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-200 shadow-lg whitespace-nowrap"
                 style={{
                   left: `${Math.max(7, Math.min(93, hoverPreview.frac * 100))}%`,
                 }}
@@ -1586,7 +1586,7 @@ export function RaceReplayConsole({
           </div>
 
           {/* Scrubber Legend & SC Summary Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-zinc-500 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-500 tabular-nums">
             <div className="flex items-center gap-3">
               <span>LIGHTS OUT</span>
               {model.scBandsFraction.length > 0 && (
@@ -1633,11 +1633,11 @@ export function RaceReplayConsole({
               <span className="truncate font-semibold text-zinc-200">
                 {model.track.circuitName ?? raceDetail.race.circuitName}
               </span>
-              <Badge variant="mono" className="hidden py-0 text-[10px] sm:inline-flex">
+              <Badge variant="mono" className="hidden py-0 text-[11px] sm:inline-flex">
                 {model.track.usesTrackTime ? "TrackTime Sync" : "Arc-Length Sync"}
               </Badge>
             </div>
-            <span className="shrink-0 font-mono text-[10px] text-zinc-500">
+            <span className="shrink-0 font-mono text-[11px] text-zinc-500">
               {followedDriver
                 ? `Following ${followedDriver}`
                 : "Click car or row to follow"}
@@ -1657,7 +1657,7 @@ export function RaceReplayConsole({
             />
 
             {/* Subtle Corner Telemetry Legend Overlay */}
-            <div className="pointer-events-none absolute right-2.5 bottom-2.5 flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#08090c]/85 px-2 py-1 font-mono text-[10px] text-zinc-400 backdrop-blur-xs">
+            <div className="pointer-events-none absolute right-2.5 bottom-2.5 flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#08090c]/85 px-2 py-1 font-mono text-[11px] text-zinc-400 backdrop-blur-xs">
               {model.track.pitLane && (
                 <span className="inline-flex items-center gap-1">
                   <span className="inline-block h-0.5 w-3 border-t border-dashed border-slate-400" />
@@ -1679,14 +1679,14 @@ export function RaceReplayConsole({
                 <>
                   <span
                     className={cn(
-                      "shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-bold tracking-wide",
+                      "shrink-0 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-wide",
                       RCM_BADGE_CLASS[uiState.latestRcm.badgeType],
                     )}
                   >
                     {uiState.latestRcm.badgeType}
                   </span>
                   {uiState.latestRcm.lap != null && uiState.latestRcm.lap > 0 && (
-                    <span className="shrink-0 font-mono text-[10px] tabular-nums text-zinc-500">
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-500">
                       L{uiState.latestRcm.lap}
                     </span>
                   )}
@@ -1702,7 +1702,7 @@ export function RaceReplayConsole({
             </div>
 
             {latestOvertake && (
-              <div className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-200 tabular-nums">
+              <div className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-emerald-200 tabular-nums">
                 <Zap className="h-3 w-3 text-emerald-400" />
                 <span>{latestOvertake.overtaker}</span>
                 <span className="text-emerald-400">↗</span>
@@ -1720,14 +1720,14 @@ export function RaceReplayConsole({
           {/* Timing Tower Header */}
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2 text-[11px]">
             <div className="flex items-center gap-2">
-              <span className="font-mono text-[10.5px] font-bold tracking-wider text-zinc-300">
+              <span className="font-mono text-[11px] font-bold tracking-wider text-zinc-300">
                 TIMING TOWER
               </span>
-              <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-zinc-400">
+              <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
                 {runningCount}/{model.drivers.length}
               </span>
             </div>
-            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-500">
+            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-500">
               <Crosshair className="h-3 w-3" />
               Gap to Lead
             </span>
@@ -1814,14 +1814,14 @@ export function RaceReplayConsole({
                     <span className="flex w-11 shrink-0 items-center gap-1 font-mono text-[11px] font-bold tracking-tight text-zinc-100">
                       <span>{code}</span>
                       {isOvertaking && (
-                        <span className="text-[9.5px] text-emerald-400">▲</span>
+                        <span className="text-[11px] text-emerald-400">▲</span>
                       )}
                     </span>
 
                     {/* Pirelli Tyre Compound Badge + Tyre Age */}
                     <span className="inline-flex w-12 shrink-0 items-center gap-1">
                       <span
-                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[9.5px] font-extrabold leading-none"
+                        className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-extrabold leading-none"
                         style={{
                           backgroundColor: compStyle.bg,
                           color: compStyle.text,
@@ -1830,7 +1830,7 @@ export function RaceReplayConsole({
                       >
                         {compStyle.short}
                       </span>
-                      <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+                      <span className="font-mono text-[11px] tabular-nums text-zinc-500">
                         {car.tyreLife != null ? Math.round(car.tyreLife) : "—"}
                       </span>
                     </span>
@@ -1838,15 +1838,15 @@ export function RaceReplayConsole({
                     {/* Status Pill: PIT / OUT / FIN */}
                     <span className="flex min-w-[30px] shrink-0 items-center">
                       {car.retired ? (
-                        <span className="rounded border border-red-500/35 bg-red-500/15 px-1 py-0 font-mono text-[9.5px] font-bold text-red-300">
+                        <span className="rounded border border-red-500/35 bg-red-500/15 px-1 py-0 font-mono text-[11px] font-bold text-red-300">
                           OUT
                         </span>
                       ) : car.inPit ? (
-                        <span className="rounded border border-sky-400/40 bg-sky-500/20 px-1 py-0 font-mono text-[9.5px] font-bold text-sky-200">
+                        <span className="rounded border border-sky-400/40 bg-sky-500/20 px-1 py-0 font-mono text-[11px] font-bold text-sky-200">
                           PIT
                         </span>
                       ) : car.finished && !car.isLeader ? (
-                        <span className="rounded border border-white/15 bg-white/[0.08] px-1 py-0 font-mono text-[9.5px] font-semibold text-zinc-300">
+                        <span className="rounded border border-white/15 bg-white/[0.08] px-1 py-0 font-mono text-[11px] font-semibold text-zinc-300">
                           FIN
                         </span>
                       ) : null}

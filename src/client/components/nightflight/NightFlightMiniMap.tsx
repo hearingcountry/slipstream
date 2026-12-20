@@ -315,12 +315,12 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
               boxShadow: `0 0 8px ${activeSectorHex}`,
             }}
           />
-          <span className="font-display text-[9.5px] font-bold uppercase tracking-[0.16em] text-zinc-200">
+          <span className="font-display text-[11px] font-bold text-zinc-200">
             SECTOR MAP
           </span>
         </div>
 
-        <div className="flex items-center gap-2 font-mono text-[9.5px] font-semibold tracking-wider text-zinc-400">
+        <div className="flex items-center gap-2 font-mono text-[11px] font-semibold tracking-wider text-zinc-400">
           {([1, 2, 3] as const).map((sec) => (
             <span
               key={sec}
@@ -416,7 +416,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
       </div>
 
       {/* Compact Footer Metric Strip */}
-      <div className="flex items-center justify-between border-t border-white/[0.06] bg-white/[0.015] px-2.5 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.12em] text-zinc-500">
+      <div className="flex items-center justify-between border-t border-white/[0.06] bg-white/[0.015] px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-zinc-500">
         <span className="tabular-nums">{circuit.corners.length} TURNS</span>
         <span className="tabular-nums text-zinc-400">
           {(circuit.totalLengthM / 1000).toFixed(3)} KM

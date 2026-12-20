@@ -177,7 +177,7 @@ export function ComparePage() {
       {/* Editorial Top Header */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-widest text-red-400 uppercase">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-400">
             <GitCompareArrows className="h-3.5 w-3.5" />
             Cross-Season &amp; Cross-Era Comparator
           </div>

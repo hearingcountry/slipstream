@@ -107,7 +107,7 @@ export function RoundTimelineStrip({
             <span className="font-mono text-[11px] font-bold tabular-nums text-white">
               R{String(activeEntry?.round ?? 1).padStart(2, "0")}
             </span>
-            <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+            <span className="font-mono text-[11px] tabular-nums text-zinc-500">
               / {String(sortedCircuits.length).padStart(2, "0")}
             </span>
             <span className="hidden text-xs font-medium text-zinc-300 sm:inline">
@@ -117,7 +117,7 @@ export function RoundTimelineStrip({
         </div>
 
         {/* Inbound / Outbound Air-Freight Leg Telemetry */}
-        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] tabular-nums text-zinc-400">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-zinc-400">
           {inboundLeg && (
             <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.07] bg-[#11141d] px-2 py-0.5">
               <Plane className="h-2.5 w-2.5 text-sky-400" />
@@ -180,14 +180,14 @@ export function RoundTimelineStrip({
                   />
                   <span
                     className={cn(
-                      "font-mono text-[10px] font-bold tabular-nums",
+                      "font-mono text-[11px] font-bold tabular-nums",
                       isSelected ? "text-white" : "text-zinc-300",
                     )}
                   >
                     R{String(c.round).padStart(2, "0")}
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-0.5 font-mono text-[9.5px] tabular-nums text-zinc-500">
+                <span className="inline-flex items-center gap-0.5 font-mono text-[11px] tabular-nums text-zinc-500">
                   {c.hasSprint && <Zap className="h-2.5 w-2.5 text-amber-400" />}
                   {formatDateShort(c.date)}
                 </span>

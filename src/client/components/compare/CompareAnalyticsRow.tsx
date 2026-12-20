@@ -395,7 +395,7 @@ export function CompareAnalyticsRow({
               Normalized 0–100 season profile across pace, racecraft &amp; reliability
             </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
             <span className="inline-flex items-center gap-1.5 text-zinc-200">
               <span
                 className="inline-block h-[2.5px] w-3 rounded-full"
@@ -433,7 +433,7 @@ export function CompareAnalyticsRow({
               Round-by-round title trajectory — solid ({labelA}) vs dashed ({labelB})
             </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
             <span
               className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5"
               style={{

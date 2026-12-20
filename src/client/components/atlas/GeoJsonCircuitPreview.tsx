@@ -242,8 +242,8 @@ export function GeoJsonCircuitPreview({
       />
 
       {/* Top Overlay Micro-Labels */}
-      <div className="relative z-10 flex items-center justify-between gap-2 px-3 pt-2 text-[10px]">
-        <span className="inline-flex items-center gap-1.5 font-mono uppercase tracking-wider text-zinc-400">
+      <div className="relative z-10 flex items-center justify-between gap-2 px-3 pt-2 text-[11px]">
+        <span className="inline-flex items-center gap-1.5 text-zinc-400">
           <span
             className="h-1.5 w-1.5 rounded-full"
             style={{
@@ -386,7 +386,7 @@ export function GeoJsonCircuitPreview({
       </div>
 
       {/* Bottom Micro-Caption */}
-      <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.05] bg-[#0b0d13]/80 px-3 py-1.5 text-[10px] font-mono text-zinc-500">
+      <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.05] bg-[#0b0d13]/80 px-3 py-1.5 text-[11px] font-mono text-zinc-500">
         <span className="inline-flex items-center gap-1.5">
           {projectedGeo ? (
             <>

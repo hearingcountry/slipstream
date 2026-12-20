@@ -92,7 +92,7 @@ function MiniSectorStrip({
   lapNum: number | null;
 }) {
   if (miniSectors.length === 0) {
-    return <span className="font-mono text-[10px] text-zinc-600">—</span>;
+    return <span className="font-mono text-[11px] text-zinc-600">—</span>;
   }
 
   const groups =
@@ -407,7 +407,7 @@ export function ClassificationPanel({
               {r.fastestLap && (
                 <Badge
                   variant="outline"
-                  className="border-purple-500/40 bg-purple-500/15 py-0 text-[10px] text-purple-300"
+                  className="border-purple-500/40 bg-purple-500/15 py-0 text-[11px] text-purple-300"
                 >
                   <Zap className="h-2.5 w-2.5" />
                   FL
@@ -447,7 +447,7 @@ export function ClassificationPanel({
               {isPl ? (
                 <span
                   title="Pit Lane Start"
-                  className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0 font-mono text-[10px] font-bold text-amber-300"
+                  className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0 font-mono text-[11px] font-bold text-amber-300"
                 >
                   PL
                 </span>
@@ -463,7 +463,7 @@ export function ClassificationPanel({
               {penalty > 0 && (
                 <span
                   title={`${penalty}-place grid penalty`}
-                  className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0 font-mono text-[9.5px] font-bold tabular-nums text-rose-300"
+                  className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0 font-mono text-[11px] font-bold tabular-nums text-rose-300"
                 >
                   −{penalty}
                 </span>
@@ -643,7 +643,7 @@ export function ClassificationPanel({
               {r.positionNumber === 1 && (
                 <Badge
                   variant="outline"
-                  className="border-purple-500/40 bg-purple-500/15 py-0 text-[10px] text-purple-300"
+                  className="border-purple-500/40 bg-purple-500/15 py-0 text-[11px] text-purple-300"
                 >
                   POLE
                 </Badge>
@@ -766,14 +766,14 @@ export function ClassificationPanel({
               {left >= 0.001 ? (
                 <span
                   title={`Theoretical best S1+S2+S3 was ${left.toFixed(3)}s faster than actual best lap`}
-                  className={cn("text-[10px] font-semibold", deltaColor)}
+                  className={cn("text-[11px] font-semibold", deltaColor)}
                 >
                   −{left.toFixed(3)}s
                 </span>
               ) : (
                 <span
                   title="Driver stitched all 3 personal best sectors on a single lap!"
-                  className="text-[10px] font-semibold text-emerald-400"
+                  className="text-[11px] font-semibold text-emerald-400"
                 >
                   0.000s
                 </span>
@@ -848,7 +848,7 @@ export function ClassificationPanel({
               {hasAnyMiniSectors && (
                 <Badge
                   variant="outline"
-                  className="border-purple-500/35 bg-purple-500/10 font-mono text-[10px] text-purple-300"
+                  className="border-purple-500/35 bg-purple-500/10 font-mono text-[11px] text-purple-300"
                 >
                   24-Block Mini-Sectors
                 </Badge>
@@ -861,7 +861,7 @@ export function ClassificationPanel({
 
           {/* Mini-Sector Legend when active */}
           {hasAnyMiniSectors && (
-            <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono text-zinc-400">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-1.5 rounded-[1px] bg-[#A855F7]" />
                 Best
@@ -892,7 +892,7 @@ export function ClassificationPanel({
                 <TabsTrigger value="race" disabled={raceResults.length === 0}>
                   Race
                   {raceResults.length > 0 && (
-                    <span className="font-mono text-[10px] text-zinc-500">
+                    <span className="font-mono text-[11px] text-zinc-500">
                       {raceResults.length}
                     </span>
                   )}
@@ -900,7 +900,7 @@ export function ClassificationPanel({
                 <TabsTrigger value="qualifying" disabled={qualifyingResults.length === 0}>
                   Qualifying
                   {qualifyingResults.length > 0 && (
-                    <span className="font-mono text-[10px] text-zinc-500">
+                    <span className="font-mono text-[11px] text-zinc-500">
                       {qualifyingResults.length}
                     </span>
                   )}
@@ -908,7 +908,7 @@ export function ClassificationPanel({
                 {sprintResults.length > 0 && (
                   <TabsTrigger value="sprint">
                     Sprint
-                    <span className="font-mono text-[10px] text-zinc-500">
+                    <span className="font-mono text-[11px] text-zinc-500">
                       {sprintResults.length}
                     </span>
                   </TabsTrigger>
@@ -916,7 +916,7 @@ export function ClassificationPanel({
                 {sprintQualifyingResults.length > 0 && (
                   <TabsTrigger value="sprintQuali">
                     Sprint Qualifying
-                    <span className="font-mono text-[10px] text-zinc-500">
+                    <span className="font-mono text-[11px] text-zinc-500">
                       {sprintQualifyingResults.length}
                     </span>
                   </TabsTrigger>
@@ -1037,7 +1037,7 @@ export function ClassificationPanel({
                   </span>
                   <Badge
                     variant="outline"
-                    className="border-sky-500/35 bg-sky-500/15 py-0 font-mono text-[10px] text-sky-200"
+                    className="border-sky-500/35 bg-sky-500/15 py-0 font-mono text-[11px] text-sky-200"
                   >
                     {trackLimitsTally.totalDeleted} Deleted
                   </Badge>
@@ -1045,13 +1045,13 @@ export function ClassificationPanel({
 
                 {trackLimitsTally.turns.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+                    <span className="text-[11px] text-zinc-500">
                       Hotspot Turns:
                     </span>
                     {trackLimitsTally.turns.slice(0, 6).map((t) => (
                       <span
                         key={t.turn}
-                        className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#0b0d13] px-1.5 py-0.5 font-mono text-[10px] text-zinc-300"
+                        className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#0b0d13] px-1.5 py-0.5 font-mono text-[11px] text-zinc-300"
                       >
                         <span className="text-sky-300 font-semibold">T{t.turn}</span>
                         <span className="text-zinc-500">·</span>

@@ -1164,7 +1164,7 @@ export function NightFlight3DPage() {
           <div className="absolute top-5 left-5 z-10">
             <Link
               to={`/${activeYear}/race/${activeRound}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#090c12]/88 px-3.5 py-1.5 font-display text-[11px] font-bold uppercase tracking-[0.15em] text-zinc-200 backdrop-blur-xl transition hover:border-white/28 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-[#090c12]/88 px-3.5 py-1.5 font-display text-[11px] font-bold text-zinc-200 backdrop-blur-xl transition hover:border-white/28 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-[#e10600]" />
               <span>Race Weekend</span>
@@ -1226,7 +1226,7 @@ export function NightFlight3DPage() {
             </div>
 
             {/* Eyebrow */}
-            <div className="mb-2 inline-flex items-center gap-2 rounded-md border border-white/12 bg-[#090c12]/85 px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.2em] text-zinc-300">
+            <div className="mb-2 inline-flex items-center gap-2 rounded-md border border-white/12 bg-[#090c12]/85 px-3 py-1 text-[11px] font-bold text-zinc-300">
               <span className="h-1.5 w-1.5 rounded-full bg-[#e10600] animate-pulse shadow-[0_0_10px_#e10600]" />
               <span>
                 SLIPSTREAM 3D · {activeYear} ROUND {activeRound}
@@ -1234,11 +1234,11 @@ export function NightFlight3DPage() {
             </div>
 
             {/* Grand Prix Heading */}
-            <h1 className="font-display text-2xl sm:text-4xl font-bold uppercase tracking-tight text-white">
+            <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white">
               {raceDetail?.race.shortName || "INITIALIZING TELEMETRY"}
             </h1>
             {circuitLocation && (
-              <p className="mt-1.5 font-display text-xs sm:text-sm uppercase tracking-[0.18em] text-zinc-400">
+              <p className="mt-1.5 font-display text-xs sm:text-sm text-zinc-400">
                 {circuitLocation}
               </p>
             )}
@@ -1293,7 +1293,7 @@ export function NightFlight3DPage() {
 
                         <span
                           className={cn(
-                            "font-display text-xs sm:text-[13px] font-bold uppercase tracking-[0.14em]",
+                            "font-display text-xs sm:text-[13px] font-bold",
                             isActive
                               ? "text-white"
                               : isDone
@@ -1306,7 +1306,7 @@ export function NightFlight3DPage() {
                       </div>
 
                       <span
-                        className="font-mono text-[10px] font-bold uppercase tracking-[0.16em]"
+                        className="text-[11px] font-bold"
                         style={{
                           color: isDone || isActive ? hex : "rgba(255,255,255,0.3)",
                         }}
@@ -1335,10 +1335,10 @@ export function NightFlight3DPage() {
               <AlertTriangle className="h-6 w-6" />
             </div>
 
-            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-red-400/90">
+            <p className="text-[11px] font-bold text-red-400/90">
               TELEMETRY LINK INTERRUPTED · {activeYear} R{activeRound}
             </p>
-            <h1 className="mt-1.5 font-display text-xl sm:text-2xl font-bold uppercase tracking-wide text-white">
+            <h1 className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-white">
               Unable to Load 3D Studio
             </h1>
             <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-zinc-400">
@@ -1349,7 +1349,7 @@ export function NightFlight3DPage() {
               <button
                 type="button"
                 onClick={() => setReloadNonce((n) => n + 1)}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 font-display text-xs font-bold uppercase tracking-[0.14em] text-white transition hover:border-white/35 hover:bg-white/18 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 font-display text-xs font-bold text-white transition hover:border-white/35 hover:bg-white/18 cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Retry Load</span>
@@ -1359,7 +1359,7 @@ export function NightFlight3DPage() {
                 <button
                   type="button"
                   onClick={() => navigateToRound(latestAvailableRound)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-[#e10600]/55 bg-[#e10600]/20 px-4 py-2 font-display text-xs font-bold uppercase tracking-[0.14em] text-red-100 transition hover:border-[#e10600] hover:bg-[#e10600]/30 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-[#e10600]/55 bg-[#e10600]/20 px-4 py-2 font-display text-xs font-bold text-red-100 transition hover:border-[#e10600] hover:bg-[#e10600]/30 cursor-pointer"
                 >
                   <Flag className="h-3.5 w-3.5" />
                   <span>Open Round {latestAvailableRound}</span>
@@ -1368,7 +1368,7 @@ export function NightFlight3DPage() {
 
               <Link
                 to={`/${activeYear}/race/${activeRound}`}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] px-4 py-2 font-display text-xs font-bold uppercase tracking-[0.14em] text-zinc-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+                className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] px-4 py-2 font-display text-xs font-bold text-zinc-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Back to Race</span>
@@ -1445,7 +1445,7 @@ export function NightFlight3DPage() {
 
           {/* Subtle non-blocking background rival hydration pill (positioned cleanly below Zone A) */}
           {hydratingRivals && (
-            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-sky-400/25 bg-[#090c12]/88 px-3 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.16em] text-sky-200/90 backdrop-blur-xl sm:inline-flex">
+            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-sky-400/25 bg-[#090c12]/88 px-3 py-1 text-[11px] font-bold text-sky-200/90 backdrop-blur-xl sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse shadow-[0_0_8px_#38bdf8]" />
               <span>Hydrating Top 10 Rivals</span>
             </div>
@@ -1453,7 +1453,7 @@ export function NightFlight3DPage() {
 
           {/* Subtle Circuit Diorama notice when an un-run/legacy race has no car telemetry yet */}
           {!hydratingRivals && driverLaps.length === 0 && (
-            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-amber-400/30 bg-[#090c12]/88 px-3.5 py-1 font-mono text-[9.5px] font-bold uppercase tracking-[0.15em] text-amber-200/90 backdrop-blur-xl md:inline-flex">
+            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-amber-400/30 bg-[#090c12]/88 px-3.5 py-1 text-[11px] font-bold text-amber-200/90 backdrop-blur-xl md:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
               <span>Circuit Overview · No Session Telemetry Yet</span>
             </div>
@@ -1467,7 +1467,7 @@ export function NightFlight3DPage() {
           role="status"
           aria-live="polite"
           className={cn(
-            "pointer-events-none fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg border px-4 py-2 font-display text-xs font-bold uppercase tracking-[0.14em] backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.78)] transition-all",
+            "pointer-events-none fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg border px-4 py-2 font-display text-xs font-bold backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.78)] transition-all",
             toast.tone === "success"
               ? "border-emerald-400/45 bg-[#06110e]/92 text-emerald-200"
               : "border-white/20 bg-[#090c12]/92 text-zinc-100",

@@ -53,7 +53,7 @@ function SplitBar({ label, leftVal, rightVal, teamColor }: SplitBarProps) {
         >
           {leftVal}
         </span>
-        <span className="text-[10px] font-semibold tracking-wider text-zinc-500 uppercase">
+        <span className="text-[11px] font-semibold text-zinc-500">
           {label}
         </span>
         <span
@@ -464,7 +464,7 @@ export function TeammateH2HSection({
                             />
                           </div>
                         )}
-                        <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+                        <span className="font-mono text-[11px] tabular-nums text-zinc-500">
                           {team.sharedQualiRounds}Q · {team.sharedRaceRounds}R
                         </span>
                       </div>
@@ -498,7 +498,7 @@ export function TeammateH2HSection({
                         </div>
                       </Link>
 
-                      <span className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[9.5px] font-semibold tracking-wider text-zinc-500">
+                      <span className="rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wider text-zinc-500">
                         VS
                       </span>
 
@@ -549,7 +549,7 @@ export function TeammateH2HSection({
                   {/* Borderless Top-Hairline Footer (Zero Nested Boxes) */}
                   <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-4 border-t border-white/[0.06] pt-3">
                     <div>
-                      <div className="text-[9.5px] font-semibold tracking-wider text-zinc-500 uppercase">
+                      <div className="text-[11px] font-semibold text-zinc-500">
                         Points Split
                       </div>
                       <div className="mt-0.5 flex items-baseline justify-between font-mono text-[11px] sm:text-xs tabular-nums">
@@ -562,7 +562,7 @@ export function TeammateH2HSection({
                         >
                           {formatPoints(driverA.points)}
                         </span>
-                        <span className="text-[10px] text-zinc-600">
+                        <span className="text-[11px] text-zinc-600">
                           {aPtsShare}/{bPtsShare}%
                         </span>
                         <span
@@ -578,7 +578,7 @@ export function TeammateH2HSection({
                     </div>
 
                     <div className="border-l border-white/[0.06] pl-2.5 sm:pl-4">
-                      <div className="text-[9.5px] font-semibold tracking-wider text-zinc-500 uppercase">
+                      <div className="text-[11px] font-semibold text-zinc-500">
                         Avg Finish
                       </div>
                       <div className="mt-0.5 flex items-baseline justify-between font-mono text-[11px] sm:text-xs tabular-nums">
@@ -589,7 +589,7 @@ export function TeammateH2HSection({
                         >
                           {driverA.avgFinish != null ? `P${driverA.avgFinish.toFixed(1)}` : "—"}
                         </span>
-                        <span className="text-[10px] text-zinc-600">vs</span>
+                        <span className="text-[11px] text-zinc-600">vs</span>
                         <span
                           className={cn(
                             bBetterAvg ? "font-bold text-emerald-300" : "text-zinc-400",
@@ -645,7 +645,7 @@ export function TeammateH2HSection({
                     Hover any constructor for raw finished / total starts ratio
                   </p>
                 </div>
-                <span className="font-mono text-[10px] text-zinc-500">0% – 100%</span>
+                <span className="font-mono text-[11px] text-zinc-500">0% – 100%</span>
               </div>
               <EChartBox
                 option={reliabilityOption}
@@ -663,7 +663,7 @@ export function TeammateH2HSection({
                     Attrition Leaders & DNF Breakdown
                   </h3>
                 </div>
-                <span className="font-mono text-[10px] text-zinc-500">FIN · DNF · EX</span>
+                <span className="font-mono text-[11px] text-zinc-500">FIN · DNF · EX</span>
               </div>
 
               <div className="flex-1 divide-y divide-white/[0.05]">
@@ -691,7 +691,7 @@ export function TeammateH2HSection({
                         </span>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 font-mono text-[10.5px] sm:text-[11px] tabular-nums">
+                      <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5 font-mono text-[11px] sm:text-[11px] tabular-nums">
                         <span
                           title="Classified finishes / Total starts"
                           className="text-zinc-400"
@@ -703,7 +703,7 @@ export function TeammateH2HSection({
                         <span
                           title="DNF / Retired"
                           className={cn(
-                            "min-w-[40px] sm:min-w-[44px] rounded px-1.5 py-0.5 text-center text-[10px] font-semibold",
+                            "min-w-[40px] sm:min-w-[44px] rounded px-1.5 py-0.5 text-center text-[11px] font-semibold",
                             row.dnf > 0
                               ? "bg-red-500/14 text-red-400"
                               : "bg-white/[0.04] text-zinc-600",
@@ -715,7 +715,7 @@ export function TeammateH2HSection({
                         {row.dsq + row.dns > 0 ? (
                           <span
                             title={`${row.dsq} DSQ · ${row.dns} DNS`}
-                            className="min-w-[40px] sm:min-w-[42px] whitespace-nowrap rounded bg-amber-500/14 px-1.5 py-0.5 text-center text-[10px] font-semibold text-amber-300"
+                            className="min-w-[40px] sm:min-w-[42px] whitespace-nowrap rounded bg-amber-500/14 px-1.5 py-0.5 text-center text-[11px] font-semibold text-amber-300"
                           >
                             {row.dsq > 0 && row.dns > 0
                               ? `${row.dsq} DSQ · ${row.dns} DNS`
@@ -724,7 +724,7 @@ export function TeammateH2HSection({
                                 : `${row.dns} DNS`}
                           </span>
                         ) : (
-                          <span className="min-w-[40px] sm:min-w-[42px] text-center text-[10px] text-zinc-700">
+                          <span className="min-w-[40px] sm:min-w-[42px] text-center text-[11px] text-zinc-700">
                             —
                           </span>
                         )}

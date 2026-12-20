@@ -581,7 +581,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
       {/* Compact Broadcast Header: Halo label + Driver Switcher Pills + Live/Peak Distance */}
       <div className="flex items-center justify-between gap-1.5 border-b border-white/[0.06] bg-[#0a0c11] px-2.5 py-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] text-zinc-500">
+          <span className="text-[11px] font-bold text-zinc-500">
             HALO
           </span>
 
@@ -594,7 +594,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                   type="button"
                   onClick={() => setFocusedSlotId(drv.slotId)}
                   className={cn(
-                    "data-touch-target inline-flex items-center gap-1 rounded px-1.5 py-0 font-mono text-[9.5px] font-bold transition cursor-pointer whitespace-nowrap",
+                    "data-touch-target inline-flex items-center gap-1 rounded px-1.5 py-0 font-mono text-[11px] font-bold transition cursor-pointer whitespace-nowrap",
                     active
                       ? "bg-white/14 text-white"
                       : "text-zinc-500 hover:text-zinc-200",
@@ -612,7 +612,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
           </div>
         </div>
 
-        <div className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[9.5px] tabular-nums">
+        <div className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums">
           <span
             ref={statusDotRef}
             className="h-1.5 w-1.5 rounded-full bg-zinc-600"
@@ -760,8 +760,8 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               ))}
             </div>
 
-            <div className="flex items-center justify-between font-mono text-[9.5px] leading-none tabular-nums">
-              <span className="uppercase tracking-wider text-zinc-500">RPM</span>
+            <div className="flex items-center justify-between font-mono text-[11px] leading-none tabular-nums">
+              <span className="text-zinc-500">RPM</span>
               <span
                 ref={rpmTextRef}
                 className="font-semibold text-zinc-300"
@@ -784,12 +784,12 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                 />
               </div>
               <div className="flex flex-col justify-center leading-tight">
-                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-500">
+                <span className="text-[11px] font-semibold text-zinc-500">
                   THR
                 </span>
                 <span
                   ref={thrTextRef}
-                  className="w-[30px] font-mono text-[10.5px] font-bold text-emerald-300 tabular-nums"
+                  className="w-[30px] font-mono text-[11px] font-bold text-emerald-300 tabular-nums"
                 >
                   {Math.round(focusBaseline.fullThrottlePct)}%
                 </span>
@@ -805,12 +805,12 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                 />
               </div>
               <div className="flex flex-col justify-center leading-tight">
-                <span className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-500">
+                <span className="text-[11px] font-semibold text-zinc-500">
                   BRK
                 </span>
                 <span
                   ref={brkTextRef}
-                  className="w-[26px] font-mono text-[10.5px] font-bold text-zinc-400 tabular-nums"
+                  className="w-[26px] font-mono text-[11px] font-bold text-zinc-400 tabular-nums"
                 >
                   {Math.round(focusBaseline.brakingPct)}%
                 </span>
@@ -834,13 +834,13 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                   ref={aeroDotRef}
                   className="h-1.5 w-1.5 rounded-full bg-zinc-700"
                 />
-                <span className="text-[9.5px] font-extrabold tracking-wide">
+                <span className="text-[11px] font-extrabold tracking-wide">
                   {aeroLabel}
                 </span>
               </div>
               <span
                 ref={aeroSubRef}
-                className="mt-0.5 text-[9.5px] font-semibold leading-none tracking-wider text-zinc-500 tabular-nums"
+                className="mt-0.5 text-[11px] font-semibold leading-none tracking-wider text-zinc-500 tabular-nums"
               >
                 {focusDriver.aeroMode === "active-aero-zones"
                   ? smZoneCount > 0
@@ -867,7 +867,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               <div className="pointer-events-none absolute inset-x-1 top-1/2 h-px -translate-y-1/2 bg-white/[0.08]" />
               <div className="pointer-events-none absolute inset-y-1 left-1/2 w-px -translate-x-1/2 bg-white/[0.08]" />
               {/* Subtle ±5G label */}
-              <span className="pointer-events-none absolute right-1 top-0.5 font-mono text-[9.5px] leading-none text-zinc-600">
+              <span className="pointer-events-none absolute right-1 top-0.5 font-mono text-[11px] leading-none text-zinc-600">
                 5G
               </span>
               {/* GPU-composited live G-Force vector ball */}
@@ -883,7 +883,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
 
             <span
               ref={gTextRef}
-              className="font-mono text-[9.5px] font-bold leading-none text-zinc-300 tabular-nums"
+              className="font-mono text-[11px] font-bold leading-none text-zinc-300 tabular-nums"
             >
               {focusBaseline.peakCombinedG > 0
                 ? `${focusBaseline.peakCombinedG.toFixed(1)}G`
@@ -905,7 +905,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                 type="button"
                 onClick={() => setFocusedSlotId(drv.slotId)}
                 className={cn(
-                  "flex w-full items-center justify-between gap-1.5 rounded px-1 py-[1px] text-left font-mono text-[10px] tabular-nums transition-colors cursor-pointer",
+                  "flex w-full items-center justify-between gap-1.5 rounded px-1 py-[1px] text-left font-mono text-[11px] tabular-nums transition-colors cursor-pointer",
                   isFocused ? "bg-white/[0.05]" : "hover:bg-white/[0.03]",
                 )}
               >
@@ -932,12 +932,12 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                     >
                       {base ? Math.round(base.peakSpeedKph) : "—"}
                     </span>
-                    <span className="text-[9.5px] text-zinc-500">kph</span>
+                    <span className="text-[11px] text-zinc-500">kph</span>
                   </span>
 
                   <span
                     ref={(el) => setCompareRef(drv.slotId, "gear", el)}
-                    className="w-[18px] text-center text-[9.5px] font-semibold text-zinc-400"
+                    className="w-[18px] text-center text-[11px] font-semibold text-zinc-400"
                   >
                     G{base && base.peakGear > 0 ? base.peakGear : "N"}
                   </span>
@@ -946,7 +946,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                 {/* Live Delta Badge */}
                 <span
                   ref={(el) => setCompareRef(drv.slotId, "delta", el)}
-                  className="w-[50px] shrink-0 text-right text-[9.5px] font-semibold text-zinc-400"
+                  className="w-[50px] shrink-0 text-right text-[11px] font-semibold text-zinc-400"
                 >
                   {drv.isReference
                     ? "REF"

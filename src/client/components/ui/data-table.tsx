@@ -65,7 +65,7 @@ export function DataTable<TData>({
       }
     >
       <table className="w-full border-collapse text-left text-xs">
-        <thead className="sticky top-0 z-10 bg-[#0b0d13] text-[10px] font-semibold uppercase tracking-wider text-zinc-400 shadow-[0_1px_0_rgba(255,255,255,0.07)]">
+        <thead className="sticky top-0 z-10 bg-[#0b0d13] text-[11px] font-semibold text-zinc-400 shadow-[0_1px_0_rgba(255,255,255,0.07)]">
           {table.getHeaderGroups().map((hg) => (
             <tr key={hg.id}>
               {hg.headers.map((header) => {
@@ -92,7 +92,7 @@ export function DataTable<TData>({
                       <button
                         type="button"
                         onClick={header.column.getToggleSortingHandler()}
-                        className="-mx-1 inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-sm px-1 py-0.5 font-semibold uppercase tracking-wider text-inherit transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-[#0b0d13]"
+                        className="-mx-1 inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-sm px-1 py-0.5 font-semibold text-inherit transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-[#0b0d13]"
                       >
                         {flexRender(header.column.columnDef.header, header.getContext())}
                         {sorted === "asc" ? (

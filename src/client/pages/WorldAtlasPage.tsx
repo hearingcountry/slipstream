@@ -56,7 +56,7 @@ function AtlasKpiTile({
         }}
       />
       <div className="relative flex items-center justify-between gap-2">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+        <span className="text-[11px] font-semibold text-zinc-400">
           {label}
         </span>
         <span className="text-zinc-500">{icon}</span>
@@ -333,7 +333,7 @@ export function WorldAtlasPage() {
       {/* Editorial Top Header */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-widest text-cyan-400">
+          <div className="flex items-center gap-2 text-[11px] font-semibold text-cyan-400">
             <Globe2 className="h-3.5 w-3.5" />
             <span>Global Logistics &amp; Multi-Era Circuit Intelligence</span>
           </div>
@@ -475,7 +475,7 @@ export function WorldAtlasPage() {
                   <button
                     type="button"
                     onClick={() => handleSelectRound(kpiStats.longestLeg!.toRound)}
-                    className="inline-flex items-center gap-0.5 rounded bg-purple-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-purple-300 transition hover:bg-purple-500/25 hover:text-white cursor-pointer"
+                    className="inline-flex items-center gap-0.5 rounded bg-purple-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-purple-300 transition hover:bg-purple-500/25 hover:text-white cursor-pointer"
                   >
                     R{String(kpiStats.longestLeg.fromRound).padStart(2, "0")}→R
                     {String(kpiStats.longestLeg.toRound).padStart(2, "0")}
@@ -579,7 +579,7 @@ export function WorldAtlasPage() {
       {/* Atlas Upstream Open-Data Attribution Bar */}
       <footer className="rounded-xl border border-white/[0.07] bg-[#0b0d13]/85 px-4 py-3 text-[11px] text-zinc-500">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-400">
+          <span className="text-[11px] text-zinc-400">
             Atlas Geospatial &amp; Contract Sources
           </span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

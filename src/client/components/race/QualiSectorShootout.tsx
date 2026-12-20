@@ -206,7 +206,7 @@ function DeltaFlowBadge({
     <span
       className={cn(
         "inline-flex items-center rounded font-mono font-semibold tabular-nums",
-        compact ? "px-1 py-0 text-[10px] leading-tight" : "px-1.5 py-0.5 text-[11px]",
+        compact ? "px-1 py-0 text-[11px] leading-tight" : "px-1.5 py-0.5 text-[11px]",
         isTied
           ? "bg-white/[0.05] text-zinc-300"
           : isAhead
@@ -1005,14 +1005,14 @@ export function QualiSectorShootout({
             {activeSegmentLabel ? (
               <Badge
                 variant="outline"
-                className="border-purple-500/40 bg-purple-500/15 py-0 font-mono text-[10px] text-purple-200"
+                className="border-purple-500/40 bg-purple-500/15 py-0 font-mono text-[11px] text-purple-200"
               >
                 {activeSegmentLabel}
               </Badge>
             ) : (
               <Badge
                 variant="outline"
-                className="border-white/10 bg-white/[0.03] py-0 font-mono text-[10px] text-zinc-400"
+                className="border-white/10 bg-white/[0.03] py-0 font-mono text-[11px] text-zinc-400"
               >
                 H2H FLYING LAP
               </Badge>
@@ -1171,7 +1171,7 @@ export function QualiSectorShootout({
 
             {/* Proportional Sector Column Header Strip (Desktop aligned with tracks) */}
             <div className="hidden items-center gap-3 px-3 md:flex">
-              <div className="w-[156px] shrink-0 font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+              <div className="w-[156px] shrink-0 text-[11px] text-zinc-500">
                 Driver · Lap
               </div>
               <div
@@ -1190,7 +1190,7 @@ export function QualiSectorShootout({
                   return (
                     <div
                       key={sec.label}
-                      className="flex items-center justify-between gap-1 border-b border-white/[0.06] pb-1 font-mono text-[10px]"
+                      className="flex items-center justify-between gap-1 border-b border-white/[0.06] pb-1 font-mono text-[11px]"
                     >
                       <span className="font-semibold tracking-wider text-zinc-400">
                         SECTOR {sec.label.slice(1)}
@@ -1217,7 +1217,7 @@ export function QualiSectorShootout({
                   );
                 })}
               </div>
-              <div className="w-[116px] shrink-0 text-right font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+              <div className="w-[116px] shrink-0 text-right text-[11px] text-zinc-500">
                 Finish · Gap
               </div>
             </div>
@@ -1309,7 +1309,7 @@ export function QualiSectorShootout({
                             <div className="flex items-center gap-1.5">
                               <span
                                 className={cn(
-                                  "font-mono text-[10px] font-bold tabular-nums",
+                                  "font-mono text-[11px] font-bold tabular-nums",
                                   driver.positionNumber === 1
                                     ? "text-purple-300"
                                     : "text-zinc-500",
@@ -1320,13 +1320,13 @@ export function QualiSectorShootout({
                               <span className="font-mono text-xs font-bold tracking-tight text-zinc-100">
                                 {driver.code}
                               </span>
-                              <span className="rounded bg-white/[0.05] px-1 py-0 font-mono text-[9.5px] tabular-nums text-zinc-400">
+                              <span className="rounded bg-white/[0.05] px-1 py-0 font-mono text-[11px] tabular-nums text-zinc-400">
                                 L{driver.lapNumber}
                               </span>
                               {compoundSpec && driver.compound !== "UNKNOWN" && (
                                 <span
                                   title={`${driver.compound}${driver.tyreLife != null ? ` (${driver.tyreLife}L)` : ""}`}
-                                  className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full font-mono text-[9.5px] font-bold"
+                                  className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold"
                                   style={{
                                     backgroundColor: compoundSpec.bg,
                                     color: compoundSpec.text,
@@ -1336,10 +1336,10 @@ export function QualiSectorShootout({
                                 </span>
                               )}
                             </div>
-                            <div className="flex items-center gap-1.5 truncate text-[10px] text-zinc-500">
+                            <div className="flex items-center gap-1.5 truncate text-[11px] text-zinc-500">
                               <span className="truncate">{driver.teamName}</span>
                               {lane.isTeammateSecondary && (
-                                <span className="shrink-0 rounded border border-amber-400/35 bg-amber-400/10 px-1 font-mono text-[9.5px] font-semibold text-amber-300">
+                                <span className="shrink-0 rounded border border-amber-400/35 bg-amber-400/10 px-1 font-mono text-[11px] font-semibold text-amber-300">
                                   T-CAM
                                 </span>
                               )}
@@ -1369,7 +1369,7 @@ export function QualiSectorShootout({
                           {activeGapDelta != null ? (
                             <DeltaFlowBadge delta={activeGapDelta} compact />
                           ) : (
-                            <span className="font-mono text-[10px] text-zinc-600">—</span>
+                            <span className="font-mono text-[11px] text-zinc-600">—</span>
                           )}
                         </div>
                       </div>
@@ -1391,7 +1391,7 @@ export function QualiSectorShootout({
                               {/* Sector Gate Stamp Row */}
                               <div className="flex flex-col gap-0.5 lg:flex-row lg:items-center lg:justify-between">
                                 <div className="flex items-center justify-between gap-1">
-                                  <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-zinc-500">
+                                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-zinc-500">
                                     <span>{sec.label}</span>
                                     {sec.stamped && (
                                       <span
@@ -1406,7 +1406,7 @@ export function QualiSectorShootout({
                                   {sec.stamped ? (
                                     <span
                                       className={cn(
-                                        "rounded px-1 font-mono text-[10px] font-bold tabular-nums sm:text-[11px]",
+                                        "rounded px-1 font-mono text-[11px] font-bold tabular-nums sm:text-[11px]",
                                         statusStyle.text,
                                         isPurpleStamped &&
                                           "qss-purple-gate-stamp bg-purple-500/15 ring-1 ring-purple-500/35",
@@ -1422,7 +1422,7 @@ export function QualiSectorShootout({
                                       />
                                     </span>
                                   ) : (
-                                    <span className="font-mono text-[10px] tabular-nums text-zinc-700 sm:text-[11px]">
+                                    <span className="font-mono text-[11px] tabular-nums text-zinc-700 sm:text-[11px]">
                                       --.---
                                     </span>
                                   )}
@@ -1433,7 +1433,7 @@ export function QualiSectorShootout({
                                   {sec.stamped ? (
                                     <DeltaFlowBadge delta={sec.cumDelta} compact />
                                   ) : (
-                                    <span className="font-mono text-[9.5px] text-zinc-700">
+                                    <span className="font-mono text-[11px] text-zinc-700">
                                       ···
                                     </span>
                                   )}
@@ -1513,7 +1513,7 @@ export function QualiSectorShootout({
                       <div className="hidden w-[116px] shrink-0 flex-col items-end justify-center gap-1 md:flex">
                         <div className="flex items-center gap-1">
                           {lane.isWinner && (
-                            <span className="rounded border border-purple-500/40 bg-purple-500/15 px-1 py-0 font-mono text-[9.5px] font-bold text-purple-200">
+                            <span className="rounded border border-purple-500/40 bg-purple-500/15 px-1 py-0 font-mono text-[11px] font-bold text-purple-200">
                               {driver.positionNumber === 1 ? "POLE" : "WIN"}
                             </span>
                           )}
@@ -1538,7 +1538,7 @@ export function QualiSectorShootout({
                         {activeGapDelta != null ? (
                           <DeltaFlowBadge delta={activeGapDelta} compact />
                         ) : (
-                          <span className="font-mono text-[10px] text-zinc-600">Awaiting S1</span>
+                          <span className="font-mono text-[11px] text-zinc-600">Awaiting S1</span>
                         )}
                       </div>
                     </div>
@@ -1548,7 +1548,7 @@ export function QualiSectorShootout({
             </div>
 
             {/* Bottom Broadcast Footer: Mini-Sector Legend + Sector Verdict */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[10px] font-mono text-zinc-400">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2 text-[11px] font-mono text-zinc-400">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1">
                   <span className="h-2 w-2 rounded-[2px] bg-[#A855F7] shadow-[0_0_6px_rgba(168,85,247,0.65)]" />

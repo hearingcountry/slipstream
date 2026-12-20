@@ -125,7 +125,7 @@ function CareerStatTile({
           style={{ backgroundColor: accentColor ?? "#FACC15" }}
         />
       )}
-      <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
+      <span className="text-[11px] font-semibold text-zinc-400">
         {label}
       </span>
       <div
@@ -521,7 +521,7 @@ export function DriverDossierPage() {
               <div className="font-display text-xs font-semibold text-zinc-100">
                 {c.circuitName}
               </div>
-              <div className="font-mono text-[10px] text-zinc-500">
+              <div className="font-mono text-[11px] text-zinc-500">
                 Latest: {c.latestYear} R{String(c.latestRound).padStart(2, "0")}
               </div>
             </div>
@@ -654,7 +654,7 @@ export function DriverDossierPage() {
         enableSorting: false,
         header: "",
         cell: ({ row }) => (
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] text-zinc-400">
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-400">
             <span>
               {row.original.latestYear} R{String(row.original.latestRound).padStart(2, "0")}
             </span>
@@ -861,7 +861,7 @@ export function DriverDossierPage() {
                     </span>
                   )}
                   {latestSeason && (
-                    <Badge variant="outline" className="font-mono text-[10px]">
+                    <Badge variant="outline" className="font-mono text-[11px]">
                       <span
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: accentColor }}
@@ -928,7 +928,7 @@ export function DriverDossierPage() {
 
           {/* Animated Career Totals Stat Strip */}
           <div className="space-y-2">
-            <h2 className="font-mono text-[10px] font-semibold tracking-widest text-zinc-400 uppercase">
+            <h2 className="text-[11px] font-semibold text-zinc-400">
               {syncedCareerTotalsLabel}
             </h2>
             <NumberFlowGroup>
@@ -1046,14 +1046,14 @@ export function DriverDossierPage() {
                         <div className="font-mono text-base font-bold leading-none tabular-nums text-white group-hover:text-red-300 transition-colors">
                           {s.seasonYear}
                         </div>
-                        <div className="mt-0.5 font-mono text-[9.5px] text-zinc-500 uppercase">
+                        <div className="mt-0.5 text-[11px] text-zinc-500">
                           {getEraLabel(s.seasonYear)}
                         </div>
                       </div>
                       {s.finalPosition != null && (
                         <span
                           className={cn(
-                            "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
+                            "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums",
                             getRankBadgeClass(s.finalPosition),
                           )}
                         >
@@ -1080,7 +1080,7 @@ export function DriverDossierPage() {
                         <div className="truncate text-xs font-semibold text-zinc-200">
                           {s.teamName}
                         </div>
-                        <div className="font-mono text-[10px] text-zinc-500 tabular-nums">
+                        <div className="font-mono text-[11px] text-zinc-500 tabular-nums">
                           {s.driverNumber != null ? `#${s.driverNumber} · ` : ""}
                           {s.starts} starts
                         </div>
@@ -1112,7 +1112,7 @@ export function DriverDossierPage() {
                       <div className="text-xs font-bold text-white">
                         {formatPointsValue(s.points)}
                       </div>
-                      <div className="text-[9.5px] text-zinc-500 uppercase">Pts</div>
+                      <div className="text-[11px] text-zinc-500">Pts</div>
                     </div>
                     <div>
                       <div
@@ -1123,7 +1123,7 @@ export function DriverDossierPage() {
                       >
                         {s.wins}
                       </div>
-                      <div className="text-[9.5px] text-zinc-500 uppercase">Wins</div>
+                      <div className="text-[11px] text-zinc-500">Wins</div>
                     </div>
                     <div>
                       <div
@@ -1134,13 +1134,13 @@ export function DriverDossierPage() {
                       >
                         {s.poles}
                       </div>
-                      <div className="text-[9.5px] text-zinc-500 uppercase">Poles</div>
+                      <div className="text-[11px] text-zinc-500">Poles</div>
                     </div>
                   </div>
                 </Link>
 
                 {/* Subtle bottom action strip */}
-                <div className="flex items-center justify-between border-t border-white/[0.05] bg-[#090b10]/80 px-3 py-1.5 font-mono text-[10px]">
+                <div className="flex items-center justify-between border-t border-white/[0.05] bg-[#090b10]/80 px-3 py-1.5 font-mono text-[11px]">
                   <Link
                     to={`/${s.seasonYear}`}
                     onClick={() => setSeason(s.seasonYear)}
@@ -1178,7 +1178,7 @@ export function DriverDossierPage() {
               Total season points (team-colored bars, left axis) overlaid with WDC championship finish (inverted line, right axis)
             </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[10px]">
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px]">
             <span className="inline-flex items-center gap-1.5 text-zinc-300">
               <span
                 className="inline-block h-2.5 w-2.5 rounded-sm"

@@ -349,12 +349,12 @@ export function OvertakesPanel({
               </Badge>
             )}
             {peakLap && (
-              <Badge variant="mono" className="text-[10px]">
+              <Badge variant="mono" className="text-[11px]">
                 Peak: L{peakLap.lap} ({peakLap.count})
               </Badge>
             )}
             {parsedOvertakes.pitUndercutEvents.length > 0 && (
-              <Badge variant="outline" className="font-mono text-[10px] text-zinc-400">
+              <Badge variant="outline" className="font-mono text-[11px] text-zinc-400">
                 +{parsedOvertakes.pitUndercutEvents.length} Pit/Undercut Excl.
               </Badge>
             )}
@@ -394,7 +394,7 @@ export function OvertakesPanel({
             {/* Sector Breakdown Pills */}
             {totalSectorPasses > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">
+                <span className="text-[11px] font-semibold text-zinc-500">
                   Sector Split
                 </span>
                 {sectorPills.map((s) => {
@@ -412,7 +412,7 @@ export function OvertakesPanel({
                     >
                       <span className="font-bold">{s.id}</span>
                       <span className="tabular-nums font-semibold">{s.count}</span>
-                      <span className="text-[10px] opacity-75">({pct}%)</span>
+                      <span className="text-[11px] opacity-75">({pct}%)</span>
                     </span>
                   );
                 })}
@@ -437,7 +437,7 @@ export function OvertakesPanel({
                   <span className="text-xs font-semibold text-zinc-200">
                     Passes per Lap {excludeLap1 ? "(Laps 2–N Racing Only)" : "(All Laps)"}
                   </span>
-                  <span className="font-mono text-[10px] text-zinc-500">
+                  <span className="font-mono text-[11px] text-zinc-500">
                     {activeStats.events.length} total
                   </span>
                 </div>
@@ -463,7 +463,7 @@ export function OvertakesPanel({
                       <Flame className="h-3.5 w-3.5 text-orange-400" />
                       Overtake Hotspot Map
                     </span>
-                    <span className="font-mono text-[10px] text-zinc-400">
+                    <span className="font-mono text-[11px] text-zinc-400">
                       {hoveredHotspot
                         ? `Zone #${hoveredHotspot.miniSector} · ${hoveredHotspot.count} (${hoveredHotspot.sharePct.toFixed(0)}%)`
                         : hotspotMap.topZone
@@ -568,7 +568,7 @@ export function OvertakesPanel({
                     </svg>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-white/[0.06] pt-2 text-[10px] text-zinc-500">
+                  <div className="flex items-center justify-between border-t border-white/[0.06] pt-2 text-[11px] text-zinc-500">
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3 w-3 text-zinc-500" />
                       {hotspotMap.pins.length} active passing zones
@@ -600,14 +600,14 @@ export function OvertakesPanel({
                   <span className="text-xs font-semibold text-zinc-100">
                     Driver Made / Lost / Net Leaderboard
                   </span>
-                  <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#08090c] p-0.5 text-[10px] font-mono">
+                  <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-[#08090c] p-0.5 text-[11px] font-mono">
                     {(["net", "made", "lost"] as LeaderboardSort[]).map((mode) => (
                       <button
                         key={mode}
                         type="button"
                         onClick={() => setSortBy(mode)}
                         className={cn(
-                          "rounded px-2 py-0.5 uppercase transition cursor-pointer",
+                          "rounded px-2 py-0.5 transition cursor-pointer",
                           sortBy === mode
                             ? "bg-[#1b1f2b] text-white"
                             : "text-zinc-500 hover:text-zinc-200",
@@ -620,7 +620,7 @@ export function OvertakesPanel({
                 </div>
 
                 <div className="max-h-[272px] overflow-y-auto pr-1 space-y-1.5">
-                  <div className="grid grid-cols-[1fr_42px_42px_42px] sm:grid-cols-[1fr_54px_54px_54px] items-center px-2 pb-1 font-mono text-[10px] uppercase tracking-wider text-zinc-500 border-b border-white/[0.06]">
+                  <div className="grid grid-cols-[1fr_42px_42px_42px] sm:grid-cols-[1fr_54px_54px_54px] items-center px-2 pb-1 text-[11px] text-zinc-500 border-b border-white/[0.06]">
                     <span>Driver</span>
                     <span className="text-right text-emerald-400/80">Made</span>
                     <span className="text-right text-amber-400/80">Lost</span>
@@ -703,7 +703,7 @@ export function OvertakesPanel({
                   <span className="text-xs font-semibold text-zinc-200">
                     Recorded Pass Feed
                   </span>
-                  <span className="font-mono text-[10px] text-zinc-500">
+                  <span className="font-mono text-[11px] text-zinc-500">
                     {activeStats.events.length} events
                   </span>
                 </div>
@@ -727,7 +727,7 @@ export function OvertakesPanel({
                             />
                             {ev.overtaker}
                           </span>
-                          <span className="text-[10px] text-emerald-400">passed</span>
+                          <span className="text-[11px] text-emerald-400">passed</span>
                           <span className="inline-flex items-center gap-1.5 font-mono text-zinc-300">
                             <span
                               className="h-2 w-2 rounded-full"
@@ -738,12 +738,12 @@ export function OvertakesPanel({
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
                           {ev.sector != null && ev.sector >= 1 && ev.sector <= 3 && (
-                            <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[9.5px] text-zinc-400">
+                            <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[11px] text-zinc-400">
                               S{ev.sector}
                             </span>
                           )}
                           {ev.position != null && (
-                            <Badge variant="mono" className="py-0 text-[10px]">
+                            <Badge variant="mono" className="py-0 text-[11px]">
                               P{Math.round(ev.position)}
                             </Badge>
                           )}

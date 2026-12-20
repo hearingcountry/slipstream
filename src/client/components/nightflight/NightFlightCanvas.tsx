@@ -851,7 +851,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     return (
       <div className="relative flex h-full w-full items-center justify-center bg-[#04060b] p-6 text-center">
         <div className="max-w-md rounded-xl border border-white/10 bg-slate-950/90 p-6 shadow-2xl backdrop-blur-md">
-          <p className="font-mono text-xs uppercase tracking-[0.22em] text-rose-400">WebGL Renderer Unavailable</p>
+          <p className="text-xs text-rose-400">WebGL Renderer Unavailable</p>
           <p className="mt-2 text-sm text-slate-300">{webglError}</p>
           <p className="mt-3 text-xs text-slate-500">Ensure hardware acceleration is enabled in your browser settings and reload the page.</p>
         </div>

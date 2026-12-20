@@ -264,7 +264,7 @@ export function TeamRadioPanel({
             <Headphones className="h-4 w-4 text-emerald-400" />
             <CardTitle>Team Radio Console</CardTitle>
             {clips.length > 0 && (
-              <Badge variant="success" className="font-mono text-[10px]">
+              <Badge variant="success" className="font-mono text-[11px]">
                 <Volume2 className="h-3 w-3" />
                 {clips.length} Broadcast Clips
               </Badge>
@@ -305,7 +305,7 @@ export function TeamRadioPanel({
                 )}
               >
                 All Drivers
-                <span className="font-mono text-[10px] text-zinc-500">{clips.length}</span>
+                <span className="font-mono text-[11px] text-zinc-500">{clips.length}</span>
               </button>
 
               {driversWithClips.map((d) => {
@@ -328,7 +328,7 @@ export function TeamRadioPanel({
                       style={{ backgroundColor: color }}
                     />
                     <span className="font-semibold">{d.code}</span>
-                    <span className="text-[10px] text-zinc-500">{d.count}</span>
+                    <span className="text-[11px] text-zinc-500">{d.count}</span>
                   </button>
                 );
               })}
@@ -392,11 +392,11 @@ export function TeamRadioPanel({
                         {/* Context-Enriched Telemetry Pills */}
                         <div className="flex flex-wrap items-center gap-1">
                           {clip.phase === "pre" ? (
-                            <span className="rounded border border-white/10 bg-white/[0.05] px-1.5 py-0 font-mono text-[10px] text-zinc-400">
+                            <span className="rounded border border-white/10 bg-white/[0.05] px-1.5 py-0 font-mono text-[11px] text-zinc-400">
                               Pre-Session
                             </span>
                           ) : clip.lapNumber != null ? (
-                            <span className="rounded border border-white/10 bg-[#151824] px-1.5 py-0 font-mono text-[10px] font-semibold tabular-nums text-zinc-200">
+                            <span className="rounded border border-white/10 bg-[#151824] px-1.5 py-0 font-mono text-[11px] font-semibold tabular-nums text-zinc-200">
                               {clip.phase === "post"
                                 ? `Cool-Down (L${clip.lapNumber})`
                                 : `Lap ${clip.lapNumber}`}
@@ -404,14 +404,14 @@ export function TeamRadioPanel({
                           ) : null}
 
                           {clip.position != null && (
-                            <span className="rounded border border-white/10 bg-[#151824] px-1.5 py-0 font-mono text-[10px] font-bold tabular-nums text-zinc-100">
+                            <span className="rounded border border-white/10 bg-[#151824] px-1.5 py-0 font-mono text-[11px] font-bold tabular-nums text-zinc-100">
                               P{clip.position}
                             </span>
                           )}
 
                           {compoundPalette && (
                             <span
-                              className="inline-flex items-center gap-1 rounded px-1.5 py-0 font-mono text-[10px] font-bold tabular-nums"
+                              className="inline-flex items-center gap-1 rounded px-1.5 py-0 font-mono text-[11px] font-bold tabular-nums"
                               style={{
                                 backgroundColor: compoundPalette.bg,
                                 color: compoundPalette.text,
@@ -428,7 +428,7 @@ export function TeamRadioPanel({
                           {clip.trackFlag && (
                             <span
                               className={cn(
-                                "rounded border px-1.5 py-0 font-mono text-[10px] font-bold uppercase",
+                                "rounded border px-1.5 py-0 text-[11px] font-bold",
                                 FLAG_BADGE_STYLE[clip.trackFlag],
                               )}
                             >
@@ -438,7 +438,7 @@ export function TeamRadioPanel({
                         </div>
                       </div>
 
-                      <span className="font-mono text-[10px] tabular-nums text-zinc-500">
+                      <span className="font-mono text-[11px] tabular-nums text-zinc-500">
                         {formatUtcTimeShort(clip.utc)}
                       </span>
                     </div>
@@ -511,7 +511,7 @@ export function TeamRadioPanel({
                           />
                         </div>
 
-                        <span className="w-[70px] shrink-0 text-right font-mono text-[10px] tabular-nums text-zinc-400">
+                        <span className="w-[70px] shrink-0 text-right font-mono text-[11px] tabular-nums text-zinc-400">
                           {formatAudioClock(clipPos)}
                           <span className="text-zinc-600"> / </span>
                           {clipDur > 0 ? formatAudioClock(clipDur) : "--:--"}

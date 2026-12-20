@@ -291,7 +291,7 @@ export function SpeedTrapChart({
             {topSpeed != null && sortedRows[0] && (
               <Badge
                 variant="mono"
-                className="border-emerald-500/25 bg-emerald-500/10 text-[10px] text-emerald-300"
+                className="border-emerald-500/25 bg-emerald-500/10 text-[11px] text-emerald-300"
               >
                 Top: {sortedRows[0].code} · {topSpeed} km/h
               </Badge>

@@ -578,7 +578,7 @@ export function DhlPitStopAnalytics({
         header: "Grand Prix",
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
-            <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-zinc-300">
+            <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-zinc-300">
               R{String(row.original.round).padStart(2, "0")}
             </span>
             <span className="text-xs text-zinc-300">{row.original.gpFullName}</span>
@@ -643,7 +643,7 @@ export function DhlPitStopAnalytics({
             <h2 className="font-display text-base font-bold tracking-tight text-white">
               DHL Pit Stop Lab
             </h2>
-            <Badge variant="warning" className="font-mono text-[10px]">
+            <Badge variant="warning" className="font-mono text-[11px]">
               <Timer className="h-3 w-3" />
               Stationary Crew Stop (~2.0s–3.5s)
             </Badge>
@@ -676,7 +676,7 @@ export function DhlPitStopAnalytics({
                 Ordered fastest to slowest median · horizontal IQR range with Median diamond & Season Best dot
               </p>
             </div>
-            <span className="font-mono text-[10px] text-zinc-500">← Faster</span>
+            <span className="font-mono text-[11px] text-zinc-500">← Faster</span>
           </div>
 
           {teamsByMedian.length > 0 ? (
@@ -703,7 +703,7 @@ export function DhlPitStopAnalytics({
                 25–18–15–12–10–8–6–4–2–1 points per Grand Prix top-10 stops
               </p>
             </div>
-            <span className="font-mono text-[10px] text-amber-300/90">PTS</span>
+            <span className="font-mono text-[11px] text-amber-300/90">PTS</span>
           </div>
 
           {teamsByPoints.length > 0 ? (
@@ -731,7 +731,7 @@ export function DhlPitStopAnalytics({
               Click any stop to open that Grand Prix weekend · sortable across all columns
             </p>
           </div>
-          <Badge variant="mono" className="text-[10px]">
+          <Badge variant="mono" className="text-[11px]">
             Top {top15Stops.length} of {dhlPitStops.length} Stops
           </Badge>
         </div>

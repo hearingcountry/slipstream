@@ -467,7 +467,7 @@ export function TyreStrategyChart({
               {isRaceLike ? "Tyre Strategy & Stint Timeline" : "Tyre Sets & Run Timeline"}
             </CardTitle>
             {totalTransitions > 0 && (
-              <Badge variant="mono" className="text-[10px]">
+              <Badge variant="mono" className="text-[11px]">
                 {totalTransitions} {isRaceLike ? "Pit Stops" : "Garage Runs"}
               </Badge>
             )}
@@ -486,10 +486,10 @@ export function TyreStrategyChart({
             return (
               <span
                 key={comp}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#12151e] px-2 py-0.5 text-[10px] font-medium text-zinc-200"
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-[#12151e] px-2 py-0.5 text-[11px] font-medium text-zinc-200"
               >
                 <span
-                  className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full font-mono text-[9.5px] font-bold"
+                  className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full font-mono text-[11px] font-bold"
                   style={{ backgroundColor: palette.bg, color: palette.text }}
                 >
                   {palette.short}

@@ -139,7 +139,7 @@ function DriverCornerHeader({
             )}
           >
             <span
-              className="inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase"
+              className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-bold"
               style={{
                 backgroundColor: hexToRgba(accentColor, 0.18),
                 color: getTextSafeConstructorColor(accentColor),
@@ -156,7 +156,7 @@ function DriverCornerHeader({
             {profile.finalPosition != null && (
               <Badge
                 variant={isChampion ? "warning" : "mono"}
-                className="px-1.5 py-0 text-[10px]"
+                className="px-1.5 py-0 text-[11px]"
               >
                 {isChampion && <Trophy className="h-2.5 w-2.5" />}
                 WDC P{profile.finalPosition}
@@ -191,7 +191,7 @@ function DriverCornerHeader({
               <span className="truncate font-medium text-zinc-300">{profile.teamName}</span>
             </span>
             <span className="text-zinc-600">·</span>
-            <span className="font-mono text-[10px] text-zinc-500">
+            <span className="font-mono text-[11px] text-zinc-500">
               {getEraLabel(profile.seasonYear)}
             </span>
           </div>
@@ -220,7 +220,7 @@ function DriverCornerHeader({
             className="relative max-h-12 sm:max-h-14 w-auto max-w-[240px] object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.75)]"
           />
         ) : (
-          <div className="relative flex items-center gap-2 font-mono text-[10px] text-zinc-500">
+          <div className="relative flex items-center gap-2 font-mono text-[11px] text-zinc-500">
             <span
               className="h-1.5 w-6 rounded-full"
               style={{ backgroundColor: accentColor }}
@@ -402,7 +402,7 @@ export function HeadToHeadHeroCard({
 
           {/* Center VS Emblem & Metric Tally */}
           <div className="flex flex-row items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#0a0c11]/85 px-3 py-2 sm:flex-col sm:justify-center sm:px-4 sm:py-3">
-            <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold tracking-widest text-zinc-400 uppercase">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
               <Swords className="h-3.5 w-3.5 text-red-400" />
               <span>Era Duel</span>
             </div>
@@ -411,7 +411,7 @@ export function HeadToHeadHeroCard({
               <span className="text-xs font-normal text-zinc-600">—</span>
               <span style={{ color: textColorB }}>{tally.winsB}</span>
             </div>
-            <div className="font-mono text-[10px] text-zinc-500">
+            <div className="font-mono text-[11px] text-zinc-500">
               {tally.ties > 0 ? `${tally.ties} tied · 11 KPIs` : "11 KPIs"}
             </div>
           </div>
@@ -476,7 +476,7 @@ export function HeadToHeadHeroCard({
                 {/* Center Label + Mirrored Glowing Comparison Bars */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-center gap-1.5 text-center">
-                    <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase sm:text-[11px]">
+                    <span className="text-[11px] font-semibold text-zinc-400 sm:text-[11px]">
                       {row.label}
                     </span>
                   </div>
@@ -565,7 +565,7 @@ export function HeadToHeadHeroCard({
           </span>{" "}
           {driverA.starts} starts ({driverA.finished} fin · {driverA.dnfs} DNF)
         </span>
-        <span className="font-mono text-[10px] text-zinc-500">
+        <span className="font-mono text-[11px] text-zinc-500">
           Click driver name to open full Career Dossier
         </span>
         <span className="font-mono tabular-nums">

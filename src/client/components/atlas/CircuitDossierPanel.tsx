@@ -66,7 +66,7 @@ function SpecTile({
 }) {
   return (
     <div className="rounded-lg border border-white/[0.07] bg-[#11141d] px-2.5 py-2">
-      <div className="flex items-center justify-between gap-1 text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+      <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-zinc-500">
         <span className="truncate">{label}</span>
         <span className="shrink-0 text-zinc-500">{icon}</span>
       </div>
@@ -97,7 +97,7 @@ function CompoundPill({
     <div className="flex flex-1 items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#11141d] px-2.5 py-2">
       <div className="flex items-center gap-2 min-w-0">
         <span
-          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 font-mono text-[9.5px] font-bold"
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 font-mono text-[11px] font-bold"
           style={{
             borderColor: palette.bg,
             color: textColor,
@@ -106,7 +106,7 @@ function CompoundPill({
         >
           {palette.short}
         </span>
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+        <span className="text-[11px] font-semibold text-zinc-400">
           {role}
         </span>
       </div>
@@ -422,11 +422,11 @@ export function CircuitDossierPanel({
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="primary" className="font-mono text-[10px] uppercase tracking-wider">
+              <Badge variant="primary" className="text-[11px]">
                 R{String(entry.round).padStart(2, "0")} · {formatDateShort(entry.date)}
               </Badge>
               {entry.hasSprint && (
-                <Badge variant="warning" className="text-[10px] uppercase tracking-wider">
+                <Badge variant="warning" className="text-[11px]">
                   <Zap className="h-2.5 w-2.5" />
                   Sprint
                 </Badge>
@@ -434,7 +434,7 @@ export function CircuitDossierPanel({
               {entry.contract && (
                 <Badge
                   className={cn(
-                    "font-mono text-[10px] uppercase tracking-wider",
+                    "text-[11px]",
                     contractMeta.badgeClass,
                   )}
                 >
@@ -442,7 +442,7 @@ export function CircuitDossierPanel({
                 </Badge>
               )}
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-500">
+            <span className="text-[11px] text-zinc-500">
               {seasonYear} GP
             </span>
           </div>
@@ -549,21 +549,21 @@ export function CircuitDossierPanel({
         <div className="rounded-xl border border-white/[0.08] bg-[#0b0e14] p-3">
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
                 <FileCheck2 className="h-3.5 w-3.5" style={{ color: contractMeta.color }} />
                 <span>FIA Calendar Contract</span>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Badge
                   className={cn(
-                    "font-mono text-[10px] font-bold uppercase tracking-wider",
+                    "text-[11px] font-bold",
                     contractMeta.badgeClass,
                   )}
                 >
                   {contractMeta.label}
                 </Badge>
                 {entry.contract?.type && (
-                  <span className="font-mono text-[10px] text-zinc-400">
+                  <span className="font-mono text-[11px] text-zinc-400">
                     {entry.contract.type}
                   </span>
                 )}
@@ -571,14 +571,14 @@ export function CircuitDossierPanel({
             </div>
 
             <div className="text-right shrink-0">
-              <div className="text-[9.5px] font-medium uppercase tracking-wider text-zinc-500">
+              <div className="text-[11px] font-medium text-zinc-500">
                 Contract Until
               </div>
               <div className="font-mono text-xl font-bold leading-tight tabular-nums text-white">
                 {entry.contract?.expiry != null ? entry.contract.expiry : "—"}
               </div>
               {contractYearsLeft != null && contractYearsLeft >= 0 && (
-                <div className="font-mono text-[10px] tabular-nums text-zinc-500">
+                <div className="font-mono text-[11px] tabular-nums text-zinc-500">
                   {contractYearsLeft === 0
                     ? "Expires this year"
                     : `+${contractYearsLeft} ${contractYearsLeft === 1 ? "yr" : "yrs"}`}
@@ -597,7 +597,7 @@ export function CircuitDossierPanel({
             </p>
           ) : null}
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-[10px] text-zinc-500">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-[11px] text-zinc-500">
             <span className="truncate">
               {contractsAttribution || "Wikipedia contributors (CC BY-SA 4.0)"}
             </span>
@@ -619,10 +619,10 @@ export function CircuitDossierPanel({
         {entry.pirelliAllocation && (
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              <span className="text-[11px] font-semibold text-zinc-400">
                 Pirelli Tyre Allocation
               </span>
-              <div className="flex items-center gap-2 text-[10px] font-mono text-zinc-500">
+              <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-500">
                 {entry.pirelliAllocation.era && (
                   <span>{entry.pirelliAllocation.era}</span>
                 )}
@@ -655,7 +655,7 @@ export function CircuitDossierPanel({
                 <History className="h-3.5 w-3.5 text-cyan-400" />
                 <span>Multi-Era Pole Lap Evolution</span>
               </div>
-              <p className="mt-0.5 text-[10px] text-zinc-500">
+              <p className="mt-0.5 text-[11px] text-zinc-500">
                 Qualifying pole benchmark across synced regulation eras
               </p>
             </div>
@@ -663,7 +663,7 @@ export function CircuitDossierPanel({
             {eraDeltaSummary && (
               <span
                 className={cn(
-                  "rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums",
+                  "rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums",
                   eraDeltaSummary.deltaSec < 0
                     ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
                     : "border-amber-500/30 bg-amber-500/12 text-amber-300",
@@ -676,7 +676,7 @@ export function CircuitDossierPanel({
           </div>
 
           {presentEras.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-[9.5px] font-mono text-zinc-400">
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
               {presentEras.map((era) => (
                 <span key={era.id} className="inline-flex items-center gap-1">
                   <span
@@ -703,7 +703,7 @@ export function CircuitDossierPanel({
               <p className="mt-1.5 text-xs font-medium text-zinc-400">
                 No synced pole lap benchmarks yet
               </p>
-              <p className="mt-0.5 font-mono text-[10px] text-zinc-600">
+              <p className="mt-0.5 font-mono text-[11px] text-zinc-600">
                 Inaugural or pending qualifying data for this venue
               </p>
             </div>

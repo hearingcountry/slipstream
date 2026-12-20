@@ -12,8 +12,9 @@
     {
       "binding": "DB",
       "database_name": "slipstream-db",
-      // Replace with real remote D1 UUID after running `pnpm wrangler d1 create slipstream-db`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "cf7a88ac-e50b-49e9-810e-bb16642144c0",
+      // Stable simulator ID for local development. This binding uses local storage in dev.
+      "preview_database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
   ],

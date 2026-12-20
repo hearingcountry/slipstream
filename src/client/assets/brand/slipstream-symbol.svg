@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Slipstream symbol">
+  <title>Slipstream</title>
+  <!-- Three converging streamlines: the captured airflow -->
+  <path d="M7 15 C21 17 31 22 41 30.5" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" opacity=".45" />
+  <path d="M7 32 H41" stroke="currentColor" stroke-width="7.5" stroke-linecap="round" />
+  <path d="M7 49 C21 47 31 42 41 33.5" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" opacity=".45" />
+  <!-- Solid aero device: the tow apex -->
+  <path fill="currentColor" d="M39 18 L60 32 L39 46 L39 37.5 L50.5 32 L39 26.5 Z" />
+</svg>

@@ -22,9 +22,9 @@ interface MetricCardProps {
 
 function MetricCard({ label, icon, tone, value, unit, children, className }: MetricCardProps) {
   return (
-    <div className={cn("relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card px-4 py-4 sm:px-5", className)}>
+    <div className={cn("relative flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 sm:p-5", className)}>
       <div className="flex items-center gap-2.5">
-        <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg border", tone)}>{icon}</span>
+        <span className={cn("grid size-8 shrink-0 place-items-center rounded-md", tone)}>{icon}</span>
         <h2 className="text-sm font-medium text-zinc-200">{label}</h2>
       </div>
       <div className="relative mt-4 flex flex-wrap items-baseline gap-x-2">
@@ -81,7 +81,7 @@ export function SeasonKpiStrip({
         <MetricCard
           label={isComplete ? "Drivers’ champion" : "Drivers’ championship leader"}
           icon={<Trophy className="size-4" />}
-          tone="border-amber-400/25 bg-amber-400/10 text-amber-300"
+          tone="bg-amber-400/10 text-amber-300"
           value={leader ? formatPoints.format(leader.points) : "—"}
           unit={leader ? "points" : undefined}
         >
@@ -100,7 +100,7 @@ export function SeasonKpiStrip({
         <MetricCard
           label={isComplete ? "Constructors’ champion" : "Constructors’ championship leader"}
           icon={<Award className="size-4" />}
-          tone="border-emerald-400/25 bg-emerald-400/10 text-emerald-300"
+          tone="bg-emerald-400/10 text-emerald-300"
           value={team ? formatPoints.format(team.points) : "—"}
           unit={team ? "points" : undefined}
         >
@@ -121,15 +121,15 @@ export function SeasonKpiStrip({
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <MetricCard label="Most poles" icon={<Zap className="size-4" />} tone="border-violet-400/25 bg-violet-400/10 text-violet-300"
+        <MetricCard label="Most poles" icon={<Zap className="size-4" />} tone="bg-violet-400/10 text-violet-300"
           value={poles ? formatInteger.format(poles.poles) : "—"}>
           {poles ? <Link className="w-fit rounded-md hover:text-white hover:underline" to={`/drivers/${poles.driverId}`}>{poles.name}</Link> : "No qualifying data"}
         </MetricCard>
-        <MetricCard label="Fastest DHL stop" icon={<Flame className="size-4" />} tone="border-orange-400/25 bg-orange-400/10 text-orange-300"
+        <MetricCard label="Fastest DHL stop" icon={<Flame className="size-4" />} tone="bg-orange-400/10 text-orange-300"
           value={pit ? `${pit.durationSec.toFixed(2)}s` : "—"}>
           {pit ? <Link className="w-fit rounded-md hover:text-white hover:underline" to={`/${season.year}/race/${pit.round}`}>{pit.driverSurname} · {pit.teamName}</Link> : "No DHL timing"}
         </MetricCard>
-        <MetricCard label="Overtakes" icon={<GitCompareArrows className="size-4" />} tone="border-sky-400/25 bg-sky-400/10 text-sky-300"
+        <MetricCard label="Overtakes" icon={<GitCompareArrows className="size-4" />} tone="bg-sky-400/10 text-sky-300"
           value={tracked.length ? formatInteger.format(kpis.totalOvertakes) : "—"}>
           <span>{tracked.length ? `${tracked.length} tracked rounds` : "No overtake data"}</span>
           {tracked.length > 0 && (
@@ -143,7 +143,7 @@ export function SeasonKpiStrip({
             </div>
           )}
         </MetricCard>
-        <MetricCard label="Retirements" icon={<AlertTriangle className="size-4" />} tone="border-red-400/25 bg-red-400/10 text-red-300"
+        <MetricCard label="Retirements" icon={<AlertTriangle className="size-4" />} tone="bg-red-400/10 text-red-300"
           value={completed.length ? formatInteger.format(kpis.totalDnfs) : "—"}>
           <span>{finishRate == null ? "No finish data" : `${finishRate.toFixed(1)}% classified finishes`}</span>
           {finishRate != null && (

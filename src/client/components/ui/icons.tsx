@@ -56,6 +56,7 @@ import {
   ListOrderedIcon,
   LoaderCircleIcon,
   MapPinIcon,
+  Menu01Icon,
   MicIcon,
   MinusIcon,
   MoonIcon,
@@ -102,6 +103,7 @@ function createIcon(icon: IconSvgElement): AppIconComponent {
   return (props) => <HugeiconsIcon icon={icon} size={20} strokeWidth={1.7} aria-hidden="true" {...props} />;
 }
 
+export const Menu = createIcon(Menu01Icon);
 export const Activity = createIcon(ActivityIcon);
 export const AlertCircle = createIcon(AlertCircleIcon);
 export const AlertOctagon = createIcon(AlertDiamondIcon);

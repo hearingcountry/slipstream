@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import {
   Activity,
@@ -10,6 +10,7 @@ import {
   Building2,
   Radio,
   Users,
+  Menu,
   Calendar,
   Wrench,
   Play,
@@ -37,7 +38,7 @@ interface NavigationItem {
   end: boolean;
 }
 
-function Navigation({ items, className, year, round }: { items: NavigationItem[]; className: string; year: number; round: number }) {
+function Navigation({ items, className, year, round, onNavigate }: { items: NavigationItem[]; className: string; year: number; round: number; onNavigate?: () => void }) {
   const location = useLocation();
   const prefetch = (to: string) => {
     if (to.includes("/race/")) {
@@ -61,6 +62,7 @@ function Navigation({ items, className, year, round }: { items: NavigationItem[]
           key={label}
           to={to}
           end={end}
+          onClick={onNavigate}
           onMouseEnter={() => prefetch(to)}
           onFocus={() => prefetch(to)}
           className={({ isActive }) => cn(
@@ -81,6 +83,7 @@ function Navigation({ items, className, year, round }: { items: NavigationItem[]
 export function AppShell({ children }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
+  const mobileMenu = useRef<HTMLDialogElement>(null);
   const { selectedSeason, selectedRound, setSeason, setRound } = useSlipstreamStore();
 
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
@@ -264,7 +267,7 @@ export function AppShell({ children }: AppShellProps) {
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-card focus:p-3">
         Skip to content
       </a>
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-8 border-r border-border bg-[#141415] px-3 py-5 lg:flex xl:px-4">
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-5 border-r border-border bg-[#141415] px-3 py-5 lg:flex xl:px-4">
         <div className="px-2">{brand}</div>
         <div className="min-h-0 overflow-y-auto">
           <Navigation items={navItems} year={selectedSeason} round={selectedRound} className="grid gap-1" />
@@ -275,7 +278,7 @@ export function AppShell({ children }: AppShellProps) {
         </div>
 
       </aside>
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
         <header className="sticky top-0 z-40 h-14 border-b border-border bg-background/95 backdrop-blur-xl">
           <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between gap-2 px-3 sm:px-5">
             <div className="lg:hidden">{brand}</div>
@@ -308,21 +311,47 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </header>
 
-        <div className="border-b border-white/15 bg-card lg:hidden">
-          <Navigation items={navItems} year={selectedSeason} round={selectedRound} className="flex gap-1 overflow-x-auto px-3 py-2 sm:px-5 [&_a]:shrink-0 [&_a]:whitespace-nowrap [&_a]:px-3" />
+        {isRaceRoute && raceOptions.length > 0 && (
+          <div className="border-b border-border px-3 py-2 sm:hidden">
+            <ReuiSelect ariaLabel="Select Grand Prix" value={String(selectedRound)}
+              onValueChange={handleRoundChange} options={raceOptions} className="w-full" />
+          </div>
+        )}
 
-          {isRaceRoute && raceOptions.length > 0 && (
-            <div className="border-t border-white/[0.05] px-3 py-1.5 sm:hidden">
-              <ReuiSelect
-                ariaLabel="Select Grand Prix"
-                value={String(selectedRound)}
-                onValueChange={handleRoundChange}
-                options={raceOptions}
-                className="w-full"
-              />
-            </div>
-          )}
-        </div>
+        <dialog ref={mobileMenu} aria-labelledby="mobile-menu-title"
+          className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground backdrop:bg-black/70 lg:hidden">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 id="mobile-menu-title" className="text-base font-semibold">Explore</h2>
+            <button type="button" onClick={() => mobileMenu.current?.close()} className="min-h-11 rounded-md px-3 text-sm text-muted-foreground">Close</button>
+          </div>
+          <Navigation items={navItems} year={selectedSeason} round={selectedRound}
+            onNavigate={() => mobileMenu.current?.close()}
+            className="grid grid-cols-2 gap-1 [&_a]:justify-start [&_a]:px-3 [&_svg]:block [&_svg]:size-4" />
+          <button type="button" onClick={() => { mobileMenu.current?.close(); window.dispatchEvent(new Event("slipstream:search")); }}
+            className="mt-1 flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm font-semibold text-muted-foreground">
+            <Users className="size-4" /> Find drivers
+          </button>
+        </dialog>
+
+        <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+          <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2 py-1.5">
+            {[
+              { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute },
+              { to: `/${selectedSeason}/race/${selectedRound}`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
+              { to: `/${selectedSeason}/race/${selectedRound}/telemetry`, label: "Telemetry", icon: Activity, active: isTelemetryRoute },
+              { to: `/atlas?year=${selectedSeason}`, label: "Atlas", icon: Globe2, active: isAtlasRoute },
+            ].map(({ to, label, icon: Icon, active }) => (
+              <Link key={label} to={to} aria-current={active ? "page" : undefined}
+                className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium", active ? "bg-accent text-white" : "text-muted-foreground")}>
+                <Icon className="size-5" /><span>{label}</span>
+              </Link>
+            ))}
+            <button type="button" onClick={() => mobileMenu.current?.showModal()}
+              aria-haspopup="dialog" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium text-muted-foreground">
+              <Menu className="size-5" /><span>Menu</span>
+            </button>
+          </div>
+        </nav>
 
         <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1520px] flex-1 scroll-mt-16 px-3 py-4 sm:px-5 sm:py-5">
           {children}

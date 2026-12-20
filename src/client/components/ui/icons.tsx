@@ -72,6 +72,8 @@ import {
   RotateCcwIcon,
   RouteIcon,
   SearchIcon,
+  SidebarLeftIcon,
+  Home01Icon,
   ShieldAlertIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
@@ -175,6 +177,8 @@ export const RefreshCw = createIcon(RefreshCwIcon);
 export const RotateCcw = createIcon(RotateCcwIcon);
 export const Route = createIcon(RouteIcon);
 export const Search = createIcon(SearchIcon);
+export const PanelLeft = createIcon(SidebarLeftIcon);
+export const Home = createIcon(Home01Icon);
 export const ShieldAlert = createIcon(ShieldAlertIcon);
 export const ShieldCheck = createIcon(ShieldCheckIcon);
 export const SlidersHorizontal = createIcon(SlidersHorizontalIcon);

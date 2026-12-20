@@ -474,7 +474,7 @@ export function TyreStrategyChart({
           </div>
           <CardDescription>
             {isRaceLike
-              ? "Official Pirelli compound stints ordered by classification with team-color strips. Outlined markers indicate pit stops."
+              ? "Each bar is a stint on one tyre, ordered by finishing position. Dashed bands mark safety-car laps."
               : "Tyre compound allocations and garage runs recorded across the session."}
           </CardDescription>
         </div>

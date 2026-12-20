@@ -535,7 +535,7 @@ export function PositionTraceChart({
             )}
           </div>
           <CardDescription>
-            Starting grid on left, finish order on right (✕ marks DNF retirement lap). Click multiple drivers to compare battles; synced with Tyre Strategy below.
+            Grid on the left, finish on the right. Click drivers to follow their battles; ✕ marks a retirement.
           </CardDescription>
         </div>
 

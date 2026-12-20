@@ -2,6 +2,8 @@
 
 Slipstream is an unofficial Formula 1 analytics dashboard for the 2018–2026 seasons. The React frontend and Hono API run on Cloudflare Workers with Static Assets. Cloudflare D1 stores the season snapshots.
 
+[Open the live Slipstream dashboard](https://slipstream.dicky-suryananda.workers.dev/2026)
+
 ## Explore
 
 | View | Route | What you can explore |
@@ -64,7 +66,7 @@ The [Sync Formula 1 data workflow](.github/workflows/sync-data.yml) fetches upst
 
 ## Deploy to Cloudflare Workers
 
-Authenticate Wrangler and create the database once.
+For a separate deployment, authenticate Wrangler and create a D1 database in your own Cloudflare account.
 
 ```sh
 pnpm exec wrangler login

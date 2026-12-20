@@ -94,8 +94,8 @@ function CompoundPill({
   // legible as 9–12 px text on the dark dossier surface (WCAG AA).
   const textColor = getTextSafeConstructorColor(palette.bg, "#11141d");
   return (
-    <div className="flex flex-1 items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-surface-raised px-2.5 py-2">
-      <div className="flex items-center gap-2 min-w-0">
+    <div className="flex min-w-0 flex-1 flex-col items-start gap-1 rounded-lg border border-white/[0.08] bg-surface-raised px-2.5 py-2">
+      <div className="flex min-w-0 items-center gap-2">
         <span
           className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 font-mono text-[11px] font-bold"
           style={{
@@ -106,8 +106,8 @@ function CompoundPill({
         >
           {palette.short}
         </span>
-        <span className="text-[11px] font-semibold text-zinc-400">
-          {role}
+        <span className="text-[11px] font-semibold capitalize text-zinc-400">
+          {role.toLowerCase()}
         </span>
       </div>
       <span
@@ -653,10 +653,10 @@ export function CircuitDossierPanel({
             <div>
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-100">
                 <History className="h-3.5 w-3.5 text-cyan-400" />
-                <span>Multi-Era Pole Lap Evolution</span>
+                <span>How pole laps got faster</span>
               </div>
               <p className="mt-0.5 text-[11px] text-zinc-500">
-                Qualifying pole benchmark across synced regulation eras
+                Pole lap time at this circuit, year by year
               </p>
             </div>
 

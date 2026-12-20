@@ -251,9 +251,9 @@ export function GeoJsonCircuitPreview({
             }}
           />
           {projectedGeo
-            ? "GeoJSON Track Geometry"
+            ? "Track layout"
             : geoJsonLoading && entry.bacingerId
-              ? "Loading GeoJSON…"
+              ? "Loading track layout…"
               : "Circuit Blueprint"}
         </span>
         {coordsLabel && (

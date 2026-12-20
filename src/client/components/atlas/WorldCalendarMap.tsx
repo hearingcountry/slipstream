@@ -657,10 +657,10 @@ export function WorldCalendarMap({
         <div className="min-w-0 space-y-0.5">
           <CardTitle className="flex items-center gap-2">
             <Globe2 className="h-4 w-4 text-red-400" />
-            <span>{seasonYear} Global Circuit Map &amp; Flight Logistics</span>
+            <span>{seasonYear} Race calendar map</span>
           </CardTitle>
           <CardDescription>
-            Click any circuit beacon to inspect specs, GeoJSON track layout, contracts &amp; multi-era pole pace
+            Select a circuit to see its layout, tyres, contract and pole-lap history. Curved lines show the flights between races.
           </CardDescription>
         </div>
 

@@ -335,11 +335,16 @@ export function WorldAtlasPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-[11px] font-semibold text-cyan-400">
             <Globe2 className="h-3.5 w-3.5" />
-            <span>Global Logistics &amp; Multi-Era Circuit Intelligence</span>
+            <span>Where the season is raced</span>
           </div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-[26px]">
             {atlas.seasonYear} World Circuit Atlas
           </h1>
+          <p className="max-w-2xl pt-1 text-sm leading-snug text-zinc-300">
+            {`${atlas.totalRounds} races in ${atlas.seasonYear}${
+              kpiStats.sprintCount > 0 ? `, ${kpiStats.sprintCount} with a sprint` : ""
+            }. The teams and cars travel about ${Math.round(atlas.totalFlightDistanceKm).toLocaleString("en-US")} km between them. Select a circuit to see its layout, tyres and pole-lap history.`}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -355,7 +360,7 @@ export function WorldAtlasPage() {
             </Badge>
           )}
           <Badge variant="mono" className="text-[11px]">
-            {atlas.totalRounds} Venues
+            {atlas.totalRounds} circuits
           </Badge>
           {kpiStats.sprintCount > 0 && (
             <Badge variant="warning" className="font-mono text-[11px]">
@@ -431,7 +436,7 @@ export function WorldAtlasPage() {
           {/* 2. Total Air-Freight Distance */}
           <AtlasKpiTile
             accentColor="#38BDF8"
-            label="Total Air-Freight Distance"
+            label="Travel distance (air freight)"
             icon={<Plane className="h-3.5 w-3.5 text-sky-400" />}
           >
             <div className="flex items-baseline justify-between gap-2">
@@ -495,7 +500,7 @@ export function WorldAtlasPage() {
           {/* 4. Contracts Expiring / New */}
           <AtlasKpiTile
             accentColor={kpiStats.finalYearCount > 0 ? "#F59E0B" : "#22D3EE"}
-            label="Contracts Expiring / New"
+            label="Race contracts"
             icon={<FileCheck2 className="h-3.5 w-3.5 text-cyan-400" />}
           >
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-lg font-bold leading-none tabular-nums">
@@ -504,7 +509,7 @@ export function WorldAtlasPage() {
                   value={kpiStats.newCount}
                   locales="en-US"
                   format={{ maximumFractionDigits: 0 }}
-                  suffix=" New"
+                  suffix=" new"
                   className="tabular-nums"
                   willChange
                 />
@@ -515,7 +520,7 @@ export function WorldAtlasPage() {
                   value={kpiStats.finalYearCount}
                   locales="en-US"
                   format={{ maximumFractionDigits: 0 }}
-                  suffix=" Final Year"
+                  suffix=" ending"
                   className="tabular-nums"
                   willChange
                 />
@@ -523,8 +528,8 @@ export function WorldAtlasPage() {
             </div>
             <p className="mt-1.5 font-mono text-[11px] tabular-nums text-zinc-400">
               {kpiStats.rotationCount > 0
-                ? `${kpiStats.rotationCount} Rotation · ${kpiStats.trackedContracts} contracts tracked`
-                : `${kpiStats.trackedContracts} of ${atlas.totalRounds} venues with active contracts`}
+                ? `${kpiStats.rotationCount} on rotation · ${kpiStats.trackedContracts} contracts tracked`
+                : `${kpiStats.trackedContracts} of ${atlas.totalRounds} circuits with a current contract`}
             </p>
           </AtlasKpiTile>
         </section>

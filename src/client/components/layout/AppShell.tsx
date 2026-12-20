@@ -48,6 +48,9 @@ function Navigation({ items, className, year, round, onNavigate }: { items: Navi
     } else if (to.startsWith("/atlas")) {
       void import("@/pages/WorldAtlasPage").catch(() => {});
       void api.getWorldAtlas(year).catch(() => {});
+    } else if (to.startsWith("/constructors")) {
+      void import("@/pages/ConstructorPage").catch(() => {});
+      void api.getSeasonOverview(year).catch(() => {});
     } else if (to.startsWith("/compare")) {
       void import("@/pages/ComparePage").catch(() => {});
     } else {
@@ -133,7 +136,8 @@ export function AppShell({ children }: AppShellProps) {
   const isAtlasRoute = location.pathname.startsWith("/atlas");
   const isCompareRoute = cleanPath === "/compare" || cleanPath.startsWith("/compare/");
   const isDriverRoute = cleanPath === "/drivers" || cleanPath.startsWith("/drivers/");
-  const showSeasonSelector = !isCompareRoute && !isDriverRoute;
+  const isConstructorRoute = cleanPath === "/constructors" || cleanPath.startsWith("/constructors/");
+  const showSeasonSelector = !isCompareRoute && !isDriverRoute && !isConstructorRoute;
 
   const handleSeasonChange = (val: string) => {
     const nextYear = Number(val);
@@ -179,7 +183,7 @@ export function AppShell({ children }: AppShellProps) {
       end: false,
     },
     {
-      to: `/${selectedSeason}?tab=teams`,
+      to: `/constructors?year=${selectedSeason}`,
       label: "Constructors",
       icon: Building2,
       end: false,
@@ -251,6 +255,7 @@ export function AppShell({ children }: AppShellProps) {
     : isAtlasRoute ? "World Atlas"
     : isCompareRoute ? "Era Compare"
     : isDriverRoute ? "Driver Dossier"
+    : isConstructorRoute ? "Constructors"
     : "Season Overview";
 
   const brand = (
@@ -270,7 +275,17 @@ export function AppShell({ children }: AppShellProps) {
       <aside className="sticky top-0 hidden h-dvh flex-col gap-5 border-r border-border bg-[#141415] px-3 py-5 lg:flex xl:px-4">
         <div className="px-2">{brand}</div>
         <div className="min-h-0 overflow-y-auto">
-          <Navigation items={navItems} year={selectedSeason} round={selectedRound} className="grid gap-1" />
+          <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">Championship</p>
+          <Navigation items={navItems.slice(0, 3)} year={selectedSeason} round={selectedRound} className="grid gap-1" />
+          <div className="ml-4 border-l border-border pl-2">
+            <Navigation items={navItems.slice(3, 6)} year={selectedSeason} round={selectedRound} className="grid gap-1" />
+          </div>
+          <p className="px-3 pb-2 pt-5 text-xs font-medium text-muted-foreground">Race weekend</p>
+          <div className="ml-4 border-l border-border pl-2">
+            <Navigation items={navItems.slice(6, 12)} year={selectedSeason} round={selectedRound} className="grid gap-1" />
+          </div>
+          <p className="px-3 pb-2 pt-5 text-xs font-medium text-muted-foreground">Explore</p>
+          <Navigation items={navItems.slice(12)} year={selectedSeason} round={selectedRound} className="grid gap-1" />
           <button type="button" onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
             className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-semibold text-muted-foreground hover:bg-white/10 hover:text-white">
             <Users className="size-3.5" /> Drivers
@@ -336,7 +351,7 @@ export function AppShell({ children }: AppShellProps) {
         <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
           <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2 py-1.5">
             {[
-              { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute },
+              { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute },
               { to: `/${selectedSeason}/race/${selectedRound}`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
               { to: `/${selectedSeason}/race/${selectedRound}/telemetry`, label: "Telemetry", icon: Activity, active: isTelemetryRoute },
               { to: `/atlas?year=${selectedSeason}`, label: "Atlas", icon: Globe2, active: isAtlasRoute },

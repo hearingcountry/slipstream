@@ -124,7 +124,7 @@ Slipstream uses a **dark pit-wall palette** with a single red accent, `tabular-n
 
 ### Tokens
 
-Surfaces use three named steps (`surface-sunken`, `surface-raised`, `surface-elevated`) plus `brand` for the F1 red, defined in `src/client/index.css`. Prefer these over raw hex values. Body-size labels use sentence case with an 11 px floor; monospace is reserved for figures.
+Surfaces use three named steps (`surface-sunken`, `surface-raised`, `surface-elevated`) plus `brand` for the F1 red, defined in `src/client/index.css`. Prefer these over raw hex values. Body-size labels use sentence case with an 11 px floor; the mono token now resolves to the sans family with tabular figures, so numbers align without a terminal look.
 
 ### Plain-English telemetry
 

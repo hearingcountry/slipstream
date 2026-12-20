@@ -17,7 +17,6 @@ import {
   Zap,
 } from "@/components/ui/icons";
 import type { PirelliAllocationInfo, RaceSummary } from "@shared/types";
-import { SESSION_SHORT_LABELS } from "@shared/f1-constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
@@ -114,34 +113,23 @@ export function RaceHeroHeader({
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           {/* Left: Compact Event Header + Unified Metadata & Weather Strip */}
           <div className="min-w-0 flex-1 space-y-2.5">
-            {/* Compact Eyebrow Row */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="primary" className="text-[11px]">
-                R{String(race.round).padStart(2, "0")} · {year}
-              </Badge>
+            {/* Eyebrow: one quiet line instead of a row of chips */}
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-400">
+              <span className="font-semibold text-red-300">
+                Round {race.round} · {year}
+              </span>
               {race.hasSprint && (
-                <Badge variant="warning" className="text-[11px]">
-                  <Zap className="h-2.5 w-2.5" />
-                  Sprint
-                </Badge>
+                <span className="inline-flex items-center gap-1 font-medium text-amber-300">
+                  <Zap className="h-3 w-3" aria-hidden="true" />
+                  Sprint weekend
+                </span>
               )}
-              {race.circuitType && (
-                <Badge variant="outline" className="capitalize text-[11px] text-zinc-400">
-                  {race.circuitType.toLowerCase()}
-                </Badge>
-              )}
-              {race.direction && (
-                <Badge variant="outline" className="capitalize text-[11px] text-zinc-400">
-                  <Compass className="h-2.5 w-2.5 text-zinc-500" />
-                  {race.direction.toLowerCase()}
-                </Badge>
-              )}
-              <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
-                <Calendar className="h-3 w-3 text-zinc-500" />
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="h-3 w-3" aria-hidden="true" />
                 {formatDateShort(race.date)}
                 {race.time ? ` · ${race.time.slice(0, 5)} UTC` : ""}
               </span>
-            </div>
+            </p>
 
             {/* Title + Circuit Location */}
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
@@ -149,90 +137,39 @@ export function RaceHeroHeader({
                 {race.officialName || race.shortName}
               </h1>
               <p className="inline-flex items-center gap-1 text-xs text-zinc-400">
-                <MapPin className="h-3 w-3 shrink-0 text-red-400" />
+                <MapPin className="h-3 w-3 shrink-0 text-red-400" aria-hidden="true" />
                 <span>{locationText}</span>
               </p>
             </div>
 
-            {/* Unified Specs + Winner + Weather Strip */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {displayLaps != null && (
-                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px]">
-                  <Flag className="h-3 w-3 text-zinc-500" />
-                  <span className="text-zinc-400">Laps</span>
-                  <span className="font-mono font-semibold tabular-nums text-zinc-100">
-                    {displayLaps}
-                  </span>
-                </div>
-              )}
+            {/* Facts: plain text with numbers emphasised, not seven chips */}
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-400">
+              {[
+                displayLaps != null && (
+                  <span key="laps"><b className="font-semibold tabular-nums text-zinc-100">{displayLaps}</b> laps</span>
+                ),
+                race.courseLengthKm != null && (
+                  <span key="len"><b className="font-semibold tabular-nums text-zinc-100">{race.courseLengthKm.toFixed(3)}</b> km</span>
+                ),
+                race.turns != null && (
+                  <span key="turns"><b className="font-semibold tabular-nums text-zinc-100">{race.turns}</b> turns</span>
+                ),
+                race.circuitType && (
+                  <span key="type" className="capitalize">{race.circuitType.toLowerCase()} circuit</span>
+                ),
+                race.direction && (
+                  <span key="dir" className="capitalize">{race.direction.toLowerCase()}</span>
+                ),
+                overtakesDisplay != null && (
+                  <span key="ot"><b className="font-semibold tabular-nums text-emerald-300">{overtakesDisplay.count}</b> {overtakesDisplay.label.toLowerCase()}</span>
+                ),
+              ]
+                .filter(Boolean)
+                .flatMap((node, index) => (index === 0 ? [node] : [<span key={`sep-${index}`} aria-hidden="true" className="text-zinc-600">·</span>, node]))}
+            </p>
 
-              {race.courseLengthKm != null && (
-                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px]">
-                  <Route className="h-3 w-3 text-zinc-500" />
-                  <span className="font-mono font-semibold tabular-nums text-zinc-100">
-                    {race.courseLengthKm.toFixed(3)} km
-                  </span>
-                </div>
-              )}
-
-              {race.turns != null && (
-                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px]">
-                  <Gauge className="h-3 w-3 text-zinc-500" />
-                  <span className="font-mono font-semibold tabular-nums text-zinc-100">
-                    {race.turns}
-                  </span>
-                  <span className="text-zinc-400">Turns</span>
-                </div>
-              )}
-
-              {pirelliAllocation && (
-                <div
-                  className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 text-[11px]"
-                  title={`Pirelli Allocation: Hard ${pirelliAllocation.hard} · Medium ${pirelliAllocation.medium} · Soft ${pirelliAllocation.soft}`}
-                >
-                  <span className="px-0.5 font-semibold text-zinc-500">
-                    Pirelli
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded border border-zinc-200/30 bg-zinc-100/12 px-1.5 py-0.5 font-mono font-bold tabular-nums text-zinc-100">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#F4F4F5]" />
-                    H: {pirelliAllocation.hard}
-                  </span>
-                  <span className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-400/12 px-1.5 py-0.5 font-mono font-bold tabular-nums text-amber-300">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#EAB308]" />
-                    M: {pirelliAllocation.medium}
-                  </span>
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono font-bold tabular-nums",
-                      pirelliAllocation.soft.toUpperCase() === "C6"
-                        ? "border-pink-500/45 bg-pink-500/15 text-pink-300"
-                        : "border-red-500/40 bg-red-500/15 text-red-300",
-                    )}
-                  >
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{
-                        backgroundColor:
-                          pirelliAllocation.soft.toUpperCase() === "C6"
-                            ? "#EC4899"
-                            : "#EF4444",
-                      }}
-                    />
-                    S: {pirelliAllocation.soft}
-                  </span>
-                </div>
-              )}
-
-              {overtakesDisplay != null && (
-                <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px]">
-                  <Zap className="h-3 w-3 text-emerald-400" />
-                  <span className="text-zinc-400">{overtakesDisplay.label}</span>
-                  <span className="font-mono font-semibold tabular-nums text-emerald-300">
-                    {overtakesDisplay.count}
-                  </span>
-                </div>
-              )}
-
+            {/* Conditions: winner, weather and tyre allocation on a single row */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-400">
               {race.winnerDriverCode && (() => {
                 const winnerId = race.winnerDriverId ?? winnerMeta?.driverId ?? null;
                 const inner = (
@@ -246,68 +183,64 @@ export function RaceHeroHeader({
                       headshotUrl={winnerMeta?.headshotUrl}
                       size="sm"
                     />
-                    <span className="text-zinc-400">Winner</span>
-                    <span className="font-mono font-bold text-zinc-100 group-hover/win:text-red-300">
-                      {race.winnerDriverCode}
+                    <span>Won by</span>
+                    <span className="font-semibold text-zinc-100 group-hover/win:text-red-300">
+                      {race.winnerDriverName ?? winnerMeta?.fullName ?? race.winnerDriverCode}
                     </span>
                   </>
                 );
                 return winnerId ? (
                   <Link
                     to={`/drivers/${winnerId}`}
-                    title={`Open ${race.winnerDriverName ?? winnerMeta?.fullName ?? race.winnerDriverCode} Career Dossier`}
-                    className="group/win inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface-raised py-0.5 pl-1 pr-2 text-[11px] transition hover:border-white/25 hover:bg-[#191d2b]"
+                    title={`Open ${race.winnerDriverName ?? winnerMeta?.fullName ?? race.winnerDriverCode} career dossier`}
+                    className="group/win inline-flex items-center gap-2 rounded-md transition hover:text-white"
                   >
                     {inner}
                   </Link>
                 ) : (
-                  <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface-raised py-0.5 pl-1 pr-2 text-[11px]">
-                    {inner}
-                  </div>
+                  <div className="inline-flex items-center gap-2">{inner}</div>
                 );
               })()}
 
               {hasWeather && (
-                <>
-                  <span className="mx-0.5 hidden h-4 w-px bg-white/[0.08] sm:inline-block" />
-                  {weatherSummary.avgTrackTemp != null && (
-                    <Badge
-                      variant="mono"
-                      className="gap-1 border-orange-500/20 bg-orange-500/10 py-0.5 text-[11px] text-orange-300"
-                    >
-                      <Thermometer className="h-2.5 w-2.5" />
-                      {weatherSummary.avgTrackTemp.toFixed(1)}°C Trk
-                    </Badge>
-                  )}
-                  {weatherSummary.avgAirTemp != null && (
-                    <Badge
-                      variant="mono"
-                      className="gap-1 border-sky-500/20 bg-sky-500/10 py-0.5 text-[11px] text-sky-300"
-                    >
-                      {weatherSummary.avgAirTemp.toFixed(1)}°C Air
-                    </Badge>
-                  )}
-                  {weatherSummary.avgHumidity != null && (
-                    <Badge variant="mono" className="gap-1 py-0.5 text-[11px] text-zinc-300">
-                      <Droplets className="h-2.5 w-2.5 text-cyan-400" />
-                      {Math.round(weatherSummary.avgHumidity)}%
-                    </Badge>
-                  )}
+                <span className="inline-flex items-center gap-1.5">
                   {weatherSummary.hasRain ? (
-                    <Badge
-                      variant="primary"
-                      className="gap-1 border-blue-500/35 bg-blue-500/20 py-0.5 text-[11px] text-blue-200"
-                    >
-                      <CloudRain className="h-2.5 w-2.5" />
-                      Wet
-                    </Badge>
+                    <CloudRain className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
                   ) : (
-                    <Badge variant="success" className="gap-1 py-0.5 text-[11px]">
-                      <Sun className="h-2.5 w-2.5" />
-                      Dry
-                    </Badge>
+                    <Sun className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                   )}
-                </>
+                  <span>
+                    {weatherSummary.hasRain ? "Wet" : "Dry"}
+                    {weatherSummary.avgTrackTemp != null && (
+                      <> · <b className="font-semibold tabular-nums text-zinc-100">{Math.round(weatherSummary.avgTrackTemp)}°C</b> track</>
+                    )}
+                    {weatherSummary.avgAirTemp != null && (
+                      <> · <b className="font-semibold tabular-nums text-zinc-100">{Math.round(weatherSummary.avgAirTemp)}°C</b> air</>
+                    )}
+                    {weatherSummary.avgHumidity != null && (
+                      <> · <b className="font-semibold tabular-nums text-zinc-100">{Math.round(weatherSummary.avgHumidity)}%</b> humidity</>
+                    )}
+                  </span>
+                </span>
+              )}
+
+              {pirelliAllocation && (
+                <span
+                  className="inline-flex items-center gap-2"
+                  title={`Pirelli allocation: hard ${pirelliAllocation.hard}, medium ${pirelliAllocation.medium}, soft ${pirelliAllocation.soft}`}
+                >
+                  <span>Tyres</span>
+                  {[
+                    { k: "H", v: pirelliAllocation.hard, c: "#F4F4F5" },
+                    { k: "M", v: pirelliAllocation.medium, c: "#EAB308" },
+                    { k: "S", v: pirelliAllocation.soft, c: pirelliAllocation.soft.toUpperCase() === "C6" ? "#EC4899" : "#EF4444" },
+                  ].map((tyre) => (
+                    <span key={tyre.k} className="inline-flex items-center gap-1 font-medium text-zinc-100">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tyre.c }} aria-hidden="true" />
+                      {tyre.v}
+                    </span>
+                  ))}
+                </span>
               )}
             </div>
           </div>
@@ -362,7 +295,6 @@ export function RaceHeroHeader({
             </span>
             {orderedSessions.map((sessionName) => {
               const isActive = sessionName === activeSession;
-              const shortLabel = SESSION_SHORT_LABELS[sessionName] ?? sessionName;
               const displayLabel =
                 sessionName === "Practice 1"
                   ? "FP1"
@@ -394,12 +326,6 @@ export function RaceHeroHeader({
                     )}
                   />
                   <span>{displayLabel}</span>
-                  {displayLabel !== shortLabel &&
-                    shortLabel !== sessionName.toUpperCase() && (
-                      <span className="hidden font-mono text-[11px] text-zinc-500 sm:inline">
-                        {shortLabel}
-                      </span>
-                    )}
                 </button>
               );
             })}

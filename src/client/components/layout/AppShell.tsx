@@ -10,8 +10,6 @@ import {
   Radio,
   Users,
   Menu,
-  Calendar,
-  Wrench,
   Play,
   Timer,
   Layers,
@@ -24,6 +22,7 @@ import type { RaceSummary, SeasonSummary } from "@shared/types";
 import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { GlobalSearch } from "@/components/layout/GlobalSearch";
+import { Sidebar } from "@/components/layout/Sidebar";
 import { ReuiSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -122,6 +121,25 @@ export function AppShell({ children }: AppShellProps) {
   const mobileMenu = useRef<HTMLDialogElement>(null);
   const { selectedSeason, selectedRound, setSeason, setRound } = useSlipstreamStore();
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("slipstream:sidebar") === "collapsed";
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebar = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("slipstream:sidebar", next ? "collapsed" : "open");
+      } catch {
+        /* storage unavailable */
+      }
+      return next;
+    });
+  };
+
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
   const [races, setRaces] = useState<RaceSummary[]>([]);
 
@@ -205,13 +223,13 @@ export function AppShell({ children }: AppShellProps) {
     },
     {
       to: `/${selectedSeason}/race/${selectedRound}?session=Race`,
-      label: "Race Weekend",
+      label: "Race weekend",
       icon: Flag,
       end: true,
     },
     {
       to: `/${selectedSeason}/race/${selectedRound}/telemetry?session=Race`,
-      label: "Telemetry Lab",
+      label: "Telemetry lab",
       icon: Activity,
       end: false,
     },
@@ -219,18 +237,6 @@ export function AppShell({ children }: AppShellProps) {
       to: `/constructors?year=${selectedSeason}`,
       label: "Constructors",
       icon: Building2,
-      end: false,
-    },
-    {
-      to: `/${selectedSeason}?tab=pitstops`,
-      label: "Season Pit Stops",
-      icon: Wrench,
-      end: false,
-    },
-    {
-      to: `/${selectedSeason}?tab=calendar`,
-      label: "Calendar",
-      icon: Calendar,
       end: false,
     },
     {
@@ -271,13 +277,13 @@ export function AppShell({ children }: AppShellProps) {
     },
     {
       to: "/compare",
-      label: "Era Compare",
+      label: "Era compare",
       icon: GitCompareArrows,
       end: false,
     },
     {
       to: `/atlas?year=${selectedSeason}`,
-      label: "World Atlas",
+      label: "World atlas",
       icon: Globe2,
       end: false,
     },
@@ -306,31 +312,22 @@ export function AppShell({ children }: AppShellProps) {
   );
 
   return (
-    <div className="min-h-screen bg-background text-foreground lg:grid lg:grid-cols-[208px_minmax(0,1fr)] xl:grid-cols-[228px_minmax(0,1fr)]">
+    <div
+      className="min-h-screen bg-background text-foreground transition-[grid-template-columns] duration-200 lg:grid lg:grid-cols-[var(--sidebar-w)_minmax(0,1fr)]"
+      style={{ "--sidebar-w": sidebarCollapsed ? "68px" : "248px" } as React.CSSProperties}
+    >
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-card focus:p-3">
         Skip to content
       </a>
-      <aside className="sticky top-0 hidden h-dvh flex-col gap-5 border-r border-border bg-[#141415] px-3 py-5 lg:flex xl:px-4">
-        <div className="px-2">{brand}</div>
-        <div className="min-h-0 overflow-y-auto">
-          <p className="px-3 pb-2 text-xs font-medium text-muted-foreground">Championship</p>
-          <Navigation items={navItems.slice(0, 3)} year={selectedSeason} round={selectedRound} className="grid gap-1" />
-          <div className="ml-4 border-l border-border pl-2">
-            <Navigation items={navItems.slice(3, 6)} year={selectedSeason} round={selectedRound} className="grid gap-1" />
-          </div>
-          <p className="px-3 pb-2 pt-5 text-xs font-medium text-muted-foreground">Race weekend</p>
-          <div className="ml-4 border-l border-border pl-2">
-            <Navigation items={navItems.slice(6, 12)} year={selectedSeason} round={selectedRound} className="grid gap-1" />
-          </div>
-          <p className="px-3 pb-2 pt-5 text-xs font-medium text-muted-foreground">Explore</p>
-          <Navigation items={navItems.slice(12)} year={selectedSeason} round={selectedRound} className="grid gap-1" />
-          <button type="button" onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
-            className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-md px-3 text-left text-sm font-semibold text-muted-foreground hover:bg-white/10 hover:text-white">
-            <Users className="size-3.5" /> Drivers
-          </button>
-        </div>
-
-      </aside>
+      <Sidebar
+        year={selectedSeason}
+        round={selectedRound}
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={toggleSidebar}
+        seasonOptions={seasonOptions}
+        onSeasonChange={handleSeasonChange}
+        races={races}
+      />
       {/* Bottom clearance for the mobile navigation bar (64 px + the safe-area inset). */}
       <div className="flex min-w-0 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <header className="sticky top-0 z-40 h-14 border-b border-border bg-background/95 backdrop-blur-xl">
@@ -346,7 +343,7 @@ export function AppShell({ children }: AppShellProps) {
                   value={String(selectedSeason)}
                   onValueChange={handleSeasonChange}
                   options={seasonOptions}
-                  className="min-w-[104px] sm:min-w-[116px]"
+                  className="min-w-[104px] sm:min-w-[116px] lg:hidden"
                 />
               )}
 

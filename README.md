@@ -2,11 +2,19 @@
 
 [![Live dashboard](https://img.shields.io/badge/live-slipstream.dicky--suryananda.workers.dev-c5161c)](https://slipstream.dicky-suryananda.workers.dev/2026)
 [![Deploy](https://img.shields.io/badge/deploy-Cloudflare%20Workers-f38020)](https://developers.cloudflare.com/workers/)
-[![License](https://img.shields.io/badge/data-CC%20BY%204.0-3b82f6)](#data-sources-and-credits)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3b82f6)](LICENSE)
 
 Slipstream is an unofficial Formula 1 analytics dashboard covering the **2018–2026** seasons. A React frontend and Hono API run on Cloudflare Workers with Static Assets; Cloudflare D1 stores the season snapshots.
 
 [Open the live Slipstream dashboard](https://slipstream.dicky-suryananda.workers.dev/2026)
+
+<p align="center">
+  <img src="docs/screenshots/season.png" alt="Season overview with championship summary and latest race in 60 seconds" width="48%" />
+  <img src="docs/screenshots/telemetry-story.png" alt="Telemetry Lab Story mode explaining a lap in plain English" width="48%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/race-weekend.png" alt="Race weekend page with position trace" width="96%" />
+</p>
 
 ---
 
@@ -101,7 +109,7 @@ Copy the returned database UUID into `d1_databases[0].database_id` in [wrangler.
 ```sh
 pnpm db:migrate:remote
 pnpm run sync --archive --remote
-pnpm deploy
+pnpm run deploy
 ```
 
 For a smaller deployment, replace `--archive` with `--season 2026`. On the deployed URL, open `/2026` and check that the season standings and calendar load from D1. [Cloudflare D1 command reference](https://developers.cloudflare.com/d1/cli-commands/)
@@ -146,8 +154,8 @@ The interface is held to WCAG AA, which matters most on the dense telemetry surf
 
 - Micro labels keep a **4.5:1** contrast ratio against the app background. The zinc scale is remapped to pit-wall greys for exactly this reason.
 - Team and compound colours are authored for liveries, so they are **lifted toward white** before being used as text.
-- Dense micro-toggles are marked with `data-touch-target` and receive a **24 px hit-area floor** on coarse pointers without any layout shift.
-- The small-text floor is **9.5 px**; avatar initials scale with their chip so the smallest badge stays legible.
+- Dense micro-toggles are marked with `data-touch-target` and receive a larger hit area on coarse pointers without any layout shift. Tabs, session pills and other primary controls are 40–44 px tall on phones.
+- The small-text floor is **11 px**; avatar initials scale with their chip so the smallest badge stays legible.
 - `prefers-reduced-motion` disables every non-essential animation.
 
 ### Motion
@@ -199,4 +207,18 @@ scripts/             Importers for seasons and radio transcripts
 - Circuit contracts and tyre compound reference data. [Circuit Contracts](https://github.com/TracingInsights/circuit-contracts), [ARIS](https://github.com/AnassNadeem/ARIS), and [F1-StratLab](https://github.com/VforVitorio/F1-StratLab)
 - The disabled 3D feature's assets are derived from models by CarlosCG31 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908) and [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1)
 
-Slipstream is a personal project without affiliation with Formula 1, the FIA, or any team. Upstream data and assets retain their respective terms.
+See [NOTICE.md](NOTICE.md) for third-party terms.
+
+---
+
+## Contributing
+
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, the pre-PR checks, commit style and design principles. Report security problems privately as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+Source code is released under the [MIT License](LICENSE). Upstream data and assets keep their own licenses; see [Data sources and credits](#data-sources-and-credits) and [NOTICE.md](NOTICE.md).
+
+## Disclaimer
+
+Slipstream is an unofficial, independent project. It is not affiliated with, authorised or endorsed by Formula 1, the FIA, or any team. Formula 1, F1, team and driver names, and related marks are trademarks of their respective owners and are used here only to identify the data shown. The Slipstream name, logo and the watermark added to exported images identify this project only; they do not imply any official source. Data may be incomplete or delayed and comes with no warranty.

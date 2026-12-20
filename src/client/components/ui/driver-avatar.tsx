@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { watermarkImageElement } from "@/lib/watermark";
+import { MediaWatermark } from "@/components/brand/MediaWatermark";
 import { cn } from "@/lib/utils";
 
 function isValidUrl(val: string | null | undefined): val is string {
@@ -18,6 +18,8 @@ interface DriverAvatarProps {
   headshotUrl?: string | null;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
+  /** Hide the Slipstream signature (used when the avatar is already inside a marked surface). */
+  mark?: boolean;
 }
 
 const SIZE_CLASSES: Record<NonNullable<DriverAvatarProps["size"]>, string> = {
@@ -30,6 +32,15 @@ const SIZE_CLASSES: Record<NonNullable<DriverAvatarProps["size"]>, string> = {
   xl: "h-16 w-16 text-sm",
 };
 
+/** The signature is only legible once the chip is big enough to carry it. */
+const MARK_SIZE: Record<NonNullable<DriverAvatarProps["size"]>, "xs" | "sm" | "md" | null> = {
+  xs: null,
+  sm: null,
+  md: "xs",
+  lg: "sm",
+  xl: "md",
+};
+
 export function DriverAvatar({
   year,
   code,
@@ -39,14 +50,13 @@ export function DriverAvatar({
   headshotUrl,
   size = "sm",
   className,
+  mark = true,
 }: DriverAvatarProps) {
   const [srcIdx, setSrcIdx] = useState(0);
-  const [watermarked, setWatermarked] = useState<string | null>(null);
 
   // Reset image fallback index when props change on unkeyed/sorted rows
   useEffect(() => {
     setSrcIdx(0);
-    setWatermarked(null);
   }, [year, code, driverImagePath, headshotUrl]);
 
   const candidates: string[] = [];
@@ -65,14 +75,7 @@ export function DriverAvatar({
 
   const activeSrc = srcIdx < candidates.length ? candidates[srcIdx] : null;
   const initials = (code || name?.slice(0, 3) || "?").toUpperCase().slice(0, 3);
-
-  // Headshots carry a discreet Slipstream signature so a shared portrait
-  // still identifies its source. Falls back to the raw asset on failure.
-  const handleLoad = (event: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = event.currentTarget;
-    const stamped = watermarkImageElement(img);
-    if (stamped) setWatermarked(stamped);
-  };
+  const markSize = mark ? MARK_SIZE[size] : null;
 
   return (
     <span
@@ -88,20 +91,17 @@ export function DriverAvatar({
     >
       {activeSrc ? (
         <img
-          src={watermarked ?? activeSrc}
+          src={activeSrc}
           alt={name ?? code}
           loading="lazy"
           decoding="async"
-          onLoad={handleLoad}
-          onError={() => {
-            setWatermarked(null);
-            setSrcIdx((i) => i + 1);
-          }}
+          onError={() => setSrcIdx((i) => i + 1)}
           className="h-full w-full object-cover object-top"
         />
       ) : (
         <span style={{ color: teamColor }}>{initials}</span>
       )}
+      {markSize && <MediaWatermark size={markSize} className="right-0.5 bottom-0.5" />}
     </span>
   );
 }
@@ -111,36 +111,36 @@ interface TeamCarRenderProps {
   teamName: string;
   carImagePath?: string | null;
   className?: string;
+  /** Hide the Slipstream signature (used inside an already marked surface). */
+  mark?: boolean;
 }
 
-export function TeamCarRender({ year, teamName, carImagePath, className }: TeamCarRenderProps) {
+export function TeamCarRender({
+  year,
+  teamName,
+  carImagePath,
+  className,
+  mark = true,
+}: TeamCarRenderProps) {
   const [failed, setFailed] = useState(false);
-  const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
     setFailed(false);
-    setSrc(null);
   }, [year, carImagePath]);
 
   if (failed || !isValidUrl(carImagePath)) return null;
 
-  // Watermark the livery so a screenshot of the dashboard still credits
-  // Slipstream. Falls back to the raw asset when the image cannot be read.
-  const handleLoad = (event: React.SyntheticEvent<HTMLImageElement>) => {
-    const img = event.currentTarget;
-    const stamped = watermarkImageElement(img);
-    if (stamped) setSrc(stamped);
-  };
-
   return (
-    <img
-      src={src ?? api.getTiAssetUrl(year, carImagePath)}
-      alt={`${teamName} ${year} car`}
-      loading="lazy"
-      decoding="async"
-      onLoad={handleLoad}
-      onError={() => setFailed(true)}
-      className={cn("h-auto w-full object-contain select-none pointer-events-none", className)}
-    />
+    <span className="relative inline-block">
+      <img
+        src={api.getTiAssetUrl(year, carImagePath)}
+        alt={`${teamName} ${year} car`}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+        className={cn("h-auto w-full object-contain select-none pointer-events-none", className)}
+      />
+      {mark && <MediaWatermark size="sm" className="right-1 bottom-1" />}
+    </span>
   );
 }

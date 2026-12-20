@@ -127,31 +127,61 @@ export function applyWatermark(
  * Composite a watermark onto an image element and return the resulting
  * data URL. Used for driver headshots and car renders that are displayed
  * directly in the dashboard.
+ *
+ * The result is scaled to `maxSize` on its longest edge before the mark is
+ * stamped. Headshots ship at 840 px and liveries at 3840 px, but they are
+ * displayed as 16–80 px chips; stamping at source resolution would put tens
+ * of megabytes of base64 into the DOM.
+ *
+ * Photographic sources are re-encoded as JPEG and sources with real
+ * transparency stay PNG, so a marked headshot costs a fraction of the
+ * original.
  */
 export function watermarkImageElement(
   img: HTMLImageElement,
-  options: WatermarkOptions = {},
+  options: WatermarkOptions & { maxSize?: number } = {},
 ): string | null {
   const naturalWidth = img.naturalWidth || img.width;
   const naturalHeight = img.naturalHeight || img.height;
   if (!naturalWidth || !naturalHeight) return null;
 
+  const { maxSize = 192, ...rest } = options;
+
+  // Scale so the longest edge is at most maxSize, never upscaling.
+  const scale = Math.min(1, maxSize / Math.max(naturalWidth, naturalHeight));
+  const width = Math.max(1, Math.round(naturalWidth * scale));
+  const height = Math.max(1, Math.round(naturalHeight * scale));
+
   const canvas = document.createElement("canvas");
-  canvas.width = naturalWidth;
-  canvas.height = naturalHeight;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
   try {
-    ctx.drawImage(img, 0, 0, naturalWidth, naturalHeight);
+    ctx.drawImage(img, 0, 0, width, height);
   } catch {
     return null;
   }
 
   // Scale the mark relative to the image so it stays discreet but legible.
-  const relativeHeight = Math.max(14, Math.round(naturalHeight * 0.075));
-  applyWatermark(canvas, { ...options, height: relativeHeight });
-  return canvas.toDataURL("image/png");
+  const relativeHeight = Math.max(10, Math.round(height * 0.11));
+  applyWatermark(canvas, { ...rest, height: relativeHeight });
+
+  // Keep transparency when the source has any, otherwise use JPEG.
+  const hasAlpha = detectAlpha(canvas);
+  return hasAlpha ? canvas.toDataURL("image/png") : canvas.toDataURL("image/jpeg", 0.82);
+}
+
+/** True when the canvas has at least one meaningfully transparent pixel. */
+function detectAlpha(canvas: HTMLCanvasElement): boolean {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return true;
+  const sample = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  for (let i = 3; i < sample.length; i += 4 * 17) {
+    if (sample[i] < 250) return true;
+  }
+  return false;
 }
 
 /** Standard watermark context line for a chart export. */

@@ -701,6 +701,63 @@ export function TelemetryLabPage() {
     nextSlotUid,
   ]);
 
+  // Suggested matchups so a first-time visitor can jump to an interesting pair.
+  const matchups = useMemo(() => {
+    const ranked = driversWithLaps
+      .filter((g) => g.fastestLap?.lapTimeSec != null)
+      .slice()
+      .sort((a, b) => (a.fastestLap?.lapTimeSec ?? 0) - (b.fastestLap?.lapTimeSec ?? 0));
+    const list: Array<{ id: string; label: string; hint: string; codes: [string, string] }> = [];
+    if (ranked.length >= 2) {
+      list.push({
+        id: "fastest",
+        label: "Two fastest laps",
+        hint: `${ranked[0].driverCode} vs ${ranked[1].driverCode}`,
+        codes: [ranked[0].driverCode, ranked[1].driverCode],
+      });
+      const mate = ranked.find((g) => g !== ranked[0] && g.team === ranked[0].team);
+      if (mate) {
+        list.push({
+          id: "teammates",
+          label: "Teammates",
+          hint: `${ranked[0].driverCode} vs ${mate.driverCode}`,
+          codes: [ranked[0].driverCode, mate.driverCode],
+        });
+      }
+      const mid = ranked[Math.min(7, ranked.length - 1)];
+      if (mid !== ranked[0]) {
+        list.push({
+          id: "midfield",
+          label: "Front vs midfield",
+          hint: `${ranked[0].driverCode} vs ${mid.driverCode}`,
+          codes: [ranked[0].driverCode, mid.driverCode],
+        });
+      }
+    }
+    return list;
+  }, [driversWithLaps]);
+
+  const applyMatchup = useCallback(
+    (codes: [string, string]) => {
+      if (!activeSession) return;
+      const specs: SlotSpec[] = [];
+      for (const code of codes) {
+        const group = driverGroupByCode.get(code);
+        if (!group) continue;
+        specs.push({
+          uid: nextSlotUid(),
+          year,
+          round,
+          session: activeSession,
+          driverCode: code,
+          lapNumber: group.fastestLap?.lapNumber ?? group.laps[0]?.lapNumber ?? null,
+        });
+      }
+      if (specs.length === 2) setSlotSpecs(specs);
+    },
+    [activeSession, driverGroupByCode, nextSlotUid, year, round],
+  );
+
   // Keep Zustand store loosely synced for primary-year slots (never clears cross-year state)
   const primarySyncSig = useMemo(
     () =>
@@ -2061,6 +2118,22 @@ export function TelemetryLabPage() {
         </p>
         <TelemetryModeToggle mode={viewMode} onChange={setViewMode} />
       </div>
+      {viewMode === "story" && matchups.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Suggested matchups">
+          <span className="text-sm text-zinc-400">Try a matchup:</span>
+          {matchups.map((matchup) => (
+            <button
+              key={matchup.id}
+              type="button"
+              onClick={() => applyMatchup(matchup.codes)}
+              className="min-h-9 rounded-lg border border-border bg-surface-raised px-3 text-sm text-zinc-200 transition-colors hover:border-white/25 hover:text-white sm:min-h-8"
+            >
+              {matchup.label}
+              <span className="ml-1.5 text-zinc-400">{matchup.hint}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {viewMode === "story" && <TelemetryStory story={lapStory} loading={sessionLoading || anyTelemetryLoading} />}
 
       {/* 3. Main 12-Column Pit-Wall Workspace (lg:grid-cols-12 -> stays 2-column on 1080p @ 150% DPI!) */}

@@ -1180,7 +1180,7 @@ export function RacePaceChart({
               {cleanLapsOnly && <Badge variant="success">Clean Laps</Badge>}
             </div>
             <CardDescription>
-              Whisker-clamped pace distribution sorted fastest to slowest by median lap time.
+              Each box shows a driver’s typical lap times, fastest on the left. Dots are individual laps.
             </CardDescription>
           </div>
 
@@ -1286,7 +1286,7 @@ export function RacePaceChart({
             </div>
             <CardDescription>
               {traceView === "pace"
-                ? "Full-width lap time evolution with compound markers and true lap-regressed stint degradation slope."
+                ? "How lap times changed through the race, with tyre type and the wear trend of each stint."
                 : isRaceLike
                   ? "Cumulative on-track gap (higher = ahead). Dashed Green / SC Pit Window lines show exactly where the reference driver rejoins traffic."
                   : "Per-lap time delta against selected baseline in seconds (positive = faster than baseline)."}

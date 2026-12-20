@@ -1588,7 +1588,7 @@ export function RaceReplayConsole({
           {/* Scrubber Legend & SC Summary Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-500 tabular-nums">
             <div className="flex items-center gap-3">
-              <span>LIGHTS OUT</span>
+              <span>Lights out</span>
               {model.scBandsFraction.length > 0 && (
                 <div className="flex items-center gap-2">
                   {model.scBandsFraction.some((b) => b.status === "4") && (
@@ -1634,7 +1634,7 @@ export function RaceReplayConsole({
                 {model.track.circuitName ?? raceDetail.race.circuitName}
               </span>
               <Badge variant="mono" className="hidden py-0 text-[11px] sm:inline-flex">
-                {model.track.usesTrackTime ? "TrackTime Sync" : "Arc-Length Sync"}
+                {model.track.usesTrackTime ? "Timed by the clock" : "Timed by track distance"}
               </Badge>
             </div>
             <span className="shrink-0 font-mono text-[11px] text-zinc-500">
@@ -1721,7 +1721,7 @@ export function RaceReplayConsole({
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2 text-[11px]">
             <div className="flex items-center gap-2">
               <span className="font-mono text-[11px] font-bold tracking-wider text-zinc-300">
-                TIMING TOWER
+                Live order
               </span>
               <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
                 {runningCount}/{model.drivers.length}

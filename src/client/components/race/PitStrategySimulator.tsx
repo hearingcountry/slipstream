@@ -681,7 +681,7 @@ export function PitStrategySimulator({
   }, [simResult, trackStatusBands, activeSimScEvent, isMobile, selectedDriverMeta]);
 
   // ============================================================
-  // Chart 2: Fitted Circuit Tyre Degradation Curves (L1..L45)
+  // Chart 2: How the tyres wear down Curves (L1..L45)
   // ============================================================
 
   const degChartOption = useMemo<EChartsOption>(() => {
@@ -1101,7 +1101,7 @@ export function PitStrategySimulator({
                 <Switch
                   checked={applyTrafficPenalty}
                   onCheckedChange={setApplyTrafficPenalty}
-                  label="Dirty-Air Traffic Penalty"
+                  label="Slower in traffic (dirty air)"
                 />
                 <SimpleTooltip content="Applies +0.35s/lap for up to 3 green laps whenever a counterfactual stop rejoins < 1.8s behind a slower car.">
                   <span className="inline-flex text-zinc-500 hover:text-zinc-300 cursor-help">
@@ -1113,9 +1113,9 @@ export function PitStrategySimulator({
 
             {optimalStrategies && (
               <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
-                {paceModel.cleanLapCount} clean laps fitted ·{" "}
-                {optimalStrategies.evaluatedCount.toLocaleString()} plans solved in{" "}
-                {Math.max(0.1, optimalStrategies.computeMs).toFixed(1)}ms
+                Based on {paceModel.cleanLapCount} clean laps. Compared{" "}
+                {optimalStrategies.evaluatedCount.toLocaleString()} strategies in{" "}
+                {Math.max(0.1, optimalStrategies.computeMs).toFixed(1)} ms.
               </span>
             )}
           </div>
@@ -1476,7 +1476,7 @@ export function PitStrategySimulator({
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-zinc-500">
-                Race Time Delta
+                Time gained or lost
               </span>
               {isDeltaFast ? (
                 <Badge variant="success" className="font-mono text-[11px]">
@@ -1579,7 +1579,7 @@ export function PitStrategySimulator({
               </p>
             ) : (
               <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
-                Anchored to live rival finish timestamps
+                Based on where rivals actually finished
               </p>
             )}
           </CardContent>
@@ -1590,7 +1590,7 @@ export function PitStrategySimulator({
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-semibold text-zinc-500">
-                Pit Window Loss
+                Time lost in the pits
               </span>
               <Badge variant="mono" className="text-[11px] text-zinc-300">
                 <Gauge className="h-2.5 w-2.5 text-zinc-400" />
@@ -1722,7 +1722,7 @@ export function PitStrategySimulator({
             <div className="space-y-0.5">
               <CardTitle className="flex items-center gap-2">
                 <Timer className="h-4 w-4 text-emerald-400" />
-                Cumulative Race Delta &amp; Position Curve
+                Running time gain or loss and finishing position
               </CardTitle>
               <CardDescription>
                 Lap-by-lap differential vs {effectiveDriver}&apos;s real race trace
@@ -1742,16 +1742,16 @@ export function PitStrategySimulator({
           </CardContent>
         </Card>
 
-        {/* Right (lg:col-span-5): Fitted Circuit Tyre Degradation Curves */}
+        {/* Right (lg:col-span-5): How the tyres wear down Curves */}
         <Card className="border-white/[0.08] bg-surface-raised/95 lg:col-span-5">
           <CardHeader className="pb-2">
             <div className="space-y-0.5">
               <CardTitle className="flex items-center gap-2">
                 <Flame className="h-4 w-4 text-amber-400" />
-                Fitted Circuit Tyre Degradation
+                How the tyres wear down
               </CardTitle>
               <CardDescription>
-                Fixed-effects compound offsets &amp; Bayesian within-stint slopes (L1–L45)
+                Estimated lap-time loss as each tyre compound ages (L1–L45)
               </CardDescription>
             </div>
           </CardHeader>

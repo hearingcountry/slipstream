@@ -555,7 +555,7 @@ export function ClassificationPanel({
     if (hasAnyMiniSectors) {
       cols.push({
         id: "miniSectors",
-        header: "Best Lap Mini-Sectors",
+        header: "Best lap segments",
         enableSorting: false,
         cell: ({ row }) => {
           const tel = driverTelemetryMap.get(row.original.driverCode.toUpperCase());
@@ -790,7 +790,7 @@ export function ClassificationPanel({
         id: "miniSectors",
         header:
           effectiveQualiSeg === "ALL"
-            ? "Best Lap Mini-Sectors"
+            ? "Best lap segments"
             : `${effectiveQualiSeg} Mini-Sectors`,
         enableSorting: false,
         cell: ({ row }) => {
@@ -850,12 +850,12 @@ export function ClassificationPanel({
                   variant="outline"
                   className="border-purple-500/35 bg-purple-500/10 font-mono text-[11px] text-purple-300"
                 >
-                  24-Block Mini-Sectors
+                  Best lap in 24 segments
                 </Badge>
               )}
             </div>
             <CardDescription>
-              Official FIA results with grid penalty badges, broadcast mini-sector strips, and Qualifying theoretical ideal laps.
+              Official results. The coloured strip splits each driver’s best lap into 24 segments: purple is fastest overall, green a personal best.
             </CardDescription>
           </div>
 

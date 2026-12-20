@@ -98,8 +98,8 @@ export function GlobalSearch({ year }: { year: number }) {
         });
         teams.set(`${seasonYear}:${entry.constructorId}`, {
           label: entry.teamName,
-          detail: `Constructor · ${seasonYear} · teams and power units`,
-          to: `/${seasonYear}?tab=teams`,
+          detail: `Constructor · ${seasonYear}`,
+          to: `/constructors/${encodeURIComponent(entry.constructorId)}?year=${seasonYear}`,
           prefetch: () => api.getSeasonOverview(seasonYear),
         });
       }

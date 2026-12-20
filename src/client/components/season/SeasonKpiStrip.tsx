@@ -40,10 +40,8 @@ function MetricCard({ label, icon, tone, value, unit, children, className }: Met
 
 export function SeasonKpiStrip({
   overview,
-  onSelectTab,
 }: {
   overview: SeasonOverviewResponse;
-  onSelectTab: (tab: "teams") => void;
 }) {
   const { season, kpis, races, entrants, reliability } = overview;
   const drivers = buildDriverAssetMaps(entrants);
@@ -107,9 +105,9 @@ export function SeasonKpiStrip({
           {team ? (
             <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
               <div>
-                <button type="button" onClick={() => onSelectTab("teams")} className="inline-flex items-center gap-1 rounded-md font-medium text-white hover:underline">
+                <Link to={`/constructors/${encodeURIComponent(team.constructorId)}?year=${season.year}`} className="inline-flex items-center gap-1 rounded-md font-medium text-white hover:underline">
                   <span>{team.name}</span><ArrowUpRight className="size-3" />
-                </button>
+                </Link>
                 <p>{team.wins} wins{teamAsset?.engineManufacturer ? ` · ${teamAsset.engineManufacturer}` : ""}</p>
               </div>
               {teamAsset?.carImagePath && (

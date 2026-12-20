@@ -268,7 +268,7 @@ export function SeasonOverviewPage() {
         )}
       >
         {/* Compact Hero Bento 2+4 Spotlight */}
-        <SeasonKpiStrip overview={overview} onSelectTab={handleTabChange} />
+        <SeasonKpiStrip overview={overview} />
 
       {/* 4 Focused Workspace Tabs synced with ?tab= */}
       <Tabs

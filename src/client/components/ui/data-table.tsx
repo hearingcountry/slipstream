@@ -10,6 +10,14 @@ import {
 import { ArrowDown, ArrowUp, ArrowUpDown } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
+/**
+ * Columns can opt out of small screens with `meta: { className: "hidden md:table-cell" }`
+ * so a table keeps its few essential columns on a phone instead of scrolling sideways.
+ */
+function columnClassName(def: ColumnDef<any, unknown>): string | undefined {
+  return (def.meta as { className?: string } | undefined)?.className;
+}
+
 interface DataTableProps<TData> {
   data: TData[];
   columns: ColumnDef<TData, unknown>[];
@@ -86,6 +94,7 @@ export function DataTable<TData>({
                     className={cn(
                       "whitespace-nowrap select-none bg-surface-sunken",
                       compact ? "px-2 py-2 sm:px-2.5" : "px-2.5 py-2.5 sm:px-3.5",
+                      columnClassName(header.column.columnDef),
                     )}
                   >
                     {header.isPlaceholder ? null : canSort ? (
@@ -165,6 +174,7 @@ export function DataTable<TData>({
                     className={cn(
                       "whitespace-nowrap text-zinc-200",
                       compact ? "px-2 py-2 sm:px-2.5 sm:py-1.5" : "px-2.5 py-2.5 sm:px-3.5",
+                      columnClassName(cell.column.columnDef),
                     )}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}

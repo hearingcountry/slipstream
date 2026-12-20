@@ -420,6 +420,7 @@ export function ClassificationPanel({
       {
         accessorKey: "teamName",
         header: "Team",
+        meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => {
           const color = getConstructorColor(
             row.original.constructorId,
@@ -436,6 +437,7 @@ export function ClassificationPanel({
       {
         accessorKey: "gridPosition",
         header: "Grid",
+        meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => {
           const r = row.original;
           const isPl = r.gridPositionText?.toUpperCase() === "PL";
@@ -475,6 +477,7 @@ export function ClassificationPanel({
       {
         accessorKey: "positionsGained",
         header: "+/-",
+        meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => {
           const g = row.original.positionsGained;
           if (g == null || g === 0) {
@@ -503,6 +506,7 @@ export function ClassificationPanel({
       {
         accessorKey: "laps",
         header: "Laps",
+        meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => (
           <span className="font-mono tabular-nums text-zinc-400">
             {row.original.laps ?? "—"}
@@ -536,6 +540,7 @@ export function ClassificationPanel({
       {
         accessorKey: "fastestLapTime",
         header: "Best Lap",
+        meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => {
           const r = row.original;
           return (
@@ -556,6 +561,7 @@ export function ClassificationPanel({
       cols.push({
         id: "miniSectors",
         header: "Best lap segments",
+        meta: { className: "hidden md:table-cell" },
         enableSorting: false,
         cell: ({ row }) => {
           const tel = driverTelemetryMap.get(row.original.driverCode.toUpperCase());
@@ -1068,7 +1074,7 @@ export function ClassificationPanel({
                   const resolvedId = meta?.driverId ?? entrantByCode.get(d.code)?.driverId ?? null;
                   const isStrikeWarn = d.count >= 3;
                   const badgeClass = cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px] transition",
+                    "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 py-0.5 font-mono text-[11px] transition sm:min-h-0 sm:px-2",
                     isStrikeWarn
                       ? "border-rose-500/40 bg-rose-500/15 text-rose-200 hover:border-rose-400/60"
                       : "border-white/[0.08] bg-surface-raised text-zinc-200 hover:border-white/25",

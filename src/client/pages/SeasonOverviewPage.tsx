@@ -19,6 +19,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SeasonKpiStrip } from "@/components/season/SeasonKpiStrip";
+import { LatestRaceInSixty } from "@/components/season/LatestRaceInSixty";
 import { ChampionshipProgression } from "@/components/season/ChampionshipProgression";
 import { SeasonResultsMatrix } from "@/components/season/SeasonResultsMatrix";
 import { TeammateH2HSection } from "@/components/season/TeammateH2HSection";
@@ -269,6 +270,7 @@ export function SeasonOverviewPage() {
       >
         {/* Compact Hero Bento 2+4 Spotlight */}
         <SeasonKpiStrip overview={overview} />
+        <LatestRaceInSixty overview={overview} />
 
       {/* 4 Focused Workspace Tabs synced with ?tab= */}
       <Tabs

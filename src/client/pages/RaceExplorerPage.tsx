@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import {
   AlertCircle,
@@ -40,8 +40,18 @@ import { PitStopsPanel } from "@/components/race/PitStopsPanel";
 import { ClassificationPanel } from "@/components/race/ClassificationPanel";
 import { RaceControlPanel } from "@/components/race/RaceControlPanel";
 import { TeamRadioPanel } from "@/components/race/TeamRadioPanel";
-import { RaceReplayConsole } from "@/components/race/RaceReplayConsole";
-import { PitStrategySimulator } from "@/components/race/PitStrategySimulator";
+// Heavy tab bodies (about 140 KB of source) load only when their tab is opened.
+const RaceReplayConsole = lazy(() =>
+  import("@/components/race/RaceReplayConsole").then((m) => ({ default: m.RaceReplayConsole })),
+);
+const PitStrategySimulator = lazy(() =>
+  import("@/components/race/PitStrategySimulator").then((m) => ({ default: m.PitStrategySimulator })),
+);
+const tabFallback = (
+  <div role="status" aria-live="polite" className="rounded-2xl border border-border bg-card p-8 text-sm text-zinc-400">
+    Loading…
+  </div>
+);
 import {
   buildDriverMetaMap,
   extractTrackStatusBands,
@@ -559,6 +569,7 @@ export function RaceExplorerPage() {
 
         {/* Tab 2: Interactive Pit Strategy & Undercut Simulator */}
         <TabsContent value="simulator">
+          <Suspense fallback={tabFallback}>
           <PitStrategySimulator
             laps={parsedLaps}
             orderedDrivers={orderedDrivers}
@@ -576,10 +587,12 @@ export function RaceExplorerPage() {
             }
             onJumpToRace={() => handleSessionChange("Race")}
           />
+          </Suspense>
         </TabsContent>
 
         {/* Tab 3: 2D Animated Full-Race Replay Console */}
         <TabsContent value="replay">
+          <Suspense fallback={tabFallback}>
           <RaceReplayConsole
             raceDetail={raceDetail}
             sessionBundle={sessionBundle}
@@ -597,6 +610,7 @@ export function RaceExplorerPage() {
             }
             onJumpToRace={() => handleSessionChange("Race")}
           />
+          </Suspense>
         </TabsContent>
 
         {/* Tab 2: Pace & Gaps (Full-Width Boxplot + Segmented Pace / Gap & Pit Window) */}

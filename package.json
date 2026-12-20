@@ -2,6 +2,9 @@
   "name": "slipstream",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "author": "Dicky Surya N",
+  "repository": { "type": "git", "url": "https://github.com/hearingcountry/slipstream.git" },
   "type": "module",
   "scripts": {
     "dev": "vite",

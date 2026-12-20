@@ -201,7 +201,7 @@ function DriverCornerHeader({
       {/* Season-specific official Team Car side-view livery */}
       <div
         className={cn(
-          "relative mt-1 flex h-14 sm:h-16 w-full items-center overflow-hidden rounded-lg border border-white/[0.06] bg-[#080a0f]/75 px-3",
+          "relative mt-1 flex h-14 sm:h-16 w-full items-center overflow-hidden rounded-lg border border-white/[0.06] bg-surface-sunken/75 px-3",
           isRight ? "sm:justify-end" : "justify-start",
         )}
       >

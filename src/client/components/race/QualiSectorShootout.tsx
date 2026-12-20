@@ -1035,7 +1035,7 @@ export function QualiSectorShootout({
           <div className="flex items-center gap-1.5">
             <Link
               to={telemetryUrl}
-              className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/12 bg-surface-raised px-2.5 text-[11px] font-medium text-zinc-200 transition hover:border-purple-400/45 hover:bg-[#171b27] hover:text-white"
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/12 bg-surface-raised px-2.5 text-[11px] font-medium text-zinc-200 transition hover:border-purple-400/45 hover:bg-surface-raised hover:text-white"
             >
               <span>Inspect in Telemetry Lab</span>
               <ArrowUpRight className="h-3 w-3 text-purple-300" />
@@ -1284,7 +1284,7 @@ export function QualiSectorShootout({
                     className={cn(
                       "relative overflow-hidden rounded-lg border bg-surface-raised p-2.5 transition-colors sm:px-3 sm:py-2.5",
                       lane.isWinner
-                        ? "border-purple-500/35 bg-[#10121a]"
+                        ? "border-purple-500/35 bg-surface-raised"
                         : "border-white/[0.07]",
                     )}
                     style={{

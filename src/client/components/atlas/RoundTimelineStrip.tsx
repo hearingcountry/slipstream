@@ -82,7 +82,7 @@ export function RoundTimelineStrip({
       {/* Top Stepper & Active Leg Logistics Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center overflow-hidden rounded-lg border border-white/10 bg-[#0b0e14]">
+          <div className="inline-flex items-center overflow-hidden rounded-lg border border-white/10 bg-surface-sunken">
             <button
               type="button"
               onClick={() => handleStep(-1)}
@@ -167,7 +167,7 @@ export function RoundTimelineStrip({
                 "group flex shrink-0 flex-col items-start justify-between rounded-lg border px-2.5 py-2 text-left transition-all min-w-[108px] cursor-pointer",
                 isSelected
                   ? "border-brand/65 bg-brand/14 shadow-sm shadow-red-950/50"
-                  : "border-white/[0.07] bg-surface-raised/90 hover:border-white/20 hover:bg-[#161a26]",
+                  : "border-white/[0.07] bg-surface-raised/90 hover:border-white/20 hover:bg-surface-raised",
               )}
             >
               <div className="flex w-full items-center justify-between gap-1.5">

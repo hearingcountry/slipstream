@@ -396,7 +396,7 @@ export function TeamRadioPanel({
                               Pre-Session
                             </span>
                           ) : clip.lapNumber != null ? (
-                            <span className="rounded border border-white/10 bg-[#151824] px-1.5 py-0 font-mono text-[11px] font-semibold tabular-nums text-zinc-200">
+                            <span className="rounded border border-white/10 bg-surface-raised px-1.5 py-0 font-mono text-[11px] font-semibold tabular-nums text-zinc-200">
                               {clip.phase === "post"
                                 ? `Cool-Down (L${clip.lapNumber})`
                                 : `Lap ${clip.lapNumber}`}
@@ -404,7 +404,7 @@ export function TeamRadioPanel({
                           ) : null}
 
                           {clip.position != null && (
-                            <span className="rounded border border-white/10 bg-[#151824] px-1.5 py-0 font-mono text-[11px] font-bold tabular-nums text-zinc-100">
+                            <span className="rounded border border-white/10 bg-surface-raised px-1.5 py-0 font-mono text-[11px] font-bold tabular-nums text-zinc-100">
                               P{clip.position}
                             </span>
                           )}
@@ -469,7 +469,7 @@ export function TeamRadioPanel({
                               ? `Pause ${clip.driverCode} radio`
                               : `Play ${clip.driverCode} radio`
                           }
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-[#161a26] text-white transition hover:border-white/30 hover:bg-[#1e2434] cursor-pointer"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-surface-raised text-white transition hover:border-white/30 hover:bg-surface-elevated cursor-pointer"
                           style={
                             isActive
                               ? { borderColor: `${teamColor}99`, color: teamColor }

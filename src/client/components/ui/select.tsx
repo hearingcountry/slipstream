@@ -69,7 +69,7 @@ export function ReuiSelect({
           collisionPadding={8}
           className="z-50"
         >
-          <BaseSelect.Popup className="max-h-72 min-w-[var(--anchor-width)] max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-white/12 bg-[#11141c] p-1 text-zinc-100 shadow-2xl shadow-black/75">
+          <BaseSelect.Popup className="max-h-72 min-w-[var(--anchor-width)] max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-white/12 bg-surface-raised p-1 text-zinc-100 shadow-2xl shadow-black/75">
             <BaseSelect.List>
               {options.map((opt) => (
                 <BaseSelect.Item

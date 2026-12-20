@@ -707,7 +707,7 @@ export function OvertakesPanel({
                     {activeStats.events.length} events
                   </span>
                 </div>
-                <div className="max-h-[272px] overflow-y-auto rounded-lg border border-white/[0.06] bg-[#080a0f] divide-y divide-white/[0.04]">
+                <div className="max-h-[272px] overflow-y-auto rounded-lg border border-white/[0.06] bg-surface-sunken divide-y divide-white/[0.04]">
                   {activeStats.events.map((ev) => {
                     const attMeta = driverMap.get(ev.overtaker);
                     const defMeta = driverMap.get(ev.overtaken);

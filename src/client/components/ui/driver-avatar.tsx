@@ -80,7 +80,7 @@ export function DriverAvatar({
   return (
     <span
       className={cn(
-        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#151822] font-mono font-bold tracking-tight text-zinc-200 select-none",
+        "relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-raised font-mono font-bold tracking-tight text-zinc-200 select-none",
         SIZE_CLASSES[size],
         className,
       )}

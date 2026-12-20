@@ -623,7 +623,7 @@ export function PositionTraceChart({
                       isPinned
                         ? "border-white/35 bg-white/[0.12] text-white"
                         : isActive
-                          ? "border-white/[0.12] bg-[#141822] text-zinc-200 hover:border-white/25 hover:text-white"
+                          ? "border-white/[0.12] bg-surface-raised text-zinc-200 hover:border-white/25 hover:text-white"
                           : "border-white/[0.05] bg-surface-sunken text-zinc-500 hover:border-white/15 hover:text-zinc-200",
                     )}
                   >

@@ -546,7 +546,7 @@ export function CircuitDossierPanel({
         </div>
 
         {/* 4. Contract Status Card (TracingInsights/circuit-contracts) */}
-        <div className="rounded-xl border border-white/[0.08] bg-[#0b0e14] p-3">
+        <div className="rounded-xl border border-white/[0.08] bg-surface-sunken p-3">
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
@@ -648,7 +648,7 @@ export function CircuitDossierPanel({
         )}
 
         {/* Multi-era pole lap evolution */}
-        <div className="rounded-xl border border-white/[0.08] bg-[#0b0e14] p-3">
+        <div className="rounded-xl border border-white/[0.08] bg-surface-sunken p-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-100">

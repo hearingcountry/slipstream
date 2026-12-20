@@ -164,7 +164,30 @@ export function buildLapStory(
     };
   });
 
-  const peak = Math.max(a.stats.peakLatG ?? 0, b.stats.peakLatG ?? 0);
+  // With three drivers, rank all laps so the third is not ignored.
+  if (drivers.length >= 3) {
+    const refTime = timeA;
+    const relative = drivers.map((d, index) => {
+      if (index === 0) return { d, t: 0 };
+      const own = d.lapMeta?.lapTimeSec ?? null;
+      const tail = d.delta.length > 0 ? d.delta[d.delta.length - 1] : null;
+      return { d, t: refTime != null && own != null ? own - refTime : tail };
+    });
+    if (relative.every((row) => row.t != null && Number.isFinite(row.t))) {
+      const sorted = relative.slice().sort((x, y) => (x.t as number) - (y.t as number));
+      const lead = sorted[0].t as number;
+      const order = sorted
+        .map((row, index) =>
+          index === 0
+            ? toStoryDriver(row.d, "").name
+            : `${toStoryDriver(row.d, "").name} (+${((row.t as number) - lead).toFixed(3)}s)`,
+        )
+        .join(", then ");
+      findings.unshift({ tone: "neutral", text: `Order on this lap: ${order}.` });
+    }
+  }
+
+  const peak = Math.max(...drivers.map((d) => d.stats.peakLatG ?? 0));
   const fact =
     peak >= 3
       ? `In the hardest corner the drivers felt about ${peak.toFixed(1)} G sideways, so their head and helmet weighed roughly ${Math.round(peak)} times more than normal.`

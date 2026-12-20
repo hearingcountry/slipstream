@@ -964,7 +964,7 @@ export function PitStrategySimulator({
                     "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer",
                     isOpt1Active
                       ? "border-emerald-500/55 bg-emerald-500/18 text-emerald-100 shadow-sm shadow-emerald-950/50"
-                      : "border-white/10 bg-[#141824] text-zinc-200 hover:border-emerald-500/40 hover:bg-emerald-500/10",
+                      : "border-white/10 bg-surface-raised text-zinc-200 hover:border-emerald-500/40 hover:bg-emerald-500/10",
                   )}
                 >
                   <Zap className="h-3 w-3 text-amber-400" />
@@ -994,7 +994,7 @@ export function PitStrategySimulator({
                     "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer",
                     isOpt2Active
                       ? "border-emerald-500/55 bg-emerald-500/18 text-emerald-100 shadow-sm shadow-emerald-950/50"
-                      : "border-white/10 bg-[#141824] text-zinc-200 hover:border-emerald-500/40 hover:bg-emerald-500/10",
+                      : "border-white/10 bg-surface-raised text-zinc-200 hover:border-emerald-500/40 hover:bg-emerald-500/10",
                   )}
                 >
                   <Zap className="h-3 w-3 text-amber-400" />

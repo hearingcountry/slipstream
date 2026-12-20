@@ -717,7 +717,7 @@ export function DriverDossierPage() {
               )}
               <Link
                 to={`/${selectedSeason}`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/12 bg-[#161922] px-3 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/12 bg-surface-raised px-3 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 {selectedSeason} Season
@@ -896,7 +896,7 @@ export function DriverDossierPage() {
             {/* Latest Car Livery + Compare Seasons CTA */}
             <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center lg:flex-col lg:items-end">
               {latestSeason?.carImagePath && (
-                <div className="relative flex h-16 items-center justify-center rounded-xl border border-white/[0.06] bg-[#080a0f]/75 px-4 sm:w-64">
+                <div className="relative flex h-16 items-center justify-center rounded-xl border border-white/[0.06] bg-surface-sunken/75 px-4 sm:w-64">
                   <div
                     className="pointer-events-none absolute inset-x-0 bottom-0 h-8 opacity-65"
                     style={{
@@ -1088,7 +1088,7 @@ export function DriverDossierPage() {
                     </div>
 
                     {/* Season Car Livery */}
-                    <div className="mt-3 flex h-11 items-center justify-center rounded-lg border border-white/[0.05] bg-[#080a0f]/75 px-2">
+                    <div className="mt-3 flex h-11 items-center justify-center rounded-lg border border-white/[0.05] bg-surface-sunken/75 px-2">
                       {s.carImagePath ? (
                         <TeamCarRender
                           key={`${s.seasonYear}-${s.constructorId}`}

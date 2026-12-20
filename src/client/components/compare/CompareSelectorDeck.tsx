@@ -295,10 +295,10 @@ export function CompareSelectorDeck({
                   "group relative flex min-w-[172px] sm:min-w-0 flex-col items-start rounded-lg border px-2.5 py-2 text-left transition-all",
                   isAvailable ? "cursor-pointer" : "cursor-not-allowed opacity-45",
                   isActive
-                    ? "border-red-500/45 bg-gradient-to-br from-red-500/[0.14] via-[#151822] to-[#11141c] shadow-[0_0_20px_rgba(225,6,0,0.12)]"
+                    ? "border-red-500/45 bg-gradient-to-br from-red-500/[0.14] via-surface-raised to-surface-raised shadow-[0_0_20px_rgba(225,6,0,0.12)]"
                     : isAvailable
-                      ? "border-white/[0.08] bg-surface-raised/80 hover:border-white/20 hover:bg-[#171b27]"
-                      : "border-white/[0.05] bg-[#10121a]/60",
+                      ? "border-white/[0.08] bg-surface-raised/80 hover:border-white/20 hover:bg-surface-raised"
+                      : "border-white/[0.05] bg-surface-raised/60",
                 )}
               >
                 <div className="flex w-full items-center justify-between gap-1.5">

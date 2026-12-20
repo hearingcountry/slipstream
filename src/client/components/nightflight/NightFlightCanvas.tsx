@@ -1,0 +1,868 @@
+import { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { NightFlightAudioEngine } from "@/lib/nightflight-audio";
+import { createRealF1CarVisual, preloadF1CarModels, type F1CarVisual } from "@/lib/nightflight-car";
+import { buildNightEnvironment, buildTrackMeshes } from "@/lib/nightflight-scene-builders";
+import {
+  findNextCorner, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
+} from "@/lib/nightflight-track";
+import type {
+  BuiltCircuit3D, MiniMapCarDot, NightFlightAtmosphere, NightFlightAudioMode, NightFlightCameraMode,
+  NightFlightDriverLap, NightFlightEngineHandle, NightFlightFrameSnapshot, NightFlightLayers, NightFlightMode,
+} from "@/lib/nightflight-types";
+
+export interface NightFlightCanvasProps {
+  seasonYear: number;
+  circuit: BuiltCircuit3D;
+  driverLaps: NightFlightDriverLap[];
+  activeDriverCode: string;
+  visibleRivalCodes: Set<string>;
+  mode: NightFlightMode;
+  cameraMode: NightFlightCameraMode;
+  atmosphere: NightFlightAtmosphere;
+  audioMode: NightFlightAudioMode;
+  layers: NightFlightLayers;
+  isPaused: boolean;
+  playbackSpeed: number;
+  onSnapshot: (snapshot: NightFlightFrameSnapshot) => void;
+  onRecordingStateChange?: (recording: boolean) => void;
+  engineRef: React.MutableRefObject<NightFlightEngineHandle | null>;
+}
+
+declare global {
+  interface Window {
+    __slipstreamHyperframe?: {
+      seek: (timeSec: number) => void;
+      getDuration: () => number;
+      setCamera: (mode: NightFlightCameraMode) => void;
+    };
+  }
+}
+
+type BuiltTrackMeshes = ReturnType<typeof buildTrackMeshes>;
+type BuiltNightEnvironment = ReturnType<typeof buildNightEnvironment>;
+type F1CarUpdateParams = Parameters<F1CarVisual["update"]>[0];
+
+interface AtmospherePreset {
+  bg: number; fog: number; fogD: number; envInt: number; bloomStr: number; exp: number;
+  hSky: number; hGnd: number; hInt: number;
+  kCol: number; kInt: number; kPos: [number, number, number];
+  rCol: number; rInt: number; rPos: [number, number, number];
+}
+
+const ATMO_CONFIG: Record<NightFlightAtmosphere, AtmospherePreset> = {
+  midnight: {
+    bg: 0x04060b, fog: 0x04060b, fogD: 0.00018, envInt: 0.72, bloomStr: 0.22, exp: 1.06,
+    hSky: 0x8cb4f5, hGnd: 0x0b1120, hInt: 0.56,
+    kCol: 0xe4eeff, kInt: 1.48, kPos: [240, 460, 200],
+    rCol: 0x5ea2ff, rInt: 0.44, rPos: [-260, 180, -240],
+  },
+  dusk: {
+    bg: 0x18131d, fog: 0x18131d, fogD: 0.00022, envInt: 0.85, bloomStr: 0.20, exp: 1.08,
+    hSky: 0xf7b98f, hGnd: 0x1e1628, hInt: 0.72,
+    kCol: 0xffd0a0, kInt: 1.65, kPos: [360, 220, 260],
+    rCol: 0x8b7cf6, rInt: 0.52, rPos: [-280, 190, -220],
+  },
+  daylight: {
+    bg: 0x8bb4dd, fog: 0x8bb4dd, fogD: 0.00010, envInt: 1.15, bloomStr: 0.08, exp: 1.02,
+    hSky: 0xd8ecff, hGnd: 0x4b5663, hInt: 0.92,
+    kCol: 0xfff8eb, kInt: 2.05, kPos: [260, 520, 220],
+    rCol: 0xa9cdf7, rInt: 0.52, rPos: [-260, 220, -240],
+  },
+};
+
+interface CarEntry {
+  lap: NightFlightDriverLap; isPrimary: boolean; visual: F1CarVisual;
+  lastProgress: number; lastSpeedKph: number | null; smoothLongG: number; showTrail: boolean;
+}
+interface CarPose {
+  pos: [number, number, number]; tangent: [number, number, number];
+  right: [number, number, number]; up: [number, number, number];
+  speedKph: number; lateralG: number;
+}
+interface OverlayTag {
+  label: string; speedKph: number; color: string;
+  x: number; y: number; z: number; rank: number; isPrimary: boolean;
+}
+interface EngineRuntime {
+  scene: THREE.Scene; carsRoot: THREE.Group; audio: NightFlightAudioEngine;
+  track: BuiltTrackMeshes | null; env: BuiltNightEnvironment | null;
+  carMap: Map<string, CarEntry>; playbackTimeSec: number; snapCamera: boolean;
+  cameraOverride: NightFlightCameraMode | null; lookYaw: number; lookPitch: number;
+  isDraggingLook: boolean; orbitAutoAfterMs: number;
+  applyAtmosphere: (a: NightFlightAtmosphere) => void;
+  resetOrbitView: () => void; resetAllTrails: () => void;
+}
+
+const HUD_INTERVAL_MS = 41.6;
+const MAX_CARS = 10;
+const EDGE_INSET = 48;
+const MIN_TAG_DIST_SQ = 42 * 42;
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+
+const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+const wrap01 = (u: number) => ((u % 1) + 1) % 1;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const getPrimaryLap = (laps: NightFlightDriverLap[], code: string) =>
+  laps.find((l) => l.driverCode === code) ?? laps[0] ?? null;
+
+function selectCarLaps(laps: NightFlightDriverLap[], activeCode: string): NightFlightDriverLap[] {
+  const primary = getPrimaryLap(laps, activeCode);
+  const out: NightFlightDriverLap[] = primary ? [primary] : [];
+  for (const lap of laps) {
+    if (out.length >= MAX_CARS) break;
+    if (primary && lap.driverCode === primary.driverCode) continue;
+    out.push(lap);
+  }
+  return out;
+}
+
+function circuitCenter(circuit: BuiltCircuit3D) {
+  const cx = (circuit.bounds.minX + circuit.bounds.maxX) * 0.5;
+  const cz = (circuit.bounds.minZ + circuit.bounds.maxZ) * 0.5;
+  let sumY = 0;
+  for (let i = 0; i < circuit.frames.length; i++) sumY += circuit.frames[i].pos[1];
+  const cy = circuit.frames.length > 0 ? sumY / circuit.frames.length : 0;
+  return { cx, cy, cz, radius: Math.max(100, circuit.bounds.radius || 300) };
+}
+
+function progressToTimeSec(lap: NightFlightDriverLap, progress: number): number {
+  const samples = lap.samples;
+  const totalSec = Math.max(1, lap.lapTimeSec || samples[samples.length - 1]?.timeSec || 90);
+  const u = wrap01(progress);
+  for (let i = 0; i < samples.length - 1; i++) {
+    const a = samples[i], b = samples[i + 1];
+    if (a.progress <= u && u <= b.progress) {
+      const span = b.progress - a.progress;
+      return lerp(a.timeSec, b.timeSec, span > 1e-6 ? clamp((u - a.progress) / span, 0, 1) : 0);
+    }
+  }
+  return u * totalSec;
+}
+
+function buildCarParams(
+  s: SampledDriverState3D, carDt: number, frameDt: number, entry?: CarEntry, wrapped = false,
+): F1CarUpdateParams {
+  const vMps = s.speed / 3.6;
+  const steerAngle = clamp(s.curvature * 14, -0.42, 0.42);
+  const lateralG = clamp((vMps * vMps * s.curvature) / 9.81, -5.5, 5.5);
+  let longitudinalG = clamp(s.throttle * 0.015 - s.brake * 0.046, -5.2, 1.8);
+  if (entry) {
+    if (!wrapped && carDt > 1e-4 && entry.lastSpeedKph !== null) {
+      const rawG = clamp(((s.speed - entry.lastSpeedKph) / 3.6) / carDt / 9.81, -5.5, 2.2);
+      entry.smoothLongG = lerp(entry.smoothLongG, rawG, 1 - Math.exp(-10 * frameDt));
+      longitudinalG = entry.smoothLongG;
+    } else {
+      entry.smoothLongG = longitudinalG;
+    }
+    entry.lastSpeedKph = s.speed;
+  }
+  return {
+    pos: [s.x, s.y, s.z], tangent: s.tangent, right: s.right, up: s.up,
+    speedKph: s.speed, throttle: s.throttle, brake: s.brake, drs: s.drs,
+    steerAngle, lateralG, longitudinalG, dt: carDt,
+  };
+}
+
+function chamferRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cut: number) {
+  const c = Math.min(cut, w * 0.35, h * 0.35);
+  ctx.beginPath();
+  ctx.moveTo(x + c, y); ctx.lineTo(x + w - c, y); ctx.lineTo(x + w, y + c);
+  ctx.lineTo(x + w, y + h - c); ctx.lineTo(x + w - c, y + h); ctx.lineTo(x + c, y + h);
+  ctx.lineTo(x, y + h - c); ctx.lineTo(x, y + c);
+  ctx.closePath();
+}
+
+export function NightFlightCanvas(props: NightFlightCanvasProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const webglCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [webglError, setWebglError] = useState<string | null>(null);
+
+  const stateRef = useRef(props);
+  stateRef.current = props;
+  const runtimeRef = useRef<EngineRuntime | null>(null);
+
+  // 1. Mount WebGLRenderer, RoomEnvironment IBL, Tamed Bloom, Controls & 60fps Loop
+  useEffect(() => {
+    const container = containerRef.current, canvas = webglCanvasRef.current, overlayCanvas = overlayCanvasRef.current;
+    if (!container || !canvas || !overlayCanvas) return;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        canvas, antialias: true, alpha: false, powerPreference: "high-performance", preserveDrawingBuffer: false,
+      });
+    } catch (err) {
+      setWebglError(err instanceof Error ? err.message : "WebGL 2 context unavailable on this device.");
+      return;
+    }
+
+    const w0 = Math.max(1, container.clientWidth), h0 = Math.max(1, container.clientHeight);
+    const pr0 = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(pr0);
+    renderer.setSize(w0, h0, false);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = ATMO_CONFIG.midnight.exp;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(ATMO_CONFIG.midnight.bg);
+    scene.fog = new THREE.FogExp2(ATMO_CONFIG.midnight.fog, ATMO_CONFIG.midnight.fogD);
+
+    // Physical IBL via RoomEnvironment so real 3D F1 car bodywork & carbon fiber gleam
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = ATMO_CONFIG.midnight.envInt;
+    roomEnv.dispose();
+    pmrem.dispose();
+
+    // Far plane = 24000 eliminates horizon sky-dome black clipping across all circuits
+    const camera = new THREE.PerspectiveCamera(44, w0 / h0, 0.25, 24000);
+    const hemiLight = new THREE.HemisphereLight(ATMO_CONFIG.midnight.hSky, ATMO_CONFIG.midnight.hGnd, ATMO_CONFIG.midnight.hInt);
+    const keyLight = new THREE.DirectionalLight(ATMO_CONFIG.midnight.kCol, ATMO_CONFIG.midnight.kInt);
+    keyLight.position.set(...ATMO_CONFIG.midnight.kPos);
+    const rimLight = new THREE.DirectionalLight(ATMO_CONFIG.midnight.rCol, ATMO_CONFIG.midnight.rInt);
+    rimLight.position.set(...ATMO_CONFIG.midnight.rPos);
+    const carsRoot = new THREE.Group();
+    carsRoot.name = "SlipstreamCarsRoot";
+    scene.add(hemiLight, keyLight, rimLight, carsRoot);
+
+    const composer = new EffectComposer(renderer);
+    composer.setPixelRatio(pr0);
+    composer.setSize(w0, h0);
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(Math.max(1, Math.floor(w0 * 0.5)), Math.max(1, Math.floor(h0 * 0.5))),
+      0.22, 0.32, 0.94,
+    );
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI * 0.485;
+    controls.minDistance = 20;
+    controls.maxDistance = 4200;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.34;
+
+    const audio = new NightFlightAudioEngine();
+    const overlayCtx = overlayCanvas.getContext("2d");
+    let cssW = w0, cssH = h0;
+    const syncOverlay = (w: number, h: number) => {
+      cssW = Math.max(1, w); cssH = Math.max(1, h);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      overlayCanvas.width = Math.max(1, Math.floor(cssW * dpr));
+      overlayCanvas.height = Math.max(1, Math.floor(cssH * dpr));
+      overlayCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    syncOverlay(w0, h0);
+
+    const vPos = new THREE.Vector3(), vFwd = new THREE.Vector3(), vRight = new THREE.Vector3(), vUp = new THREE.Vector3();
+    const vGoalPos = new THREE.Vector3(), vGoalLook = new THREE.Vector3();
+    const vGoalOffset = new THREE.Vector3(), vGoalLookOffset = new THREE.Vector3();
+    const vSmoothOffset = new THREE.Vector3(), vSmoothLookOffset = new THREE.Vector3();
+    const vDir = new THREE.Vector3(), vSmoothDir = new THREE.Vector3(0, 0, 1);
+    const vCamUp = new THREE.Vector3(0, 1, 0), vProj = new THREE.Vector3();
+    const qYaw = new THREE.Quaternion(), qPitch = new THREE.Quaternion(), qRoll = new THREE.Quaternion();
+
+    const applyAtmosphere = (a: NightFlightAtmosphere) => {
+      const c = ATMO_CONFIG[a];
+      (scene.background as THREE.Color).setHex(c.bg);
+      if (scene.fog instanceof THREE.FogExp2) { scene.fog.color.setHex(c.fog); scene.fog.density = c.fogD; }
+      scene.environmentIntensity = c.envInt;
+      renderer.toneMappingExposure = c.exp;
+      bloomPass.strength = c.bloomStr; bloomPass.radius = 0.32; bloomPass.threshold = 0.94;
+      hemiLight.color.setHex(c.hSky); hemiLight.groundColor.setHex(c.hGnd); hemiLight.intensity = c.hInt;
+      keyLight.color.setHex(c.kCol); keyLight.intensity = c.kInt; keyLight.position.set(...c.kPos);
+      rimLight.color.setHex(c.rCol); rimLight.intensity = c.rInt; rimLight.position.set(...c.rPos);
+      rt.env?.applyAtmosphere(a);
+    };
+
+    const snapOrbit = (px: number, py: number, pz: number, cx: number, cy: number, cz: number, autoAfterMs: number) => {
+      camera.up.set(0, 1, 0); camera.fov = 44; camera.updateProjectionMatrix();
+      camera.position.set(px, py, pz);
+      controls.target.set(cx, cy, cz);
+      controls.enableDamping = false; controls.update(); controls.enableDamping = true;
+      rt.orbitAutoAfterMs = autoAfterMs;
+    };
+
+    const resetOrbitView = () => {
+      const { cx, cy, cz, radius } = circuitCenter(stateRef.current.circuit);
+      const dist = Math.max(120, radius * 1.18);
+      const elev = THREE.MathUtils.degToRad(36), azim = THREE.MathUtils.degToRad(28);
+      controls.maxDistance = Math.max(3200, radius * 5.0);
+      snapOrbit(
+        cx + Math.sin(azim) * Math.cos(elev) * dist,
+        cy + Math.sin(elev) * dist,
+        cz + Math.cos(azim) * Math.cos(elev) * dist,
+        cx, cy, cz, 0,
+      );
+    };
+
+    const setTopView = () => {
+      const { cx, cy, cz, radius } = circuitCenter(stateRef.current.circuit);
+      snapOrbit(cx, cy + radius * 1.65, cz + 0.05, cx, cy, cz, performance.now() + 6000);
+    };
+
+    const resetAllTrails = () => {
+      for (const e of rt.carMap.values()) { e.visual.resetTrail(); e.lastProgress = -1; e.lastSpeedKph = null; }
+    };
+
+    const rt: EngineRuntime = {
+      scene, carsRoot, audio, track: null, env: null, carMap: new Map(),
+      playbackTimeSec: 0, snapCamera: true, cameraOverride: null,
+      lookYaw: 0, lookPitch: 0, isDraggingLook: false, orbitAutoAfterMs: 0,
+      applyAtmosphere, resetOrbitView, resetAllTrails,
+    };
+    runtimeRef.current = rt;
+    applyAtmosphere(stateRef.current.atmosphere);
+
+    const resolveCamMode = (): NightFlightCameraMode => {
+      const s = stateRef.current;
+      return rt.cameraOverride ?? (s.mode === "onboard" && s.cameraMode === "orbit" ? "tcam" : s.cameraMode);
+    };
+
+    const updateCamera = (car: CarPose | null, camMode: NightFlightCameraMode, dt: number, nowMs: number) => {
+      if (camMode === "orbit" || !car) {
+        controls.enabled = true;
+        controls.autoRotate = !stateRef.current.isPaused && nowMs >= rt.orbitAutoAfterMs;
+        camera.up.set(0, 1, 0);
+        if (Math.abs(camera.fov - 44) > 0.05) {
+          camera.fov = lerp(camera.fov, 44, 1 - Math.exp(-8 * dt));
+          camera.updateProjectionMatrix();
+        }
+        controls.update();
+        return;
+      }
+
+      controls.enabled = false;
+      if (!rt.isDraggingLook) {
+        const spring = Math.exp(-6.5 * dt);
+        rt.lookYaw = Math.abs(rt.lookYaw * spring) < 0.001 ? 0 : rt.lookYaw * spring;
+        rt.lookPitch = Math.abs(rt.lookPitch * spring) < 0.001 ? 0 : rt.lookPitch * spring;
+      }
+
+      vPos.set(car.pos[0], car.pos[1], car.pos[2]);
+      vFwd.set(car.tangent[0], car.tangent[1], car.tangent[2]).normalize();
+      vRight.set(car.right[0], car.right[1], car.right[2]).normalize();
+      vUp.set(car.up[0], car.up[1], car.up[2]).normalize();
+      const speedNorm = clamp((car.speedKph - 80) / 260, 0, 1);
+
+      if (camMode === "tcam" || camMode === "cockpit") {
+        // Rigid chassis mount eliminates high-speed 340 km/h lag into halo/airbox bodywork
+        const isTcam = camMode === "tcam";
+        vGoalPos.copy(vPos).addScaledVector(vUp, isTcam ? 1.48 : 0.96).addScaledVector(vFwd, isTcam ? -0.42 : 0.14);
+        vGoalLook.copy(vPos).addScaledVector(vFwd, isTcam ? 45 : 42).addScaledVector(vUp, isTcam ? 0.62 : 0.72);
+        vDir.copy(vGoalLook).sub(vGoalPos).normalize();
+        if (rt.lookYaw !== 0) vDir.applyQuaternion(qYaw.setFromAxisAngle(vUp, rt.lookYaw));
+        if (rt.lookPitch !== 0) vDir.applyQuaternion(qPitch.setFromAxisAngle(vRight, rt.lookPitch));
+        vDir.normalize();
+
+        const maxRoll = isTcam ? 0.0611 : 0.0436; // ±3.5° T-Cam / ±2.5° Cockpit
+        const bankRoll = clamp(-car.lateralG * (isTcam ? 0.014 : 0.01), -maxRoll, maxRoll);
+        vCamUp.copy(vUp).applyQuaternion(qRoll.setFromAxisAngle(vFwd, bankRoll)).normalize();
+        const targetFov = isTcam ? lerp(56, 68, speedNorm) : lerp(62, 72, speedNorm);
+
+        camera.position.copy(vGoalPos);
+        if (rt.snapCamera) {
+          vSmoothDir.copy(vDir); camera.up.copy(vCamUp); camera.fov = targetFov;
+          camera.updateProjectionMatrix(); rt.snapCamera = false;
+        } else {
+          vSmoothDir.lerp(vDir, 1 - Math.exp(-24 * dt)).normalize();
+          camera.up.lerp(vCamUp, 1 - Math.exp(-9 * dt)).normalize();
+          if (Math.abs(camera.fov - targetFov) > 0.03) {
+            camera.fov = lerp(camera.fov, targetFov, 1 - Math.exp(-7 * dt));
+            camera.updateProjectionMatrix();
+          }
+        }
+        camera.lookAt(vGoalLook.copy(vGoalPos).addScaledVector(vSmoothDir, 45));
+        return;
+      }
+
+      // External broadcast cameras ("chase" & "heli") damp relative offsets so framing stays tight at top speed
+      const isChase = camMode === "chase";
+      if (isChase) {
+        vGoalOffset.copy(vFwd).multiplyScalar(-8.2).addScaledVector(vUp, 2.85)
+          .addScaledVector(vRight, clamp(-car.lateralG * 0.22, -0.85, 0.85));
+        vGoalLookOffset.copy(vFwd).multiplyScalar(12).addScaledVector(vUp, 0.75);
+      } else {
+        vGoalOffset.copy(vFwd).multiplyScalar(-28).addScaledVector(vUp, 30).addScaledVector(vRight, 14);
+        vGoalLookOffset.copy(vFwd).multiplyScalar(10).addScaledVector(vUp, 0.8);
+      }
+      if (rt.lookYaw !== 0) vGoalOffset.applyQuaternion(qYaw.setFromAxisAngle(WORLD_UP, rt.lookYaw));
+      if (rt.lookPitch !== 0) vGoalOffset.y = Math.max(isChase ? 1.2 : 8.0, vGoalOffset.y + rt.lookPitch * (isChase ? 5.5 : 16));
+
+      const targetFov = isChase ? lerp(48, 56, speedNorm) : 44;
+      if (rt.snapCamera) {
+        vSmoothOffset.copy(vGoalOffset); vSmoothLookOffset.copy(vGoalLookOffset);
+        camera.up.copy(WORLD_UP); camera.fov = targetFov;
+        camera.updateProjectionMatrix(); rt.snapCamera = false;
+      } else {
+        vSmoothOffset.lerp(vGoalOffset, 1 - Math.exp(-(isChase ? 8.5 : 4.6) * dt));
+        vSmoothLookOffset.lerp(vGoalLookOffset, 1 - Math.exp(-(isChase ? 11.0 : 7.0) * dt));
+        camera.up.lerp(WORLD_UP, 1 - Math.exp(-8 * dt)).normalize();
+        if (Math.abs(camera.fov - targetFov) > 0.03) {
+          camera.fov = lerp(camera.fov, targetFov, 1 - Math.exp(-7 * dt));
+          camera.updateProjectionMatrix();
+        }
+      }
+      camera.position.copy(vPos).add(vSmoothOffset);
+      camera.lookAt(vGoalLook.copy(vPos).add(vSmoothLookOffset));
+    };
+
+    const projectPoint = (x: number, y: number, z: number): [number, number] | null => {
+      vProj.set(x, y, z).project(camera);
+      if (vProj.z < -1 || vProj.z > 1) return null;
+      return [(vProj.x * 0.5 + 0.5) * cssW, (-vProj.y * 0.5 + 0.5) * cssH];
+    };
+
+    const drawOverlay = (camMode: NightFlightCameraMode, car: CarPose | null, tags: OverlayTag[]) => {
+      if (!overlayCtx) return;
+      overlayCtx.clearRect(0, 0, cssW, cssH);
+      const { circuit, layers } = stateRef.current;
+
+      if (layers.turnNumbers && circuit.corners.length > 0) {
+        const showAll = camMode === "orbit" || camMode === "heli";
+        const placed: Array<[number, number]> = [];
+        overlayCtx.font = '700 10.5px "Chakra Petch", ui-sans-serif, system-ui, sans-serif';
+        overlayCtx.textAlign = "center";
+        overlayCtx.textBaseline = "middle";
+
+        for (const c of circuit.corners) {
+          if (!showAll && car && (c.x - car.pos[0]) ** 2 + (c.z - car.pos[2]) ** 2 > 220 * 220) continue;
+          const pt = projectPoint(c.x, c.y + 3.0, c.z);
+          if (!pt || pt[0] < EDGE_INSET || pt[0] > cssW - EDGE_INSET || pt[1] < EDGE_INSET || pt[1] > cssH - EDGE_INSET) continue;
+          if (placed.some(([px, py]) => (px - pt[0]) ** 2 + (py - pt[1]) ** 2 < 26 * 26)) continue;
+          placed.push(pt);
+
+          const label = `${c.number}${c.letter || ""}`;
+          const bw = Math.max(20, overlayCtx.measureText(label).width + 10);
+          chamferRectPath(overlayCtx, pt[0] - bw * 0.5, pt[1] - 9, bw, 18, 4);
+          overlayCtx.fillStyle = "rgba(6, 10, 18, 0.82)"; overlayCtx.fill();
+          overlayCtx.lineWidth = 1; overlayCtx.strokeStyle = "rgba(226, 232, 240, 0.26)"; overlayCtx.stroke();
+          overlayCtx.fillStyle = "#f8fafc"; overlayCtx.fillText(label, pt[0], pt[1] + 0.5);
+        }
+      }
+
+      // Active Driver + Top 3 (max 4 pills) with >42px spatial separation
+      if (layers.qualifyingTop10 && tags.length > 0 && (camMode === "orbit" || camMode === "heli")) {
+        const candidates = [...tags]
+          .sort((a, b) => (a.isPrimary !== b.isPrimary ? (a.isPrimary ? -1 : 1) : a.rank - b.rank))
+          .slice(0, 4);
+
+        overlayCtx.font = '600 11px "Chakra Petch", ui-sans-serif, system-ui, sans-serif';
+        overlayCtx.textBaseline = "middle";
+        const placedTags: Array<{ ax: number; ay: number; cx: number; cy: number }> = [];
+        const h = 22;
+
+        for (const tag of candidates) {
+          const pt = projectPoint(tag.x, tag.y + 2.4, tag.z);
+          if (!pt || pt[0] < EDGE_INSET || pt[0] > cssW - EDGE_INSET || pt[1] < EDGE_INSET || pt[1] > cssH - EDGE_INSET) continue;
+
+          const speedText = `${Math.round(tag.speedKph)} km/h`;
+          const w = overlayCtx.measureText(`${tag.label}  ${speedText}`).width + 24;
+          const tx = clamp(pt[0] + 12, EDGE_INSET, Math.max(EDGE_INSET, cssW - w - EDGE_INSET));
+          const ty = clamp(pt[1] - 32, EDGE_INSET, Math.max(EDGE_INSET, cssH - h - EDGE_INSET));
+          const cx = tx + w * 0.5, cy = ty + h * 0.5;
+
+          if (placedTags.some((p) => (p.ax - pt[0]) ** 2 + (p.ay - pt[1]) ** 2 < MIN_TAG_DIST_SQ || (p.cx - cx) ** 2 + (p.cy - cy) ** 2 < MIN_TAG_DIST_SQ)) {
+            continue;
+          }
+          placedTags.push({ ax: pt[0], ay: pt[1], cx, cy });
+
+          overlayCtx.beginPath(); overlayCtx.moveTo(pt[0], pt[1]); overlayCtx.lineTo(tx + 6, ty + h);
+          overlayCtx.strokeStyle = tag.isPrimary ? "rgba(248, 250, 252, 0.55)" : "rgba(203, 213, 225, 0.34)";
+          overlayCtx.lineWidth = 1; overlayCtx.stroke();
+
+          overlayCtx.beginPath(); overlayCtx.arc(pt[0], pt[1], 2.4, 0, Math.PI * 2);
+          overlayCtx.fillStyle = tag.color; overlayCtx.fill();
+
+          chamferRectPath(overlayCtx, tx, ty, w, h, 4);
+          overlayCtx.fillStyle = tag.isPrimary ? "rgba(8, 12, 22, 0.90)" : "rgba(7, 11, 20, 0.80)"; overlayCtx.fill();
+          overlayCtx.lineWidth = tag.isPrimary ? 1.25 : 1;
+          overlayCtx.strokeStyle = tag.isPrimary ? tag.color : "rgba(255, 255, 255, 0.22)"; overlayCtx.stroke();
+
+          overlayCtx.fillStyle = tag.color; overlayCtx.fillRect(tx + 5, ty + 5, 3, h - 10);
+          overlayCtx.textAlign = "left"; overlayCtx.fillStyle = "#f8fafc";
+          overlayCtx.fillText(tag.label, tx + 12, ty + h * 0.5 + 0.5);
+          overlayCtx.textAlign = "right"; overlayCtx.fillStyle = tag.isPrimary ? "#38bdf8" : "#cbd5e1";
+          overlayCtx.fillText(speedText, tx + w - 7, ty + h * 0.5 + 0.5);
+        }
+      }
+    };
+
+    let elapsedSec = 0, lastFrameMs = performance.now(), lastSnapshotMs = 0, contextLost = false;
+
+    const stepAndRender = (dt: number, nowMs: number, forceSnapshot: boolean, advanceTime: boolean) => {
+      if (contextLost) return;
+      const s = stateRef.current;
+      const camMode = resolveCamMode();
+      if (advanceTime && !s.isPaused) elapsedSec += dt;
+      rt.track?.updateUniforms(elapsedSec, s.atmosphere);
+      rt.env?.update(elapsedSec);
+
+      const selectedLaps = selectCarLaps(s.driverLaps, s.activeDriverCode);
+      const primaryLap = selectedLaps[0] ?? null;
+      const totalLapSec = Math.max(1, primaryLap?.lapTimeSec ?? 90);
+      const shouldSnap = forceSnapshot || nowMs - lastSnapshotMs >= HUD_INTERVAL_MS;
+      const showTrail = s.layers.racingLine || s.mode === "track";
+
+      if (advanceTime && !s.isPaused && primaryLap) {
+        rt.playbackTimeSec += dt * s.playbackSpeed;
+        if (rt.playbackTimeSec >= totalLapSec || rt.playbackTimeSec < 0) {
+          rt.playbackTimeSec = ((rt.playbackTimeSec % totalLapSec) + totalLapSec) % totalLapSec;
+          rt.resetAllTrails();
+        }
+      }
+
+      let activeCar: CarPose | null = null;
+      let primarySample: SampledDriverState3D | null = null;
+      const carDots: MiniMapCarDot[] = [];
+      const tags: OverlayTag[] = [];
+      let snapshot: NightFlightFrameSnapshot | null = null;
+      const carDt = advanceTime && !s.isPaused ? dt * s.playbackSpeed : 0;
+
+      for (let i = 0; i < selectedLaps.length; i++) {
+        const lap = selectedLaps[i];
+        const isPrimary = i === 0;
+        const visible = isPrimary || (s.layers.qualifyingTop10 && s.visibleRivalCodes.has(lap.driverCode));
+        const entry = rt.carMap.get(lap.driverCode);
+        if (!visible) { entry?.visual.setVisible(false); continue; }
+
+        const sampled = sampleDriverAtTime(lap, rt.playbackTimeSec, s.circuit);
+        const wrapped = Boolean(entry && entry.lastProgress >= 0 && Math.abs(sampled.progress - entry.lastProgress) > 0.35);
+        const params = buildCarParams(sampled, carDt, dt, entry, wrapped);
+
+        if (entry) {
+          if (entry.showTrail !== showTrail) { entry.showTrail = showTrail; entry.visual.setShowTrail(showTrail); }
+          if (wrapped) entry.visual.resetTrail();
+          entry.lastProgress = sampled.progress;
+          entry.visual.setVisible(true);
+          entry.visual.update(params);
+        }
+
+        carDots.push({
+          driverCode: lap.driverCode, teamColor: lap.teamColor, progress: sampled.progress,
+          x: sampled.x, z: sampled.z, speedKph: sampled.speed, isPrimary,
+        });
+        tags.push({
+          label: lap.rank === 1 ? `P1 ${lap.driverCode}` : lap.driverCode,
+          speedKph: sampled.speed, color: lap.teamColor,
+          x: sampled.x, y: sampled.y, z: sampled.z, rank: lap.rank, isPrimary,
+        });
+
+        if (isPrimary) {
+          primarySample = sampled;
+          activeCar = {
+            pos: [sampled.x, sampled.y, sampled.z], tangent: sampled.tangent,
+            right: sampled.right, up: sampled.up, speedKph: sampled.speed, lateralG: params.lateralG,
+          };
+          audio.update({
+            speedKph: sampled.speed, rpm: sampled.rpm, gear: sampled.gear,
+            throttle: sampled.throttle, brake: sampled.brake,
+            ersBoosting: false, drs: sampled.drs, lateralG: params.lateralG, isPlaying: !s.isPaused,
+          });
+        }
+      }
+
+      if (shouldSnap) {
+        if (primaryLap && primarySample) {
+          const [s1End, s2End] = s.circuit.sectorBoundaries;
+          snapshot = {
+            mode: s.mode, lapTimeSec: rt.playbackTimeSec, totalLapSec, progress: primarySample.progress,
+            speedKph: primarySample.speed, throttle: primarySample.throttle, brake: primarySample.brake,
+            gear: primarySample.gear, rpm: primarySample.rpm, drsActive: primarySample.drs, sector: primarySample.sector,
+            s1TimeSec: primarySample.progress >= s1End ? primaryLap.s1Sec : null,
+            s2TimeSec: primarySample.progress >= s2End ? primaryLap.s2Sec : null,
+            nextCorner: findNextCorner(s.circuit, primarySample.progress), carDots,
+          };
+        } else {
+          const f0 = sampleFrameAtProgress(s.circuit, 0);
+          snapshot = {
+            mode: s.mode, lapTimeSec: 0, totalLapSec: 90, progress: 0, speedKph: 0, throttle: 0, brake: 0,
+            gear: 1, rpm: 6200, drsActive: false, sector: f0.sector, s1TimeSec: null, s2TimeSec: null,
+            nextCorner: findNextCorner(s.circuit, 0), carDots: [],
+          };
+        }
+      }
+
+      updateCamera(activeCar, camMode, dt, nowMs);
+      composer.render();
+      drawOverlay(camMode, activeCar, tags);
+      if (snapshot) { lastSnapshotMs = nowMs; s.onSnapshot(snapshot); }
+    };
+
+    // Imperative Engine Handle + 60fps Video Recorder + HyperFrames Hook
+    let recorder: MediaRecorder | null = null, recChunks: Blob[] = [], recMime = "video/webm";
+    let recStream: MediaStream | null = null, stopRecResolve: ((blob: Blob | null) => void) | null = null;
+
+    const seekToTime = (timeSec: number) => {
+      const totalSec = Math.max(1, getPrimaryLap(stateRef.current.driverLaps, stateRef.current.activeDriverCode)?.lapTimeSec ?? 90);
+      rt.playbackTimeSec = timeSec < 0 ? ((timeSec % totalSec) + totalSec) % totalSec : timeSec <= totalSec ? timeSec : timeSec % totalSec;
+      rt.resetAllTrails(); rt.snapCamera = true;
+      stepAndRender(0.016, performance.now(), true, false);
+    };
+    const seekToProgress = (progress: number) => {
+      const primary = getPrimaryLap(stateRef.current.driverLaps, stateRef.current.activeDriverCode);
+      if (primary) seekToTime(progressToTimeSec(primary, wrap01(progress)));
+    };
+    const jumpCorner = (delta: -1 | 1) => {
+      const s = stateRef.current;
+      if (s.circuit.corners.length === 0) return;
+      const primary = getPrimaryLap(s.driverLaps, s.activeDriverCode);
+      const curU = primary ? sampleDriverAtTime(primary, rt.playbackTimeSec, s.circuit).progress : 0;
+      const sorted = [...s.circuit.corners].sort((a, b) => a.progress - b.progress);
+      const target = delta === 1
+        ? (sorted.find((c) => c.progress > curU + 0.012) ?? sorted[0])
+        : ([...sorted].reverse().find((c) => c.progress < curU - 0.025) ?? sorted[sorted.length - 1]);
+      seekToProgress(wrap01(target.progress - 0.014));
+    };
+
+    const startRecording = (): boolean => {
+      if (recorder?.state === "recording") return true;
+      if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") return false;
+      try {
+        recMime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"]
+          .find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
+        recStream = canvas.captureStream(60); recChunks = [];
+        recorder = recMime
+          ? new MediaRecorder(recStream, { mimeType: recMime, videoBitsPerSecond: 10_000_000 })
+          : new MediaRecorder(recStream);
+        recorder.ondataavailable = (ev) => { if (ev.data.size > 0) recChunks.push(ev.data); };
+        recorder.onstop = () => {
+          const blob = recChunks.length > 0 ? new Blob(recChunks, { type: recMime || "video/webm" }) : null;
+          recChunks = []; recStream?.getTracks().forEach((t) => t.stop()); recStream = null; recorder = null;
+          stateRef.current.onRecordingStateChange?.(false);
+          stopRecResolve?.(blob); stopRecResolve = null;
+        };
+        recorder.start(250);
+        stateRef.current.onRecordingStateChange?.(true);
+        return true;
+      } catch {
+        recStream?.getTracks().forEach((t) => t.stop()); recStream = null; recorder = null;
+        return false;
+      }
+    };
+
+    const stopRecording = (): Promise<Blob | null> => {
+      if (!recorder || recorder.state === "inactive") {
+        stateRef.current.onRecordingStateChange?.(false);
+        return Promise.resolve(null);
+      }
+      return new Promise((resolve) => {
+        stopRecResolve = resolve;
+        try { recorder?.stop(); } catch { stopRecResolve = null; stateRef.current.onRecordingStateChange?.(false); resolve(null); }
+      });
+    };
+
+    const engineRefObj = stateRef.current.engineRef;
+    engineRefObj.current = { resetOrbitView, setTopView, seekToProgress, seekToTime, jumpCorner, startRecording, stopRecording };
+
+    window.__slipstreamHyperframe = {
+      seek: seekToTime,
+      getDuration: () => Math.max(1, getPrimaryLap(stateRef.current.driverLaps, stateRef.current.activeDriverCode)?.lapTimeSec ?? 90),
+      setCamera: (mode) => {
+        rt.cameraOverride = mode; rt.lookYaw = 0; rt.lookPitch = 0; rt.snapCamera = true;
+        if (mode === "orbit") resetOrbitView();
+        stepAndRender(0.016, performance.now(), false, false);
+      },
+    };
+
+    // Input Listeners, ResizeObserver & 60fps Loop
+    const ac = new AbortController();
+    const { signal } = ac;
+    const onOrbitStart = () => { rt.orbitAutoAfterMs = Number.POSITIVE_INFINITY; };
+    const onOrbitEnd = () => { rt.orbitAutoAfterMs = performance.now() + 4500; };
+    controls.addEventListener("start", onOrbitStart);
+    controls.addEventListener("end", onOrbitEnd);
+
+    let dragPtrId: number | null = null, lastX = 0, lastY = 0;
+    canvas.addEventListener("pointerdown", (e) => {
+      if (resolveCamMode() === "orbit" || e.button !== 0) return;
+      dragPtrId = e.pointerId; lastX = e.clientX; lastY = e.clientY; rt.isDraggingLook = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    }, { signal });
+    canvas.addEventListener("pointermove", (e) => {
+      if (!rt.isDraggingLook || e.pointerId !== dragPtrId) return;
+      rt.lookYaw = clamp(rt.lookYaw - (e.clientX - lastX) * 0.0055, -1.45, 1.45);
+      rt.lookPitch = clamp(rt.lookPitch - (e.clientY - lastY) * 0.0042, -0.52, 0.72);
+      lastX = e.clientX; lastY = e.clientY;
+    }, { signal });
+    const endDrag = (e: PointerEvent) => {
+      if (e.pointerId !== dragPtrId) return;
+      rt.isDraggingLook = false; dragPtrId = null;
+      try { canvas.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+    };
+    canvas.addEventListener("pointerup", endDrag, { signal });
+    canvas.addEventListener("pointercancel", endDrag, { signal });
+    canvas.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault(); contextLost = true;
+      setWebglError("WebGL graphics context was lost. Attempting recovery...");
+    }, { signal });
+    canvas.addEventListener("webglcontextrestored", () => { contextLost = false; setWebglError(null); }, { signal });
+    window.addEventListener("blur", () => { rt.isDraggingLook = false; }, { signal });
+
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const w = Math.max(1, Math.floor(entry.contentRect.width)), h = Math.max(1, Math.floor(entry.contentRect.height));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
+      composer.setPixelRatio(dpr); composer.setSize(w, h);
+      bloomPass.resolution.set(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
+      syncOverlay(w, h);
+    });
+    resizeObserver.observe(container);
+
+    let rafId = 0;
+    const loop = (nowMs: number) => {
+      rafId = window.requestAnimationFrame(loop);
+      const dt = clamp((nowMs - lastFrameMs) * 0.001, 0.001, 0.05);
+      lastFrameMs = nowMs;
+      stepAndRender(dt, nowMs, false, true);
+    };
+    rafId = window.requestAnimationFrame(loop);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      resizeObserver.disconnect();
+      ac.abort();
+      controls.removeEventListener("start", onOrbitStart);
+      controls.removeEventListener("end", onOrbitEnd);
+      if (recorder && recorder.state !== "inactive") { try { recorder.stop(); } catch { /* ignore */ } }
+      recStream?.getTracks().forEach((t) => t.stop());
+      delete window.__slipstreamHyperframe;
+      engineRefObj.current = null;
+      runtimeRef.current = null;
+      scene.environment = null;
+      envRT.dispose();
+      audio.dispose(); controls.dispose(); bloomPass.dispose(); composer.dispose(); renderer.dispose();
+    };
+  }, []);
+
+  // 2. Build & Dispose Circuit Track + Environment Once Per Circuit
+  useEffect(() => {
+    const rt = runtimeRef.current;
+    if (!rt) return;
+    const track = buildTrackMeshes(props.circuit);
+    const env = buildNightEnvironment(props.circuit);
+    rt.scene.add(env.group, track.group);
+    rt.track = track; rt.env = env; rt.playbackTimeSec = 0; rt.snapCamera = true;
+    track.setLayers(stateRef.current.layers);
+    env.architectureGroup.visible = stateRef.current.layers.architecture;
+    rt.applyAtmosphere(stateRef.current.atmosphere);
+    rt.resetOrbitView();
+
+    return () => {
+      rt.scene.remove(track.group, env.group);
+      track.dispose(); env.dispose();
+      if (rt.track === track) rt.track = null;
+      if (rt.env === env) rt.env = null;
+    };
+  }, [props.circuit]);
+
+  // 3. Load & Dispose Real 3D F1 GLB Cars (Cancellation-Safe, Up to 10 Cars)
+  useEffect(() => {
+    const rt = runtimeRef.current;
+    if (!rt) return;
+
+    preloadF1CarModels(props.seasonYear);
+    const laps = selectCarLaps(props.driverLaps, props.activeDriverCode);
+    const primaryCode = laps[0]?.driverCode ?? "";
+    let cancelled = false;
+    const mounted: CarEntry[] = [];
+    const activeMap = new Map<string, CarEntry>();
+    rt.carMap = activeMap;
+
+    for (const lap of laps) {
+      const isPrimary = lap.driverCode === primaryCode;
+      void createRealF1CarVisual({ seasonYear: props.seasonYear, teamColorHex: lap.teamColor, isPrimary })
+        .then((visual) => {
+          if (cancelled) { visual.dispose(); return; }
+          const s = stateRef.current;
+          const showTrail = s.layers.racingLine || s.mode === "track";
+          const visible = isPrimary || (s.layers.qualifyingTop10 && s.visibleRivalCodes.has(lap.driverCode));
+          const initial = sampleDriverAtTime(lap, rt.playbackTimeSec, s.circuit);
+
+          visual.setShowTrail(showTrail);
+          visual.setVisible(visible);
+          visual.resetTrail();
+          visual.update(buildCarParams(initial, 0, 0.016));
+          rt.carsRoot.add(visual.group, visual.trailMesh, visual.sparksPoints);
+
+          const entry: CarEntry = {
+            lap, isPrimary, visual,
+            lastProgress: initial.progress, lastSpeedKph: initial.speed, smoothLongG: 0, showTrail,
+          };
+          mounted.push(entry);
+          activeMap.set(lap.driverCode, entry);
+        })
+        .catch(() => { /* ignore individual GLB load errors */ });
+    }
+
+    return () => {
+      cancelled = true;
+      for (const entry of mounted) {
+        rt.carsRoot.remove(entry.visual.group, entry.visual.trailMesh, entry.visual.sparksPoints);
+        entry.visual.dispose();
+      }
+      mounted.length = 0; activeMap.clear();
+      if (rt.carMap === activeMap) rt.carMap = new Map();
+    };
+  }, [props.seasonYear, props.driverLaps, props.activeDriverCode]);
+
+  // 4. Lightweight Reactive Sync Effects (Zero rAF Restarts)
+  useEffect(() => { runtimeRef.current?.applyAtmosphere(props.atmosphere); }, [props.atmosphere]);
+  useEffect(() => {
+    const rt = runtimeRef.current;
+    if (!rt) return;
+    rt.track?.setLayers(props.layers);
+    if (rt.env) rt.env.architectureGroup.visible = props.layers.architecture;
+  }, [props.layers]);
+  useEffect(() => { runtimeRef.current?.audio.setMode(props.audioMode); }, [props.audioMode]);
+  useEffect(() => {
+    const rt = runtimeRef.current;
+    if (!rt) return;
+    rt.cameraOverride = null; rt.lookYaw = 0; rt.lookPitch = 0; rt.snapCamera = true;
+    if (props.cameraMode === "orbit" && props.mode === "track") rt.resetOrbitView();
+  }, [props.cameraMode, props.mode]);
+  useEffect(() => {
+    const rt = runtimeRef.current;
+    if (rt) rt.snapCamera = true;
+  }, [props.activeDriverCode]);
+  useEffect(() => {
+    const rt = runtimeRef.current;
+    if (!rt) return;
+    rt.resetAllTrails(); rt.snapCamera = true;
+  }, [props.mode]);
+
+  if (webglError) {
+    return (
+      <div className="relative flex h-full w-full items-center justify-center bg-[#04060b] p-6 text-center">
+        <div className="max-w-md rounded-xl border border-white/10 bg-slate-950/90 p-6 shadow-2xl backdrop-blur-md">
+          <p className="font-mono text-xs uppercase tracking-[0.22em] text-rose-400">WebGL Renderer Unavailable</p>
+          <p className="mt-2 text-sm text-slate-300">{webglError}</p>
+          <p className="mt-3 text-xs text-slate-500">Ensure hardware acceleration is enabled in your browser settings and reload the page.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#04060b] select-none">
+      <canvas ref={webglCanvasRef} className="block h-full w-full touch-none" />
+      <canvas ref={overlayCanvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
+    </div>
+  );
+}

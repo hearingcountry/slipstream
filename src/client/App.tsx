@@ -1,0 +1,132 @@
+import { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from "react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router";
+import { AlertTriangle, RefreshCw, Trophy } from "@/components/ui/icons";
+import { AppShell } from "@/components/layout/AppShell";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+
+const SeasonOverviewPage = lazy(() => import("@/pages/SeasonOverviewPage"));
+const RaceExplorerPage = lazy(() => import("@/pages/RaceExplorerPage"));
+const TelemetryLabPage = lazy(() => import("@/pages/TelemetryLabPage"));
+const ComparePage = lazy(() => import("@/pages/ComparePage"));
+const WorldAtlasPage = lazy(() => import("@/pages/WorldAtlasPage"));
+const DriverDossierPage = lazy(() => import("@/pages/DriverDossierPage"));
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+  resetKey?: string;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+}
+
+class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  state: ErrorBoundaryState = { hasError: false, error: null };
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("[Slipstream] Pit-wall render error:", error, info.componentStack);
+  }
+
+  componentDidUpdate(prevProps: ErrorBoundaryProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null });
+    }
+  }
+
+  private handleReset = () => {
+    this.setState({ hasError: false, error: null });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      const errorMessage = this.state.error?.name === "NotFoundError"
+        ? "The page layout changed unexpectedly. Reload the dashboard to restore this view."
+        : "The dashboard could not render this view. Try reloading or returning to the season overview.";
+
+      return (
+        <Card className="mx-auto my-10 max-w-xl border-red-500/25">
+          <CardContent className="flex flex-col items-center gap-4 p-8 text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full border border-red-500/30 bg-red-500/12 text-red-400">
+              <AlertTriangle className="h-5 w-5" />
+            </div>
+            <div className="space-y-1.5">
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-red-400">
+                Dashboard recovery
+              </p>
+              <h2 className="font-display text-lg font-semibold text-white">
+                This view couldn’t load
+              </h2>
+              <p className="max-w-md break-words font-mono text-xs text-zinc-400">
+                {errorMessage}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <Button type="button" onClick={() => window.location.reload()}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                Reload dashboard
+              </Button>
+              <Link
+                to="/2026"
+                onClick={this.handleReset}
+                className={buttonVariants({ variant: "secondary" })}
+              >
+                <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                Return to 2026 Season
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+function PageFallback() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-24 w-full" />
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <Skeleton className="h-44 w-full" />
+        <Skeleton className="h-44 w-full" />
+        <Skeleton className="h-44 w-full" />
+      </div>
+      <Skeleton className="h-96 w-full" />
+    </div>
+  );
+}
+
+export function App() {
+  const location = useLocation();
+
+  return (
+    <AppShell>
+      <ErrorBoundary resetKey={`${location.pathname}${location.search}`}>
+        <Suspense fallback={<PageFallback />}>
+          <Routes>
+            <Route path="/" element={<Navigate to="/2026" replace />} />
+            <Route path="/compare" element={<ComparePage />} />
+            <Route path="/atlas" element={<WorldAtlasPage />} />
+            <Route path="/night-flight" element={<Navigate to="/2026" replace />} />
+            <Route path="/drivers/:driverId" element={<DriverDossierPage />} />
+            <Route path="/:year" element={<SeasonOverviewPage />} />
+            <Route path="/:year/race/:round" element={<RaceExplorerPage />} />
+            <Route path="/:year/race/:round/telemetry" element={<TelemetryLabPage />} />
+            <Route path="/:year/race/:round/3d" element={<Navigate to=".." relative="path" replace />} />
+            <Route path="*" element={<Navigate to="/2026" replace />} />
+          </Routes>
+        </Suspense>
+      </ErrorBoundary>
+    </AppShell>
+  );
+}
+
+export default App;

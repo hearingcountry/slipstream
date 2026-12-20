@@ -1848,9 +1848,13 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                 style={{ backgroundColor: color }}
               />
               <div className="flex min-w-0 flex-col leading-tight">
-                <span className="max-w-[140px] truncate text-xs font-semibold text-zinc-100">
+                <Link
+                  to={`/constructors/${encodeURIComponent(row.original.constructorId)}?year=${season.year}`}
+                  onClick={(event) => event.stopPropagation()}
+                  className="max-w-[140px] truncate text-xs font-semibold text-zinc-100 hover:underline"
+                >
                   {row.original.teamName}
-                </span>
+                </Link>
                 {asset?.carImagePath && (
                   <div className="mt-0.5 w-16 opacity-80">
                     <TeamCarRender

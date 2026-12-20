@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { AlertTriangle, ArrowUpRight, Award, Flame, GitCompareArrows, Trophy, Zap } from "@/components/ui/icons";
+import { ArrowUpRight, Award, Trophy } from "@/components/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
 import { cn } from "@/lib/utils";
@@ -56,7 +56,12 @@ export function SeasonKpiStrip({
   const driverAsset = leader ? drivers.byId.get(leader.driverId) : undefined;
   const teamAsset = team ? constructors.get(team.constructorId) : undefined;
   const tracked = races.filter((race) => race.overtakesCount != null);
-  const maxOvertakes = Math.max(1, ...tracked.map((race) => race.overtakesCount ?? 0));
+  const standings = overview.driverStandingsFinal.slice().sort((x, y) => x.position - y.position);
+  const runnerUp = standings[1];
+  const summary =
+    leader && runnerUp
+      ? `${leader.name} ${isComplete ? "won" : "leads"} the ${season.year} title with ${formatPoints.format(leader.points)} points, ${formatPoints.format(leader.points - runnerUp.points)} clear of ${runnerUp.driverName}.${team ? ` ${team.name} ${isComplete ? "took" : "lead"} the constructors’ championship.` : ""}`
+      : null;
   const totalFinishes = reliability.reduce((sum, row) => sum + row.finished, 0);
   const totalStarts = reliability.reduce((sum, row) => sum + row.finished + row.dnf + row.dsq + row.dns, 0);
   const finishRate = totalStarts > 0 ? (100 * totalFinishes) / totalStarts : null;
@@ -69,6 +74,7 @@ export function SeasonKpiStrip({
           <p className="mt-1.5 text-sm text-muted-foreground">
             {new Set(entrants.map((entry) => entry.driverId)).size} drivers · {constructors.size} teams · {season.totalRounds} rounds
           </p>
+          {summary && <p className="mt-3 max-w-3xl text-base leading-snug text-zinc-200">{summary}</p>}
         </div>
         <Badge variant={isComplete ? "success" : "outline"}>
           {isComplete ? "Season complete" : `${completed.length} of ${season.totalRounds} rounds complete`}
@@ -79,7 +85,7 @@ export function SeasonKpiStrip({
         <MetricCard
           label={isComplete ? "Drivers’ champion" : "Drivers’ championship leader"}
           icon={<Trophy className="size-4" />}
-          tone="bg-amber-400/10 text-amber-300"
+          tone="bg-white/[0.06] text-zinc-200"
           value={leader ? formatPoints.format(leader.points) : "—"}
           unit={leader ? "points" : undefined}
         >
@@ -98,7 +104,7 @@ export function SeasonKpiStrip({
         <MetricCard
           label={isComplete ? "Constructors’ champion" : "Constructors’ championship leader"}
           icon={<Award className="size-4" />}
-          tone="bg-emerald-400/10 text-emerald-300"
+          tone="bg-white/[0.06] text-zinc-200"
           value={team ? formatPoints.format(team.points) : "—"}
           unit={team ? "points" : undefined}
         >
@@ -118,39 +124,36 @@ export function SeasonKpiStrip({
         </MetricCard>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <MetricCard label="Most poles" icon={<Zap className="size-4" />} tone="bg-violet-400/10 text-violet-300"
-          value={poles ? formatInteger.format(poles.poles) : "—"}>
-          {poles ? <Link className="w-fit rounded-md hover:text-white hover:underline" to={`/drivers/${poles.driverId}`}>{poles.name}</Link> : "No qualifying data"}
-        </MetricCard>
-        <MetricCard label="Fastest DHL stop" icon={<Flame className="size-4" />} tone="bg-orange-400/10 text-orange-300"
-          value={pit ? `${pit.durationSec.toFixed(2)}s` : "—"}>
-          {pit ? <Link className="w-fit rounded-md hover:text-white hover:underline" to={`/${season.year}/race/${pit.round}`}>{pit.driverSurname} · {pit.teamName}</Link> : "No DHL timing"}
-        </MetricCard>
-        <MetricCard label="Overtakes" icon={<GitCompareArrows className="size-4" />} tone="bg-sky-400/10 text-sky-300"
-          value={tracked.length ? formatInteger.format(kpis.totalOvertakes) : "—"}>
-          <span>{tracked.length ? `${tracked.length} tracked rounds` : "No overtake data"}</span>
-          {tracked.length > 0 && (
-            <div className="mt-2 flex h-6 items-end gap-0.5" aria-hidden="true">
-              {races.map((race) => {
-                const count = race.overtakesCount;
-                return <div key={race.round} title={`Round ${race.round}: ${count ?? "untracked"}`}
-                  className={cn("flex-1 rounded-t-sm", count == null ? "bg-white/10" : "bg-sky-400/70")}
-                  style={{ height: `${Math.max(8, ((count ?? 0) / maxOvertakes) * 100)}%` }} />;
-              })}
-            </div>
-          )}
-        </MetricCard>
-        <MetricCard label="Retirements" icon={<AlertTriangle className="size-4" />} tone="bg-red-400/10 text-red-300"
-          value={completed.length ? formatInteger.format(kpis.totalDnfs) : "—"}>
-          <span>{finishRate == null ? "No finish data" : `${finishRate.toFixed(1)}% classified finishes`}</span>
-          {finishRate != null && (
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-              <div className="h-full rounded-full bg-emerald-400/75" style={{ width: `${finishRate}%` }} />
-            </div>
-          )}
-        </MetricCard>
-      </div>
+      <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-card xl:grid-cols-4 xl:divide-y-0">
+        {[
+          {
+            label: "Most poles",
+            value: poles ? formatInteger.format(poles.poles) : "—",
+            note: poles ? <Link className="rounded-md hover:text-white hover:underline" to={`/drivers/${poles.driverId}`}>{poles.name}</Link> : "No qualifying data",
+          },
+          {
+            label: "Fastest pit stop",
+            value: pit ? `${pit.durationSec.toFixed(2)}s` : "—",
+            note: pit ? <Link className="rounded-md hover:text-white hover:underline" to={`/${season.year}/race/${pit.round}`}>{pit.driverSurname} · {pit.teamName}</Link> : "No pit timing",
+          },
+          {
+            label: "Overtakes",
+            value: tracked.length ? formatInteger.format(kpis.totalOvertakes) : "—",
+            note: tracked.length ? `across ${tracked.length} races` : "No overtake data",
+          },
+          {
+            label: "Retirements",
+            value: completed.length ? formatInteger.format(kpis.totalDnfs) : "—",
+            note: finishRate == null ? "No finish data" : `${finishRate.toFixed(0)}% of starts finished`,
+          },
+        ].map((stat) => (
+          <div key={stat.label} className="min-w-0 p-4 sm:p-5">
+            <dt className="text-sm text-zinc-400">{stat.label}</dt>
+            <dd className="mt-1.5 text-2xl font-semibold tabular-nums text-white">{stat.value}</dd>
+            <dd className="mt-1 truncate text-sm text-zinc-400">{stat.note}</dd>
+          </div>
+        ))}
+      </dl>
 
       {latest && (
         <Link to={`/${season.year}/race/${latest.round}`}

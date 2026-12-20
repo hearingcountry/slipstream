@@ -343,24 +343,11 @@ export function OvertakesPanel({
           <div className="flex flex-wrap items-center gap-2">
             <ArrowRightLeft className="h-4 w-4 text-emerald-400" />
             <CardTitle>Overtakes &amp; Passing Zones</CardTitle>
-            {activeStats.events.length > 0 && (
-              <Badge variant="success" className="font-mono">
-                {activeStats.events.length} Official Passes
-              </Badge>
-            )}
-            {peakLap && (
-              <Badge variant="mono" className="text-[11px]">
-                Peak: L{peakLap.lap} ({peakLap.count})
-              </Badge>
-            )}
-            {parsedOvertakes.pitUndercutEvents.length > 0 && (
-              <Badge variant="outline" className="font-mono text-[11px] text-zinc-400">
-                +{parsedOvertakes.pitUndercutEvents.length} Pit/Undercut Excl.
-              </Badge>
-            )}
           </div>
           <CardDescription>
-            Official on-track passes (exclusion code 0) with Lap 1 filter, sector splits, Net Pass leaderboard, and circuit hotspot map.
+            {activeStats.events.length} on-track passes
+            {peakLap ? `, busiest on lap ${peakLap.lap} (${peakLap.count})` : ""}
+            {parsedOvertakes.pitUndercutEvents.length > 0 ? `. ${parsedOvertakes.pitUndercutEvents.length} passes made through pit stops are not counted.` : "."}
           </CardDescription>
         </div>
 
@@ -391,38 +378,15 @@ export function OvertakesPanel({
           </div>
         ) : (
           <>
-            {/* Sector Breakdown Pills */}
+            {/* Where on the lap the passes happened */}
             {totalSectorPasses > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold text-zinc-500">
-                  Sector Split
-                </span>
-                {sectorPills.map((s) => {
-                  const pct =
-                    totalSectorPasses > 0
-                      ? Math.round((s.count / totalSectorPasses) * 100)
-                      : 0;
-                  return (
-                    <span
-                      key={s.id}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[11px]",
-                        s.accent,
-                      )}
-                    >
-                      <span className="font-bold">{s.id}</span>
-                      <span className="tabular-nums font-semibold">{s.count}</span>
-                      <span className="text-[11px] opacity-75">({pct}%)</span>
-                    </span>
-                  );
-                })}
-                {activeStats.perSector.start > 0 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] text-zinc-300">
-                    <span className="font-bold">Start</span>
-                    <span className="tabular-nums">{activeStats.perSector.start}</span>
-                  </span>
-                )}
-              </div>
+              <p className="text-sm text-zinc-400">
+                <span className="text-zinc-300">Where on the lap: </span>
+                {sectorPills
+                  .map((sector) => `${sector.label} ${sector.count} (${Math.round((sector.count / totalSectorPasses) * 100)}%)`)
+                  .join(" · ")}
+                {activeStats.perSector.start > 0 ? ` · Race start ${activeStats.perSector.start}` : ""}
+              </p>
             )}
 
             {/* Top Visual Row: Lap-by-Lap Bar Chart + Wave 2 Circuit Hotspot Mini-Map */}
@@ -465,9 +429,9 @@ export function OvertakesPanel({
                     </span>
                     <span className="font-mono text-[11px] text-zinc-400">
                       {hoveredHotspot
-                        ? `Zone #${hoveredHotspot.miniSector} · ${hoveredHotspot.count} (${hoveredHotspot.sharePct.toFixed(0)}%)`
+                        ? `${hoveredHotspot.count} passes (${hoveredHotspot.sharePct.toFixed(0)}%)`
                         : hotspotMap.topZone
-                          ? `Peak Zone #${hotspotMap.topZone.miniSector} (${hotspotMap.topZone.count})`
+                          ? `Busiest spot: ${hotspotMap.topZone.count} passes`
                           : "No zone pins"}
                     </span>
                   </div>

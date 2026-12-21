@@ -1,3 +1,5 @@
+import { getTeamPhoto } from "@/lib/photos";
+import { PhotoCredit } from "@/components/ui/photo-credit";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -232,6 +234,7 @@ export function DriverDossierPage() {
 
   const latestSeason =
     seasonsAsc.length > 0 ? seasonsAsc[seasonsAsc.length - 1] : null;
+  const teamPhoto = latestSeason ? getTeamPhoto(latestSeason.seasonYear, latestSeason.constructorId) : null;
   const prevSeason =
     seasonsAsc.length >= 2 ? seasonsAsc[seasonsAsc.length - 2] : latestSeason;
 
@@ -835,7 +838,13 @@ export function DriverDossierPage() {
           style={{ backgroundColor: hexToRgba(accentColor, 0.1) }}
         />
 
+        {teamPhoto && latestSeason && (
+          <img src={teamPhoto.large} srcSet={`${teamPhoto.small} 640w, ${teamPhoto.large} 1280w`} sizes="100vw"
+            alt={`${latestSeason.teamName} ${latestSeason.seasonYear} car`} className="aspect-video w-full object-cover sm:aspect-auto sm:h-64" />
+        )}
+
         <CardContent className="relative space-y-5 p-4 sm:p-6">
+          {teamPhoto && <PhotoCredit photo={teamPhoto} />}
           {/* Identity + Car + Compare CTA */}
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">

@@ -24,4 +24,17 @@ by Formula 1, the FIA or any team.
 - 2026 Chinese GP series (Alpine, Aston Martin, Cadillac, Ferrari, Haas, McLaren, Mercedes, Racing Bulls, Red Bull, Williams) by Liauzh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - "FIA F1 Austria 2026 Nr. 5 Bortoleto (3)" (Audi) by Lukas Raich, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The resized copy is shared under the same licence.
 
-Exact source files are listed in `src/client/lib/team-photos.ts`. These photos are not covered by the MIT licence.
+Exact source files are listed in `src/client/lib/photos.ts`. These photos are not covered by the MIT licence.
+
+## Circuit photos
+
+`src/client/assets/circuits/` holds resized, cropped copies from Wikimedia Commons:
+
+- Planet Labs, Inc. SkySat images (Catalunya, Melbourne, Mexico City, Montreal, Shanghai, Spa-Francorchamps, Spielberg), CC BY-SA 4.0.
+- Austin by Spheroidite, CC0.
+- Marina Bay by Dietmar Rabich and Yas Marina by TravelPhotosNL, CC BY-SA 4.0.
+- Suzuka by BWard 1997, CC BY 4.0.
+- Zandvoort by Quistnix, CC BY-SA 3.0.
+
+Resized copies of CC BY-SA photos are shared under the same licence.
+

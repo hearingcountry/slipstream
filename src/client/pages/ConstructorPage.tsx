@@ -4,23 +4,14 @@ import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { SeasonOverviewResponse, SeasonSummary } from "@shared/types";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
-import { getTeamPhoto } from "@/lib/team-photos";
+import { getTeamPhoto, type CreditedPhoto } from "@/lib/photos";
+import { PhotoCredit } from "@/components/ui/photo-credit";
 import { ReuiSelect } from "@/components/ui/select";
 
 // Cut bottom-right corner; dropped on keyboard focus so the outline stays visible.
 const NOTCH = "[clip-path:polygon(0_0,100%_0,100%_calc(100%-28px),calc(100%-28px)_100%,0_100%)] focus-visible:[clip-path:none]";
 
-type TeamPhoto = NonNullable<ReturnType<typeof getTeamPhoto>>;
-
-function PhotoCredit({ photo }: { photo: TeamPhoto }) {
-  return (
-    <p className="text-[11px] text-zinc-400">
-      Photo: <a href={photo.source} target="_blank" rel="noreferrer" className="underline">{photo.author}, {photo.license}</a>, cropped
-    </p>
-  );
-}
-
-function Hero({ photo, color, car, children }: { photo: TeamPhoto | null; color: string; car: React.ReactNode; children: React.ReactNode }) {
+function Hero({ photo, color, car, children }: { photo: CreditedPhoto | null; color: string; car: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className={`relative flex flex-col overflow-hidden rounded-2xl bg-surface-raised sm:min-h-[420px] sm:justify-end ${NOTCH}`}
       style={{ backgroundImage: `linear-gradient(120deg, ${color}55, transparent 60%)` }}>

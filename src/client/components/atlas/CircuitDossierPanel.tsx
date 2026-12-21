@@ -1,3 +1,5 @@
+import { getCircuitPhoto } from "@/lib/photos";
+import { PhotoCredit } from "@/components/ui/photo-credit";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import {
@@ -132,6 +134,7 @@ export function CircuitDossierPanel({
   const setSession = useSlipstreamStore((s) => s.setSession);
 
   const contractMeta = getContractStatusMeta(entry.contract);
+  const photo = getCircuitPhoto(entry.circuitId);
   const accentColor = entry.winnerTeamColor
     ? normalizeHexColor(entry.winnerTeamColor, contractMeta.color)
     : contractMeta.color;
@@ -417,7 +420,13 @@ export function CircuitDossierPanel({
         style={{ backgroundColor: accentColor }}
       />
 
+      {photo && (
+        <img src={photo.large} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="(min-width: 1280px) 420px, 100vw"
+          alt={`${entry.name} seen from above or trackside`} loading="lazy" className="aspect-video w-full object-cover" />
+      )}
+
       <CardContent className="space-y-4 p-4 sm:p-5">
+        {photo && <PhotoCredit photo={photo} />}
         {/* 1. Circuit Identity & Round Header */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-1.5">

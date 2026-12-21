@@ -202,8 +202,14 @@ export function RaceHeroHeader({
                 );
               })()}
 
+              {/* Weather arrives with the session data, so phones keep its line reserved. */}
+              {!hasWeather && (
+                <span className="min-h-5 basis-full text-zinc-500 sm:hidden">
+                  {sessionLoading ? "Loading weather…" : "No weather data"}
+                </span>
+              )}
               {hasWeather && (
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex min-h-5 basis-full items-center gap-1.5 sm:basis-auto">
                   {weatherSummary.hasRain ? (
                     <CloudRain className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
                   ) : (

@@ -362,7 +362,8 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </header>
 
-        {isRaceRoute && raceOptions.length > 0 && (
+        {/* Rendered before the race list loads so the page does not shift down. */}
+        {isRaceRoute && (
           <div className="border-b border-border px-3 py-2 sm:hidden">
             <ReuiSelect ariaLabel="Select Grand Prix" value={String(selectedRound)}
               onValueChange={handleRoundChange} options={raceOptions} className="w-full" />

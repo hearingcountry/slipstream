@@ -10,6 +10,10 @@
       content="Multi-season F1 telemetry, race pace, tyre strategy, pit stop analytics powered by Cloudflare Workers."
     />
     <script>
+      // Lines the Worker-rendered headline up with a collapsed sidebar.
+      try {
+        if (localStorage.getItem("slipstream:sidebar") === "collapsed") document.documentElement.style.setProperty("--sidebar-w", "68px");
+      } catch (e) {}
       // Start the season data request now instead of after the app bundle runs.
       var m = location.pathname.match(/^\/(\d{4})?$/);
       if (m) {

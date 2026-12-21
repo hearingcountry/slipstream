@@ -60,6 +60,8 @@ import {
 
 const OVERVIEW_EDGE_CACHE_CONTROL = "public, max-age=300, s-maxage=300";
 
+export const overviewCachePath = (year: number) => `/__ti_cache/seasons/${year}/overview-v2`;
+
 const NON_START_CODES = new Set(["DNS", "DNQ", "DNPQ", "WD", "W"]);
 
 function round2(n: number): number {
@@ -836,7 +838,7 @@ seasonsRoutes.get("/seasons/:year/overview", async (c) => {
   const { year } = parsed.data;
 
   const cache = getDefaultCache();
-  const cacheKey = buildCacheKey(c, `/__ti_cache/seasons/${year}/overview-v2`);
+  const cacheKey = buildCacheKey(c, overviewCachePath(year));
   const cached = await safeCacheMatch(cache, cacheKey);
   if (cached) {
     const headers = new Headers(cached.headers);

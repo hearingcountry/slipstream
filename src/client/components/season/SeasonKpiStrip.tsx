@@ -4,6 +4,7 @@ import { ArrowUpRight, Award, Trophy } from "@/components/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
 import { cn } from "@/lib/utils";
+import { seasonHeadline } from "@shared/season-headline";
 import type { SeasonOverviewResponse } from "@shared/types";
 import { buildConstructorAssetMap, buildDriverAssetMaps, formatShortGpName } from "./season-helpers";
 
@@ -46,9 +47,8 @@ export function SeasonKpiStrip({
   const { season, kpis, races, entrants, reliability } = overview;
   const drivers = buildDriverAssetMaps(entrants);
   const constructors = buildConstructorAssetMap(entrants);
-  const completed = races.filter((race) => race.winnerDriverId != null);
+  const { completed, isComplete, title, meta, summary } = seasonHeadline(overview);
   const latest = completed.at(-1);
-  const isComplete = season.totalRounds > 0 && completed.length >= season.totalRounds;
   const leader = kpis.wdcLeader;
   const team = kpis.wccLeader;
   const pit = kpis.fastestPitStop;
@@ -56,12 +56,6 @@ export function SeasonKpiStrip({
   const driverAsset = leader ? drivers.byId.get(leader.driverId) : undefined;
   const teamAsset = team ? constructors.get(team.constructorId) : undefined;
   const tracked = races.filter((race) => race.overtakesCount != null);
-  const standings = overview.driverStandingsFinal.slice().sort((x, y) => x.position - y.position);
-  const runnerUp = standings[1];
-  const summary =
-    leader && runnerUp
-      ? `${leader.name} ${isComplete ? "won" : "leads"} the ${season.year} title with ${formatPoints.format(leader.points)} points, ${formatPoints.format(leader.points - runnerUp.points)} clear of ${runnerUp.driverName}.${team ? ` ${team.name} ${isComplete ? "took" : "lead"} the constructors’ championship.` : ""}`
-      : null;
   const totalFinishes = reliability.reduce((sum, row) => sum + row.finished, 0);
   const totalStarts = reliability.reduce((sum, row) => sum + row.finished + row.dnf + row.dsq + row.dns, 0);
   const finishRate = totalStarts > 0 ? (100 * totalFinishes) / totalStarts : null;
@@ -70,9 +64,9 @@ export function SeasonKpiStrip({
     <section className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{season.year} Season Overview</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{title}</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
-            {new Set(entrants.map((entry) => entry.driverId)).size} drivers · {constructors.size} teams · {season.totalRounds} rounds
+            {meta}
           </p>
           {summary && <p className="mt-3 max-w-3xl text-base leading-snug text-zinc-200">{summary}</p>}
         </div>

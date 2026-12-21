@@ -19,6 +19,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FirstPaint } from "@/components/season/FirstPaint";
 import { SeasonKpiStrip } from "@/components/season/SeasonKpiStrip";
 import { LatestRaceInSixty } from "@/components/season/LatestRaceInSixty";
 import { ChampionshipProgression } from "@/components/season/ChampionshipProgression";
@@ -44,21 +45,23 @@ function parseWorkspaceTab(raw: string | null): WorkspaceTab {
   return "championship";
 }
 
-function SeasonOverviewSkeleton() {
+function SeasonOverviewSkeleton({ year }: { year: number }) {
   return (
     <div className="space-y-5">
       {/* Compact Header Strip Skeleton */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-2">
-          <Skeleton className="h-3 w-36" />
-          <Skeleton className="h-7 w-72 max-w-full" />
+      <FirstPaint year={year} fallback={
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-2">
+            <Skeleton className="h-3 w-36" />
+            <Skeleton className="h-7 w-72 max-w-full" />
+          </div>
+          <div className="flex gap-2">
+            <Skeleton className="h-5 w-20" />
+            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-5 w-28" />
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Skeleton className="h-5 w-20" />
-          <Skeleton className="h-5 w-32" />
-          <Skeleton className="h-5 w-28" />
-        </div>
-      </div>
+      } />
 
       {/* Featured 2-Col Spotlight Skeleton */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -211,7 +214,7 @@ export function SeasonOverviewPage() {
   }, []);
 
   if (loading && !overview) {
-    return <SeasonOverviewSkeleton />;
+    return <SeasonOverviewSkeleton year={activeYear} />;
   }
 
   if (error || !overview) {

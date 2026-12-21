@@ -1,5 +1,6 @@
 import { createRoute } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
+import { seasonFirstPaint } from "./first-paint";
 import { atlasRoutes } from "./routes/atlas";
 import { compareRoutes } from "./routes/compare";
 import { racesRoutes } from "./routes/races";
@@ -28,6 +29,10 @@ app.use("/api/*", async (c, next) => {
     }),
   );
 });
+
+// run_worker_first also sends "/" and season pages here (see wrangler.jsonc).
+app.get("/", seasonFirstPaint);
+app.get("/:year{[0-9]{4}}", seasonFirstPaint);
 
 // Health Endpoint
 const healthRoute = createRoute({

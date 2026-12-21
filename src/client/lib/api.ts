@@ -16,6 +16,12 @@ import type {
   TiTelemetryPayload,
 } from "@shared/types";
 
+declare global {
+  interface Window {
+    __early?: { url: string; res: Promise<Response> };
+  }
+}
+
 const MAX_CACHE_ENTRIES = 60;
 const responseCache = new Map<string, Promise<unknown>>();
 
@@ -38,9 +44,10 @@ async function fetchJson<T>(url: string, useCache = true): Promise<T> {
     return cached;
   }
 
-  const req = fetch(url, {
-    headers: { Accept: "application/json" },
-  })
+  // index.html may already have this request in flight.
+  const early = window.__early;
+  if (early?.url === url) window.__early = undefined;
+  const req = (early?.url === url ? early.res : fetch(url, { headers: { Accept: "application/json" } }))
     .then(async (res) => {
       if (!res.ok) {
         let detail = `${res.status} ${res.statusText}`;

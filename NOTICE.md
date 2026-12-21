@@ -30,10 +30,11 @@ Exact source files are listed in `src/client/lib/photos.ts`. These photos are no
 
 `src/client/assets/circuits/` holds resized, cropped copies from Wikimedia Commons:
 
-- Planet Labs, Inc. SkySat images (Catalunya, Melbourne, Mexico City, Montreal, Shanghai, Spa-Francorchamps, Spielberg), CC BY-SA 4.0.
+- Planet Labs, Inc. SkySat images (Baku, Catalunya, Hungaroring, Interlagos, Melbourne, Mexico City, Monaco, Montreal, Monza, Shanghai, Silverstone, Spa-Francorchamps, Spielberg), CC BY-SA 4.0.
 - Austin by Spheroidite, CC0.
-- Marina Bay by Dietmar Rabich and Yas Marina by TravelPhotosNL, CC BY-SA 4.0.
-- Suzuka by BWard 1997, CC BY 4.0.
+- Marina Bay by Dietmar Rabich, Yas Marina by TravelPhotosNL, Miami by Bassfish22 and Lusail by Dmitry Racer, CC BY-SA 4.0.
+- Suzuka by BWard 1997 and Las Vegas by Nascar9919, CC BY 4.0.
+- Sepang by CK Tan, CC BY 3.0.
 - Zandvoort by Quistnix, CC BY-SA 3.0.
 
 Resized copies of CC BY-SA photos are shared under the same licence.

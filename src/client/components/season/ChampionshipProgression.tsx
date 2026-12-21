@@ -141,7 +141,7 @@ function ChartControlHeader({
     : null;
 
   return (
-    <div className="mb-3 space-y-2.5">
+    <div className="mb-3 hidden space-y-2.5 sm:block">
       {/* Chart Header Bar: View Mode Switcher + Active Round Pill */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
         <div
@@ -2016,7 +2016,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               </h2>
             </div>
             <p className="text-xs text-zinc-400">
-              {viewMode === "bar-race"
+              {isMobile
+                ? "Points after each round · tap a row to highlight its line"
+                : viewMode === "bar-race"
                 ? "Animated round-by-round championship bar race · press Play or scrub any round"
                 : "Cumulative trajectory across rounds · hover or click any row in the standings table to isolate a line"}
             </p>
@@ -2060,7 +2062,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             )}
 
             {activeTab === "drivers" && (
-              <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-[11px]">
+              <div className="hidden items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-[11px] sm:inline-flex">
                 <button
                   type="button"
                   onClick={() => setShowAllDrivers(false)}
@@ -2159,7 +2161,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                     Jump to Final
                   </button>
                 ) : (
-                  <span className="font-mono text-[11px] text-zinc-500">
+                  <span className="hidden font-mono text-[11px] text-zinc-500 sm:inline">
                     Hover to preview, click to pin
                   </span>
                 )}
@@ -2260,7 +2262,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                     Jump to Final
                   </button>
                 ) : (
-                  <span className="font-mono text-[11px] text-zinc-500">
+                  <span className="hidden font-mono text-[11px] text-zinc-500 sm:inline">
                     Hover to preview, click to pin
                   </span>
                 )}

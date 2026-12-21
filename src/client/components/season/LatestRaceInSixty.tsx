@@ -1,10 +1,13 @@
 import { Link } from "react-router";
-import { Activity, ArrowRight, Flag } from "@/components/ui/icons";
+import { Activity, ArrowRight } from "@/components/ui/icons";
+import { DriverAvatar } from "@/components/ui/driver-avatar";
+import { PhotoCredit } from "@/components/ui/photo-credit";
+import { getCircuitPhoto } from "@/lib/photos";
 import { buttonVariants } from "@/components/ui/button";
 import { getTextSafeConstructorColor } from "@shared/f1-constants";
 import { cn } from "@/lib/utils";
 import type { SeasonOverviewResponse } from "@shared/types";
-import { formatShortGpName } from "./season-helpers";
+import { buildDriverAssetMaps, formatShortGpName } from "./season-helpers";
 
 interface PodiumEntry {
   position: number;
@@ -70,21 +73,34 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
     stats.push({ label: "Fastest pit stop", value: `${kpis.fastestPitStop.durationSec.toFixed(2)}s` });
   }
 
+  const photo = getCircuitPhoto(race.circuitId);
+  const assets = buildDriverAssetMaps(overview.entrants).byId;
+
   const medal = ["bg-amber-400", "bg-slate-300", "bg-orange-400"];
 
   return (
-    <section aria-labelledby="latest-60-title" className="rounded-xl border border-border bg-card p-4 sm:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="latest-60-title" className="text-lg font-semibold text-white">
-          Latest race in 60 seconds
+    <section aria-labelledby="latest-60-title" className="overflow-hidden rounded-2xl border border-border bg-card">
+      <Link
+        to={`/${season.year}/race/${race.round}?session=Race`}
+        className={cn("relative isolate flex flex-col justify-end p-4 sm:p-6", photo && "min-h-52 sm:min-h-72")}
+      >
+        {photo && (
+          <>
+            <img src={photo.small} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="100vw" alt="" loading="lazy" decoding="async"
+              className="absolute inset-0 -z-10 size-full object-cover object-[50%_70%]" />
+            <span className="absolute inset-x-0 top-0 -bottom-px -z-10 bg-linear-to-t from-card from-5% via-card/50 to-transparent" />
+          </>
+        )}
+        <span className="text-sm font-medium text-zinc-200">Latest race · Round {race.round}</span>
+        <h2 id="latest-60-title" className="inline-flex items-center gap-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">
+          {gpName}
+          <ArrowRight aria-hidden="true" className="size-6" />
         </h2>
-        <p className="text-sm text-zinc-400">
-          Round {race.round} · {gpName}
-        </p>
-      </div>
+      </Link>
+      <div className="p-4 pt-0 sm:p-6 sm:pt-0">
 
       {podium.length > 0 && (
-        <ol className="mt-4 grid gap-2 sm:grid-cols-3" aria-label="Podium">
+        <ol className="mt-2 grid gap-2 sm:grid-cols-3" aria-label="Podium">
           {podium.map((entry) => (
             <li key={entry.driverId}>
               <Link
@@ -97,6 +113,8 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
                 >
                   {entry.position}
                 </span>
+                <DriverAvatar year={season.year} code={entry.code} name={entry.name} teamColor={entry.color} size="lg" mark={false}
+                  driverImagePath={assets.get(entry.driverId)?.driverImagePath} headshotUrl={assets.get(entry.driverId)?.headshotUrl} />
                 <span className="min-w-0">
                   <span className="block truncate font-semibold" style={{ color: getTextSafeConstructorColor(entry.color) }}>
                     {entry.name}
@@ -131,13 +149,8 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
           See how the race was won
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
-        <Link
-          to={`/${season.year}/race/${race.round}?session=Race`}
-          className={cn(buttonVariants({ variant: "secondary" }), "min-h-11 gap-2")}
-        >
-          <Flag aria-hidden="true" className="size-4" />
-          Full race weekend
-        </Link>
+      </div>
+      {photo && <div className="mt-4"><PhotoCredit photo={photo} /></div>}
       </div>
     </section>
   );

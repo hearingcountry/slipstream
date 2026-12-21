@@ -6,6 +6,8 @@ import { getConstructorColor } from "@shared/f1-constants";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { SimpleTooltip } from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
+import { useIsMobile } from "@/hooks/useViewport";
 import { cn } from "@/lib/utils";
 import {
   buildDriverAssetMaps,
@@ -290,6 +292,8 @@ export function SeasonResultsMatrix({
 }: SeasonResultsMatrixProps) {
   const navigate = useNavigate();
   const setRound = useSlipstreamStore((s) => s.setRound);
+  const isMobile = useIsMobile();
+  const [expanded, setExpanded] = useState(false);
   const [gridFilter, setGridFilter] = useState<"top12" | "all">("all");
 
   const driverAssets = useMemo(() => buildDriverAssetMaps(entrants), [entrants]);
@@ -316,6 +320,14 @@ export function SeasonResultsMatrix({
     },
     [navigate, setRound, year],
   );
+
+  if (isMobile && !expanded) {
+    return (
+      <Button variant="secondary" className="min-h-12 w-full" onClick={() => setExpanded(true)}>
+        Show every result, race by race
+      </Button>
+    );
+  }
 
   return (
     <section id="results-matrix" className="space-y-3.5">

@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { seasonHeadline } from "../shared/season-headline";
+import { HERO, heroBackground, seasonHeadline } from "../shared/season-headline";
 import type { SeasonOverviewResponse } from "../shared/types";
 import { buildCacheKey, getDefaultCache, safeCacheMatch } from "./services/tracing-insights";
 import { overviewCachePath } from "./routes/seasons";
@@ -9,9 +9,21 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (ch) => ENTITIES
 
 // Placeholders mirror AppShell's sidebar, header and <main> so React replaces this without a shift.
 function renderFirstPaint(year: number, overview: SeasonOverviewResponse): string {
-  const { title, meta, summary } = seasonHeadline(overview);
-  if (!summary) return "";
-  return `<div class="lg:pl-[var(--sidebar-w,248px)]"><div class="h-14 border-b border-border"></div><div class="mx-auto w-full max-w-[1520px] px-3 py-4 sm:px-5 sm:py-5"><div id="first-paint" data-year="${year}"><h1 class="text-3xl font-semibold tracking-tight text-white sm:text-4xl">${escapeHtml(title)}</h1><p class="mt-1.5 text-sm text-muted-foreground">${escapeHtml(meta)}</p><p class="mt-3 max-w-3xl text-base leading-snug text-zinc-200">${escapeHtml(summary)}</p></div></div></div>`;
+  const { title, meta, champion } = seasonHeadline(overview);
+  if (!champion) return "";
+  const span = (cls: string, text: string) => `<span class="${cls}">${escapeHtml(text)}</span>`;
+  const { image } = champion;
+  const banner = [
+    champion.number != null ? span(HERO.number, String(champion.number)) : "",
+    image ? `<img src="${escapeHtml(image.src)}" alt="" fetchpriority="high" class="${image.cutout ? HERO.cutout : HERO.photo}">` : "",
+    span(HERO.shade, ""),
+    span(HERO.label, champion.label),
+    `<h2>${span(HERO.first, champion.firstName)} ${span(HERO.last, champion.lastName)}</h2>`,
+    `<p class="${HERO.stats}"><span><b class="${HERO.points}">${champion.points}</b> points</span>`,
+    ...[champion.wins, champion.teamName, champion.gap].map((text) => (text ? span("", text) : "")),
+    "</p>",
+  ].join("");
+  return `<div class="lg:pl-[var(--sidebar-w,248px)]"><div class="h-14 border-b border-border"></div><div class="mx-auto w-full max-w-[1520px] px-3 py-4 sm:px-5 sm:py-5"><div id="first-paint" data-year="${year}" class="space-y-4"><div class="${HERO.header}"><h1 class="${HERO.title}">${escapeHtml(title)}</h1><p class="${HERO.meta}">${escapeHtml(meta)}</p></div><div class="${HERO.banner}" style="background:${escapeHtml(heroBackground(champion.color))}">${banner}</div></div></div></div>`;
 }
 
 /**

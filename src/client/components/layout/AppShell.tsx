@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import {
   Activity,
   Flag,
@@ -7,15 +7,8 @@ import {
   Globe2,
   Trophy,
   Building2,
-  Radio,
   Users,
   Menu,
-  Play,
-  Timer,
-  Layers,
-  SlidersHorizontal,
-  ArrowRightLeft,
-  type AppIconComponent,
 } from "@/components/ui/icons";
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import type { RaceSummary, SeasonSummary } from "@shared/types";
@@ -30,90 +23,7 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-interface NavigationItem {
-  to: string;
-  label: string;
-  icon: AppIconComponent;
-  end: boolean;
-}
-
-function Navigation({ items, className, year, round, onNavigate }: { items: NavigationItem[]; className: string; year: number; round: number; onNavigate?: () => void }) {
-  const location = useLocation();
-  const prefetch = (to: string) => {
-    if (to.includes("/race/")) {
-      void import("@/pages/RaceExplorerPage").catch(() => {});
-      void api.getRaceDetail(year, round).catch(() => {});
-      if (to.includes("/telemetry")) void import("@/pages/TelemetryLabPage").catch(() => {});
-    } else if (to.startsWith("/atlas")) {
-      void import("@/pages/WorldAtlasPage").catch(() => {});
-      void api.getWorldAtlas(year).catch(() => {});
-    } else if (to.startsWith("/constructors")) {
-      void import("@/pages/ConstructorPage").catch(() => {});
-      void api.getSeasonOverview(year).catch(() => {});
-    } else if (to.startsWith("/compare")) {
-      void import("@/pages/ComparePage").catch(() => {});
-    } else {
-      void import("@/pages/SeasonOverviewPage").catch(() => {});
-      void api.getSeasonOverview(year).catch(() => {});
-    }
-  };
-
-  const currentParams = new URLSearchParams(location.search);
-
-  /**
-   * A navigation target is active when the path matches and every query key it
-   * declares also matches the live URL. Targets that declare no query key stay
-   * active only while the URL carries no competing tab/session selection, so a
-   * shortcut such as "Race Weekend" does not light up while a sub-tab is open.
-   */
-  const isTargetActive = (to: string): boolean => {
-    const [path, query = ""] = to.split("?");
-    const targetParams = new URLSearchParams(query);
-    if (location.pathname !== path) return false;
-
-    if (targetParams.has("tab")) {
-      return currentParams.get("tab") === targetParams.get("tab");
-    }
-
-    const activeTab = currentParams.get("tab");
-    if (activeTab) {
-      // Season-level tabs live on the season route; race-level tabs on the race route.
-      const tabOwner = targetParams.get("session") != null ? "race" : "season";
-      const currentOwner = location.pathname.includes("/race/") ? "race" : "season";
-      return tabOwner === currentOwner && targetParams.get("session") != null
-        ? currentParams.get("session") === targetParams.get("session")
-        : false;
-    }
-
-    return true;
-  };
-
-  return (
-    <nav aria-label="Main navigation" className={className}>
-      {items.map(({ to, label, icon: Icon, end }) => (
-        <NavLink
-          key={label}
-          to={to}
-          end={end}
-          onClick={onNavigate}
-          onMouseEnter={() => prefetch(to)}
-          onFocus={() => prefetch(to)}
-          className={cn(
-            "group/nav relative flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-md border px-1 text-center text-xs leading-tight font-semibold sm:px-2.5 lg:min-h-10 lg:justify-start lg:gap-2.5 lg:px-3 lg:text-left lg:text-sm",
-            "transition-[color,background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
-            "active:scale-[0.98]",
-            isTargetActive(to)
-              ? "border-white/12 bg-accent text-white"
-              : "border-transparent text-muted-foreground hover:bg-white/10 hover:text-white",
-          )}
-        >
-          <Icon aria-hidden="true" className="hidden size-3.5 shrink-0 min-[380px]:block" />
-          <span>{label}</span>
-        </NavLink>
-      ))}
-    </nav>
-  );
-}
+const menuItemClass = "flex min-h-14 w-full items-center gap-3 rounded-lg px-3 text-base font-medium text-zinc-200 active:bg-accent";
 
 export function AppShell({ children }: AppShellProps) {
   const location = useLocation();
@@ -214,79 +124,9 @@ export function AppShell({ children }: AppShellProps) {
     }
   };
 
-  const navItems = [
-    {
-      to: `/${selectedSeason}`,
-      label: "Season",
-      icon: Trophy,
-      end: true,
-    },
-    {
-      to: `/${selectedSeason}/race/${selectedRound}?session=Race`,
-      label: "Race weekend",
-      icon: Flag,
-      end: true,
-    },
-    {
-      to: `/${selectedSeason}/race/${selectedRound}/telemetry?session=Race`,
-      label: "Telemetry lab",
-      icon: Activity,
-      end: false,
-    },
-    {
-      to: `/constructors?year=${selectedSeason}`,
-      label: "Constructors",
-      icon: Building2,
-      end: false,
-    },
-    {
-      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=strategy`,
-      label: "Tyre Strategy",
-      icon: Layers,
-      end: false,
-    },
-    {
-      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=simulator`,
-      label: "Strategy Simulator",
-      icon: SlidersHorizontal,
-      end: false,
-    },
-    {
-      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=replay`,
-      label: "Race Replay",
-      icon: Play,
-      end: false,
-    },
-    {
-      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=pace`,
-      label: "Race Pace",
-      icon: Timer,
-      end: false,
-    },
-    {
-      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=overtakes-pits`,
-      label: "Overtakes & Pit Stops",
-      icon: ArrowRightLeft,
-      end: false,
-    },
-    {
-      to: `/${selectedSeason}/race/${selectedRound}?session=Race&tab=results-feed`,
-      label: "Radio & Results",
-      icon: Radio,
-      end: false,
-    },
-    {
-      to: "/compare",
-      label: "Era compare",
-      icon: GitCompareArrows,
-      end: false,
-    },
-    {
-      to: `/atlas?year=${selectedSeason}`,
-      label: "World atlas",
-      icon: Globe2,
-      end: false,
-    },
+  const menuItems = [
+    { to: `/constructors?year=${selectedSeason}`, label: "Constructors", icon: Building2 },
+    { to: "/compare", label: "Era compare", icon: GitCompareArrows },
   ];
 
   const activeSection = isTelemetryRoute ? "Telemetry Lab"
@@ -324,8 +164,6 @@ export function AppShell({ children }: AppShellProps) {
         round={selectedRound}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={toggleSidebar}
-        seasonOptions={seasonOptions}
-        onSeasonChange={handleSeasonChange}
         races={races}
       />
       {/* Bottom clearance for the mobile navigation bar (64 px + the safe-area inset). */}
@@ -343,7 +181,7 @@ export function AppShell({ children }: AppShellProps) {
                   value={String(selectedSeason)}
                   onValueChange={handleSeasonChange}
                   options={seasonOptions}
-                  className="min-w-[104px] sm:min-w-[116px] lg:hidden"
+                  className="min-w-[104px] sm:min-w-[132px]"
                 />
               )}
 
@@ -373,16 +211,19 @@ export function AppShell({ children }: AppShellProps) {
         <dialog ref={mobileMenu} aria-labelledby="mobile-menu-title"
           className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground backdrop:bg-black/70 lg:hidden">
           <div className="mb-3 flex items-center justify-between">
-            <h2 id="mobile-menu-title" className="text-base font-semibold">Explore</h2>
+            <h2 id="mobile-menu-title" className="text-base font-semibold">More</h2>
             <button type="button" onClick={() => mobileMenu.current?.close()} className="min-h-11 rounded-md px-3 text-sm text-muted-foreground">Close</button>
           </div>
-          <Navigation items={navItems} year={selectedSeason} round={selectedRound}
-            onNavigate={() => mobileMenu.current?.close()}
-            className="grid grid-cols-2 gap-1 [&_a]:justify-start [&_a]:px-3 [&_svg]:block [&_svg]:size-4" />
-          <button type="button" onClick={() => { mobileMenu.current?.close(); window.dispatchEvent(new Event("slipstream:search")); }}
-            className="mt-1 flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-sm font-semibold text-muted-foreground">
-            <Users className="size-4" /> Find drivers
-          </button>
+          <nav aria-label="More pages">
+            {menuItems.map(({ to, label, icon: Icon }) => (
+              <Link key={to} to={to} onClick={() => mobileMenu.current?.close()} className={menuItemClass}>
+                <Icon aria-hidden="true" className="size-5" /> {label}
+              </Link>
+            ))}
+            <button type="button" onClick={() => { mobileMenu.current?.close(); window.dispatchEvent(new Event("slipstream:search")); }} className={menuItemClass}>
+              <Users aria-hidden="true" className="size-5" /> Find a driver
+            </button>
+          </nav>
         </dialog>
 
         <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
@@ -394,13 +235,13 @@ export function AppShell({ children }: AppShellProps) {
               { to: `/atlas?year=${selectedSeason}`, label: "Atlas", icon: Globe2, active: isAtlasRoute },
             ].map(({ to, label, icon: Icon, active }) => (
               <Link key={label} to={to} aria-current={active ? "page" : undefined}
-                className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium", active ? "bg-accent text-white" : "text-muted-foreground")}>
+                className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium", active ? "bg-accent text-white" : "text-muted-foreground")}>
                 <Icon className="size-5" /><span>{label}</span>
               </Link>
             ))}
             <button type="button" onClick={() => mobileMenu.current?.showModal()}
-              aria-haspopup="dialog" className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium text-muted-foreground">
-              <Menu className="size-5" /><span>Menu</span>
+              aria-haspopup="dialog" className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium", isCompareRoute || isDriverRoute || isConstructorRoute ? "bg-accent text-white" : "text-muted-foreground")}>
+              <Menu className="size-5" /><span>More</span>
             </button>
           </div>
         </nav>

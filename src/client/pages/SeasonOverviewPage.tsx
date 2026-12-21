@@ -48,48 +48,13 @@ function parseWorkspaceTab(raw: string | null): WorkspaceTab {
 function SeasonOverviewSkeleton({ year }: { year: number }) {
   return (
     <div className="space-y-5">
-      {/* Compact Header Strip Skeleton */}
       <FirstPaint year={year} fallback={
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="space-y-2">
-            <Skeleton className="h-3 w-36" />
-            <Skeleton className="h-7 w-72 max-w-full" />
-          </div>
-          <div className="flex gap-2">
-            <Skeleton className="h-5 w-20" />
-            <Skeleton className="h-5 w-32" />
-            <Skeleton className="h-5 w-28" />
-          </div>
+        <div className="space-y-4">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-[30rem] rounded-2xl sm:h-[36rem]" />
         </div>
       } />
-
-      {/* Featured 2-Col Spotlight Skeleton */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-5 space-y-4">
-          <Skeleton className="h-3.5 w-32" />
-          <div className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5 sm:gap-4">
-              <Skeleton className="h-12 w-12 sm:h-16 sm:w-16 rounded-full" />
-              <div className="space-y-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-6 w-40" />
-                <Skeleton className="h-3.5 w-28" />
-              </div>
-            </div>
-            <Skeleton className="h-10 w-20" />
-          </div>
-        </div>
-        <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-5 space-y-4">
-          <Skeleton className="h-3.5 w-32" />
-          <div className="flex items-end justify-between gap-4">
-            <div className="space-y-2">
-              <Skeleton className="h-6 w-44" />
-              <Skeleton className="h-4 w-32" />
-            </div>
-            <Skeleton className="h-10 w-36" />
-          </div>
-        </div>
-      </div>
+      <Skeleton className="h-80 rounded-2xl sm:h-[30rem]" />
 
       {/* 4 Benchmark Tiles Skeleton */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -272,7 +237,6 @@ export function SeasonOverviewPage() {
           isSyncing && "opacity-85",
         )}
       >
-        {/* Compact Hero Bento 2+4 Spotlight */}
         <SeasonKpiStrip overview={overview} />
         <LatestRaceInSixty overview={overview} />
 
@@ -284,30 +248,24 @@ export function SeasonOverviewPage() {
       >
         {/* Sticky Workspace Tab Bar */}
         <div className="sticky top-14 z-30 -mx-3 border-y border-border bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5">
-          <div className="flex items-center justify-between gap-3 overflow-x-auto">
-            <TabsList className="shrink-0 flex-nowrap">
-              <TabsTrigger value="championship">
-                <Trophy className="h-3.5 w-3.5 text-amber-400" />
-                Championship
-              </TabsTrigger>
-              <TabsTrigger value="teams">
-                <Swords className="h-3.5 w-3.5 text-emerald-400" />
-                Teams & Power Units
-              </TabsTrigger>
-              <TabsTrigger value="pitstops">
-                <Wrench className="h-3.5 w-3.5 text-amber-300" />
-                DHL Pit Lab
-              </TabsTrigger>
-              <TabsTrigger value="calendar">
-                <Calendar className="h-3.5 w-3.5 text-red-400" />
-                Calendar
-                <span className="ml-0.5 font-mono text-[11px] text-zinc-500">
-                  {overview.races.length}
-                </span>
-              </TabsTrigger>
-            </TabsList>
-
-          </div>
+          <TabsList className="flex w-full sm:inline-flex sm:w-auto">
+            <TabsTrigger value="championship" className="flex-1 px-1.5 sm:px-3">
+              <Trophy className="h-3.5 w-3.5 text-amber-400" />
+              Standings
+            </TabsTrigger>
+            <TabsTrigger value="teams" className="flex-1 px-1.5 sm:px-3">
+              <Swords className="h-3.5 w-3.5 text-emerald-400" />
+              Teams
+            </TabsTrigger>
+            <TabsTrigger value="pitstops" className="flex-1 px-1.5 sm:px-3">
+              <Wrench className="h-3.5 w-3.5 text-amber-300" />
+              Pit stops
+            </TabsTrigger>
+            <TabsTrigger value="calendar" className="flex-1 px-1.5 sm:px-3">
+              <Calendar className="h-3.5 w-3.5 text-red-400" />
+              Calendar
+            </TabsTrigger>
+          </TabsList>
         </div>
 
         {/* Tab 1: Championship Progression + Results Heatmap Matrix */}

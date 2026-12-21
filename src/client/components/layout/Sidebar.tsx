@@ -1,62 +1,25 @@
-import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import {
   Activity,
   Building2,
-  ChevronDown,
   Flag,
   GitCompareArrows,
   Globe2,
   PanelLeft,
-  Search,
   Trophy,
   Users,
   type AppIconComponent,
 } from "@/components/ui/icons";
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
-import { ReuiSelect, type SelectOption } from "@/components/ui/select";
-import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type { RaceSummary } from "@shared/types";
-
-interface FavouriteDriver {
-  driverId: string;
-  code: string;
-  name: string;
-  teamColor: string;
-  points: number;
-  position: number;
-}
 
 interface SidebarProps {
   year: number;
   round: number;
   collapsed: boolean;
   onToggleCollapsed: () => void;
-  seasonOptions: SelectOption[];
-  onSeasonChange: (value: string) => void;
   races: RaceSummary[];
-}
-
-/** localStorage-backed boolean that survives private windows and SSR-less previews. */
-function usePersistedFlag(key: string, initial: boolean): [boolean, (next: boolean) => void] {
-  const [value, setValue] = useState<boolean>(() => {
-    try {
-      const stored = window.localStorage.getItem(key);
-      return stored == null ? initial : stored === "1";
-    } catch {
-      return initial;
-    }
-  });
-  const update = (next: boolean) => {
-    setValue(next);
-    try {
-      window.localStorage.setItem(key, next ? "1" : "0");
-    } catch {
-      /* storage unavailable: the in-memory value still works */
-    }
-  };
-  return [value, update];
 }
 
 const itemBase =
@@ -94,58 +57,11 @@ function NavItem({
   );
 }
 
-function GroupHeader({
-  label,
-  open,
-  onToggle,
-  id,
-}: {
-  label: string;
-  open: boolean;
-  onToggle: () => void;
-  id: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      aria-controls={id}
-      className="flex min-h-8 w-full items-center justify-between rounded-md px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white"
-    >
-      <span>{label}</span>
-      <ChevronDown
-        aria-hidden="true"
-        className={cn("size-3.5 transition-transform duration-200", !open && "-rotate-90")}
-      />
-    </button>
-  );
-}
-
-/** Animated open/close wrapper: grid-rows trick keeps the height transition CSS-only. */
-function Collapsible({ open, id, children }: { open: boolean; id: string; children: ReactNode }) {
-  return (
-    <div
-      id={id}
-      className={cn(
-        "grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
-      )}
-    >
-      <div className="min-h-0 overflow-hidden" inert={!open}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 export function Sidebar({
   year,
   round,
   collapsed,
   onToggleCollapsed,
-  seasonOptions,
-  onSeasonChange,
   races,
 }: SidebarProps) {
   const location = useLocation();
@@ -158,39 +74,6 @@ export function Sidebar({
   const isCompare = path.startsWith("/compare");
   const isAtlas = path.startsWith("/atlas");
   const isDriver = path.startsWith("/drivers");
-
-  const [exploreOpen, setExploreOpen] = usePersistedFlag("slipstream:nav:explore", true);
-  const [titleOpen, setTitleOpen] = usePersistedFlag("slipstream:nav:title", true);
-
-  const [favourites, setFavourites] = useState<FavouriteDriver[]>([]);
-  useEffect(() => {
-    let current = true;
-    api
-      .getSeasonOverview(year)
-      .then((overview) => {
-        if (!current) return;
-        setFavourites(
-          overview.driverStandingsFinal
-            .slice()
-            .sort((a, b) => a.position - b.position)
-            .slice(0, 3)
-            .map((row) => ({
-              driverId: row.driverId,
-              code: row.driverCode,
-              name: row.driverName,
-              teamColor: row.teamColor,
-              points: row.points,
-              position: row.position,
-            })),
-        );
-      })
-      .catch(() => {
-        if (current) setFavourites([]);
-      });
-    return () => {
-      current = false;
-    };
-  }, [year]);
 
   const latest = races
     .filter((race) => race.winnerDriverCode)
@@ -223,35 +106,6 @@ export function Sidebar({
         </button>
       </div>
 
-      {!collapsed && (
-        <ReuiSelect
-          ariaLabel="Select season"
-          value={String(year)}
-          onValueChange={onSeasonChange}
-          options={seasonOptions}
-          className="w-full"
-        />
-      )}
-
-      <button
-        type="button"
-        onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
-        title={collapsed ? "Search" : undefined}
-        aria-label="Search drivers, races and teams"
-        className={cn(
-          "flex min-h-10 items-center gap-2.5 rounded-lg border border-border bg-white/[0.03] px-2.5 text-sm text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white",
-          collapsed && "justify-center px-0",
-        )}
-      >
-        <Search aria-hidden="true" className="size-4 shrink-0" />
-        {!collapsed && (
-          <>
-            <span className="flex-1 text-left">Search</span>
-            <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[11px] text-zinc-400">Ctrl K</kbd>
-          </>
-        )}
-      </button>
-
       <nav aria-label="Main navigation" className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-2">
         <NavItem to={`/${year}`} label="Season" icon={Trophy} active={isSeason} collapsed={collapsed} end />
         <NavItem to={`${raceBase}?session=Race`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
@@ -263,53 +117,20 @@ export function Sidebar({
           collapsed={collapsed}
         />
 
-        {!collapsed && favourites.length > 0 && (
-          <div className="pt-3">
-            <GroupHeader label="Title fight" open={titleOpen} onToggle={() => setTitleOpen(!titleOpen)} id="nav-title" />
-            <Collapsible open={titleOpen} id="nav-title">
-              <div className="space-y-0.5 pt-1">
-                {favourites.map((driver) => (
-                  <Link
-                    key={driver.driverId}
-                    to={`/drivers/${driver.driverId}`}
-                    className="flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 text-sm text-zinc-300 transition-colors hover:bg-white/[0.07] hover:text-white"
-                  >
-                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: driver.teamColor }} aria-hidden="true" />
-                    <span className="font-medium">{driver.code}</span>
-                    <span className="ml-auto font-mono text-xs tabular-nums text-zinc-400">{driver.points} pts</span>
-                  </Link>
-                ))}
-              </div>
-            </Collapsible>
-          </div>
-        )}
-        {collapsed ? (
-          <div className="space-y-1 pt-2">
-            <NavItem to="/constructors" label="Constructors" icon={Building2} active={isConstructors} collapsed />
-            <NavItem to="/compare" label="Era compare" icon={GitCompareArrows} active={isCompare} collapsed />
-            <NavItem to={`/atlas?year=${year}`} label="World atlas" icon={Globe2} active={isAtlas} collapsed />
-          </div>
-        ) : (
-          <div className="pt-3">
-            <GroupHeader label="Explore" open={exploreOpen} onToggle={() => setExploreOpen(!exploreOpen)} id="nav-explore" />
-            <Collapsible open={exploreOpen} id="nav-explore">
-              <div className="space-y-1 pt-1">
-                <NavItem to={`/constructors?year=${year}`} label="Constructors" icon={Building2} active={isConstructors} collapsed={false} />
-                <NavItem to="/compare" label="Era compare" icon={GitCompareArrows} active={isCompare} collapsed={false} />
-                <NavItem to={`/atlas?year=${year}`} label="World atlas" icon={Globe2} active={isAtlas} collapsed={false} />
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
-                  className={cn(itemBase, itemIdle, isDriver && itemActive)}
-                >
-                  <Users aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="truncate">Find a driver</span>
-                </button>
-              </div>
-            </Collapsible>
-          </div>
-        )}
-
+        <div className="my-3 border-t border-border" />
+        <NavItem to={`/constructors?year=${year}`} label="Constructors" icon={Building2} active={isConstructors} collapsed={collapsed} />
+        <NavItem to="/compare" label="Era compare" icon={GitCompareArrows} active={isCompare} collapsed={collapsed} />
+        <NavItem to={`/atlas?year=${year}`} label="World atlas" icon={Globe2} active={isAtlas} collapsed={collapsed} />
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
+          title={collapsed ? "Find a driver" : undefined}
+          aria-label={collapsed ? "Find a driver" : undefined}
+          className={cn(itemBase, collapsed && "justify-center px-0", isDriver ? itemActive : itemIdle)}
+        >
+          <Users aria-hidden="true" className="size-4 shrink-0" />
+          {!collapsed && <span className="truncate">Find a driver</span>}
+        </button>
       </nav>
 
       {!collapsed && latest && (

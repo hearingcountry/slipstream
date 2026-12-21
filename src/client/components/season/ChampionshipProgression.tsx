@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -19,7 +19,7 @@ import type {
   SeasonOverviewResponse,
 } from "@shared/types";
 import { getConstructorColor } from "@shared/f1-constants";
-import type { EChartsOption } from "@/lib/echarts";
+import type { ECharts, EChartsOption } from "@/lib/echarts";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable } from "@/components/ui/data-table";
@@ -321,6 +321,18 @@ function ChartControlHeader({
   );
 }
 
+/** Points on a value x-axis, so playback can sit between two rounds. */
+function toXY(values: Array<number | null>): Array<[number, number | null]> {
+  return values.map((value, index) => [index, value]);
+}
+
+function readTooltipRows(rawParams: unknown): TooltipSeriesDatum[] {
+  const rows = (Array.isArray(rawParams) ? rawParams : [rawParams]) as Array<
+    Omit<TooltipSeriesDatum, "value"> & { value?: [number, number | null] }
+  >;
+  return rows.map((row) => ({ ...row, value: row.value?.[1] ?? undefined }));
+}
+
 export function ChampionshipProgression({ overview }: ChampionshipProgressionProps) {
   const {
     season,
@@ -571,6 +583,25 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
   // =========================================================================
   // 1. Drivers Trajectory Line Chart Option (with progressive playback reveal)
   // =========================================================================
+  const chartRef = useRef<ECharts | null>(null);
+  // Points per entrant per round, for the in-between frames of playback.
+  const nextPoints = useMemo(() => {
+    const map = new Map<string, Map<number, number>>();
+    const add = (id: string, round: number, points: number) => {
+      const rounds = map.get(id) ?? new Map<number, number>();
+      map.set(id, rounds.set(round, points));
+    };
+    if (activeTab === "drivers") {
+      for (const row of driverProgression) add(row.driverId, row.round, row.points);
+    } else {
+      for (const row of constructorProgression) add(row.constructorId, row.round, row.points);
+    }
+    return map;
+  }, [activeTab, driverProgression, constructorProgression]);
+  const handleChartReady = useCallback((chart: ECharts) => {
+    chartRef.current = chart;
+  }, []);
+
   const driverTrajectoryOption = useMemo<EChartsOption>(() => {
     const baseVisible = showAllDrivers ? sortedFinalDrivers : sortedFinalDrivers.slice(0, 8);
     const visibleDrivers = [...baseVisible];
@@ -638,9 +669,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       const nonNullCount = data.reduce<number>((acc, v) => (v != null ? acc + 1 : acc), 0);
 
       return {
+        id: drv.driverId,
         name: drv.driverCode,
         type: "line",
-        data,
+        data: toXY(data),
+        full: data,
         smooth: false,
         connectNulls: false,
         showSymbol: driverRounds.length <= 8 || isFocused || nonNullCount === 1,
@@ -658,21 +691,20 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           type: lineType,
           opacity: isDimmed ? 0.14 : 1,
         },
-        areaStyle: isFocused
-          ? {
-              color: {
-                type: "linear",
-                x: 0,
-                y: 0,
-                x2: 0,
-                y2: 1,
-                colorStops: [
-                  { offset: 0, color: hexToRgba(color, 0.24) },
-                  { offset: 1, color: hexToRgba(color, 0.0) },
-                ],
-              },
-            }
-          : undefined,
+        areaStyle: {
+          opacity: isFocused ? 1 : 0,
+          color: {
+            type: "linear",
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: hexToRgba(color, 0.24) },
+              { offset: 1, color: hexToRgba(color, 0.0) },
+            ],
+          },
+        },
         endLabel: showEndLabel
           ? {
               show: true,
@@ -691,7 +723,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           focus: "series",
           lineStyle: { width: 3.2, opacity: 1 },
         },
-        ...(seriesIdx === 0 && driverIsMidSeason
+        ...(seriesIdx === 0
           ? {
               markLine: {
                 silent: true,
@@ -716,10 +748,10 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   fontSize: 10,
                   fontWeight: 600,
                 },
-                data: [{ xAxis: driverEffectiveIdx }],
+                data: driverIsMidSeason ? [{ xAxis: driverEffectiveIdx }] : [],
               },
             }
-          : {}),
+          : { markLine: { data: [] } }),
       };
     });
 
@@ -759,7 +791,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           lineStyle: { color: "rgba(255,255,255,0.22)", type: "dashed" },
         },
         formatter: (rawParams: unknown) => {
-          const list = (Array.isArray(rawParams) ? rawParams : [rawParams]) as TooltipSeriesDatum[];
+          const list = readTooltipRows(rawParams);
           if (list.length === 0) return "";
           const idx = list[0].dataIndex ?? 0;
           const round = driverRounds[idx];
@@ -832,9 +864,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         },
       },
       xAxis: {
-        type: "category",
-        data: xLabels,
-        boundaryGap: false,
+        type: "value",
+        min: 0,
+        max: Math.max(1, xLabels.length - 1),
+        interval: 1,
+        splitLine: { show: false },
         axisLine: { lineStyle: { color: "rgba(255,255,255,0.1)" } },
         axisTick: { show: false },
         axisLabel: {
@@ -842,11 +876,14 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           fontSize: 10,
           fontFamily: '"Chakra Petch", sans-serif',
           margin: 10,
+          formatter: (value: number) => xLabels[value] ?? "",
           hideOverlap: true,
         },
       },
       yAxis: {
         type: "value",
+        // Fixed to the final total, so the axis stays still during playback.
+        max: Math.max(100, Math.ceil(Math.max(0, ...sortedFinalDrivers.map((e) => e.points)) / 100) * 100),
         name: "PTS",
         nameTextStyle: {
           color: "#71717a",
@@ -1179,9 +1216,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       const nonNullCount = data.reduce<number>((acc, v) => (v != null ? acc + 1 : acc), 0);
 
       return {
+        id: team.constructorId,
         name: shortTeamName,
         type: "line",
-        data,
+        data: toXY(data),
+        full: data,
         smooth: false,
         connectNulls: false,
         showSymbol: constructorRounds.length <= 8 || isFocused || nonNullCount === 1,
@@ -1198,21 +1237,20 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           width: isFocused ? 3.2 : 2.3,
           opacity: isDimmed ? 0.14 : 1,
         },
-        areaStyle: isFocused
-          ? {
-              color: {
-                type: "linear",
-                x: 0,
-                y: 0,
-                x2: 0,
-                y2: 1,
-                colorStops: [
-                  { offset: 0, color: hexToRgba(color, 0.24) },
-                  { offset: 1, color: hexToRgba(color, 0.0) },
-                ],
-              },
-            }
-          : undefined,
+        areaStyle: {
+          opacity: isFocused ? 1 : 0,
+          color: {
+            type: "linear",
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: hexToRgba(color, 0.24) },
+              { offset: 1, color: hexToRgba(color, 0.0) },
+            ],
+          },
+        },
         endLabel: showEndLabel
           ? {
               show: true,
@@ -1231,7 +1269,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           focus: "series",
           lineStyle: { width: 3.4, opacity: 1 },
         },
-        ...(seriesIdx === 0 && constructorIsMidSeason
+        ...(seriesIdx === 0
           ? {
               markLine: {
                 silent: true,
@@ -1256,10 +1294,10 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   fontSize: 10,
                   fontWeight: 600,
                 },
-                data: [{ xAxis: constructorEffectiveIdx }],
+                data: constructorIsMidSeason ? [{ xAxis: constructorEffectiveIdx }] : [],
               },
             }
-          : {}),
+          : { markLine: { data: [] } }),
       };
     });
 
@@ -1299,7 +1337,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           lineStyle: { color: "rgba(255,255,255,0.22)", type: "dashed" },
         },
         formatter: (rawParams: unknown) => {
-          const list = (Array.isArray(rawParams) ? rawParams : [rawParams]) as TooltipSeriesDatum[];
+          const list = readTooltipRows(rawParams);
           if (list.length === 0) return "";
           const idx = list[0].dataIndex ?? 0;
           const round = constructorRounds[idx];
@@ -1365,9 +1403,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         },
       },
       xAxis: {
-        type: "category",
-        data: xLabels,
-        boundaryGap: false,
+        type: "value",
+        min: 0,
+        max: Math.max(1, xLabels.length - 1),
+        interval: 1,
+        splitLine: { show: false },
         axisLine: { lineStyle: { color: "rgba(255,255,255,0.1)" } },
         axisTick: { show: false },
         axisLabel: {
@@ -1375,11 +1415,14 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           fontSize: 10,
           fontFamily: '"Chakra Petch", sans-serif',
           margin: 10,
+          formatter: (value: number) => xLabels[value] ?? "",
           hideOverlap: true,
         },
       },
       yAxis: {
         type: "value",
+        // Fixed to the final total, so the axis stays still during playback.
+        max: Math.max(100, Math.ceil(Math.max(0, ...sortedFinalConstructors.map((e) => e.points)) / 100) * 100),
         name: "PTS",
         nameTextStyle: {
           color: "#71717a",
@@ -1645,6 +1688,39 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
   // =========================================================================
   // Live Synced Standings Table Data (as of activeRound during playback/scrub)
   // =========================================================================
+  // During playback, grow each line toward the next round every frame. Only the
+  // chart is touched, so React renders once per round.
+  const trajectoryOption =
+    activeTab === "drivers" ? driverTrajectoryOption : constructorTrajectoryOption;
+  useEffect(() => {
+    if (!isPlaying || viewMode !== "trajectory" || reducedMotion) return;
+    if (effectiveIdx >= activeMaxIdx) return;
+    const series = trajectoryOption.series as Array<{ id: string; full: Array<number | null> }>;
+    const start = performance.now();
+    let frame = 0;
+    const draw = (now: number) => {
+      const t = Math.min(1, (now - start) / stepMs);
+      const chart = chartRef.current;
+      if (chart && !chart.isDisposed()) {
+        chart.setOption({
+          series: series.map(({ id, full }) => {
+            const data = toXY(full.map((v, i) => (i <= effectiveIdx ? v : null)));
+            const from = full[effectiveIdx];
+            const next = activeRounds[effectiveIdx + 1];
+            const to = nextPoints.get(id)?.get(next) ?? from;
+            if (from != null && to != null) {
+              data[effectiveIdx + 1] = [effectiveIdx + t, from + (to - from) * t];
+            }
+            return { id, data };
+          }),
+        });
+      }
+      if (t < 1) frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [isPlaying, viewMode, reducedMotion, effectiveIdx, activeMaxIdx, activeRounds, stepMs, trajectoryOption, nextPoints]);
+
   const driverTableData = useMemo<DriverStandingTableRow[]>(() => {
     let sourceRows: DriverStandingRound[];
     if (!driverIsMidSeason || activeDriverRound == null) {
@@ -2049,7 +2125,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                 <EChartBox
                   key={`${season.year}-drivers-${viewMode}`}
                   option={viewMode === "bar-race" ? driverBarRaceOption : driverTrajectoryOption}
-                  notMerge={viewMode === "trajectory"}
+                  notMerge={false}
+                  replaceMerge={viewMode === "trajectory" ? "series" : undefined}
+                  onChartReady={handleChartReady}
                   height={driverChartHeight}
                   exportName={`slipstream-${season.year}-wdc-${viewMode}`}
                 />
@@ -2148,7 +2226,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                       ? constructorBarRaceOption
                       : constructorTrajectoryOption
                   }
-                  notMerge={viewMode === "trajectory"}
+                  notMerge={false}
+                  replaceMerge={viewMode === "trajectory" ? "series" : undefined}
+                  onChartReady={handleChartReady}
                   height={constructorChartHeight}
                   exportName={`slipstream-${season.year}-wcc-${viewMode}`}
                 />

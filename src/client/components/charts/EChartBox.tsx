@@ -12,6 +12,8 @@ export interface EChartBoxProps {
   loading?: boolean;
   exportName?: string;
   notMerge?: boolean;
+  /** Component types to replace (matched by id) when merging, e.g. "series". */
+  replaceMerge?: string;
   onChartReady?: (instance: ECharts) => void;
   onAxisPointerUpdate?: (axisValue: number | string | null) => void;
   onMouseLeave?: () => void;
@@ -25,6 +27,7 @@ export function EChartBox({
   loading = false,
   exportName,
   notMerge = true,
+  replaceMerge,
   onChartReady,
   onAxisPointerUpdate,
   onMouseLeave,
@@ -88,9 +91,9 @@ export function EChartBox({
       });
     } else {
       chart.hideLoading();
-      chart.setOption(option, { notMerge, lazyUpdate: true });
+      chart.setOption(option, { notMerge, replaceMerge, lazyUpdate: true });
     }
-  }, [option, loading, notMerge]);
+  }, [option, loading, notMerge, replaceMerge]);
 
   const handleExportPng = async () => {
     const chart = chartRef.current;

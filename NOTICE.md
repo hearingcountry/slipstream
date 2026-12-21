@@ -16,3 +16,12 @@ own terms. Redistributing a build or database snapshot means following them.
 Formula 1, F1, FIA, team names, driver names and logos are trademarks of their
 respective owners. Slipstream is unofficial and not affiliated with or endorsed
 by Formula 1, the FIA or any team.
+
+## Team photos
+
+`src/client/assets/teams/` holds resized, cropped copies of photos from Wikimedia Commons:
+
+- 2026 Chinese GP series (Alpine, Aston Martin, Cadillac, Ferrari, Haas, McLaren, Mercedes, Racing Bulls, Red Bull, Williams) by Liauzh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- "FIA F1 Austria 2026 Nr. 5 Bortoleto (3)" (Audi) by Lukas Raich, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The resized copy is shared under the same licence.
+
+Exact source files are listed in `src/client/lib/team-photos.ts`. These photos are not covered by the MIT licence.

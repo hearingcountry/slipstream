@@ -35,9 +35,11 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof BaseTa
         // label brightens, both animated with the app's shared easing.
         "transition-[color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
         "hover:bg-white/[0.05] hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        "data-[selected]:bg-surface-elevated data-[selected]:text-zinc-50 data-[selected]:shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] data-[selected]:ring-1 data-[selected]:ring-white/10",
-        "data-[selected]:-translate-y-px",
+        "data-[active]:bg-surface-elevated data-[active]:text-zinc-50 data-[active]:shadow-[0_1px_0_rgba(255,255,255,0.08)_inset] data-[active]:ring-1 data-[active]:ring-white/10",
+        "data-[active]:-translate-y-px",
         "data-[disabled]:pointer-events-none data-[disabled]:opacity-40",
+        // Phones show the label only, so tab rows stay short and calm.
+        "max-sm:[&_svg]:hidden",
         className,
       )}
       {...props}

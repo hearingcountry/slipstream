@@ -13,6 +13,7 @@ import type { DhlPitStopRow, SeasonOverviewResponse } from "@shared/types";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { Deferred } from "@/components/ui/deferred";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -308,13 +309,17 @@ export function SeasonOverviewPage() {
 
         {/* Tab 1: Championship Progression + Results Heatmap Matrix */}
         <TabsContent value="championship" className="space-y-8">
-          <ChampionshipProgression overview={overview} />
-          <SeasonResultsMatrix
-            year={activeYear}
-            races={overview.races}
-            resultsMatrix={overview.resultsMatrix}
-            entrants={overview.entrants}
-          />
+          <Deferred minHeight={900}>
+            <ChampionshipProgression overview={overview} />
+          </Deferred>
+          <Deferred minHeight={700}>
+            <SeasonResultsMatrix
+              year={activeYear}
+              races={overview.races}
+              resultsMatrix={overview.resultsMatrix}
+              entrants={overview.entrants}
+            />
+          </Deferred>
         </TabsContent>
 
         {/* Tab 2: Teammate H2H + 100% Reliability + Power Unit Battle */}

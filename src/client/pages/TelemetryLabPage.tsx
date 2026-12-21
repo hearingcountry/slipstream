@@ -1721,8 +1721,8 @@ export function TelemetryLabPage() {
           )}
         </div>
 
-        {/* Right: Weather Chip + Toggle Pills + Copy Link */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* Right: Weather Chip + Toggle Pills + Copy Link. Phones get these only in Pro mode. */}
+        <div className={cn("flex flex-wrap items-center gap-1.5", viewMode === "story" && "max-sm:hidden")}>
           {weatherSummary && (
             <div
               className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-sunken px-2 py-0.5 font-mono text-[11px] text-zinc-300 xl:inline-flex tabular-nums"

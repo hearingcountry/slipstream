@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FirstPaint } from "@/components/season/FirstPaint";
 
 const SeasonOverviewPage = lazy(() => import("@/pages/SeasonOverviewPage"));
 const RaceExplorerPage = lazy(() => import("@/pages/RaceExplorerPage"));
@@ -92,9 +93,11 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 }
 
 function PageFallback() {
+  const season = useLocation().pathname.match(/^\/(\d{4})?$/);
+  const header = <Skeleton className="h-24 w-full" />;
   return (
     <div className="space-y-4">
-      <Skeleton className="h-24 w-full" />
+      {season ? <FirstPaint year={Number(season[1] ?? 2026)} fallback={header} /> : header}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Skeleton className="h-44 w-full" />
         <Skeleton className="h-44 w-full" />
@@ -113,7 +116,7 @@ export function App() {
       <ErrorBoundary resetKey={`${location.pathname}${location.search}`}>
         <Suspense fallback={<PageFallback />}>
           <Routes>
-            <Route path="/" element={<Navigate to="/2026" replace />} />
+            <Route path="/" element={<><FirstPaint year={2026} /><Navigate to="/2026" replace /></>} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/atlas" element={<WorldAtlasPage />} />
             <Route path="/night-flight" element={<Navigate to="/2026" replace />} />

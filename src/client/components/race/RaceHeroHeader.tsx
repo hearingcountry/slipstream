@@ -20,6 +20,8 @@ import type { PirelliAllocationInfo, RaceSummary } from "@shared/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
+import { PhotoCredit } from "@/components/ui/photo-credit";
+import { getCircuitPhoto } from "@/lib/photos";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { cn, formatDateShort } from "@/lib/utils";
 import { RaceDataCoverage } from "./RaceDataCoverage";
@@ -91,6 +93,8 @@ export function RaceHeroHeader({
     .filter(Boolean)
     .join(" · ");
 
+  const photo = getCircuitPhoto(race.circuitId);
+
   const hasWeather =
     weatherSummary.avgTrackTemp != null ||
     weatherSummary.avgAirTemp != null ||
@@ -108,7 +112,15 @@ export function RaceHeroHeader({
         aria-hidden="true"
       />
 
-      <div className="relative flex flex-col gap-3.5 p-3.5 sm:p-5">
+      {photo && (
+        <div className="relative h-44 sm:h-64">
+          <img src={photo.small} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="100vw" alt="" decoding="async"
+            className="size-full object-cover object-[50%_70%]" />
+          <span className="absolute inset-x-0 top-0 -bottom-px bg-linear-to-t from-surface-raised from-5% via-surface-raised/30 to-transparent" />
+        </div>
+      )}
+
+      <div className={cn("relative flex flex-col gap-3.5 p-3.5 sm:p-5", photo && "-mt-14 sm:-mt-20")}>
         {/* Top Main Row */}
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           {/* Left: Compact Event Header + Unified Metadata & Weather Strip */}
@@ -133,8 +145,8 @@ export function RaceHeroHeader({
 
             {/* Title + Circuit Location */}
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h1 className="font-display text-xl font-bold tracking-tight text-white sm:text-2xl">
-                {race.officialName || race.shortName}
+              <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-5xl" title={race.officialName ?? undefined}>
+                {race.shortName}
               </h1>
               <p className="inline-flex items-center gap-1 text-xs text-zinc-400">
                 <MapPin className="h-3 w-3 shrink-0 text-red-400" aria-hidden="true" />
@@ -291,7 +303,7 @@ export function RaceHeroHeader({
           </div>
         </div>
 
-        <RaceDataCoverage race={race} />
+        <div className="hidden sm:block"><RaceDataCoverage race={race} /></div>
 
         {/* Session Switcher Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
@@ -344,6 +356,7 @@ export function RaceHeroHeader({
             </div>
           )}
         </div>
+        {photo && <PhotoCredit photo={photo} />}
       </div>
     </section>
   );

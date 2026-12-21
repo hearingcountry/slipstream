@@ -520,7 +520,7 @@ telemetryRoutes.get("/assets/ti/:year/*", async (c) => {
     // multi-hundred-kilobyte original. Any failure serves the original.
     const width = Number(c.req.query("w"));
     const isImage = (result.response.headers.get("content-type") ?? "").startsWith("image/");
-    if (isImage && Number.isInteger(width) && width >= 16 && width <= 640 && c.env.IMAGES && result.response.body) {
+    if (isImage && Number.isInteger(width) && width >= 16 && width <= 1280 && c.env.IMAGES && result.response.body) {
       const cache = (caches as unknown as { default: Cache }).default;
       const cacheKey = new Request(c.req.url);
       const hit = await cache.match(cacheKey);

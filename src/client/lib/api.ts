@@ -1,3 +1,4 @@
+import { tiAssetUrl } from "@shared/season-headline";
 import type {
   CircuitAtlasResponse,
   CircuitRacesResponse,
@@ -147,12 +148,5 @@ export const api = {
   getCircuitGeoJson: () =>
     fetchJson<GeoJSON.FeatureCollection>("/api/v1/external/circuit-geojson"),
 
-  getTiAssetUrl: (year: number, relativePath: string, width?: number) => {
-    const clean = relativePath.replace(/^\/+/, "");
-    const path = `/api/v1/assets/ti/${year}/${clean
-      .split("/")
-      .map((s) => encodeURIComponent(s))
-      .join("/")}`;
-    return width ? `${path}?w=${width}` : path;
-  },
+  getTiAssetUrl: tiAssetUrl,
 };

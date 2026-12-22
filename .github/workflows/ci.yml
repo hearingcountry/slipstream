@@ -26,5 +26,5 @@ jobs:
       - run: npm install --global pnpm@10.30.3
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm check:engine
+      - run: pnpm check:3d
       - run: pnpm build

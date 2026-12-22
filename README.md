@@ -39,7 +39,7 @@ The sidebar lists every view and collapses to an icon rail; its state is remembe
 
 **Deep links preserve context.** The active tab and session are written to the URL, so a shared link reopens on the same data.
 
-**3D Circuit** opens from the Race Weekend header (`/2026/race/1/3d`; `/night-flight` opens the default round). It replays the qualifying laps on the real track layout and elevation, with daylight, dusk and night, five cameras, and V6 hybrid, V8 or V10 engine sound that climbs in pitch with speed. The track comes from telemetry; the landscape, stands and buildings around it are a stylised impression of each venue. It needs WebGL 2.
+**3D Circuit** opens from the Race Weekend header (`/2026/race/1/3d`; `/night-flight` opens the default round). It replays the qualifying laps on the real track layout and elevation, with daylight, dusk and night, five cameras, and V6 hybrid, V8 or V10 engine sound that climbs in pitch with speed. One car runs by default. **Battle** adds an opponent as a see-through ghost with the live gap, and **Top 10** shows the whole front of the grid that way. The track comes from telemetry; the landscape, stands and buildings around it are a stylised impression of each venue. It needs WebGL 2.
 
 ---
 

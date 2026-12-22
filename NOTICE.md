@@ -31,6 +31,10 @@ The engine sound is synthesised in the browser; no recording is shipped. The ove
 
 `public/textures/` holds resized, recoloured copies of Poly Haven assets, all CC0: "Kloofendal 48d Partly Cloudy (Pure Sky)", "Belfast Sunset (Pure Sky)", "Leafy Grass", "Asphalt Track" and "Gravel Floor".
 
+## 3D landmarks
+
+Building and shoreline positions around the Marina Bay circuit were checked against [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, ODbL. The models are our own.
+
 ## Team photos
 
 `src/client/assets/teams/` holds resized, cropped copies of photos from Wikimedia Commons:

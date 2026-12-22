@@ -5,7 +5,7 @@ import {
   makeHoardingTex, mergeGeometries, surfaceMaterial,
   type TracksideSide,
 } from "./nightflight-scene-builders";
-import { facadeTextures } from "./nightflight-buildings";
+import { createTowers, facadeTextures } from "./nightflight-buildings";
 import { fbm, mulberry, smooth } from "./nightflight-noise";
 import { buildTree, leafTexture, type TreeKind } from "./nightflight-vegetation";
 import { VENUES } from "./nightflight-venues";
@@ -59,7 +59,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   jeddah: { base: CITY, trees: ["palm"], groundA: "#a3937a", groundB: "#b8a88b", waterDeg: 260, hillsM: 10, city: 220 },
   miami: { base: CITY, trees: ["palm"], ground: "grass", groundA: "#5d7a34", groundB: "#7d8f48", hillsM: 0, city: 150 },
   "las-vegas": { base: CITY, trees: ["palm"], hillsM: 420, treeCount: 500 },
-  "marina-bay": { base: CITY, trees: ["palm", "broadleaf"], waterDeg: 130, hillsM: 10 },
+  "marina-bay": { base: CITY, trees: ["palm", "broadleaf"], waterDeg: 90, hillsM: 0 },
   baku: { base: CITY, waterDeg: 90, hillsM: 120 },
   monaco: { base: CITY, armco: true, facade: "riviera", groundA: "#77726a", groundB: "#928b7e", hillsM: 0, treeCount: 3400 },
   sirius: { base: CITY, waterDeg: 250, hillsM: 420, city: 120 },
@@ -333,6 +333,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
   const facades = facadeTextures(sc.facade, rand);
   keep(facades.map); keep(facades.emissiveMap);
   const facadeMat = new THREE.MeshStandardMaterial({ ...facades, roughness: 0.55, metalness: 0.05, emissive: 0xffffff, emissiveIntensity: 0 });
+  const towers = createTowers();
   if (sc.city > 0 && !skip.has("city")) {
     const riviera = sc.facade === "riviera";
     const palette = (riviera ? ["#e8c9a0", "#e9dcc3", "#d99f7a", "#f0e4cf", "#dcb48a", "#e6cdb8"] : ["#c9cdd1", "#aab4bd", "#d8d2c7", "#8fa0ae", "#bcb3a6", "#e3e4e4"]).map(C);
@@ -354,7 +355,11 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
       slots[k].cols.push(palette[Math.floor(rand() * palette.length)]);
       placed++;
     }
-    slots.forEach(({ mats, cols }, k) => {
+    if (!riviera) slots.forEach(({ mats }, k) => {
+      const [w, h, d] = sizes[k];
+      for (const { elements: e } of mats) towers.tower(e[12], e[13], e[14], w, d, h * (0.8 + rand() * 0.45), Math.atan2(e[8], e[10]), rand);
+    });
+    else slots.forEach(({ mats, cols }, k) => {
       const [w, h, d] = sizes[k], g = new THREE.BoxGeometry(w, h + 8, d).translate(0, h / 2 - 4, 0), uv = g.attributes.uv, nrm = g.attributes.normal;
       for (let i = 0; i < uv.count; i++) {
         // Roof samples plain wall; sides tile 14 m of facade
@@ -368,6 +373,8 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
       instance(roof, riviera ? new THREE.MeshStandardMaterial({ color: 0xb0583a, roughness: 0.9 }) : concrete, mats, arch);
     });
   }
+
+  towers.flush(arch);
 
   // --- Trees: thick beside the track where they are seen, scattered beyond ---
   const phone = matchMedia("(pointer: coarse)").matches;
@@ -411,6 +418,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     applyAtmosphere: (a) => {
       const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
       facadeMat.emissiveIntensity = night * 0.5;
+      towers.setNight(night);
       glass.emissiveIntensity = night * 0.4;
       lampMat.emissiveIntensity = night * 3;
       built?.applyAtmosphere?.(a);

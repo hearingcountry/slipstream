@@ -238,6 +238,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const vPos = new THREE.Vector3(), vFwd = new THREE.Vector3(), vRight = new THREE.Vector3(), vUp = new THREE.Vector3();
     const vGoalPos = new THREE.Vector3(), vGoalLook = new THREE.Vector3();
     const vGoalOffset = new THREE.Vector3(), vGoalLookOffset = new THREE.Vector3();
+    let rivalTailM = 0; // How far the battle rival sits behind the selected car, 0 when ahead or out of reach
     const vSmoothOffset = new THREE.Vector3(), vSmoothLookOffset = new THREE.Vector3();
     const vDir = new THREE.Vector3(), vSmoothDir = new THREE.Vector3(0, 0, 1);
     const vCamUp = new THREE.Vector3(0, 1, 0), vProj = new THREE.Vector3(), vSun = new THREE.Vector3();
@@ -387,7 +388,9 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       // External broadcast cameras ("chase" & "heli") damp relative offsets so framing stays tight at top speed
       const isChase = camMode === "chase";
       if (isChase) {
-        vGoalOffset.copy(vFwd).multiplyScalar(-8.2).addScaledVector(vUp, 2.85)
+        // Steps back for a rival on the gearbox, who would otherwise be behind the lens
+        const back = Math.min(rivalTailM, 14) * (1 - THREE.MathUtils.smoothstep(rivalTailM, 14, 26));
+        vGoalOffset.copy(vFwd).multiplyScalar(-8.2 - back).addScaledVector(vUp, 2.85 + back * 0.12)
           .addScaledVector(vRight, clamp(-car.lateralG * 0.22, -0.85, 0.85));
         vGoalLookOffset.copy(vFwd).multiplyScalar(12).addScaledVector(vUp, cssH < 500 ? -1.9 : -0.4); // Keeps the car above the telemetry dock
       } else {
@@ -525,6 +528,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       let activeCar: CarPose | null = null;
       let primarySample: SampledDriverState3D | null = null;
       let rival: NightFlightFrameSnapshot["rival"] = null;
+      rivalTailM = 0;
       const carDots: MiniMapCarDot[] = [];
       const tags: OverlayTag[] = [];
       let snapshot: NightFlightFrameSnapshot | null = null;
@@ -577,6 +581,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
           if (!visible) continue;
           const g = sampleDriverAtTime(lap, rt.playbackTimeSec, s.circuit);
           // Laps start together, so ghosts would sit inside the selected car: ease them alongside when they are close
+          if (lap.driverCode === s.battleRivalCode) rivalTailM = Math.max(0, (sampled.x - g.x) * sampled.tangent[0] + (sampled.z - g.z) * sampled.tangent[2]);
           const near = 1 - THREE.MathUtils.smoothstep(Math.hypot(g.x - sampled.x, g.z - sampled.z), 4, 16);
           const aside = near * (lap.rank % 2 ? 2.4 : -2.4);
           g.x += g.right[0] * aside; g.z += g.right[2] * aside;

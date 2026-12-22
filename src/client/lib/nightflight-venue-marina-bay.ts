@@ -906,10 +906,9 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false; mesh.renderOrder = 2;
     // The bay itself goes nearly black at night, so the streaks carry it
-    const shade = new THREE.Mesh(new THREE.CircleGeometry(9000, 48).rotateX(-Math.PI / 2).translate(kit.cx, seaY + 0.03, kit.cz), new THREE.MeshBasicMaterial({ color: 0x5c6676, transparent: true, depthWrite: false, fog: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    shade.renderOrder = 1;
-    onNight.push((k) => { mesh.visible = k > 0; shade.visible = k === 1; });
-    group.add(shade); arch.add(mesh);
+    const bay = (group.getObjectByName("Water") as THREE.Mesh).material as THREE.MeshStandardMaterial, day = bay.color.clone(), shine = bay.envMapIntensity;
+    onNight.push((k) => { mesh.visible = k > 0; bay.color.copy(day).multiplyScalar(k === 1 ? 0.4 : 1); bay.envMapIntensity = shine * (k === 1 ? 0.4 : 1); });
+    arch.add(mesh);
   }
 
   // The only real light added: soft, shadowless fill, as wide as the projectors that ring the lap

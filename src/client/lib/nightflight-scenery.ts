@@ -181,7 +181,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     if (uGrass > 0.5) {
       // Meadows of different ages, then rough grass gone to seed past the mown strip, then bare earth
       float meadow = vnoise(p * 0.0042 + 11.0), dry = fbm2(p * 0.021 + 3.0);
-      col *= mix(vec3(0.78, 0.86, 0.72), vec3(1.32, 1.14, 0.92), smoothstep(0.25, 0.8, meadow * 0.6 + dry * 0.4));
+      col *= mix(vec3(0.78, 0.86, 0.72), vec3(1.16, 1.05, 0.9), smoothstep(0.25, 0.8, meadow * 0.6 + dry * 0.4));
       float rough0 = smoothstep(26.0, 40.0, v_aFar + (dry - 0.5) * 22.0);
       // Clumps blend together with distance, or they read as camouflage from the air
       float clump = mix(mid, 0.5, smoothstep(50.0, 220.0, dist) * 0.8), tufts = smoothstep(0.35, 0.75, clump * 0.75 + fine * 0.35);

@@ -4,6 +4,7 @@ import { AlertTriangle, RotateCcw, TrendingUp } from "@/components/ui/icons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MobileFold } from "@/components/ui/mobile-fold";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import { cn } from "@/lib/utils";
@@ -604,6 +605,7 @@ export function PositionTraceChart({
             />
 
             {/* Multi-Driver Interactive Selection Strip */}
+            <MobileFold label="Pick drivers to follow">
             <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-3">
               {(showAllChips ? driverSeriesData : driverSeriesData.filter((entry) => highlightedSet === null || highlightedSet.has(entry.code))).map((entry) => {
                 const color = entry.meta?.teamColor ?? "#9ca3af";
@@ -656,6 +658,7 @@ export function PositionTraceChart({
                 </button>
               )}
             </div>
+            </MobileFold>
           </>
         )}
       </CardContent>

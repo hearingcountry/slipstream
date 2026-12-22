@@ -37,14 +37,16 @@ function AtlasKpiTile({
   label,
   icon,
   children,
+  className,
 }: {
   accentColor: string;
   label: string;
   icon: React.ReactNode;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3.5 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] transition-colors hover:border-white/[0.15]">
+    <div className={cn("relative flex flex-col justify-between overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3.5 shadow-[0_1px_0_rgba(255,255,255,0.03)_inset] transition-colors hover:border-white/[0.15]", className)}>
       <div
         className="absolute inset-x-0 top-0 h-[2px]"
         style={{ backgroundColor: accentColor }}
@@ -80,7 +82,7 @@ function WorldAtlasSkeleton() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 max-sm:[&>:nth-child(-n+2)]:hidden lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
@@ -359,11 +361,11 @@ export function WorldAtlasPage() {
               Syncing {year}…
             </Badge>
           )}
-          <Badge variant="mono" className="text-[11px]">
+          <Badge variant="mono" className="text-[11px] max-sm:hidden">
             {atlas.totalRounds} circuits
           </Badge>
           {kpiStats.sprintCount > 0 && (
-            <Badge variant="warning" className="font-mono text-[11px]">
+            <Badge variant="warning" className="font-mono text-[11px] max-sm:hidden">
               {kpiStats.sprintCount} Sprint
             </Badge>
           )}
@@ -405,11 +407,12 @@ export function WorldAtlasPage() {
       >
         {/* Top Tactical KPI Strip (<NumberFlow />) */}
       <NumberFlowGroup>
-        <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {/* 1. Total Rounds */}
           <AtlasKpiTile
             accentColor="#e10600"
             label="Total Rounds"
+            className="max-sm:hidden" // the intro sentence already says this
             icon={<Flag className="h-3.5 w-3.5 text-red-400" />}
           >
             <div className="flex items-baseline justify-between gap-2">
@@ -437,6 +440,7 @@ export function WorldAtlasPage() {
           <AtlasKpiTile
             accentColor="#38BDF8"
             label="Travel distance (air freight)"
+            className="max-sm:hidden"
             icon={<Plane className="h-3.5 w-3.5 text-sky-400" />}
           >
             <div className="flex items-baseline justify-between gap-2">
@@ -466,7 +470,7 @@ export function WorldAtlasPage() {
           >
             {kpiStats.longestLeg ? (
               <>
-                <div className="flex items-baseline justify-between gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-mono text-xl font-bold leading-none tabular-nums text-white">
                     <NumberFlow
                       value={Math.round(kpiStats.longestLeg.distanceKm)}
@@ -514,7 +518,7 @@ export function WorldAtlasPage() {
                   willChange
                 />
               </span>
-              <span className="text-zinc-600">·</span>
+              <span className="text-zinc-600 max-sm:hidden">·</span>
               <span className="text-amber-300">
                 <NumberFlow
                   value={kpiStats.finalYearCount}

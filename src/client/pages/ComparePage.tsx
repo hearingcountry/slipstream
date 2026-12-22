@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { MobileFold } from "@/components/ui/mobile-fold";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CompareSelectorDeck } from "@/components/compare/CompareSelectorDeck";
 import { HeadToHeadHeroCard } from "@/components/compare/HeadToHeadHeroCard";
@@ -216,11 +217,11 @@ export function ComparePage() {
           )}
           {data && (
             <>
-              <Badge variant="mono" className="text-[11px]">
+              <Badge variant="mono" className="text-[11px] max-sm:hidden">
                 {formatDriverYearTag(data.driverA.driverCode, data.driverA.seasonYear)} vs{" "}
                 {formatDriverYearTag(data.driverB.driverCode, data.driverB.seasonYear)}
               </Badge>
-              <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+              <Badge variant="outline" className="font-mono text-[11px] tabular-nums max-sm:hidden">
                 {data.sharedCircuits.length} shared circuits
               </Badge>
             </>
@@ -305,6 +306,7 @@ export function ComparePage() {
           />
 
           {/* Shared Circuits Head-to-Head Era Duel Table + 1-Click Telemetry Overlay */}
+          <MobileFold label={`Compare all ${data.sharedCircuits.length} shared circuits`}>
           <SharedCircuitsDuelTable
             sharedCircuits={data.sharedCircuits}
             driverA={data.driverA}
@@ -312,6 +314,7 @@ export function ComparePage() {
             colorA={colors.colorA}
             colorB={colors.colorB}
           />
+          </MobileFold>
         </div>
       )}
     </div>

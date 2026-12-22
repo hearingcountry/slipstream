@@ -659,13 +659,13 @@ export function WorldCalendarMap({
             <Globe2 className="h-4 w-4 text-red-400" />
             <span>{seasonYear} Race calendar map</span>
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="max-sm:hidden">
             Select a circuit to see its layout, tyres, contract and pole-lap history. Curved lines show the flights between races.
           </CardDescription>
         </div>
 
         {/* Tactical Map Controls */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="hidden flex-wrap items-center gap-2.5 sm:flex">
           {/* Color Mode Segmented Toggle */}
           <div
             role="group"

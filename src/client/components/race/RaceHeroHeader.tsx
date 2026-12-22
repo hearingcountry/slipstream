@@ -263,8 +263,8 @@ export function RaceHeroHeader({
             </div>
           </div>
 
-          {/* Circuit blueprint and Telemetry Lab */}
-          <div className="flex shrink-0 flex-row items-center gap-2.5 lg:flex-row">
+          {/* Circuit blueprint and Telemetry Lab. Phones have Telemetry in the bottom bar. */}
+          <div className="hidden shrink-0 flex-row items-center gap-2.5 sm:flex">
             {normalizedCircuitSvg && (
               <div className="relative flex h-[82px] w-[112px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-surface-sunken p-2 sm:h-[84px] sm:w-[144px]">
                 <div
@@ -307,8 +307,8 @@ export function RaceHeroHeader({
 
         {/* Session Switcher Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[11px] font-semibold text-zinc-500">
+          <div className="flex items-center gap-1.5 max-sm:w-full max-sm:overflow-x-auto sm:flex-wrap">
+            <span className="mr-1 hidden sm:inline text-[11px] font-semibold text-zinc-500">
               Session
             </span>
             {orderedSessions.map((sessionName) => {
@@ -331,7 +331,7 @@ export function RaceHeroHeader({
                   onClick={() => onSessionChange(sessionName)}
                   title={sessionName}
                   className={cn(
-                    "inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition-all cursor-pointer sm:min-h-0 sm:px-2.5",
+                    "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition-all cursor-pointer sm:min-h-0 sm:px-2.5",
                     isActive
                       ? "border-brand/60 bg-brand/15 text-white shadow-sm shadow-red-950/40"
                       : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",
@@ -339,7 +339,7 @@ export function RaceHeroHeader({
                 >
                   <span
                     className={cn(
-                      "h-1.5 w-1.5 rounded-full transition-colors",
+                      "hidden h-1.5 w-1.5 rounded-full transition-colors sm:block",
                       isActive ? "bg-brand" : "bg-zinc-600",
                     )}
                   />

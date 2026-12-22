@@ -39,7 +39,7 @@ The sidebar lists every view and collapses to an icon rail; its state is remembe
 
 **Deep links preserve context.** The active tab and session are written to the URL, so a shared link reopens on the same data.
 
-Night Flight 3D is disabled. Legacy links redirect to the corresponding Race Weekend or the season dashboard. The 2D replay remains available when the race has supporting data.
+**3D Circuit** opens from the Race Weekend header (`/2026/race/1/3d`; `/night-flight` opens the default round). It replays the qualifying laps on the real track layout and elevation, with daylight, dusk and night, five cameras, and V6 hybrid, V8 or V10 engine sound that climbs in pitch with speed. The track comes from telemetry; the landscape, stands and buildings around it are a stylised impression of each venue. It needs WebGL 2.
 
 ---
 
@@ -214,7 +214,8 @@ scripts/             Importers for seasons and radio transcripts
 - DHL stationary pit-stop timings. [TracingInsights PitStops archive](https://github.com/TracingInsights-Archive/PitStops)
 - Circuit boundaries and world map geometry. [F1 circuits](https://github.com/bacinger/f1-circuits) and [World Atlas](https://github.com/topojson/world-atlas)
 - Circuit contracts and tyre compound reference data. [Circuit Contracts](https://github.com/TracingInsights/circuit-contracts), [ARIS](https://github.com/AnassNadeem/ARIS), and [F1-StratLab](https://github.com/VforVitorio/F1-StratLab)
-- The disabled 3D feature's assets are derived from models by CarlosCG31 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908) and [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1)
+- 3D cars are derived from models by CarlosCG31 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908) and [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1)
+- 3D skies and ground textures from [Poly Haven, CC0](https://polyhaven.com/license). Engine recordings by [wandererscapes](https://freesound.org/s/410894/) (V6 hybrid, CC0), [Ears68](https://freesound.org/s/181187/) (V8, CC0) and [Edvvc](https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg) (V10, CC BY-SA 3.0)
 
 See [NOTICE.md](NOTICE.md) for third-party terms.
 

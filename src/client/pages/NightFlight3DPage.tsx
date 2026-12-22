@@ -440,7 +440,7 @@ export function NightFlight3DPage() {
   );
   const prevUrlModeRef = useRef<string | null>(urlModeParam);
 
-  const [atmosphere, setAtmosphere] = useState<NightFlightAtmosphere>("midnight");
+  const [atmosphere, setAtmosphere] = useState<NightFlightAtmosphere>("daylight");
   const [audioMode, setAudioMode] = useState<NightFlightAudioMode>("off");
   const [layers, setLayers] = useState<NightFlightLayers>(() => ({
     ...DEFAULT_NIGHT_FLIGHT_LAYERS,
@@ -1096,10 +1096,10 @@ export function NightFlight3DPage() {
         return;
       }
 
-      // M: toggle Audio ("off" <-> "engine")
+      // M: toggle Audio ("off" <-> "v6")
       if (lower === "m") {
         event.preventDefault();
-        setAudioMode((prev) => (prev === "off" ? "engine" : "off"));
+        setAudioMode((prev) => (prev === "off" ? "v6" : "off"));
       }
     };
 
@@ -1382,6 +1382,7 @@ export function NightFlight3DPage() {
       {circuit && effectiveSnapshot && (
         <>
           <NightFlightCanvas
+            circuitId={raceDetail?.race.circuitId ?? ""}
             circuit={circuit}
             driverLaps={driverLaps}
             activeDriverCode={activeDriverCode}

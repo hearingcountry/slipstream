@@ -137,8 +137,18 @@ const AUDIO_OPTIONS: ReadonlyArray<{
   activeClass: string;
 }> = [
   {
-    id: "engine",
-    label: "V6",
+    id: "v6",
+    label: "V6 HYBRID",
+    activeClass: "bg-brand/28 text-red-100 border-brand/60",
+  },
+  {
+    id: "v8",
+    label: "V8",
+    activeClass: "bg-brand/28 text-red-100 border-brand/60",
+  },
+  {
+    id: "v10",
+    label: "V10",
     activeClass: "bg-brand/28 text-red-100 border-brand/60",
   },
   {
@@ -1250,9 +1260,8 @@ export const NightFlightHud = memo(function NightFlightHud({
   }, [atmosphere, onAtmosphereChange]);
 
   const cycleAudio = useCallback(() => {
-    const order: NightFlightAudioMode[] = ["engine", "surge", "off"];
-    const next = order[(order.indexOf(audioMode) + 1) % order.length];
-    onAudioModeChange(next);
+    const next = AUDIO_OPTIONS[(AUDIO_OPTIONS.findIndex((o) => o.id === audioMode) + 1) % AUDIO_OPTIONS.length];
+    onAudioModeChange(next.id);
   }, [audioMode, onAudioModeChange]);
 
   const handleCameraPillClick = useCallback(
@@ -1289,7 +1298,7 @@ export const NightFlightHud = memo(function NightFlightHud({
       <header className="pointer-events-auto flex w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 px-2 py-1.5 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.7)] sm:px-3">
         {/* Left: Brand Badge + Round Switcher + Mode Segmented Control */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <div className="inline-flex shrink-0 items-center rounded-[5px] bg-brand px-2 py-1 font-display text-[11px] sm:text-[11px] font-bold text-white shadow-[0_0_14px_rgba(225,6,0,0.4)]">
+          <div className="hidden shrink-0 items-center rounded-[5px] bg-brand sm:inline-flex px-2 py-1 font-display text-[11px] sm:text-[11px] font-bold text-white shadow-[0_0_14px_rgba(225,6,0,0.4)]">
             SLIPSTREAM 3D
           </div>
 
@@ -1427,11 +1436,11 @@ export const NightFlightHud = memo(function NightFlightHud({
             <span>{atmosphere}</span>
           </button>
 
-          {/* Audio Pill (lg+ segmented V6 | AMBIENT | OFF [M], <lg compact pill) */}
+          {/* Audio Pill (2xl+ segmented V6 HYBRID | V8 | V10 | AMBIENT | OFF [M], compact cycling pill below) */}
           <div
             role="group"
             aria-label="Telemetry Audio Mode"
-            className="hidden items-center rounded-md border border-white/[0.09] bg-surface-sunken/85 p-0.5 lg:inline-flex"
+            className="hidden items-center rounded-md border border-white/[0.09] bg-surface-sunken/85 p-0.5 2xl:inline-flex"
           >
             {AUDIO_OPTIONS.map((opt) => {
               const active = audioMode === opt.id;
@@ -1457,7 +1466,7 @@ export const NightFlightHud = memo(function NightFlightHud({
             onClick={cycleAudio}
             title={`Audio: ${audioMode.toUpperCase()} (M to mute/unmute)`}
             className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-md border px-2 font-display text-[11px] font-bold transition lg:hidden cursor-pointer",
+              "inline-flex h-7 items-center gap-1 rounded-md border px-2 font-display text-[11px] font-bold transition 2xl:hidden cursor-pointer",
               audioMode !== "off"
                 ? "border-brand/55 bg-brand/20 text-red-100"
                 : "border-white/[0.09] bg-white/[0.04] text-zinc-400 hover:text-white",
@@ -1469,7 +1478,7 @@ export const NightFlightHud = memo(function NightFlightHud({
               <Volume2 className="h-3.5 w-3.5" />
             )}
             <span className="hidden sm:inline">
-              {audioMode === "engine" ? "V6" : audioMode === "surge" ? "AMB" : "OFF"}
+              {audioMode === "surge" ? "AMB" : audioMode.toUpperCase()}
             </span>
           </button>
 
@@ -1755,9 +1764,11 @@ export const NightFlightHud = memo(function NightFlightHud({
                     </div>
                   </div>
 
-                  {/* CC BY 4.0 3D Model Credit Footer */}
+                  {/* 3D Model + Engine Recording Credit Footer */}
                   <div className="border-t border-white/[0.07] bg-surface-sunken/85 px-3 py-2 font-mono text-[11px] leading-relaxed text-zinc-500">
                     3D F226/F222: CarlosCG31 (CC BY 4.0) via interactive-f1 (MIT)
+                    <br />
+                    Engines: wandererscapes (V6, CC0), Ears68 (V8, CC0), Edvvc (V10, CC BY-SA 3.0)
                   </div>
                 </div>
               )}

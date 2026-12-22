@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { NightFlightAudioEngine } from "@/lib/nightflight-audio";
 import { createRealF1CarVisual, preloadF1CarModels, type F1CarVisual } from "@/lib/nightflight-car";
-import { buildNightEnvironment, buildTrackMeshes } from "@/lib/nightflight-scene-builders";
+import { buildTrackMeshes } from "@/lib/nightflight-scene-builders";
+import { buildNightEnvironment, sceneryFor } from "@/lib/nightflight-scenery";
+import { SUN_DIR, createSky } from "@/lib/nightflight-sky";
 import {
   findNextCorner, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
 } from "@/lib/nightflight-track";
@@ -19,6 +20,7 @@ import type {
 
 export interface NightFlightCanvasProps {
   seasonYear: number;
+  circuitId: string;
   circuit: BuiltCircuit3D;
   driverLaps: NightFlightDriverLap[];
   activeDriverCode: string;
@@ -50,30 +52,23 @@ type BuiltNightEnvironment = ReturnType<typeof buildNightEnvironment>;
 type F1CarUpdateParams = Parameters<F1CarVisual["update"]>[0];
 
 interface AtmospherePreset {
-  bg: number; fog: number; fogD: number; envInt: number; bloomStr: number; exp: number;
+  fog: number; fogD: number; envInt: number; bloomStr: number; exp: number;
   hSky: number; hGnd: number; hInt: number;
-  kCol: number; kInt: number; kPos: [number, number, number];
-  rCol: number; rInt: number; rPos: [number, number, number];
+  kCol: number; kInt: number;
 }
 
 const ATMO_CONFIG: Record<NightFlightAtmosphere, AtmospherePreset> = {
   midnight: {
-    bg: 0x04060b, fog: 0x04060b, fogD: 0.00018, envInt: 0.72, bloomStr: 0.22, exp: 1.06,
-    hSky: 0x8cb4f5, hGnd: 0x0b1120, hInt: 0.56,
-    kCol: 0xe4eeff, kInt: 1.48, kPos: [240, 460, 200],
-    rCol: 0x5ea2ff, rInt: 0.44, rPos: [-260, 180, -240],
+    fog: 0x0b1220, fogD: 0.00022, envInt: 1.4, bloomStr: 0.3, exp: 1.15,
+    hSky: 0x9db8e8, hGnd: 0x1a2030, hInt: 0.5, kCol: 0xe8efff, kInt: 2.1,
   },
   dusk: {
-    bg: 0x18131d, fog: 0x18131d, fogD: 0.00022, envInt: 0.85, bloomStr: 0.20, exp: 1.08,
-    hSky: 0xf7b98f, hGnd: 0x1e1628, hInt: 0.72,
-    kCol: 0xffd0a0, kInt: 1.65, kPos: [360, 220, 260],
-    rCol: 0x8b7cf6, rInt: 0.52, rPos: [-280, 190, -220],
+    fog: 0xa58478, fogD: 0.0002, envInt: 0.85, bloomStr: 0.2, exp: 1.0,
+    hSky: 0xf2c3a4, hGnd: 0x3a3040, hInt: 0.35, kCol: 0xffb676, kInt: 2.9,
   },
   daylight: {
-    bg: 0x8bb4dd, fog: 0x8bb4dd, fogD: 0.00010, envInt: 1.15, bloomStr: 0.08, exp: 1.02,
-    hSky: 0xd8ecff, hGnd: 0x4b5663, hInt: 0.92,
-    kCol: 0xfff8eb, kInt: 2.05, kPos: [260, 520, 220],
-    rCol: 0xa9cdf7, rInt: 0.52, rPos: [-260, 220, -240],
+    fog: 0xc3d6e2, fogD: 0.00017, envInt: 0.75, bloomStr: 0.05, exp: 0.86,
+    hSky: 0xdcecff, hGnd: 0x7c7a62, hInt: 0.35, kCol: 0xfff0d8, kInt: 3.6,
   },
 };
 
@@ -101,6 +96,7 @@ interface EngineRuntime {
 }
 
 const HUD_INTERVAL_MS = 41.6;
+const SHADOW_MAP_PX = 2048;
 const MAX_CARS = 10;
 const EDGE_INSET = 48;
 const MIN_TAG_DIST_SQ = 42 * 42;
@@ -189,7 +185,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
   stateRef.current = props;
   const runtimeRef = useRef<EngineRuntime | null>(null);
 
-  // 1. Mount WebGLRenderer, RoomEnvironment IBL, Tamed Bloom, Controls & 60fps Loop
+  // 1. Mount WebGLRenderer, Sky + IBL, Sun Shadows, Bloom, Controls & 60fps Loop
   useEffect(() => {
     const container = containerRef.current, canvas = webglCanvasRef.current, overlayCanvas = overlayCanvasRef.current;
     if (!container || !canvas || !overlayCanvas) return;
@@ -209,34 +205,27 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     renderer.setPixelRatio(pr0);
     renderer.setSize(w0, h0, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = ATMO_CONFIG.midnight.exp;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(ATMO_CONFIG.midnight.bg);
-    scene.fog = new THREE.FogExp2(ATMO_CONFIG.midnight.fog, ATMO_CONFIG.midnight.fogD);
-
-    // Physical IBL via RoomEnvironment so real 3D F1 car bodywork & carbon fiber gleam
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const roomEnv = new RoomEnvironment();
-    const envRT = pmrem.fromScene(roomEnv, 0.04);
-    scene.environment = envRT.texture;
-    scene.environmentIntensity = ATMO_CONFIG.midnight.envInt;
-    roomEnv.dispose();
-    pmrem.dispose();
+    scene.fog = new THREE.FogExp2(0xffffff);
+    const sky = createSky(renderer, scene);
 
     // Far plane = 24000 eliminates horizon sky-dome black clipping across all circuits
     const camera = new THREE.PerspectiveCamera(44, w0 / h0, 0.25, 24000);
-    const hemiLight = new THREE.HemisphereLight(ATMO_CONFIG.midnight.hSky, ATMO_CONFIG.midnight.hGnd, ATMO_CONFIG.midnight.hInt);
-    const keyLight = new THREE.DirectionalLight(ATMO_CONFIG.midnight.kCol, ATMO_CONFIG.midnight.kInt);
-    keyLight.position.set(...ATMO_CONFIG.midnight.kPos);
-    const rimLight = new THREE.DirectionalLight(ATMO_CONFIG.midnight.rCol, ATMO_CONFIG.midnight.rInt);
-    rimLight.position.set(...ATMO_CONFIG.midnight.rPos);
+    const hemiLight = new THREE.HemisphereLight();
+    const keyLight = new THREE.DirectionalLight();
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(SHADOW_MAP_PX, SHADOW_MAP_PX);
     const carsRoot = new THREE.Group();
     carsRoot.name = "SlipstreamCarsRoot";
-    scene.add(hemiLight, keyLight, rimLight, carsRoot);
+    scene.add(hemiLight, keyLight, keyLight.target, carsRoot);
 
-    const composer = new EffectComposer(renderer);
+    // The composer renders off-screen, so canvas antialias does nothing: fences and trees need MSAA here
+    const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w0 * pr0, h0 * pr0, { type: THREE.HalfFloatType, samples: 4 }));
     composer.setPixelRatio(pr0);
     composer.setSize(w0, h0);
     const bloomPass = new UnrealBloomPass(
@@ -273,19 +262,19 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const vGoalOffset = new THREE.Vector3(), vGoalLookOffset = new THREE.Vector3();
     const vSmoothOffset = new THREE.Vector3(), vSmoothLookOffset = new THREE.Vector3();
     const vDir = new THREE.Vector3(), vSmoothDir = new THREE.Vector3(0, 0, 1);
-    const vCamUp = new THREE.Vector3(0, 1, 0), vProj = new THREE.Vector3();
+    const vCamUp = new THREE.Vector3(0, 1, 0), vProj = new THREE.Vector3(), vSun = new THREE.Vector3();
     const qYaw = new THREE.Quaternion(), qPitch = new THREE.Quaternion(), qRoll = new THREE.Quaternion();
 
     const applyAtmosphere = (a: NightFlightAtmosphere) => {
       const c = ATMO_CONFIG[a];
-      (scene.background as THREE.Color).setHex(c.bg);
       if (scene.fog instanceof THREE.FogExp2) { scene.fog.color.setHex(c.fog); scene.fog.density = c.fogD; }
       scene.environmentIntensity = c.envInt;
       renderer.toneMappingExposure = c.exp;
       bloomPass.strength = c.bloomStr; bloomPass.radius = 0.32; bloomPass.threshold = 0.94;
       hemiLight.color.setHex(c.hSky); hemiLight.groundColor.setHex(c.hGnd); hemiLight.intensity = c.hInt;
-      keyLight.color.setHex(c.kCol); keyLight.intensity = c.kInt; keyLight.position.set(...c.kPos);
-      rimLight.color.setHex(c.rCol); rimLight.intensity = c.rInt; rimLight.position.set(...c.rPos);
+      keyLight.color.setHex(c.kCol); keyLight.intensity = c.kInt;
+      sky.applyAtmosphere(a);
+      renderer.shadowMap.needsUpdate = true;
       rt.env?.applyAtmosphere(a);
     };
 
@@ -299,7 +288,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
     const resetOrbitView = () => {
       const { cx, cy, cz, radius } = circuitCenter(stateRef.current.circuit);
-      const dist = Math.max(120, radius * 1.18);
+      const dist = Math.max(120, radius * 1.5);
       const elev = THREE.MathUtils.degToRad(36), azim = THREE.MathUtils.degToRad(28);
       controls.maxDistance = Math.max(3200, radius * 5.0);
       snapOrbit(
@@ -331,6 +320,32 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const resolveCamMode = (): NightFlightCameraMode => {
       const s = stateRef.current;
       return rt.cameraOverride ?? (s.mode === "onboard" && s.cameraMode === "orbit" ? "tcam" : s.cameraMode);
+    };
+
+    let shadowAge = 0;
+    // Tight, sharp shadows around the car; the whole circuit when looking from above
+    const updateSun = (car: CarPose | null, camMode: NightFlightCameraMode) => {
+      const wide = camMode === "orbit" || !car;
+      const { cx, cy, cz, radius } = circuitCenter(stateRef.current.circuit);
+      const half = wide ? radius * 1.15 : camMode === "heli" ? 150 : 95;
+      const cam = keyLight.shadow.camera, sunDist = half * 3;
+      if (cam.right !== half) {
+        cam.left = cam.bottom = -half; cam.right = cam.top = half;
+        cam.near = half * 0.5; cam.far = half * 6;
+        // Bias is a fraction of the depth range; one texel's worth keeps low cars grounded without acne
+        keyLight.shadow.bias = -(half * 2 / SHADOW_MAP_PX) / (cam.far - cam.near);
+        keyLight.shadow.normalBias = half * 2 / SHADOW_MAP_PX;
+        cam.updateProjectionMatrix();
+        renderer.shadowMap.needsUpdate = true;
+      }
+      // From above only the cars move and their shadows are a pixel wide: refresh that map now and then
+      if (!wide || ++shadowAge % 40 === 0) renderer.shadowMap.needsUpdate = true;
+      if (wide) vSun.set(cx, cy, cz);
+      else vSun.set(...car.pos).addScaledVector(vFwd.set(...car.tangent), half * 0.55);
+      // Move in coarse steps so shadow edges do not crawl along with the car
+      const step = half / 128;
+      keyLight.target.position.set(Math.round(vSun.x / step) * step, Math.round(vSun.y / step) * step, Math.round(vSun.z / step) * step);
+      keyLight.position.copy(keyLight.target.position).addScaledVector(SUN_DIR[stateRef.current.atmosphere], sunDist);
     };
 
     const updateCamera = (car: CarPose | null, camMode: NightFlightCameraMode, dt: number, nowMs: number) => {
@@ -509,7 +524,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       const s = stateRef.current;
       const camMode = resolveCamMode();
       if (advanceTime && !s.isPaused) elapsedSec += dt;
-      rt.track?.updateUniforms(elapsedSec, s.atmosphere);
+      rt.track?.updateUniforms(elapsedSec);
+      sky.update(elapsedSec);
       rt.env?.update(elapsedSec);
 
       const selectedLaps = selectCarLaps(s.driverLaps, s.activeDriverCode);
@@ -541,6 +557,11 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         if (!visible) { entry?.visual.setVisible(false); continue; }
 
         const sampled = sampleDriverAtTime(lap, rt.playbackTimeSec, s.circuit);
+        if (!isPrimary) {
+          // Laps are timed separately, so rivals can share a spot: give them their own side of the track
+          const lane = i % 2 ? 2.2 : -2.2;
+          sampled.x += sampled.right[0] * lane; sampled.y += sampled.right[1] * lane; sampled.z += sampled.right[2] * lane;
+        }
         const wrapped = Boolean(entry && entry.lastProgress >= 0 && Math.abs(sampled.progress - entry.lastProgress) > 0.35);
         const params = buildCarParams(sampled, carDt, dt, entry, wrapped);
 
@@ -598,6 +619,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       }
 
       updateCamera(activeCar, camMode, dt, nowMs);
+      updateSun(activeCar, camMode);
       composer.render();
       drawOverlay(camMode, activeCar, tags);
       if (snapshot) { lastSnapshotMs = nowMs; s.onSnapshot(snapshot); }
@@ -713,21 +735,34 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     canvas.addEventListener("webglcontextrestored", () => { contextLost = false; setWebglError(null); }, { signal });
     window.addEventListener("blur", () => { rt.isDraggingLook = false; }, { signal });
 
-    const resizeObserver = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      const w = Math.max(1, Math.floor(entry.contentRect.width)), h = Math.max(1, Math.floor(entry.contentRect.height));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let quality = 1;
+    const resize = (w: number, h: number) => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2) * quality;
       camera.aspect = w / h; camera.updateProjectionMatrix();
       renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
       composer.setPixelRatio(dpr); composer.setSize(w, h);
       bloomPass.resolution.set(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
       syncOverlay(w, h);
+    };
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      resize(Math.max(1, Math.floor(entry.contentRect.width)), Math.max(1, Math.floor(entry.contentRect.height)));
     });
     resizeObserver.observe(container);
 
-    let rafId = 0;
+    let rafId = 0, slowMs = 0, slowFrames = 0;
     const loop = (nowMs: number) => {
       rafId = window.requestAnimationFrame(loop);
+      // Below ~36 fps for 60 frames: trade resolution for smoothness (gaps over 250 ms are tab switches or loading)
+      // shortcut: quality never climbs back until the page reloads, add recovery if short GPU spikes prove common
+      const gapMs = nowMs - lastFrameMs;
+      if (gapMs < 250 && quality > 0.6) {
+        slowMs += gapMs; slowFrames++;
+        if (slowFrames === 60) {
+          if (slowMs / 60 > 28) { quality = Math.max(0.6, quality * 0.8); resize(cssW, cssH); }
+          slowMs = slowFrames = 0;
+        }
+      }
       const dt = clamp((nowMs - lastFrameMs) * 0.001, 0.001, 0.05);
       lastFrameMs = nowMs;
       stepAndRender(dt, nowMs, false, true);
@@ -745,8 +780,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       delete window.__slipstreamHyperframe;
       engineRefObj.current = null;
       runtimeRef.current = null;
-      scene.environment = null;
-      envRT.dispose();
+      sky.dispose(); keyLight.shadow.dispose();
       audio.dispose(); controls.dispose(); bloomPass.dispose(); composer.dispose(); renderer.dispose();
     };
   }, []);
@@ -755,8 +789,9 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
   useEffect(() => {
     const rt = runtimeRef.current;
     if (!rt) return;
-    const track = buildTrackMeshes(props.circuit);
-    const env = buildNightEnvironment(props.circuit);
+    const scenery = sceneryFor(props.circuitId);
+    const track = buildTrackMeshes(props.circuit, scenery);
+    const env = buildNightEnvironment(props.circuit, scenery);
     rt.scene.add(env.group, track.group);
     rt.track = track; rt.env = env; rt.playbackTimeSec = 0; rt.snapCamera = true;
     track.setLayers(stateRef.current.layers);
@@ -770,7 +805,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       if (rt.track === track) rt.track = null;
       if (rt.env === env) rt.env = null;
     };
-  }, [props.circuit]);
+  }, [props.circuit, props.circuitId]);
 
   // 3. Load & Dispose Real 3D F1 GLB Cars (Cancellation-Safe, Up to 10 Cars)
   useEffect(() => {

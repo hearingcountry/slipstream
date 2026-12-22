@@ -11,7 +11,7 @@ export type NightFlightCameraMode = "orbit" | "tcam" | "cockpit" | "chase" | "he
 
 export type NightFlightAtmosphere = "midnight" | "dusk" | "daylight";
 
-export type NightFlightAudioMode = "off" | "engine" | "surge";
+export type NightFlightAudioMode = "off" | "v6" | "v8" | "v10" | "surge";
 
 export interface NightFlightLayers {
   turnNumbers: boolean;
@@ -25,7 +25,7 @@ export interface NightFlightLayers {
 export const DEFAULT_NIGHT_FLIGHT_LAYERS: NightFlightLayers = {
   turnNumbers: true,
   pitLane: true,
-  straightModeZones: true,
+  straightModeZones: false, // Overlay, off so the tarmac stays clean
   qualifyingTop10: true,
   architecture: true,
   racingLine: false, // Clean realistic tarmac by default; toggleable in Layers inspector

@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/icons";
 import type { PirelliAllocationInfo, RaceSummary } from "@shared/types";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { getCircuitPhoto } from "@/lib/photos";
@@ -298,7 +298,13 @@ export function RaceHeroHeader({
                   <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                 </Button>
               </Link>
-
+              <Link
+                to={`/${year}/race/${round}/3d`}
+                className={cn(buttonVariants({ variant: "secondary" }), "h-[38px] w-full justify-between gap-2 px-3 font-display text-xs font-semibold tracking-tight sm:h-[42px] sm:w-auto sm:px-4")}
+              >
+                3D Circuit
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </Link>
             </div>
           </div>
         </div>

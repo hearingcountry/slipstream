@@ -9,6 +9,7 @@ import {
   Building2,
   Users,
   Menu,
+  Route,
 } from "@/components/ui/icons";
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import type { RaceSummary, SeasonSummary } from "@shared/types";
@@ -125,6 +126,7 @@ export function AppShell({ children }: AppShellProps) {
   };
 
   const menuItems = [
+    { to: `/${selectedSeason}/race/${selectedRound}/3d`, label: "3D circuit", icon: Route },
     { to: `/constructors?year=${selectedSeason}`, label: "Constructors", icon: Building2 },
     { to: "/compare", label: "Era compare", icon: GitCompareArrows },
   ];

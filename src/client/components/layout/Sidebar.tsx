@@ -6,6 +6,7 @@ import {
   GitCompareArrows,
   Globe2,
   PanelLeft,
+  Route,
   Trophy,
   Users,
   type AppIconComponent,
@@ -116,6 +117,7 @@ export function Sidebar({
           active={isTelemetry}
           collapsed={collapsed}
         />
+        <NavItem to={`${raceBase}/3d`} label="3D circuit" icon={Route} active={false} collapsed={collapsed} />
 
         <div className="my-3 border-t border-border" />
         <NavItem to={`/constructors?year=${year}`} label="Constructors" icon={Building2} active={isConstructors} collapsed={collapsed} />

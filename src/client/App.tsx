@@ -12,6 +12,7 @@ const RaceExplorerPage = lazy(() => import("@/pages/RaceExplorerPage"));
 const TelemetryLabPage = lazy(() => import("@/pages/TelemetryLabPage"));
 const ComparePage = lazy(() => import("@/pages/ComparePage"));
 const WorldAtlasPage = lazy(() => import("@/pages/WorldAtlasPage"));
+const NightFlight3DPage = lazy(() => import("@/pages/NightFlight3DPage"));
 const ConstructorPage = lazy(() => import("@/pages/ConstructorPage"));
 const DriverDossierPage = lazy(() => import("@/pages/DriverDossierPage"));
 
@@ -119,14 +120,14 @@ export function App() {
             <Route path="/" element={<><FirstPaint year={2026} /><Navigate to="/2026" replace /></>} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/atlas" element={<WorldAtlasPage />} />
-            <Route path="/night-flight" element={<Navigate to="/2026" replace />} />
+            <Route path="/night-flight" element={<NightFlight3DPage />} />
             <Route path="/constructors" element={<ConstructorPage />} />
             <Route path="/constructors/:constructorId" element={<ConstructorPage />} />
             <Route path="/drivers/:driverId" element={<DriverDossierPage />} />
             <Route path="/:year" element={<SeasonOverviewPage />} />
             <Route path="/:year/race/:round" element={<RaceExplorerPage />} />
             <Route path="/:year/race/:round/telemetry" element={<TelemetryLabPage />} />
-            <Route path="/:year/race/:round/3d" element={<Navigate to=".." relative="path" replace />} />
+            <Route path="/:year/race/:round/3d" element={<NightFlight3DPage />} />
             <Route path="*" element={<Navigate to="/2026" replace />} />
           </Routes>
         </Suspense>

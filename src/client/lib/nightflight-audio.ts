@@ -1,11 +1,28 @@
 import type { NightFlightAudioMode } from "./nightflight-types";
 
 // ============================================================================
-// Procedural Web Audio Synth Engine for Slipstream Night Flight 3D
-// - 100% native Web Audio API (zero external audio files, lazy AudioContext)
+// Web Audio engine for Slipstream Night Flight 3D (lazy AudioContext)
+// - "v6" | "v8" | "v10": looped trackside F1 recordings, pitched by rpm + speed
+//   (sources and licences in NOTICE.md); the V6 adds synth turbo + MGU-K whine
 // - "surge":  Formula Nights dark minor-key bass pad + velocity-driven 16th arp
-// - "engine": Procedural F1 V6 Turbo-Hybrid + turbo spool + MGU-K + shift blip
 // ============================================================================
+
+export type EngineKind = Exclude<NightFlightAudioMode, "off" | "surge">;
+
+// Each loop is time-warped to a constant pitch; the rates span idle to redline for that engine.
+const ENGINE_LOOPS: Record<EngineKind, { url: string; lowRate: number; highRate: number }> = {
+  v6: { url: "/audio/v6-hybrid.wav", lowRate: 0.5, highRate: 1.5 }, // 437 Hz loop: 220 -> 655 Hz
+  v8: { url: "/audio/v8.wav", lowRate: 0.48, highRate: 1.45 }, // 533 Hz loop: 255 -> 775 Hz
+  v10: { url: "/audio/v10.wav", lowRate: 0.46, highRate: 1.42 }, // 632 Hz loop: 290 -> 895 Hz
+};
+
+/** Rpm gives the climb inside a gear, road speed lifts the whole range so faster always sounds shriller. */
+export function enginePlaybackRate(kind: EngineKind, rpm: number, speedKph: number): number {
+  const { lowRate, highRate } = ENGINE_LOOPS[kind];
+  const revs = clamp((rpm - 4000) / 8500, 0, 1.1);
+  const speed = clamp(speedKph / 340, 0, 1.1);
+  return lerp(lowRate, highRate, revs * 0.55 + speed * 0.45);
+}
 
 export interface NightFlightAudioTelemetry {
   speedKph: number;
@@ -35,17 +52,6 @@ function lerp(a: number, b: number, t: number): number {
 
 function finiteOr(v: number, fallback: number): number {
   return Number.isFinite(v) ? v : fallback;
-}
-
-function createSoftClipCurve(drive = 2.6, samples = 1024): Float32Array<ArrayBuffer> {
-  const buffer = new ArrayBuffer(samples * 4);
-  const curve = new Float32Array(buffer);
-  const norm = Math.tanh(drive);
-  for (let i = 0; i < samples; i++) {
-    const x = (i / (samples - 1)) * 2 - 1;
-    curve[i] = Math.tanh(x * drive) / norm;
-  }
-  return curve;
 }
 
 function createWhiteNoiseBuffer(ctx: AudioContext, durationSec = 1.5): AudioBuffer {
@@ -99,16 +105,13 @@ export class NightFlightAudioEngine {
   private arpStepIndex = 0;
   private arpNextNoteTime = 0;
 
-  // --- "engine" V6 Turbo-Hybrid Nodes ---
+  // --- Engine nodes ---
   private engineBusGain: GainNode | null = null;
   private shiftGateGain: GainNode | null = null;
-  private v6SawPrimary: OscillatorNode | null = null;
-  private v6SawSub: OscillatorNode | null = null;
-  private v6TriHarmonic: OscillatorNode | null = null;
-  private v6MixGain: GainNode | null = null;
-  private exhaustShaper: WaveShaperNode | null = null;
-  private exhaustBandpass: BiquadFilterNode | null = null;
-  private exhaustBodyLowpass: BiquadFilterNode | null = null;
+  private engineLoops = new Map<EngineKind, { source: AudioBufferSourceNode; gain: GainNode }>();
+  private engineLoopsLoading = new Set<EngineKind>();
+  private exhaustLowpass: BiquadFilterNode | null = null;
+  private exhaustShelf: BiquadFilterNode | null = null;
   private exhaustOutGain: GainNode | null = null;
 
   // Turbo Spool Whistle
@@ -162,7 +165,7 @@ export class NightFlightAudioEngine {
       return;
     }
 
-    // Lazily create & resume AudioContext ONLY when user enables "surge" or "engine"
+    // Lazily create & resume AudioContext ONLY when user enables sound
     if (!this.ensureGraph() || !this.ctx || !this.masterGain || !this.surgeBusGain || !this.engineBusGain) {
       return;
     }
@@ -183,10 +186,11 @@ export class NightFlightAudioEngine {
         this.startArpScheduler();
       }
     } else {
-      // "engine" mode
       this.stopArpScheduler();
       this.surgeBusGain.gain.setTargetAtTime(0.0, now, 0.08);
       this.engineBusGain.gain.setTargetAtTime(1.0, now, 0.1);
+      void this.loadEngineLoop(nextMode);
+      for (const [kind, loop] of this.engineLoops) loop.gain.gain.setTargetAtTime(kind === nextMode ? 1 : 0, now, 0.08);
     }
   }
 
@@ -215,8 +219,8 @@ export class NightFlightAudioEngine {
 
     if (this.mode === "surge") {
       this.updateSurgeParams(now, speedKph, throttle, brake, ersBoosting);
-    } else if (this.mode === "engine") {
-      this.updateEngineParams(now, speedKph, rpm, gear, throttle, brake, ersBoosting);
+    } else {
+      this.updateEngineParams(this.mode, now, speedKph, rpm, gear, throttle, brake, ersBoosting);
     }
   }
 
@@ -232,9 +236,6 @@ export class NightFlightAudioEngine {
       this.padTriOscB,
       this.padFifthOsc,
       this.padLfoOsc,
-      this.v6SawPrimary,
-      this.v6SawSub,
-      this.v6TriHarmonic,
       this.turboOsc,
       this.mgukOscPrimary,
       this.mgukOscHarmonic,
@@ -258,6 +259,13 @@ export class NightFlightAudioEngine {
       }
     }
 
+    for (const { source, gain } of this.engineLoops.values()) {
+      source.stop();
+      source.disconnect();
+      gain.disconnect();
+    }
+    this.engineLoops.clear();
+
     const nodes: Array<AudioNode | null> = [
       this.masterGain,
       this.playbackGateGain,
@@ -273,10 +281,8 @@ export class NightFlightAudioEngine {
       this.arpDelayTone,
       this.engineBusGain,
       this.shiftGateGain,
-      this.v6MixGain,
-      this.exhaustShaper,
-      this.exhaustBandpass,
-      this.exhaustBodyLowpass,
+      this.exhaustLowpass,
+      this.exhaustShelf,
       this.exhaustOutGain,
       this.turboGain,
       this.turboNoiseFilter,
@@ -473,77 +479,26 @@ export class NightFlightAudioEngine {
     shiftGateGain.connect(engineBus);
     this.shiftGateGain = shiftGateGain;
 
-    // --- 1. Procedural V6 Turbo-Hybrid Core Oscillators ---
-    const v6MixGain = ctx.createGain();
-    v6MixGain.gain.value = 0.35;
+    // --- 1. Recorded engine loop -> throttle-driven lowpass -> speed-driven presence shelf ---
+    const exhaustLowpass = ctx.createBiquadFilter();
+    exhaustLowpass.type = "lowpass";
+    exhaustLowpass.frequency.value = 2400;
+    exhaustLowpass.Q.value = 0.7;
 
-    const v6SawPrimary = ctx.createOscillator();
-    v6SawPrimary.type = "sawtooth";
-    v6SawPrimary.frequency.value = 310;
-    v6SawPrimary.detune.value = -4;
-    const primaryGain = ctx.createGain();
-    primaryGain.gain.value = 0.55;
-    v6SawPrimary.connect(primaryGain);
-    primaryGain.connect(v6MixGain);
-    v6SawPrimary.start();
-
-    const v6SawSub = ctx.createOscillator();
-    v6SawSub.type = "sawtooth";
-    v6SawSub.frequency.value = 155;
-    v6SawSub.detune.value = 5;
-    const subGain = ctx.createGain();
-    subGain.gain.value = 0.42;
-    v6SawSub.connect(subGain);
-    subGain.connect(v6MixGain);
-    v6SawSub.start();
-
-    const v6TriHarmonic = ctx.createOscillator();
-    v6TriHarmonic.type = "triangle";
-    v6TriHarmonic.frequency.value = 465;
-    v6TriHarmonic.detune.value = 7;
-    const harmGain = ctx.createGain();
-    harmGain.gain.value = 0.38;
-    v6TriHarmonic.connect(harmGain);
-    harmGain.connect(v6MixGain);
-    v6TriHarmonic.start();
-
-    // Soft-clip exhaust saturation waveshaper
-    const exhaustShaper = ctx.createWaveShaper();
-    exhaustShaper.curve = createSoftClipCurve(2.5, 1024);
-    exhaustShaper.oversample = "4x";
-    v6MixGain.connect(exhaustShaper);
-
-    // Parallel exhaust paths: resonant bandpass bark + warm low-end exhaust body
-    const exhaustBandpass = ctx.createBiquadFilter();
-    exhaustBandpass.type = "bandpass";
-    exhaustBandpass.frequency.value = 640;
-    exhaustBandpass.Q.value = 1.85;
-
-    const exhaustBodyLowpass = ctx.createBiquadFilter();
-    exhaustBodyLowpass.type = "lowpass";
-    exhaustBodyLowpass.frequency.value = 310;
-    exhaustBodyLowpass.Q.value = 0.9;
-
-    const bodyLevel = ctx.createGain();
-    bodyLevel.gain.value = 0.48;
+    const exhaustShelf = ctx.createBiquadFilter();
+    exhaustShelf.type = "highshelf";
+    exhaustShelf.frequency.value = 1500;
+    exhaustShelf.gain.value = 0;
 
     const exhaustOutGain = ctx.createGain();
-    exhaustOutGain.gain.value = 0.42;
+    exhaustOutGain.gain.value = 0.4;
 
-    exhaustShaper.connect(exhaustBandpass);
-    exhaustBandpass.connect(exhaustOutGain);
-    exhaustShaper.connect(exhaustBodyLowpass);
-    exhaustBodyLowpass.connect(bodyLevel);
-    bodyLevel.connect(exhaustOutGain);
+    exhaustLowpass.connect(exhaustShelf);
+    exhaustShelf.connect(exhaustOutGain);
     exhaustOutGain.connect(shiftGateGain);
 
-    this.v6SawPrimary = v6SawPrimary;
-    this.v6SawSub = v6SawSub;
-    this.v6TriHarmonic = v6TriHarmonic;
-    this.v6MixGain = v6MixGain;
-    this.exhaustShaper = exhaustShaper;
-    this.exhaustBandpass = exhaustBandpass;
-    this.exhaustBodyLowpass = exhaustBodyLowpass;
+    this.exhaustLowpass = exhaustLowpass;
+    this.exhaustShelf = exhaustShelf;
     this.exhaustOutGain = exhaustOutGain;
 
     // --- 2. High-Pitched Turbo Spool Whistle + Intake Air Whoosh ---
@@ -609,6 +564,33 @@ export class NightFlightAudioEngine {
     this.mgukOscHarmonic = mgukOscHarmonic;
     this.mgukFilter = mgukFilter;
     this.mgukGain = mgukGain;
+  }
+
+  private async loadEngineLoop(kind: EngineKind): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx || this.engineLoops.has(kind) || this.engineLoopsLoading.has(kind)) return;
+    this.engineLoopsLoading.add(kind);
+    try {
+      const res = await fetch(ENGINE_LOOPS[kind].url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+      if (this.disposed || !this.exhaustLowpass) return;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      gain.gain.setTargetAtTime(this.mode === kind ? 1 : 0, ctx.currentTime, 0.08);
+      source.connect(gain);
+      gain.connect(this.exhaustLowpass);
+      source.start();
+      this.engineLoops.set(kind, { source, gain });
+    } catch (err) {
+      // Stays silent; picking the engine again retries the download.
+      if (!this.disposed) console.warn(`Engine sound "${kind}" could not be loaded`, err);
+    } finally {
+      this.engineLoopsLoading.delete(kind);
+    }
   }
 
   // ==========================================================================
@@ -743,10 +725,11 @@ export class NightFlightAudioEngine {
   }
 
   // ==========================================================================
-  // "engine" Mode — Procedural F1 V6 Turbo-Hybrid + Turbo + MGU-K + Gear Blip
+  // Engine Modes — Recorded Loop Pitch + Turbo + MGU-K + Gear Blip
   // ==========================================================================
 
   private updateEngineParams(
+    kind: EngineKind,
     now: number,
     speedKph: number,
     rpm: number,
@@ -771,30 +754,21 @@ export class NightFlightAudioEngine {
     const blipActive = now < this.downshiftBlipUntilSec;
     const effectiveRpm = blipActive ? Math.min(14500, rpm * 1.12) : rpm;
 
-    // 4-stroke V6 firing fundamental: (RPM / 60) * 3 = RPM / 20 Hz
-    const fundamentalHz = clamp(effectiveRpm / 20, 160, 760);
     const rpmNorm = clamp((effectiveRpm - 5500) / 7500, 0, 1);
+    const speedNorm = clamp(speedKph / 350, 0, 1);
 
-    if (this.v6SawPrimary && this.v6SawSub && this.v6TriHarmonic) {
-      this.v6SawPrimary.frequency.setTargetAtTime(fundamentalHz, now, 0.022);
-      this.v6SawSub.frequency.setTargetAtTime(fundamentalHz * 0.5, now, 0.022);
-      this.v6TriHarmonic.frequency.setTargetAtTime(fundamentalHz * 1.5, now, 0.022);
-    }
+    this.engineLoops.get(kind)?.source.playbackRate.setTargetAtTime(enginePlaybackRate(kind, effectiveRpm, speedKph), now, 0.03);
 
-    // Resonant exhaust bandpass sweeps up with RPM and opens aggressively on throttle
+    // Throttle opens the exhaust; road speed adds bite on top
     const loadFactor = clamp(throttle * 0.78 + (blipActive ? 0.5 : 0) + (ersBoosting ? 0.16 : 0), 0, 1);
-    if (this.exhaustBandpass && this.exhaustBodyLowpass && this.exhaustOutGain && this.v6MixGain) {
-      const bpFreq = lerp(420, 1980, rpmNorm * 0.78 + loadFactor * 0.22);
-      this.exhaustBandpass.frequency.setTargetAtTime(bpFreq, now, 0.035);
-      this.exhaustBandpass.Q.setTargetAtTime(lerp(1.55, 2.35, loadFactor), now, 0.05);
-      this.exhaustBodyLowpass.frequency.setTargetAtTime(lerp(240, 440, rpmNorm), now, 0.05);
-
-      const driveLevel = lerp(0.24, 0.52, loadFactor);
-      this.v6MixGain.gain.setTargetAtTime(driveLevel, now, 0.035);
-
-      const outGain = lerp(0.26, 0.54, rpmNorm * 0.55 + loadFactor * 0.45);
-      this.exhaustOutGain.gain.setTargetAtTime(outGain, now, 0.04);
+    if (this.exhaustLowpass && this.exhaustShelf && this.exhaustOutGain) {
+      this.exhaustLowpass.frequency.setTargetAtTime(lerp(1300, 9000, loadFactor * 0.7 + rpmNorm * 0.3), now, 0.04);
+      this.exhaustShelf.gain.setTargetAtTime(lerp(-2, 7, speedNorm), now, 0.08);
+      this.exhaustOutGain.gain.setTargetAtTime(lerp(0.34, 0.95, rpmNorm * 0.35 + loadFactor * 0.65), now, 0.04);
     }
+
+    // Only the V6 is a turbo-hybrid; V8 and V10 cars get no turbo or MGU-K
+    const hybrid = kind === "v6" ? 1 : 0;
 
     // 2. High-Pitched Turbo Spool Whistle (spools up fast under full throttle, decays with inertia)
     const targetSpool = clamp(throttle * (0.35 + 0.65 * rpmNorm) + (ersBoosting ? 0.15 : 0), 0, 1);
@@ -804,15 +778,14 @@ export class NightFlightAudioEngine {
     if (this.turboOsc && this.turboGain && this.turboNoiseFilter && this.turboNoiseGain) {
       const whistleHz = lerp(2400, 6800, this.turboSpoolState);
       this.turboOsc.frequency.setTargetAtTime(whistleHz, now, 0.045);
-      const whistleGain = Math.pow(this.turboSpoolState, 1.5) * 0.055;
+      const whistleGain = Math.pow(this.turboSpoolState, 1.5) * 0.03 * hybrid;
       this.turboGain.gain.setTargetAtTime(whistleGain, now, 0.05);
 
       this.turboNoiseFilter.frequency.setTargetAtTime(lerp(2800, 5600, this.turboSpoolState), now, 0.06);
-      this.turboNoiseGain.gain.setTargetAtTime(this.turboSpoolState * 0.032, now, 0.06);
+      this.turboNoiseGain.gain.setTargetAtTime(this.turboSpoolState * 0.032 * hybrid, now, 0.06);
     }
 
     // 3. Futuristic MGU-K Electric Whine (ERS Overtake Boost OR Braking Energy Harvest!)
-    const speedNorm = clamp(speedKph / 350, 0, 1);
     const brakingHarvest = brake > 0.18 && speedKph > 55 ? clamp(brake * speedNorm * 1.15, 0, 1) : 0;
     const ersActiveLevel = ersBoosting ? 1.0 : 0.0;
     const mgukIntensity = Math.max(ersActiveLevel, brakingHarvest * 0.72);
@@ -828,7 +801,7 @@ export class NightFlightAudioEngine {
 
       // Subtle always-present hybrid undertone at high speed + bright surge on ERS / harvest
       const idleHybrid = speedNorm > 0.3 ? (speedNorm - 0.3) * 0.014 : 0;
-      const targetMgukGain = idleHybrid + mgukIntensity * (ersBoosting ? 0.115 : 0.075);
+      const targetMgukGain = (idleHybrid + mgukIntensity * (ersBoosting ? 0.115 : 0.075)) * hybrid;
       this.mgukGain.gain.setTargetAtTime(targetMgukGain, now, 0.045);
     }
   }

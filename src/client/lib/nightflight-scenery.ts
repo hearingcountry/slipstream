@@ -25,6 +25,7 @@ export interface Scenery {
   city: number; // buildings along the track
   facade: "tower" | "riviera";
   waterDeg: number | null; // direction of the shoreline from the circuit centre
+  kerb?: string; // second kerb colour next to red, white unless given
 }
 
 const PARK: Scenery = {
@@ -50,7 +51,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   zandvoort: { base: DRY, treeCount: 500, hillsM: 30, waterDeg: 270 },
   istanbul: { base: DRY }, catalunya: { base: DRY }, "paul-ricard": { base: DRY }, portimao: { base: DRY, treeCount: 900 },
   austin: { base: DRY, hillsM: 30 }, hungaroring: { base: DRY, treeCount: 3000 }, mugello: { base: PARK, hillsM: 240, treeCount: 4400 },
-  spielberg: { base: FOREST, hillsM: 520, treeCount: 4200 }, "spa-francorchamps": { base: FOREST }, nurburgring: { base: FOREST },
+  spielberg: { base: FOREST, hillsM: 520, treeCount: 4200 }, "spa-francorchamps": { base: FOREST, treeCount: 6000, hillsM: 210, kerb: "#f0b400" }, nurburgring: { base: FOREST },
   "mexico-city": { base: PARK, city: 120, hillsM: 220 },
   bahrain: { base: DESERT }, lusail: { base: DESERT, city: 30 },
   "yas-marina": { base: DESERT, city: 90, treeCount: 700, waterDeg: 300, hillsM: 10 },
@@ -86,8 +87,8 @@ export interface VenueKit {
 export interface Venue {
   /** Reshapes the terrain; h is the generic height, d the distance to the track. */
   shape?: (x: number, z: number, h: number, d: number, circuit: BuiltCircuit3D) => number;
-  /** Where woods stand: 0 open ground to 1 closed forest, and the share of conifers in it. */
-  woods?: (x: number, z: number, d: number, circuit: BuiltCircuit3D) => { wood: number; conifer: number };
+  /** Where woods stand: 0 open ground to 1 closed forest, the share of conifers in it, and tarmac (0..1) for car parks and paddocks. */
+  woods?: (x: number, z: number, d: number, circuit: BuiltCircuit3D) => { wood: number; conifer: number; paved?: number };
   /** Runs before the generic props, so whatever it claims stays free of them. `skip` turns generic parts off. */
   build: (kit: VenueKit) => {
     skip?: Array<"pit" | "stands" | "masts" | "bridges" | "city" | "trees">;
@@ -150,28 +151,29 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
   };
   // Countryside gets woods; streets and deserts keep loose trees
   const wooded = sc.ground === "grass" && sc.treeCount >= 2000, share = sc.trees.filter((t) => t === "conifer").length / sc.trees.length;
-  const woods = (x: number, z: number, d: number) => {
+  const woods = (x: number, z: number, d: number): { wood: number; conifer: number; paved?: number } => {
     if (venue?.woods) return venue.woods(x, z, d, circuit);
     const edge = 0.74 - sc.treeCount / 17000;
     return { wood: wooded ? smooth(edge, edge + 0.05, fbm(x / 170 + 40, z / 170)) : 0, conifer: share && smooth(0.62 - share * 0.35, 0.66 - share * 0.35, fbm(x / 210 + 9, z / 210 + 70)) };
   };
   const xs = axis(cx), zs = axis(cz), nx = xs.length, tIdx: number[] = [];
-  const tPos = new Float32Array(nx * zs.length * 3), far = new Float32Array(nx * zs.length), aWood = new Float32Array(nx * zs.length);
+  const tPos = new Float32Array(nx * zs.length * 3), far = new Float32Array(nx * zs.length), aWood = new Float32Array(nx * zs.length), aPaved = new Float32Array(nx * zs.length);
   zs.forEach((z, j) => xs.forEach((x, i) => {
-    const v = j * nx + i, g = ground(x, z);
-    tPos.set([x, g.h, z], v * 3); far[v] = g.d; aWood[v] = woods(x, z, g.d).wood;
+    const v = j * nx + i, g = ground(x, z), cover = woods(x, z, g.d);
+    tPos.set([x, g.h, z], v * 3); far[v] = g.d; aWood[v] = cover.wood; aPaved[v] = cover.paved ?? 0;
     if (i < nx - 1 && j < zs.length - 1) tIdx.push(v, v + nx, v + 1, v + 1, v + nx, v + nx + 1);
   }));
   const terrainGeo = new THREE.BufferGeometry();
   terrainGeo.setAttribute("position", new THREE.BufferAttribute(tPos, 3));
   terrainGeo.setAttribute("aFar", new THREE.BufferAttribute(far, 1));
   terrainGeo.setAttribute("aWood", new THREE.BufferAttribute(aWood, 1));
+  terrainGeo.setAttribute("aPaved", new THREE.BufferAttribute(aPaved, 1));
   terrainGeo.setIndex(tIdx);
   terrainGeo.computeVertexNormals();
   const terrain = new THREE.Mesh(terrainGeo, surfaceMaterial("terrain", {
     ...groundUniforms(sc, textures), uSeaY: { value: wdir ? seaY : -1e6 }, uCity: { value: sc.ground === "city" ? 1 : 0 },
     uGrass: { value: sc.ground === "grass" ? 1 : 0 }, uWooded: { value: sc.ground === "desert" || wooded ? 0 : clamp(sc.treeCount / 4000, 0.25, 1) },
-  }, ["aFar", "aWood"], /* glsl */ `
+  }, ["aFar", "aWood", "aPaved"], /* glsl */ `
     vec2 p = vWPos.xz;
     col = groundAlbedo(p, dist, bump);
     float wn = fbm2(p * 0.0062) * 0.7 + fbm2(p * 0.05) * 0.3;
@@ -181,8 +183,9 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
       float meadow = vnoise(p * 0.0042 + 11.0), dry = fbm2(p * 0.021 + 3.0);
       col *= mix(vec3(0.78, 0.86, 0.72), vec3(1.32, 1.14, 0.92), smoothstep(0.25, 0.8, meadow * 0.6 + dry * 0.4));
       float rough0 = smoothstep(26.0, 40.0, v_aFar + (dry - 0.5) * 22.0);
-      float tufts = smoothstep(0.35, 0.75, mid * 0.75 + fine * 0.35);
-      col = mix(col, mix(col * 0.62, vec3(0.2, 0.17, 0.075), tufts * 0.62) * (0.7 + 0.6 * mid), rough0 * 0.8);
+      // Clumps blend together with distance, or they read as camouflage from the air
+      float clump = mix(mid, 0.5, smoothstep(50.0, 220.0, dist) * 0.8), tufts = smoothstep(0.35, 0.75, clump * 0.75 + fine * 0.35);
+      col = mix(col, mix(col * 0.62, vec3(0.2, 0.17, 0.075), tufts * 0.62) * (0.7 + 0.6 * clump), rough0 * 0.8);
       bump += rough0 * (mid * 0.35 + tufts * 0.12) * (1.0 - smoothstep(30.0, 160.0, dist));
       float dirt = smoothstep(0.66, 0.74, fbm2(p * 0.034 + 40.0) + (mid - 0.5) * 0.16) * smoothstep(20.0, 34.0, v_aFar);
       col = mix(col, vec3(0.17, 0.125, 0.082) * (0.5 + 0.95 * fine), dirt * 0.8);
@@ -199,6 +202,10 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     vec3 litter = mix(vec3(0.062, 0.05, 0.03), vec3(0.04, 0.06, 0.022), smoothstep(0.35, 0.65, mid)) * (0.6 + 0.8 * fine);
     vec3 canopy = mix(vec3(0.022, 0.036, 0.016), vec3(0.05, 0.075, 0.024), vnoise(p * 0.012 + 5.0)) * (0.5 + 1.0 * vnoise(p * 0.07));
     col = mix(col, mix(litter, canopy, smoothstep(250.0, 900.0, dist)), floorK);
+    float paved = smoothstep(0.46, 0.54, v_aPaved + (fine - 0.5) * 0.05);
+    float worn = texture2D(tAsphalt, p / 3.3).r;
+    col = mix(col, vec3(0.13, 0.13, 0.128) * (0.55 + 0.75 * worn) * (0.8 + 0.4 * fbm2(p * 0.05)), paved);
+    bump *= 1.0 - paved;
     // Beach at the waterline
     col = mix(col, vec3(0.45, 0.38, 0.27) * (0.6 + 0.7 * texture2D(tGravel, p / 2.4).r), 1.0 - smoothstep(uSeaY + 0.7, uSeaY + 1.7, vWPos.y));
   `, ["uSeaY", "uCity", "uGrass", "uWooded"]));

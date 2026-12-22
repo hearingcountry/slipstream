@@ -171,7 +171,7 @@ export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [lef
 // Ground colours are world-space so the verge ribbon and the terrain mesh meet without a seam.
 export const GLSL_GROUND = /* glsl */ `
 uniform sampler2D tGround, tAsphalt, tGravel;
-uniform vec3 uGroundA, uGroundB, uGravelCol;
+uniform vec3 uGroundA, uGroundB, uGravelCol, uKerbB;
 vec3 groundAlbedo(vec2 p, float dist, out float bump) {
   float near = texture2D(tGround, p / 3.1).r, far = texture2D(tGround, p.yx / 19.0 + 0.37).r;
   float d = mix(near * 0.65 + far * 0.35, far, smoothstep(30.0, 260.0, dist));
@@ -382,6 +382,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   const uniforms: SurfaceUniforms = {
     ...groundUniforms(sc, extraTextures), uHalf: { value: hw },
     uStreet: { value: sc.street ? 1 : 0 }, uMow: { value: sc.ground === "grass" ? 1 : 0 },
+    uKerbB: { value: sc.kerb ? C(sc.kerb) : new THREE.Color(0.72, 0.72, 0.72) },
   };
 
   // A. Verge: kerbs, run-off tarmac, gravel traps and mown grass, one ribbon per side
@@ -419,7 +420,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
     float kerb = kerbOn * (1.0 - smoothstep(1.22 - fw, 1.22 + fw, e));
     float ph = fract(v_aArcMeters / 2.6), kw = clamp(fwidth(v_aArcMeters / 2.6), 0.005, 0.5);
     float red = smoothstep(0.0, kw, ph) * (1.0 - smoothstep(0.5 - kw, 0.5, ph));
-    vec3 kerbCol = mix(vec3(0.72), vec3(0.56, 0.018, 0.02), mix(red, 0.5, smoothstep(0.35, 0.5, kw)));
+    vec3 kerbCol = mix(uKerbB, vec3(0.56, 0.018, 0.02), mix(red, 0.5, smoothstep(0.35, 0.5, kw)));
     col = mix(col, kerbCol * (0.8 + 0.4 * asph), kerb);
     bump = mix(bump, abs(fract(v_aArcMeters / 0.65) - 0.5) * 0.05 * (1.0 - smoothstep(20.0, 60.0, dist)), kerb);
     rough = mix(0.97, 0.7, kerb);

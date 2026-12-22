@@ -1,0 +1,65 @@
+# Kemajuan: halaman 3D circuit
+
+Terakhir diperbarui: 22 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
+
+## Status
+
+| | |
+|---|---|
+| Branch / PR | `feat/3d-realistic`, [PR #10](https://github.com/hearingcountry/slipstream/pull/10), belum di-merge |
+| Versi live | `bea5c4c8`, sama dengan commit `6dd3ce7` |
+| Kembali ke versi lama | `npx wrangler rollback 2169c12b-c0c3-44c5-ba7a-dcf16ed10e7d` |
+
+## Belum selesai
+
+Urut dari yang paling penting.
+
+- [ ] **Merge PR #10.** Selama belum, deploy dari `main` akan mengembalikan versi lama.
+- [ ] **Detail 20 sirkuit lain di musim 2026.** Sekarang memakai pemandangan umum. Satu berkas `nightflight-venue-<nama>.ts` per sirkuit, contohnya Spa, Monaco, dan Singapura. Kerjakan tiga sekaligus.
+- [ ] **Raidillon di Spa** belum menonjol dari tampilan Circuit. Coba kamera awal yang lebih rendah dan menghadap tanjakan.
+- [ ] **Bukit Monaco** masih berupa tumpukan kotak. Perlu variasi atap, teras, dan jarak antargedung.
+- [ ] **Penonton Monaco** masih sedikit di tribun, dan yacht masih kosong.
+- [ ] **Dinding bunga Monaco** buram dari dekat.
+- [ ] **Gedung Singapura malam** kurang berwarna, dan tanah di kejauhan terlihat kecokelatan.
+- [ ] **Tepi trotoar Singapura** agak bergelombang dari atas. Topengnya 1,3 m per piksel.
+- [ ] **Mobil** masih polos: belum ada nomor atau grafis buatan sendiri.
+- [ ] **Monza 63 fps dan Spa 73 fps** di GPU bawaan. Masih di atas target, tetapi paling tipis. Kurangi pohon jauh kalau perlu.
+
+## Belum diuji
+
+- [ ] Suara dengan telinga. Baru diukur: tidak ada pemotongan sinyal, dan hening saat mati atau jeda.
+- [ ] HP fisik. Baru simulasi ukuran layar di Chrome.
+- [ ] Layar penuh.
+- [ ] Semua ronde musim 2022–2025. Baru enam ronde yang dibuka.
+
+## Sudah selesai
+
+- [x] Rute 3D aktif lagi, navlist kembali, combobox sirkuit, tata letak HP
+- [x] Gerak mobil halus mengikuti kecepatan telemetri
+- [x] Default 1 mobil, mode Battle dan Top 10 dengan mobil bayangan
+- [x] Suara mesin V6, V8, V10 disintesis langsung (`03b55be`)
+- [x] Spa, Monaco, Singapura versi detail (`e0743b0`, `f8fb93b`, `d3d56f9`)
+- [x] Putaran perbaikan setelah kritik: trek, mobil, cahaya malam, kamera battle (`6dd3ce7` dan commit sebelumnya)
+- [x] Deploy dan uji situs live
+
+## Performa
+
+Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026.
+
+| Sirkuit | FPS |
+|---|---|
+| Qatar | 120 |
+| Singapura | 115 |
+| Monaco | 96 |
+| Austin | 96 |
+| Austria | 85 |
+| Kanada | 80 |
+| Spa | 73, resolusi turun otomatis |
+| Monza | 63 |
+
+## Keputusan
+
+- WebGL2, shader, dan AudioWorklet. WebGPU dan WASM tidak dipakai karena belum ada kebutuhan yang terukur.
+- GP Bahrain 2026 memang digelar di Sepang, Malaysia. Datanya benar.
+- Tanpa logo tim atau sponsor asli.
+- Bangunan sekitar trek adalah gambaran gaya, bukan hasil survei.

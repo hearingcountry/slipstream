@@ -52,10 +52,6 @@ export const planRound = (x: number, z: number, rx: number, rz: number, sides: n
     return [x + u * c + v * s, z + v * c - u * s];
   });
 };
-const planScale = (plan: Plan, k: number): Plan => {
-  const cx = plan.reduce((s, p) => s + p[0], 0) / plan.length, cz = plan.reduce((s, p) => s + p[1], 0) / plan.length;
-  return plan.map(([x, z]) => [cx + (x - cx) * k, cz + (z - cz) * k]);
-};
 /** Cut corners: the difference between a cardboard box and most real towers. */
 const planChamfer = (plan: Plan, cut: number): Plan => plan.flatMap((p, i): Plan => {
   const a = plan[(i + plan.length - 1) % plan.length], b = plan[(i + 1) % plan.length];
@@ -70,15 +66,15 @@ const FACADE_GLSL = /* glsl */ `
   if (st > 4.5) { glow = tone * litAmount * (0.25 + 0.75 * uNight); wall = tone * 0.7; }
   else if (vUpN > 0.5) {
     // Roofs: bitumen, gravel and stains
-    wall = (st > 2.5 && st < 3.5) ? tone * (0.85 + 0.25 * grime) : mix(vec3(0.2), vec3(0.36), h1) * (0.7 + 0.5 * fbm2(vWPos.xz * 0.35)) * (0.85 + 0.3 * vnoise(vWPos.xz * 2.0));
+    wall = (st > 2.5 && st < 3.5) ? tone * (0.82 + 0.3 * fbm2(vWPos.xz * 0.12)) : mix(vec3(0.2), vec3(0.36), h1) * (0.7 + 0.5 * fbm2(vWPos.xz * 0.35)) * (0.85 + 0.3 * vnoise(vWPos.xz * 2.0));
   } else if (st > 2.5 && st < 3.5) wall *= 0.82 + 0.3 * grime;
   else {
     float glassy = 1.0 - step(0.5, st), bands = step(1.5, st) * step(st, 2.5), stone = step(3.5, st);
-    vec2 size = mix(mix(vec2(1.5 + 0.9 * h1, 3.9 + 0.4 * h2), vec2(2.4 + 1.8 * h1, 3.5 + 0.5 * h2), 1.0 - glassy), vec2(3.6, 5.2), stone);
+    vec2 size = mix(mix(vec2(1.5 + 0.9 * h1, 3.9 + 0.4 * h2), vec2(2.4 + 1.8 * h1, 3.5 + 0.5 * h2), 1.0 - glassy), vec2(3.4, 5.4), stone);
     bool shop = m.y < 5.0 && stone < 0.5;
     if (shop) size = vec2(5.0 + 2.0 * h3, 5.0);
     vec2 g = m / size, cell = floor(g), p = g - cell, w = fwidth(g);
-    vec2 gap = shop ? vec2(0.05, 0.12) : mix(mix(vec2(0.035, 0.045), vec2(0.1 + 0.14 * h3, 0.17), 1.0 - glassy), vec2(0.27, 0.16), stone);
+    vec2 gap = shop ? vec2(0.05, 0.12) : mix(mix(vec2(0.035, 0.045), vec2(0.1 + 0.14 * h3, 0.17), 1.0 - glassy), vec2(0.32, 0.17), stone);
     if (bands > 0.5 && !shop) gap = vec2(0.03, 0.2);
     vec2 aa = clamp(w, 0.002, 0.5);
     vec2 inb = smoothstep(gap - aa, gap + aa, p) * (1.0 - smoothstep(1.0 - gap - aa, 1.0 - gap + aa, p));
@@ -101,6 +97,10 @@ const FACADE_GLSL = /* glsl */ `
     glassCol = mix(glassCol, vec3(0.36, 0.35, 0.32), blind * 0.6);
     vec3 frame = mix(tone * (0.72 + 0.4 * grime), tone * 0.6 + 0.1, glassy);
     if (bands > 0.5) frame *= 1.0 - 0.35 * smoothstep(0.82, 0.9, p.y) * (1.0 - far.y);
+    // Classical fronts: string courses, pilaster shadows, glazing bars
+    float close = 1.0 - max(far.x, far.y);
+    frame *= 1.0 - stone * close * (0.22 * smoothstep(0.07, 0.03, p.y) + 0.14 * smoothstep(0.05, 0.02, abs(abs(p.x - 0.5) - 0.42)));
+    glassCol = mix(glassCol, tone * 0.8, stone * close * max(smoothstep(0.02, 0.012, abs(p.x - 0.5)), smoothstep(0.014, 0.008, abs(p.y - 0.62))));
     frame *= 1.0 - 0.35 * mech;
     wall = mix(frame, glassCol, pane);
     rough = mix(0.8, 0.1 + 0.08 * paneRnd, pane); metal = mix(0.05 + 0.4 * glassy, 0.75, pane * (1.0 - blind));

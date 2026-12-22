@@ -221,6 +221,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   };
   const whites: THREE.BufferGeometry[] = [], steels: THREE.BufferGeometry[] = [], concretes: THREE.BufferGeometry[] = [], warms: THREE.BufferGeometry[] = [], cools: THREE.BufferGeometry[] = [];
 
+  let groundPaint: CanvasRenderingContext2D | null = null;
   const floorMat = buildGround();
   buildQuay(floorMat);
   buildRiverDecks();
@@ -244,11 +245,14 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const M = { x: -1300, z: -1100, size: 2600 }, px = 2048, texs: THREE.Texture[] = [];
     const mask = keep(makeCanvasTex(px, px, (ctx) => {
       const k = px / M.size;
+      groundPaint = ctx;
       ctx.fillStyle = "#000"; ctx.fillRect(0, 0, px, px);
       ctx.setTransform(k, 0, 0, k, -M.x * k, -M.z * k); ctx.lineJoin = ctx.lineCap = "round";
       const path = (p: XZ[]) => { ctx.beginPath(); p.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z))); };
       for (const p of LAWNS) { path(p); ctx.closePath(); ctx.fillStyle = "#f00"; ctx.fill(); }
-      for (const [w, ...p] of STREETS) { path(p); ctx.strokeStyle = "#00f"; ctx.lineWidth = w + 9; ctx.stroke(); ctx.strokeStyle = "#0f0"; ctx.lineWidth = w; ctx.stroke(); }
+      // The lap itself runs on boulevards that are wider than the race track
+      const lap: XZ[] = [...circuit.frames, circuit.frames[0]].map((f) => map.toMap(f.pos[0], f.pos[2]));
+      for (const [w, ...p] of [...STREETS, [36, ...lap] as (typeof STREETS)[number]]) { path(p); ctx.strokeStyle = "#00f"; ctx.lineWidth = w + 9; ctx.stroke(); ctx.strokeStyle = "#0f0"; ctx.lineWidth = w; ctx.stroke(); }
     }));
     if (mask) mask.colorSpace = THREE.NoColorSpace;
     const [ox, oz] = map.toMap(0, 0), toMask = new THREE.Vector4(Math.cos(map.turn) / M.size, Math.sin(map.turn) / M.size, (ox - M.x) / M.size, (oz - M.z) / M.size);
@@ -256,15 +260,12 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       vec2 mp = vec2(dot(vWPos.xz, uMask.xy) + uMask.z, dot(vWPos.xz, vec2(-uMask.y, uMask.x)) + uMask.w);
       vec3 mk = texture2D(tMask, vec2(mp.x, 1.0 - mp.y)).rgb;
       if (mp.x < 0.0 || mp.x > 1.0 || mp.y < 0.0 || mp.y > 1.0) mk = vec3(0.0);
-      // Planted courts between the paving
-      vec2 cg = mat2(0.86, 0.5, -0.5, 0.86) * vWPos.xz / vec2(34.0, 46.0), cp = abs(fract(cg) - 0.5);
-      float court = step(0.68, hash21(floor(cg))) * (1.0 - smoothstep(0.38, 0.4, max(cp.x, cp.y)));
       float asph = texture2D(tAsphalt, vWPos.xz / 2.7).r, gr = texture2D(tGravel, vWPos.xz / 3.0).r, big = fbm2(vWPos.xz * 0.03);
-      float grass = smoothstep(0.4, 0.6, max(mk.r, court * (1.0 - mk.b)) + (gr - 0.5) * 0.15), road = smoothstep(0.35, 0.65, mk.g), kerb = smoothstep(0.3, 0.6, mk.b);
+      float grass = smoothstep(0.4, 0.6, mk.r + (gr - 0.5) * 0.06), road = smoothstep(0.35, 0.65, mk.g), kerb = smoothstep(0.3, 0.6, mk.b);
       // Granite paving with joints
       vec2 pv = vWPos.xz / 1.2, pj = abs(fract(pv) - 0.5), pw = fwidth(pv);
       float nearBy = 1.0 - smoothstep(0.1, 0.5, max(pw.x, pw.y)), joint = (1.0 - smoothstep(0.02, 0.05, 0.5 - max(pj.x, pj.y))) * nearBy;
-      col = mix(vec3(0.175, 0.17, 0.16), vec3(0.27, 0.26, 0.24), big) * (0.8 + 0.35 * asph) * (1.0 + 0.12 * (hash21(floor(pv)) - 0.5) * nearBy) * (1.0 - 0.3 * joint);
+      col = mix(vec3(0.175, 0.17, 0.16), vec3(0.27, 0.26, 0.24), big) * (0.8 + 0.35 * asph) * (1.0 + 0.12 * (hash21(floor(pv)) - 0.5) * nearBy) * (1.0 - 0.18 * joint);
       col = mix(col, vec3(0.33, 0.33, 0.315) * (0.8 + 0.3 * asph), kerb);
       col = mix(col, vec3(0.1, 0.102, 0.108) * (0.65 + 0.7 * asph) * (0.85 + 0.3 * big), road);
       float mow = smoothstep(-0.2, 0.2, sin((vWPos.x * 0.5 - vWPos.z * 0.86) * 0.5));
@@ -274,7 +275,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       // Street lamps seen as pools of warm light
       vec2 lp = (fract(vWPos.xz / 32.0) - 0.5) * 32.0;
       float pool = mix(0.16 + 0.8 * exp(-dot(lp, lp) / 60.0), 0.24, smoothstep(250.0, 700.0, dist));
-      floorGlow = col * vec3(1.0, 0.72, 0.42) * uNight * pool * (1.0 - grass * 0.85) * (0.6 + 3.0 * road);
+      floorGlow = col * vec3(1.0, 0.72, 0.42) * uNight * pool * (1.0 - grass * 0.85) * (0.6 + 1.2 * road);
       // Suburbs to the horizon: scattered lights near by, a dim glow further out
       vec2 sc = vWPos.xz / 26.0, sf = fract(sc) - 0.5; float town = smoothstep(0.35, 0.65, fbm2(vWPos.xz * 0.0016)), sw = max(fwidth(sc.x), fwidth(sc.y));
       floorGlow += vec3(1.0, 0.7, 0.42) * uNight * town * mix(step(0.6, hash21(floor(sc))) * exp(-dot(sf, sf) * 90.0) * 1.6, 0.05, smoothstep(0.1, 0.5, sw)) * smoothstep(1100.0, 1500.0, length(vWPos.xz));
@@ -287,6 +288,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
         .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += floorGlow;");
     };
     texs.forEach(keep);
+    mat.userData.mask = mask;
 
     const { bounds } = circuit;
     const axis = (lo: number, hi: number) => {
@@ -344,17 +346,17 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const wall = new THREE.Mesh(mergeGeometries([strip(foot, lip), strip(lip, top), strip(top, inner)]), std(0x9b978d, 0.9, 0, { side: THREE.DoubleSide })), walk = new THREE.Mesh(strip(inner, back), paving);
     wall.receiveShadow = walk.receiveShadow = true;
     group.add(wall, walk);
-    instance(new THREE.CylinderGeometry(0.06, 0.09, 4.2, 5, 1, true).translate(0, 2.1, 0), dark, posts, arch);
-    instance(new THREE.SphereGeometry(0.28, 8, 6).translate(0, 4.3, 0), warm, posts, arch);
+    // Few triangles: one mesh each costs less than a draw call per block
+    add(posts.map((m) => new THREE.CylinderGeometry(0.06, 0.09, 4.2, 5, 1, true).translate(0, 2.1, 0).applyMatrix4(m)), dark, false);
+    warms.push(...posts.map((m) => new THREE.SphereGeometry(0.28, 6, 4).translate(0, 4.3, 0).applyMatrix4(m)));
   }
 
   // Parapets, deck and piers where the lap crosses the river
   function buildRiverDecks() {
     const over = frames.map((f) => shoreAt(f.pos[0], f.pos[2]));
-    const deck = new THREE.Mesh(
-      extrudeDualWallProfile(fine, { left: fineSides[0].edge, right: fineSides[1].edge }, [[0, 0, 0], [2.4, 0, 0.3], [2.4, 1, 0.5], [2.8, 1, 0.6], [2.8, -1.7, 0.9], [-9, -1.7, 1]], { uvScaleM: 4, mask: (i) => over[i] < 14 }),
-      std(0xb9b4a8, 0.85, 0, { side: THREE.DoubleSide }),
-    );
+    const shell = extrudeDualWallProfile(fine, { left: fineSides[0].edge, right: fineSides[1].edge }, [[0, 0, 0], [2.4, 0, 0.3], [2.4, 1, 0.5], [2.8, 1, 0.6], [2.8, -1.7, 0.9], [-9, -1.7, 1]], { uvScaleM: 4, mask: (i) => over[i] < 14 }).toNonIndexed();
+    shell.computeVertexNormals();
+    const deck = new THREE.Mesh(shell, std(0xb9b4a8, 0.85, 0, { side: THREE.DoubleSide }));
     deck.castShadow = deck.receiveShadow = true;
     group.add(deck);
     for (let i = 0; i < n; i += 6) {
@@ -389,8 +391,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const alu = standard(0xc3c8cc, 0.4, 0.7);
     const rig = new THREE.Group(); // the rig is the light source, so it throws no shadow
     arch.add(rig);
-    instance(mergeGeometries(truss), alu, modules, rig);
-    instance(mergeGeometries([makeBox(0.42, 0.34, 0.62, 0.62, -0.3, 0), makeBox(0.06, 0.5, 0.06, 0.45, -0.05, 0)]), dark, heads, rig);
+    instance(mergeGeometries([...truss, makeBox(0.42, 0.34, 0.62, 0.62, -0.3, 0), makeBox(0.06, 0.5, 0.06, 0.45, -0.05, 0)]), alu, modules, rig);
     instance(new THREE.PlaneGeometry(0.42, 0.62).rotateX(-Math.PI / 2).rotateZ(0.7).translate(0.84, -0.42, 0), flood, heads, rig);
     instance(mergeGeometries([
       new THREE.CylinderGeometry(0.1, 0.16, 11, 8, 1, true).translate(0, 5.2, 0), makeBox(0.09, 0.09, 1.1, 0, 10.05, 0.5), bar(v3(0, 8.6, 0), v3(0, 9.95, 0.9), 0.05, 0.05, 4), makeBox(1.2, 0.9, 1.2, 0, 0.1, -0.2),
@@ -421,7 +422,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       return mesh;
     };
     const layers = [
-      lit(trackRibbon(), "0.8 * smoothstep(0.0, 0.05, vLat) * smoothstep(1.0, 0.95, vLat)"),
+      lit(trackRibbon(), "0.85 * smoothstep(0.0, 0.05, vLat) * smoothstep(1.0, 0.95, vLat)"),
       lit(extrudeDualWallProfile(fine, { left: fineSides[0].wall, right: fineSides[1].wall }, [[-0.14, 0.05, 0], [-0.14, 1.1, 1]], { mask: (i, s) => fineSides[s].gap[i] === 0 }), "0.35"),
       halo,
     ];
@@ -503,6 +504,8 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const hotel: XZ[] = [[-590, 436], [-540, 430], [-516, 490], [-556, 566], [-600, 545]], cols: THREE.Matrix4[] = [];
     block(plan(hotel), street - 2, street + 31, "stone", { tint: "#d6d1c4", lit: 0.55 });
     towers.volume(plan(hotel.map(([x, z]) => [-560 + (x + 560) * 0.8, 496 + (z - 496) * 0.8])), street + 31, street + 37, "stone", { tint: "#d6d1c4" });
+    towers.volume(plan(hotel.map(([x, z]) => [-560 + (x + 560) * 1.05, 496 + (z - 496) * 1.04])), street - 2, street + 7, "plain", { tint: "#c9c4b7" });
+    towers.volume(plan(hotel.map(([x, z]) => [-560 + (x + 560) * 1.05, 496 + (z - 496) * 1.04])), street + 26, street + 27.6, "plain", { tint: "#ddd8cc" });
     hotel.forEach((a, i) => {
       const b = hotel[(i + 1) % hotel.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
       for (let t = 5; t < len - 4; t += 5.2) cols.push(new THREE.Matrix4().setPosition(V(a[0] + ux * t + uz * 0.6, street + 7, a[1] + uz * t - ux * 0.6)));
@@ -514,7 +517,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     towers.volume(boxAt(-682, 292, 51, 23, 60), street + 15, street + 20, "plain", { tint: "#9a5540", top: boxAt(-682, 292, 34, 1, 60) });
     towers.volume(planBox(kx, kz, 7, 7, rad(60)), street - 2, street + 44, "stone", { tint: "#f1eee6", lit: 0.2 });
     towers.volume(planBox(kx, kz, 7.6, 7.6, rad(60)), street + 44, street + 45, "plain", { tint: "#e0dbcf" });
-    for (let i = 0; i < 4; i++) cools.push(new THREE.CircleGeometry(2.1, 20).translate(0, 0, 3.56).rotateY(rad(60) + (i * Math.PI) / 2).translate(kx, street + 39, kz));
+    add([0, 1, 2, 3].map((i) => new THREE.CircleGeometry(2.1, 20).translate(0, 0, 3.56).rotateY(rad(60) + (i * Math.PI) / 2).translate(kx, street + 39, kz)), lamp("#e8e6dd", "#fff0d0", 0.85), false);
     add([
       new THREE.LatheGeometry(profile, 28).translate(dx, drumY + 9.9, dz), new THREE.CylinderGeometry(1.1, 1.3, 3, 10).translate(dx, drumY + 20.6, dz), new THREE.ConeGeometry(1.3, 2.6, 10).translate(dx, drumY + 23.4, dz),
       new THREE.SphereGeometry(3, 14, 8, 0, 7, 0, 1.57).translate(kx, street + 45, kz), new THREE.ConeGeometry(0.4, 5, 6).translate(kx, street + 50, kz),
@@ -525,7 +528,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   function buildBridges() {
     const i0 = nearest(...map.toWorld(-582, 350)), len = nearest(...map.toWorld(-512, 416)) - i0;
     if (len > 4 && len < 60) {
-      const cream: THREE.BufferGeometry[] = [];
+      const cream: THREE.BufferGeometry[] = [], gates: THREE.BufferGeometry[] = [];
       let half = 0;
       for (let k = 0; k <= len; k++) half = Math.max(half, fineSides[0].wall[i0 + k] + 1.5, fineSides[1].wall[i0 + k] + 1.5);
       const at = (k: number, lat: number, y: number) => { const f = frames[(i0 + k) % n]; return v3(f.pos[0] + f.right[0] * lat, f.pos[1] + y, f.pos[2] + f.right[2] * lat); };
@@ -539,16 +542,17 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
         cream.push(bar(at(k, -half, hump(k)), at(k, half, hump(k)), 0.2, 0.2, 5));
         if (k + 2 <= len * 0.74) cream.push(bar(at(k, -half, hump(k)), at(k + 2, half, hump(k + 2)), 0.09, 0.09, 4), bar(at(k, half, hump(k)), at(k + 2, -half, hump(k + 2)), 0.09, 0.09, 4));
       }
-      add(cream, std(0xdfe0da, 0.5, 0.2));
+      add(cream, standard(0xdfe0da, 0.5, 0.2));
       // Stone gateways at both ends
       for (const k of [-1, len + 1]) {
-        const f = frames[(i0 + k + n) % n], m = facing(f.pos[0], f.pos[1], f.pos[2], f.tangent[0], f.tangent[2]), w = half + 1.4;
+        const f = frames[(i0 + k + n) % n], m = facing(f.pos[0], f.pos[1], f.pos[2], f.tangent[0], f.tangent[2]), w = half + 3.2; // the light rig passes inside
         for (const s of [-w, w]) {
-          concretes.push(...[makeBox(2.6, 12, 3, s, 3.4, 0), makeBox(3.2, 0.7, 3.6, s, 9.6, 0), makeBox(2.2, 1.4, 2.6, s, 10.6, 0)].map((g) => g.applyMatrix4(m)));
+          gates.push(...[makeBox(2.6, 12, 3, s, 3.4, 0), makeBox(3.2, 0.7, 3.6, s, 9.6, 0), makeBox(2.2, 1.4, 2.6, s, 10.6, 0)].map((g) => g.applyMatrix4(m)));
           warms.push(new THREE.SphereGeometry(0.45, 10, 8).translate(s, 11.8, 0).applyMatrix4(m));
         }
-        concretes.push(makeBox(w * 2, 1.3, 1.6, 0, 8.7, 0).applyMatrix4(m));
+        gates.push(makeBox(w * 2, 1.3, 1.6, 0, 8.7, 0).applyMatrix4(m));
       }
+      add(gates, standard(0xaaa8a2, 0.9));
     }
 
     // Road decks on piers, curving through the given points
@@ -558,7 +562,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       for (let i = 0; i <= steps; i++) {
         const p = curve.getPointAt(i / steps), t = curve.getTangentAt(i / steps), r = v3(-t.z, 0, t.x).normalize(), q = (lat: number, y: number) => p.clone().addScaledVector(r, lat).setY(p.y + y), m = facing(p.x, p.y, p.z, t.x, t.z);
         rows.push([q(-w, 0.9), q(-w, -thick * 0.45), q(-w * 0.45, -thick), q(w * 0.45, -thick), q(w, -thick * 0.45), q(w, 0.9), q(w - 0.4, 0.9), q(w - 0.4, 0), q(0.4 - w, 0), q(0.4 - w, 0.9)]);
-        road.push([q(0.6 - w, 0.04), q(w - 0.6, 0.04)]); paint.push([q(-0.5, 0.08), q(0.5, 0.08)]);
+        road.push([q(0.6 - w, 0.25), q(w - 0.6, 0.25)]); paint.push([q(-0.5, 0.3), q(0.5, 0.3)]);
         if (i % 4 === 0) lights.push({ p: q(0, 8), color: "#ffd9a8", size: 1 });
         if (i % Math.round(pierEvery / 12) === 0 && trackDistance(p.x, p.z) > 16 && p.y > street + 4) concretes.push(makeBox(3.4, p.y - thick - seaY + 6, 2.2, 0, (seaY - 6 - p.y - thick) / 2, 0).applyMatrix4(m));
         if (i % 3 === 0) { steels.push(makeBox(0.16, 9, 0.16, 0, 4.5, 0).applyMatrix4(m), makeBox(7, 0.12, 0.16, 0, 9, 0).applyMatrix4(m)); for (const s of [-3.2, 3.2]) warms.push(makeBox(1, 0.12, 0.35, s, 8.9, 0).applyMatrix4(m)); }
@@ -567,26 +571,26 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     };
     deckRoad([[1500, 9, -560], [950, 13, -690], [720, 14, -640], [560, 14, -575], [440, 14, -470], [385, 14, -330], [373, 14, -180], [373, 14, 20], [376, 14, 215], [390, 17, 350], [420, 18, 460], [500, 15, 580], [560, 12, 720], [540, 10, 900], [430, 9, 1150], [300, 8, 1500]], 26, 2.4, 48);
     deckRoad([[330, 0.4, 226], [330, 4, 300], [332, 5, 380], [334, 4, 460], [338, 0.4, 540]], 20, 1.6, 40);
-    add(decks, std(0xb7b4ac, 0.9, 0, { side: THREE.DoubleSide })); add(tarmac, std(0x44464a, 0.95, 0, { side: THREE.DoubleSide })); add(lines, std(0xb9b9b2, 0.9, 0, { side: THREE.DoubleSide }));
+    add(decks, std(0xb7b4ac, 0.9, 0, { side: THREE.DoubleSide })); add(tarmac, std(0x44464a, 0.95, 0, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40 })); add(lines, std(0xb9b9b2, 0.9, 0, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -80 }));
 
     // Double helix footbridge
-    const helix = new THREE.CatmullRomCurve3([V(276, street + 1, 232), V(272, street + 2.6, 300), V(240, street + 3, 370), V(196, street + 1, 441)]), length = helix.getLength(), N = Math.round(length / 1.6), walk: THREE.Vector3[][] = [];
+    const helix = new THREE.CatmullRomCurve3([V(276, street + 1, 232), V(272, street + 2.6, 300), V(240, street + 3, 370), V(196, street + 1, 441)]), length = helix.getLength(), N = Math.round(length / 1.1), walk: THREE.Vector3[][] = [];
     let last: THREE.Vector3[] | null = null;
     for (let i = 0; i <= N; i++) {
-      const p = helix.getPointAt(i / N), t = helix.getTangentAt(i / N), r = v3(-t.z, 0, t.x).normalize(), a = ((i / N) * length * Math.PI * 2) / 26;
+      const p = helix.getPointAt(i / N), t = helix.getTangentAt(i / N), r = v3(-t.z, 0, t.x).normalize(), a = ((i / N) * length * Math.PI * 2) / 15;
       const q = (lat: number, y: number) => p.clone().addScaledVector(r, lat).setY(p.y + y), pair = [q(Math.cos(a) * 5.2, 3 + Math.sin(a) * 5.2), q(Math.cos(1.2 - a) * 4.4, 3 + Math.sin(1.2 - a) * 4.4)];
       walk.push([q(-3, 0), q(-3, -0.6), q(3, -0.6), q(3, 0)]);
       if (i % 4 === 0) cools.push(new THREE.SphereGeometry(0.16, 5, 4).translate(pair[0].x, pair[0].y, pair[0].z));
       if (i % 9 === 0) lights.push({ p: q(0, 8), color: "#c9a0ff", size: 0.9 });
-      if (i && i % 24 === 0) for (const s of [-1, 1]) steels.push(bar(q(s * 2.4, 0), q(s * 5, seaY - 4 - p.y), 0.3));
+      if (i && i % 36 === 0) for (const s of [-1, 1]) steels.push(bar(q(s * 2.4, 0), q(s * 5, seaY - 4 - p.y), 0.3));
       if (last) steels.push(bar(last[0], pair[0], 0.17, 0.17, 5), bar(last[1], pair[1], 0.17, 0.17, 5));
-      if (i % 2 === 0) steels.push(bar(pair[0], pair[1], 0.05, 0.05, 3));
+      steels.push(bar(pair[0], pair[1], 0.05, 0.05, 3));
       last = pair;
     }
     add([loft(walk, true).toNonIndexed()], dark);
 
     // Covered footbridges over the straights, dressed with our own boards
-    const boards: THREE.BufferGeometry[] = [];
+    const boards: THREE.BufferGeometry[] = [], frame: THREE.BufferGeometry[] = [];
     for (const [x, z] of [[230, -74], [30, 110], [663, -330], [-590, -80]] as XZ[]) {
       const i = nearest(...map.toWorld(x, z)), f = frames[i], w = Math.max(fineSides[0].wall[i], fineSides[1].wall[i]) + 3.4, m = facing(f.pos[0], f.pos[1], f.pos[2], f.tangent[0], f.tangent[2]);
       if (fineSides[0].pit[i] > 0.1 || fineSides[1].pit[i] > 0.1) continue;
@@ -600,9 +604,9 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       }
       for (let k = -6; k <= 6; k++) for (const s of [-1.8, 1.8]) parts.push(makeBox(0.1, 3, 0.1, (k / 6) * w, 7.8, s));
       cools.push(makeBox(w * 1.9, 0.08, 0.3, 0, 9.12, 0).applyMatrix4(m));
-      whites.push(...parts.map((g) => g.applyMatrix4(m)));
+      frame.push(...parts.map((g) => g.applyMatrix4(m)));
     }
-    add(boards, std(0xffffff, 0.6, 0, { map: keep(makeHoardingTex()) }));
+    add(frame, standard(0xe6e6e2, 0.55)); add(boards, standard(0xffffff, 0.6, 0, { map: keep(makeHoardingTex()) }));
   }
 
   // Observation wheel behind the pits
@@ -663,7 +667,9 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       rows.push([q(-w, depth * 0.2), q(-w * 0.86, -depth * 0.35), q(-w * 0.45, -depth * 0.8), q(0, -depth), q(w * 0.45, -depth * 0.8), q(w * 0.86, -depth * 0.35), q(w, depth * 0.2), q(w, 2.6), q(w - 0.6, 2.6), q(w - 0.6, 1.6), q(0.6 - w, 1.6), q(0.6 - w, 2.6), q(-w, 2.6)]);
       if (w > 4) rail.push(q(-w - 0.15, 2.2));
     }
-    add([loft(rows, true)], whiteTwo);
+    const hull = std(0xe2e2de, 0.5, 0, { side: THREE.DoubleSide, emissive: 0xffe2bd, emissiveIntensity: 0 });
+    onNight.push((k) => { hull.emissiveIntensity = k * 0.13; });
+    add([loft(rows, true)], hull);
     rail.forEach((p, i) => { if (i) warms.push(bar(rail[i - 1], p, 0.3, 0.3, 4)); });
     for (const [t, lat, w, d, h, look] of [[0.17, 2, 24, 14, 11, "glass"], [0.42, 5, 40, 8, 6, "glass"], [0.62, 5, 30, 9, 7, "glass"], [0.7, -3, 16, 12, 12, "plain"], [0.84, 0, 22, 14, 6, "glass"]] as const) {
       const dir = spine.getTangentAt(t);
@@ -704,7 +710,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       whites.push(bar(v3(c.x + Math.cos(b) * 15, street - 1, c.z + Math.sin(b) * 15), v3(c.x + Math.cos(b) * 9, street + 9, c.z + Math.sin(b) * 9), 0.6, 0.5));
     }
     const petal = std(0xe2e2de, 0.5, 0, { side: THREE.DoubleSide, emissive: 0xb9c4e6, emissiveIntensity: 0 });
-    onNight.push((k) => { petal.emissiveIntensity = k * 0.1; });
+    onNight.push((k) => { petal.emissiveIntensity = k * 0.24; });
     add(petals, petal); add(tips, std(0x33424c, 0.15, 0.6, { side: THREE.DoubleSide }));
     block(planRound(c.x, c.z, 13, 13, 20), street - 2, street + 8, "glass", { tint: "#93a7ae", lit: 0.9 });
     add([new THREE.CircleGeometry(38, 40).rotateX(-Math.PI / 2).translate(c.x, street + 0.3, c.z)], std(0x2f4a52, 0.1, 0.4), false);
@@ -713,7 +719,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   // Twin domes under thousands of pointed sunshades
   function buildDomes() {
     const shells: THREE.BufferGeometry[] = [], spikes: THREE.Matrix4[] = [], glow = std(0x5c5d4c, 0.25, 0.4, { emissive: 0xffdc9a });
-    onNight.push((k) => { glow.emissiveIntensity = k * 0.32; });
+    onNight.push((k) => { glow.emissiveIntensity = k * 0.1; });
     for (const [x, z, rx, rz, h, a] of [[-288, 143, 46, 36, 27, 20], [-232, 72, 46, 34, 27, 40]]) {
       const [cx, cz] = map.toWorld(x, z), turn = rad(a), base = street + 9, local = new THREE.Matrix4().makeRotationY(turn).setPosition(cx, base, cz);
       shells.push(new THREE.SphereGeometry(1, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(rx, h, rz).applyMatrix4(local));
@@ -747,7 +753,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     for (let r = 0; r < 26; r++) {
       const y = 1.6 + r * 0.66, z = 20 - r * 1.35, row = new THREE.PlaneGeometry(len, 1.1).rotateX(-0.45).translate(0, y + 0.45, z), a = row.attributes.uv;
       concretes.push(makeBox(len, 0.66, 1.35, 0, y - 0.33, z).applyMatrix4(stamp));
-      for (let k = 0; k < a.count; k++) a.setXY(k, a.getX(k) * 4 + r * 0.137, (a.getY(k) + (r % 8)) / 8);
+      for (let k = 0; k < a.count; k++) a.setXY(k, a.getX(k) * 4, (a.getY(k) + (r % 8)) / 8);
       people.push(row.applyMatrix4(stamp));
     }
     back.push(makeBox(len, 1.2, 0.5, 0, 19, -15.6), makeBox(len, 5.4, 0.3, 0, 15.6, -15.2));
@@ -759,11 +765,12 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     whites.push(...back.map((g) => g.applyMatrix4(stamp)));
     // Block colours of the seats with a scattered crowd
     const crowd = keep(makeCanvasTex(1024, 256, (ctx) => {
-      const seats = ["#6d4a78", "#3f5c8f", "#b9a24e", "#9c4a4d", "#4c8480"];
+      const seats = ["#6a5872", "#51627f", "#a39a72", "#8c5f5f", "#5d7f7c"];
+      ctx.fillStyle = "#66696e"; ctx.fillRect(0, 0, 1024, 256);
       for (let r = 0; r < 8; r++) for (let x = 0; x < 1024; x += 14) {
         ctx.fillStyle = seats[Math.floor(x / 205) % 5]; ctx.fillRect(x + 1, r * 32 + 9, 11, 23);
         if (rand() > 0.45) continue;
-        ctx.fillStyle = `hsl(${rand() * 360} ${20 + rand() * 40}% ${30 + rand() * 45}%)`; ctx.fillRect(x + 1, r * 32 + 12, 11, 20);
+        ctx.fillStyle = `hsl(${rand() * 360} ${8 + rand() * 30}% ${38 + rand() * 32}%)`; ctx.fillRect(x + 1, r * 32 + 12, 11, 20);
         ctx.fillStyle = `hsl(${18 + rand() * 12} 40% ${35 + rand() * 40}%)`; ctx.beginPath(); ctx.arc(x + 6.5, r * 32 + 8, 4, 0, 7); ctx.fill();
       }
     }, true));
@@ -772,6 +779,10 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     // Platform, gangways, stage frame with a dark screen
     towers.volume(boxAt(97, 292, 124, 84), seaY - 1, seaY + 1.7, "plain", { tint: "#8f9394" });
     towers.volume(boxAt(97, 292, 112, 72), seaY + 1.7, seaY + 1.85, "plain", { tint: "#4c7a35" });
+    // Pitch lines
+    for (const [x, z, w, d] of [[97, 262, 104, 0.4], [97, 320, 104, 0.4], [45, 291, 0.4, 58], [149, 291, 0.4, 58], [97, 291, 0.4, 58]]) towers.volume(boxAt(x, z, w, d), seaY + 1.85, seaY + 1.9, "plain", { tint: "#dfe2dc" });
+    const [px, pz] = map.toWorld(97, 291);
+    whites.push(new THREE.TorusGeometry(9, 0.2, 4, 40).rotateX(Math.PI / 2).translate(px, seaY + 1.8, pz));
     for (const x of [45, 97, 149]) towers.volume(boxAt(x, 243, 6, 18), seaY + 0.8, seaY + 1.6, "plain", { tint: "#a4a7a8" });
     towers.volume(boxAt(97, 326, 46, 1.2), seaY + 5, seaY + 19, "plain", { tint: "#15181c" });
     for (const [x, y, w, h] of [[73, 11, 1, 22], [121, 11, 1, 22], [97, 21.6, 50, 1]]) { const p = V(x, seaY + y, 327); steels.push(makeBox(w, h, 1, p.x, p.y, p.z)); }
@@ -780,8 +791,8 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // Glass garden domes and steel trees across the channel
   function buildGardens() {
-    const glass = std(0x9fb9b4, 0.12, 0.35, { emissive: 0xbfe6c8, transparent: true, opacity: 0.85 }), bark = std(0x7d5270, 0.7, 0.2, { emissive: 0xa040ff }), shells: THREE.BufferGeometry[] = [];
-    onNight.push((k) => { glass.emissiveIntensity = k * 0.35; bark.emissiveIntensity = k * 0.8; });
+    const glass = std(0x9fb9b4, 0.12, 0.35, { emissive: 0xbfe6c8, transparent: true, opacity: 0.85 }), bark = std(0x7d5270, 0.7, 0.2, { emissive: 0xa040ff }), planted = std(0x4d6239, 0.95, 0, { emissive: 0x4a2a70 }), shells: THREE.BufferGeometry[] = [];
+    onNight.push((k) => { glass.emissiveIntensity = k * 0.35; bark.emissiveIntensity = k * 0.28; planted.emissiveIntensity = k * 0.25; });
     for (const [x, z, rx, rz, h, a] of [[752, 702, 84, 46, 38, -14], [894, 772, 50, 40, 52, -20]]) {
       const m = new THREE.Matrix4().makeRotationY(rad(a)).setPosition(V(x, street, z)), at = (el: number, t: number) => { const c = Math.cos(t) * Math.cos(el); return v3(c * rx, Math.sin(el) * h * (1 + 0.25 * c), Math.sin(t) * Math.cos(el) * rz).applyMatrix4(m); };
       shells.push(loft(Array.from({ length: 13 }, (_, i) => Array.from({ length: 36 }, (_, j) => at((1 - i / 12) * (Math.PI / 2), (j / 36) * Math.PI * 2))), true));
@@ -790,9 +801,10 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     add(shells, glass);
     const trees = [[601, 930, 42], [640, 955, 50], [672, 985, 38], [625, 1000, 34], [588, 975, 30], [660, 930, 32], [700, 950, 36], [640, 1030, 30], [560, 1010, 26], [600, 1070, 28], [760, 850, 34], [700, 1040, 30]]
       .map(([x, z, h]) => new THREE.Matrix4().makeScale(h / 40, h / 40, h / 40).setPosition(V(x, street, z)));
-    const ribs: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(2, 3.4, 32, 12, 1, true).translate(0, 16, 0), new THREE.TorusGeometry(13.6, 0.16, 4, 32).rotateX(Math.PI / 2).translate(0, 39.8, 0)];
+    const ribs: THREE.BufferGeometry[] = [new THREE.TorusGeometry(13.6, 0.16, 4, 32).rotateX(Math.PI / 2).translate(0, 39.8, 0)];
     for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, q = (r: number, y: number) => v3(Math.cos(a) * r, y, Math.sin(a) * r); ribs.push(bar(q(2.4, 27), q(6, 35), 0.16, 0.13, 4), bar(q(6, 35), q(14, 40), 0.13, 0.08, 4)); }
     instance(mergeGeometries(ribs), bark, trees, arch);
+    instance(new THREE.CylinderGeometry(2, 3.4, 32, 12, 1, true).translate(0, 16, 0), planted, trees, arch);
   }
 
   function buildCity() {
@@ -824,7 +836,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // Rain trees along the boulevards, palms on the waterfront, groups on the lawns and beside the walls
   function buildGreenery() {
-    const picks = { palm: [] as THREE.Matrix4[], broadleaf: [] as THREE.Matrix4[] };
+    const picks = { palm: [] as THREE.Matrix4[], broadleaf: [] as THREE.Matrix4[] }, beds: XZ[] = [];
     const plant = (kind: "palm" | "broadleaf", wx: number, wz: number, size: number) => {
       if (!kit.clear(wx, wz, 2.6, 9) || shoreAt(wx, wz) < 3) return;
       // Leave the outside of corners and the main straight to the grandstands
@@ -833,6 +845,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       const a = rand() * 6.28, s = size * (0.85 + rand() * 0.3);
       picks[kind].push(facing(wx, kit.ground(wx, wz).h - 0.1, wz, Math.sin(a), Math.cos(a), s, s * (0.9 + rand() * 0.25), s));
       kit.claim(wx, wz, 4);
+      beds.push(map.toMap(wx, wz));
     };
     for (const [kind, gap, size, p] of AVENUES) for (let i = 1; i < p.length; i++) {
       const [ax, az] = p[i - 1], [bx, bz] = p[i], len = Math.hypot(bx - ax, bz - az);
@@ -847,6 +860,12 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       plant(rand() > 0.6 ? "palm" : "broadleaf", f.pos[0] + f.right[0] * off, f.pos[2] + f.right[2] * off, 1.1 + rand() * 0.4);
     }
     for (let i = 0; i < 1500; i++) plant(rand() > 0.85 ? "palm" : "broadleaf", kit.cx + (rand() - 0.5) * 1900, kit.cz + (rand() - 0.5) * 1700, 1.1 + rand() * 0.5);
+    // Planting beds under the trees; where trees stand close they grow into one lawn
+    if (groundPaint) {
+      groundPaint.fillStyle = "#f00";
+      for (const [x, z] of beds) { if (STREETS.some(([w, ...p]) => p.some((q) => Math.hypot(q[0] - x, q[1] - z) < w))) continue; groundPaint.beginPath(); groundPaint.ellipse(x, z, 6 + rand() * 7, 5 + rand() * 4, rand() * 3, 0, 7); groundPaint.fill(); }
+      floorMat.userData.mask.needsUpdate = true;
+    }
     const bark = std(0x5b4a3a, 1);
     for (const kind of ["palm", "broadleaf"] as const) {
       const { crown, trunk } = buildTree(kind, rand), leaf = std(0xffffff, 0.9, 0, { map: keep(leafTexture(kind, rand)), alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
@@ -871,8 +890,9 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
           vec3 cam = cameraPosition; float up = max(0.1, cam.y - uSea), high = max(0.1, aLight.y - uSea);
           vec2 to = aLight.xz - cam.xz; float dist = max(1.0, length(to)); vec2 dir = to / dist, side = vec2(-dir.y, dir.x);
           float len = dist * mix(0.1, 0.5, smoothstep(0.35, 0.02, up / dist)) * (0.5 + 0.5 * smoothstep(0.0, 60.0, high));
-          vec2 p = cam.xz + to * up / (up + high) + dir * position.y * len + side * position.x * aLight.w * 2.2;
-          vQ = position.xy * 2.0; vTint = aTint / (1.0 + 0.12 * aLight.w); vSeed = fract(aLight.x * 0.137 + aLight.z * 0.071) * 90.0;
+          // Narrower the nearer it lies, as in perspective
+          vec2 p = cam.xz + to * up / (up + high) + dir * position.y * len + side * position.x * aLight.w * 2.6 * up / (up + high);
+          vQ = position.xy * 2.0; vTint = aTint / (1.0 + 0.45 * aLight.w); vSeed = fract(aLight.x * 0.137 + aLight.z * 0.071) * 90.0;
           gl_Position = projectionMatrix * viewMatrix * vec4(p.x, uSea, p.y, 1.0);
         }`,
       fragmentShader: /* glsl */ `uniform float uNight, uTime; varying vec2 vQ; varying vec3 vTint; varying float vSeed; ${GLSL_NOISE}
@@ -881,7 +901,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
           float y = vQ.y * 26.0 + vSeed, x = vQ.x + (vnoise(vec2(y * 0.8, uTime * 0.7)) - 0.5) * 0.9;
           float body = exp(-x * x * 5.0) * pow(max(0.0, 1.0 - vQ.y * vQ.y), 1.5);
           float rip = smoothstep(0.3, 0.75, vnoise(vec2(x * 1.5 + vSeed, y * 1.6 - uTime * 1.3)));
-          gl_FragColor = vec4(vTint * body * rip * 0.6 * smoothstep(0.3, 1.0, uNight), 1.0);
+          gl_FragColor = vec4(vTint * body * rip * 0.8 * smoothstep(0.3, 1.0, uNight), 1.0);
         }`,
     });
     const mesh = new THREE.Mesh(geo, mat);
@@ -896,7 +916,6 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   // The only real light added: soft, shadowless fill, as wide as the projectors that ring the lap
   const fill = new THREE.HemisphereLight(0xf2f6ff, 0x8d9096, 0);
   group.add(fill);
-  (window as any).__kit = kit;
 
   return {
     skip: ["masts", "bridges", "city", "trees"],

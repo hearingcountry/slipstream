@@ -586,10 +586,10 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
   const cy = 0.5 * (minRawY + maxRawY);
   const rawZSpan = hasElevation ? maxRawZ - minRawZ : 0;
   const minZ = hasElevation && rawZSpan > 1 ? minRawZ : 0;
-  const zScale =
-    hasElevation && rawZSpan > 1
-      ? Math.min(0.14, (55 / Math.max(1, rawZSpan * DECIMETER_TO_METER)) * 0.1)
-      : 0;
+  // True height wherever the circuit has any; nearly flat ones are lifted up to 1.4x so their slopes still read.
+  // Nothing on the calendar climbs more than about 105 m, so a taller span is a bad reading.
+  const spanM = Math.max(1, rawZSpan * DECIMETER_TO_METER);
+  const zScale = hasElevation && rawZSpan > 1 ? DECIMETER_TO_METER * Math.min(clamp(55 / spanM, 1, 1.4), 130 / spanM) : 0;
 
   // Transform raw path into Three.js right-handed Y-up meters
   const transformedRaw: THREE.Vector3[] = rawPath.map(

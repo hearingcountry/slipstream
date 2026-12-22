@@ -4,7 +4,7 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 import { C, clamp, groundUniforms, makeBox, makeCanvasTex, makeHoardingTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
 import { facadeTextures } from "./nightflight-buildings";
 import { fbm, smooth } from "./nightflight-noise";
-import { buildTree, leafTexture } from "./nightflight-vegetation";
+import { buildForest } from "./nightflight-vegetation";
 import { buildWater } from "./nightflight-water";
 
 // ============================================================================
@@ -949,14 +949,9 @@ const build: Venue["build"] = (kit: VenueKit) => {
       plant(trees, x, onRock > 0 ? 58 : g.h, z, 0.75 + rand() * 0.6);
       used.add(key(x, z));
     }
-    const bark = flat(0x5b4a3a);
-    for (const [kind, mats] of [["broadleaf", trees], ["palm", palms]] as const) {
-      const { crown, trunk } = buildTree(kind, rand), leaf = new THREE.MeshStandardMaterial({ map: keep(leafTexture(kind, rand)), alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 });
-      // Same as the generic trees: outward crown normals on back faces too
-      leaf.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0")); };
-      instance(crown, leaf, mats, group, mats.map(() => new THREE.Color().setHSL(0.2 + rand() * 0.08, 0.25, 0.62 + rand() * 0.25)));
-      instance(trunk, bark, mats, group);
-    }
+    const spots = ([["broadleaf", trees], ["palm", palms]] as const).flatMap(([kind, mats]) => mats.map(({ elements: e }) =>
+      ({ kind, x: e[12], y: e[13], z: e[14], height: Math.hypot(e[4], e[5], e[6]) * 8.2, open: true })));
+    group.add(buildForest(spots, rand, keep, 70));
   }
 
   // --- Harbour lights on the water: one stretched, rippling streak per lamp, laid where the reflection would be ---

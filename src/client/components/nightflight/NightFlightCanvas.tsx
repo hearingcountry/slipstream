@@ -244,14 +244,14 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const qYaw = new THREE.Quaternion(), qPitch = new THREE.Quaternion(), qRoll = new THREE.Quaternion();
 
     const applyAtmosphere = (a: NightFlightAtmosphere) => {
-      const c = ATMO_CONFIG[a];
+      const c = ATMO_CONFIG[a], dim = a === "midnight" ? sceneryFor(stateRef.current.circuitId).moon ?? 1 : 1;
       if (scene.fog instanceof THREE.FogExp2) { scene.fog.color.setHex(c.fog); scene.fog.density = c.fogD; }
-      scene.environmentIntensity = c.envInt;
+      scene.environmentIntensity = c.envInt * dim;
       renderer.toneMappingExposure = c.exp;
       bloomPass.enabled = c.bloomStr > 0.1; // Invisible in daylight, yet a dozen full-screen passes
       bloomPass.strength = c.bloomStr; bloomPass.radius = 0.32; bloomPass.threshold = 0.94;
-      hemiLight.color.setHex(c.hSky); hemiLight.groundColor.setHex(c.hGnd); hemiLight.intensity = c.hInt;
-      keyLight.color.setHex(c.kCol); keyLight.intensity = c.kInt;
+      hemiLight.color.setHex(c.hSky); hemiLight.groundColor.setHex(c.hGnd); hemiLight.intensity = c.hInt * dim;
+      keyLight.color.setHex(c.kCol); keyLight.intensity = c.kInt * dim;
       sky.applyAtmosphere(a);
       renderer.shadowMap.needsUpdate = true;
       rt.env?.applyAtmosphere(a);

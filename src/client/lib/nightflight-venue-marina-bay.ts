@@ -7,7 +7,7 @@ import {
 } from "./nightflight-scene-builders";
 import { createTowers, planBox, planRound, type Plan, type TowerLook } from "./nightflight-buildings";
 import { smooth } from "./nightflight-noise";
-import { buildTree, leafTexture } from "./nightflight-vegetation";
+import { buildForest } from "./nightflight-vegetation";
 
 // ============================================================================
 // Marina Bay, Singapore. Everything below is laid out on the 2026 telemetry map (metres, x east, z south) and moved
@@ -866,14 +866,9 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       for (const [x, z] of beds) { if (STREETS.some(([w, ...p]) => p.some((q) => Math.hypot(q[0] - x, q[1] - z) < w))) continue; groundPaint.beginPath(); groundPaint.ellipse(x, z, 6 + rand() * 7, 5 + rand() * 4, rand() * 3, 0, 7); groundPaint.fill(); }
       floorMat.userData.mask.needsUpdate = true;
     }
-    const bark = std(0x5b4a3a, 1);
-    for (const kind of ["palm", "broadleaf"] as const) {
-      const { crown, trunk } = buildTree(kind, rand), leaf = std(0xffffff, 0.9, 0, { map: keep(leafTexture(kind, rand)), alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true });
-      // Crown normals stay outward on back faces, as in the generic trees
-      leaf.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0")); };
-      instance(crown, leaf, picks[kind], arch, picks[kind].map(() => new THREE.Color().setHSL(0.22 + rand() * 0.07, 0.25, 0.68 + rand() * 0.22)));
-      instance(trunk, bark, picks[kind], arch);
-    }
+    const spots = (["palm", "broadleaf"] as const).flatMap((kind) => picks[kind].map(({ elements: e }) =>
+      ({ kind, x: e[12], y: e[13], z: e[14], height: Math.hypot(e[4], e[5], e[6]) * 8.2, open: true })));
+    kit.group.add(buildForest(spots, rand, keep, 70));
   }
 
   // Night lights mirrored in the bay as long streaks

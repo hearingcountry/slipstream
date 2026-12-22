@@ -8,16 +8,17 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
-import { Link } from "react-router";
+import { useStore, type StoreApi } from "zustand";
 import {
-  ArrowUpRight,
+  ArrowLeft,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Compass,
   Eye,
   EyeOff,
-  Layers,
   ListOrdered,
   Maximize2,
   Minimize2,
@@ -25,12 +26,16 @@ import {
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Sun,
   Sunset,
+  Swords,
   Volume2,
   VolumeX,
   X,
 } from "@/components/ui/icons";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import { battleDelta } from "@/lib/nightflight-track";
 import {
   SECTOR_NEON_HEX,
   type BuiltCircuit3D,
@@ -40,27 +45,30 @@ import {
   type NightFlightDriverLap,
   type NightFlightFrameSnapshot,
   type NightFlightLayers,
+  type NightFlightLineup,
   type NightFlightMode,
 } from "@/lib/nightflight-types";
 import { cn, formatLapTime } from "@/lib/utils";
 import { NightFlightMiniMap } from "./NightFlightMiniMap";
 
+/** Live frame data, kept out of React state so 24 updates a second only touch the few widgets that show it. */
+export type SnapshotStore = StoreApi<NightFlightFrameSnapshot>;
+
 export interface NightFlightHudProps {
   year: number;
   round: number;
-  totalRounds: number;
-  raceName: string;
-  raceDateLabel: string;
-  circuitLocation: string;
+  roundOptions: ComboboxOption[];
+  onSelectRound: (round: number) => void;
   sessionName: string;
   circuit: BuiltCircuit3D;
   driverLaps: NightFlightDriverLap[];
-  activeDriverCode: string;
+  activeDriver: NightFlightDriverLap | null;
   onSelectDriver: (code: string) => void;
-  visibleRivalCodes: Set<string>;
-  onToggleRivalCode: (code: string) => void;
+  lineup: NightFlightLineup;
+  onLineupChange: (lineup: NightFlightLineup) => void;
+  rival: NightFlightDriverLap | null;
+  onSelectRival: (code: string) => void;
   mode: NightFlightMode;
-  onModeChange: (mode: NightFlightMode) => void;
   cameraMode: NightFlightCameraMode;
   onCameraModeChange: (cam: NightFlightCameraMode) => void;
   atmosphere: NightFlightAtmosphere;
@@ -75,7 +83,7 @@ export interface NightFlightHudProps {
   onPlaybackSpeedChange: (speed: number) => void;
   isRecording: boolean;
   onToggleRecording: () => void;
-  snapshot: NightFlightFrameSnapshot;
+  snapshotStore: SnapshotStore;
   onPrevRound: () => void;
   onNextRound: () => void;
   canPrevRound: boolean;
@@ -87,106 +95,58 @@ export interface NightFlightHudProps {
   onToggleFullscreen: () => void;
   isFullscreen: boolean;
   onExit: () => void;
+  rootRef: RefObject<HTMLDivElement | null>;
 }
 
 // ---------------------------------------------------------------------------
 // Constants & Pure Helpers
 // ---------------------------------------------------------------------------
 
-// 15-LED horizontal F1 steering-wheel RPM shift light strip (5 emerald -> 5 crimson -> 5 violet)
-const RPM_SHIFT_LEDS = Array.from({ length: 15 }, (_, idx) => ({
-  idx,
-  color: idx < 5 ? "#10b981" : idx < 10 ? "#ef4444" : "#a855f7",
-  glow:
-    idx < 5
-      ? "0 0 8px rgba(16, 185, 129, 0.72)"
-      : idx < 10
-        ? "0 0 8px rgba(239, 68, 68, 0.78)"
-        : "0 0 10px rgba(168, 85, 247, 0.88)",
-}));
+// No backdrop blur anywhere in this HUD: over a live canvas the browser has to redo it every frame.
+// Breakpoints are container queries (@2xl, @5xl, @7xl) because the sidebar takes part of the window.
+const PANEL = "rounded-xl border border-white/10 bg-surface-sunken/92 shadow-[0_10px_28px_rgba(0,0,0,0.45)]";
+const ICON_BUTTON =
+  "inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-zinc-300 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-30 @5xl:h-9 @5xl:min-w-9";
 
-const ATMOSPHERE_OPTIONS: ReadonlyArray<{
-  id: NightFlightAtmosphere;
-  label: string;
-  Icon: typeof Moon;
-  activeClass: string;
-}> = [
-  {
-    id: "midnight",
-    label: "MIDNIGHT",
-    Icon: Moon,
-    activeClass: "bg-white/14 text-white border-white/25",
-  },
-  {
-    id: "dusk",
-    label: "DUSK",
-    Icon: Sunset,
-    activeClass: "bg-amber-500/22 text-amber-200 border-amber-400/45",
-  },
-  {
-    id: "daylight",
-    label: "DAYLIGHT",
-    Icon: Sun,
-    activeClass: "bg-sky-500/22 text-sky-100 border-sky-400/45",
-  },
+// 5 emerald -> 5 crimson -> 5 violet, like the lights on the steering wheel
+const RPM_LED_COLORS = Array.from({ length: 15 }, (_, i) => (i < 5 ? "#10b981" : i < 10 ? "#ef4444" : "#a855f7"));
+
+const LINEUP_OPTIONS: ReadonlyArray<{ id: NightFlightLineup; label: string }> = [
+  { id: "solo", label: "Solo" },
+  { id: "battle", label: "Battle" },
+  { id: "all", label: "Top 10" },
 ];
 
-const AUDIO_OPTIONS: ReadonlyArray<{
-  id: NightFlightAudioMode;
-  label: string;
-  activeClass: string;
-}> = [
-  {
-    id: "v6",
-    label: "V6 HYBRID",
-    activeClass: "bg-brand/28 text-red-100 border-brand/60",
-  },
-  {
-    id: "v8",
-    label: "V8",
-    activeClass: "bg-brand/28 text-red-100 border-brand/60",
-  },
-  {
-    id: "v10",
-    label: "V10",
-    activeClass: "bg-brand/28 text-red-100 border-brand/60",
-  },
-  {
-    id: "surge",
-    label: "AMBIENT",
-    activeClass: "bg-sky-500/24 text-sky-100 border-sky-400/50",
-  },
-  {
-    id: "off",
-    label: "OFF",
-    activeClass: "bg-white/12 text-zinc-100 border-white/20",
-  },
+const ATMOSPHERE_OPTIONS: ReadonlyArray<{ id: NightFlightAtmosphere; label: string; Icon: typeof Moon }> = [
+  { id: "daylight", label: "Day", Icon: Sun },
+  { id: "dusk", label: "Dusk", Icon: Sunset },
+  { id: "midnight", label: "Night", Icon: Moon },
 ];
 
-const CAMERA_PILLS: ReadonlyArray<{
-  id: NightFlightCameraMode;
-  label: string;
-}> = [
-  { id: "orbit", label: "ORBIT" },
-  { id: "tcam", label: "T-CAM" },
-  { id: "cockpit", label: "COCKPIT" },
-  { id: "chase", label: "CHASE" },
-  { id: "heli", label: "HELI" },
+const AUDIO_OPTIONS: ReadonlyArray<{ id: NightFlightAudioMode; label: string }> = [
+  { id: "off", label: "Off" },
+  { id: "v6", label: "V6" },
+  { id: "v8", label: "V8" },
+  { id: "v10", label: "V10" },
+  { id: "surge", label: "Ambient" },
+];
+
+const CAMERA_OPTIONS: ReadonlyArray<{ id: NightFlightCameraMode; label: string }> = [
+  { id: "orbit", label: "Circuit" },
+  { id: "chase", label: "Chase" },
+  { id: "tcam", label: "T-cam" },
+  { id: "cockpit", label: "Cockpit" },
+  { id: "heli", label: "Heli" },
 ];
 
 const PLAYBACK_SPEEDS = [0.5, 1, 1.5] as const;
 
-const LAYER_ITEMS: ReadonlyArray<{
-  key: keyof NightFlightLayers;
-  label: string;
-  hotkey?: string;
-}> = [
-  { key: "turnNumbers", label: "Turn Numbers" },
-  { key: "pitLane", label: "Pit Lane", hotkey: "P" },
-  { key: "straightModeZones", label: "Aero Zones" },
-  { key: "qualifyingTop10", label: "Top 10 Pack" },
-  { key: "architecture", label: "Architecture" },
-  { key: "racingLine", label: "Speed Line" },
+const LAYER_ITEMS: ReadonlyArray<{ key: keyof NightFlightLayers; label: string; hotkey?: string }> = [
+  { key: "turnNumbers", label: "Turn numbers" },
+  { key: "pitLane", label: "Pit lane", hotkey: "P" },
+  { key: "straightModeZones", label: "Aero zones" },
+  { key: "architecture", label: "Stands and buildings" },
+  { key: "racingLine", label: "Speed trail" },
 ];
 
 function formatLapHundredths(seconds: number): string {
@@ -197,33 +157,11 @@ function formatLapHundredths(seconds: number): string {
   return `${mins}:${secs}`;
 }
 
-function formatSplitShort(seconds: number | null | undefined): string {
-  if (seconds == null || !Number.isFinite(seconds) || seconds <= 0) return "—";
-  if (seconds >= 60) {
-    const mins = Math.floor(seconds / 60);
-    const rem = seconds - mins * 60;
-    return `${mins}:${rem.toFixed(2).padStart(5, "0")}`;
-  }
-  return seconds.toFixed(2);
-}
-
-function formatGapShort(gapSec: number): string {
-  if (!Number.isFinite(gapSec) || gapSec <= 0) return "0.000";
-  return `+${gapSec.toFixed(3)}`;
-}
-
 function formatRecordingTimer(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
-
-function formatShortGpLabel(raceName: string): string {
-  return raceName
-    .replace(/\bGrand Prix\b/gi, "GP")
-    .trim()
-    .toUpperCase();
 }
 
 function normalizeSectorBoundaries(bounds: [number, number]): [number, number] {
@@ -308,226 +246,257 @@ function TurnDirectionGlyph({
   );
 }
 
-// ---------------------------------------------------------------------------
-// ZONE B: Left Collapsible F1 Broadcast Timing Tower
-// ---------------------------------------------------------------------------
-
-interface TimingTowerProps {
-  open: boolean;
-  onToggleOpen: () => void;
-  sessionName: string;
-  driverLaps: NightFlightDriverLap[];
-  activeDriverCode: string;
-  visibleRivalCodes: Set<string>;
-  mode: NightFlightMode;
-  onSelectDriver: (code: string) => void;
-  onModeChange: (mode: NightFlightMode) => void;
-  onToggleRivalCode: (code: string) => void;
+function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  isDisabled,
+  className,
+}: {
+  label: string;
+  options: ReadonlyArray<{ id: T; label: string; Icon?: typeof Moon }>;
+  value: T | null;
+  onChange: (id: T) => void;
+  isDisabled?: (id: T) => boolean;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className={cn("flex items-stretch gap-0.5", className)}>
+      {options.map(({ id, label: text, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          disabled={isDisabled?.(id)}
+          onClick={() => onChange(id)}
+          className={cn(
+            "inline-flex min-h-10 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 @5xl:min-h-7 @5xl:px-2.5",
+            value === id ? "bg-brand text-white" : "text-zinc-400 hover:bg-white/[0.07] hover:text-white",
+          )}
+        >
+          {Icon && <Icon aria-hidden="true" className="size-3.5" />}
+          {text}
+        </button>
+      ))}
+    </div>
+  );
 }
 
-const TimingTower = memo(function TimingTower({
-  open,
-  onToggleOpen,
-  sessionName,
-  driverLaps,
-  activeDriverCode,
-  visibleRivalCodes,
-  mode,
-  onSelectDriver,
-  onModeChange,
-  onToggleRivalCode,
-}: TimingTowerProps) {
-  const activeDriver = useMemo(
-    () => driverLaps.find((d) => d.driverCode === activeDriverCode) ?? driverLaps[0] ?? null,
-    [driverLaps, activeDriverCode],
-  );
+// ---------------------------------------------------------------------------
+// Driver List
+// ---------------------------------------------------------------------------
 
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={onToggleOpen}
-        aria-expanded={false}
-        title="Expand timing tower (D)"
-        className="pointer-events-auto inline-flex items-center gap-2 rounded-lg border border-white/[0.11] border-l-2 border-l-[#e10600] bg-surface-sunken/88 px-2.5 py-1.5 backdrop-blur-xl shadow-[0_10px_28px_rgba(0,0,0,0.62)] transition hover:border-white/25 hover:bg-[#0f1420]/92 cursor-pointer"
-      >
-        <ListOrdered className="h-3.5 w-3.5 text-brand" />
-        <span className="font-display text-[11px] font-bold text-white">
-          GRID
-        </span>
-        {activeDriver && (
-          <span className="inline-flex items-center gap-1 border-l border-white/12 pl-2 font-mono text-[11px] font-bold text-zinc-200">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: activeDriver.teamColor || "#ffffff" }}
-            />
-            {activeDriver.driverCode}
-          </span>
-        )}
-        <KeyCap>D</KeyCap>
-      </button>
-    );
-  }
+interface DriverListProps {
+  sessionName: string;
+  driverLaps: NightFlightDriverLap[];
+  activeCode: string;
+  rivalCode: string | null;
+  onClose: () => void;
+  onSelectDriver: (code: string) => void;
+  onSelectRival: (code: string) => void;
+}
 
+const DriverList = memo(function DriverList({
+  sessionName, driverLaps, activeCode, rivalCode, onClose, onSelectDriver, onSelectRival,
+}: DriverListProps) {
   return (
     <aside
-      aria-label="F1 Broadcast Timing Tower"
-      className="pointer-events-auto flex max-h-full w-[228px] flex-col overflow-hidden rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.72)]"
+      aria-label="Drivers"
+      className={cn(PANEL, "pointer-events-auto flex max-h-full w-full flex-col overflow-hidden short:w-[300px] @5xl:w-[244px]")}
     >
-      {/* Tower Header */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.025] px-2.5 py-1.5">
-        <div className="min-w-0">
-          <p className="truncate font-display text-[11px] font-bold text-zinc-200">
-            {(sessionName || "QUALIFYING").toUpperCase()} ORDER · TOP {driverLaps.length}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onToggleOpen}
-          title="Collapse timing tower (D)"
-          aria-label="Collapse timing tower"
-          className="inline-flex h-6 items-center gap-1 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 text-zinc-400 transition hover:border-white/20 hover:text-white cursor-pointer"
-        >
-          <KeyCap className="border-0 bg-transparent px-0">D</KeyCap>
-          <ChevronLeft className="h-3 w-3" />
+      <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] pl-3">
+        <p className="truncate text-xs font-semibold text-zinc-300">{sessionName || "Qualifying"} order</p>
+        <button type="button" onClick={onClose} aria-label="Hide driver list" title="Hide driver list (D)" className={ICON_BUTTON}>
+          <ChevronLeft className="hidden size-4 @5xl:block" />
+          <X className="size-4 @5xl:hidden" />
         </button>
       </div>
 
-      {/* Ladder Rows */}
       {driverLaps.length === 0 ? (
-        <div className="px-3 py-4 text-center text-[11px] text-zinc-500">
-          No Session Telemetry Laps
-        </div>
+        <p className="px-3 py-4 text-xs text-zinc-400">No lap telemetry for this round yet.</p>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-white/[0.045]">
+        <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
           {driverLaps.map((drv) => {
-            const isSelected = drv.driverCode === activeDriverCode;
-            const isGhostVisible = isSelected || visibleRivalCodes.has(drv.driverCode);
-            const isPole = drv.rank === 1;
-
+            const isActive = drv.driverCode === activeCode, isRival = drv.driverCode === rivalCode;
             return (
-              <div
-                key={drv.driverCode}
-                className={cn(
-                  "group flex items-center gap-1.5 px-2 py-1.5 transition-colors",
-                  isSelected
-                    ? "bg-white/[0.095]"
-                    : "hover:bg-white/[0.045]",
-                )}
-              >
+              <li key={drv.driverCode} className={cn("flex items-center rounded-lg", isActive ? "bg-white/10" : "hover:bg-white/[0.05]")}>
                 <button
                   type="button"
-                  onClick={() => {
-                    onSelectDriver(drv.driverCode);
-                    if (mode !== "onboard") {
-                      onModeChange("onboard");
-                    }
-                  }}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left cursor-pointer"
+                  aria-pressed={isActive}
+                  onClick={() => onSelectDriver(drv.driverCode)}
+                  className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 text-left @5xl:min-h-9"
                 >
-                  {/* Position */}
-                  <span
-                    className={cn(
-                      "w-[28px] shrink-0 text-[11px] font-bold tabular-nums",
-                      isPole ? "text-amber-400" : isSelected ? "text-white" : "text-zinc-500",
-                    )}
-                  >
-                    {isPole ? "POLE" : `P${drv.rank}`}
+                  <span className={cn("w-6 shrink-0 text-xs font-semibold tabular-nums", isActive ? "text-white" : "text-zinc-500")}>
+                    P{drv.rank}
                   </span>
-
-                  {/* Team Vertical Bar */}
-                  <span
-                    className="h-6 w-[3px] shrink-0 rounded-[1px]"
-                    style={{
-                      backgroundColor: drv.teamColor || "#ffffff",
-                      boxShadow: isSelected
-                        ? `0 0 8px ${drv.teamColor || "#ffffff"}`
-                        : "none",
-                    }}
-                  />
-
-                  {/* Code + Surname Stack */}
-                  <div className="min-w-0 flex-1 leading-tight">
-                    <div className="flex items-center gap-1">
-                      <span className="font-display text-[11.5px] font-bold tracking-wider text-white">
-                        {drv.driverCode}
-                      </span>
-                      {isSelected && mode === "onboard" && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-brand shadow-[0_0_6px_#e10600]" />
-                      )}
-                    </div>
-                    <p className="truncate text-[11px] font-medium text-zinc-400">
-                      {drv.surname || drv.driverName}
-                    </p>
-                  </div>
-
-                  {/* Lap Time or Gap */}
-                  <span
-                    className={cn(
-                      "shrink-0 font-mono text-[11px] font-semibold tabular-nums",
-                      isPole ? "text-zinc-100" : "text-zinc-400",
-                    )}
-                    title={`Lap ${drv.lapNumber}: ${formatLapTime(drv.lapTimeSec)}`}
-                  >
-                    {isPole || drv.gapToPoleSec <= 0
-                      ? formatLapTime(drv.lapTimeSec)
-                      : formatGapShort(drv.gapToPoleSec)}
+                  <span className="h-6 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: drv.teamColor || "#ffffff" }} />
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white @5xl:text-[13px]">
+                    {drv.surname || drv.driverCode}
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-zinc-400" title={`Lap ${drv.lapNumber}: ${formatLapTime(drv.lapTimeSec)}`}>
+                    {drv.gapToPoleSec > 0 ? `+${drv.gapToPoleSec.toFixed(3)}` : formatLapTime(drv.lapTimeSec)}
                   </span>
                 </button>
-
-                {/* Subtle Ghost Visibility Eye Toggle */}
                 <button
                   type="button"
-                  disabled={isSelected}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (!isSelected) onToggleRivalCode(drv.driverCode);
-                  }}
-                  title={
-                    isSelected
-                      ? `${drv.driverCode} active focus`
-                      : isGhostVisible
-                        ? `Hide ${drv.driverCode} on track`
-                        : `Show ${drv.driverCode} on track`
-                  }
-                  aria-label={
-                    isGhostVisible
-                      ? `Hide ${drv.driverCode} ghost car`
-                      : `Show ${drv.driverCode} ghost car`
-                  }
+                  disabled={isActive}
+                  aria-pressed={isRival}
+                  onClick={() => onSelectRival(drv.driverCode)}
+                  aria-label={`Battle ${drv.driverName}`}
+                  title={isActive ? undefined : `Battle ${drv.driverCode}`}
                   className={cn(
-                    "flex h-6 w-6 shrink-0 items-center justify-center rounded transition",
-                    isSelected
-                      ? "text-zinc-300/60 cursor-default"
-                      : isGhostVisible
-                        ? "text-zinc-400 hover:bg-white/[0.08] hover:text-white cursor-pointer"
-                        : "text-zinc-600 hover:bg-white/[0.06] hover:text-zinc-300 cursor-pointer",
+                    "mr-0.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors disabled:invisible @5xl:size-8",
+                    isRival ? "bg-brand text-white" : "text-zinc-500 hover:bg-white/10 hover:text-white",
                   )}
                 >
-                  {isGhostVisible ? (
-                    <Eye className="h-3.5 w-3.5" />
-                  ) : (
-                    <EyeOff className="h-3.5 w-3.5" />
-                  )}
+                  <Swords aria-hidden="true" className="size-4" />
                 </button>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </aside>
   );
 });
 
 // ---------------------------------------------------------------------------
-// ZONE C: Onboard Horizontal Slipstream Telemetry Dock + Interactive Scrubber
+// Battle Panel
 // ---------------------------------------------------------------------------
 
-interface OnboardTelemetryDockProps {
+const DELTA_W = 240;
+const DELTA_H = 44;
+
+interface BattlePanelProps {
+  driver: NightFlightDriverLap;
+  rival: NightFlightDriverLap | null;
+  driverLaps: NightFlightDriverLap[];
+  onSelectRival: (code: string) => void;
+  onClose: () => void;
+  snapshotStore: SnapshotStore;
+  container: RefObject<HTMLElement | null>;
+}
+
+const BattlePanel = memo(function BattlePanel({
+  driver, rival, driverLaps, onSelectRival, onClose, snapshotStore, container,
+}: BattlePanelProps) {
+  const snapshot = useStore(snapshotStore);
+  const live = rival && snapshot.rival?.driverCode === rival.driverCode ? snapshot.rival : null;
+
+  const options = useMemo<ComboboxOption[]>(
+    () => driverLaps.filter((d) => d !== driver).map((d) => ({
+      value: d.driverCode, label: d.surname || d.driverCode, sublabel: `P${d.rank} · ${d.teamName}`,
+      keywords: `${d.driverCode} ${d.driverName}`, dotColor: d.teamColor,
+    })),
+    [driverLaps, driver],
+  );
+
+  const chart = useMemo(() => {
+    if (!rival) return null;
+    const delta = battleDelta(driver, rival);
+    const peak = Math.max(0.05, ...delta.map(Math.abs));
+    const points = delta.map((d, i) =>
+      `${((i / (delta.length - 1)) * DELTA_W).toFixed(1)} ${(DELTA_H / 2 - (d / peak) * (DELTA_H / 2 - 3)).toFixed(1)}`);
+    return { line: `M${points.join("L")}`, area: `M0 ${DELTA_H / 2}L${points.join("L")}L${DELTA_W} ${DELTA_H / 2}Z` };
+  }, [driver, rival]);
+
+  const sectors = rival
+    ? ([[driver.s1Sec, rival.s1Sec], [driver.s2Sec, rival.s2Sec], [driver.s3Sec, rival.s3Sec]] as const)
+    : [];
+  const ahead = (live?.gapSec ?? 0) >= 0;
+  const leader = ahead ? driver : rival;
+
+  return (
+    <section aria-label="Battle" className={cn(PANEL, "pointer-events-auto w-full p-2.5 short:ml-auto short:w-[300px] @5xl:w-[300px] @5xl:p-3")}>
+      <div className="flex items-center gap-2">
+        <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-white">
+          <span className="h-4 w-[3px] rounded-full" style={{ backgroundColor: driver.teamColor }} />
+          {driver.driverCode}
+        </span>
+        <span className="shrink-0 text-xs text-zinc-500">vs</span>
+        <Combobox
+          ariaLabel="Opponent"
+          value={rival?.driverCode ?? ""}
+          onValueChange={onSelectRival}
+          options={options}
+          placeholder="Loading rivals…"
+          searchPlaceholder="Search a driver"
+          container={container}
+          className="flex-1 border-white/12 bg-white/[0.05] text-sm font-semibold"
+        />
+        <button type="button" onClick={onClose} aria-label="End battle" title="End battle" className={cn(ICON_BUTTON, "-mr-1")}>
+          <X className="size-4" />
+        </button>
+      </div>
+
+      {rival && leader && (
+        <>
+          <div className="mt-1.5 flex items-end justify-between gap-2">
+            <div>
+              <p className={cn("text-xs font-semibold", ahead ? "text-emerald-400" : "text-rose-400")}>{leader.driverCode} ahead by</p>
+              <p className="whitespace-nowrap leading-tight text-zinc-400">
+                <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{live ? Math.abs(live.gapSec).toFixed(2) : "0.00"}</span>
+                <span className="ml-1 text-xs tabular-nums">s · {live ? Math.abs(Math.round(live.gapM)) : 0} m</span>
+              </p>
+            </div>
+            <dl className="grid grid-cols-[auto_auto] gap-x-2 text-right text-xs tabular-nums text-zinc-400">
+              <dt>{driver.driverCode}</dt><dd className="font-semibold text-white">{Math.round(snapshot.speedKph)} km/h</dd>
+              <dt>{rival.driverCode}</dt><dd className="font-semibold text-white">{live ? Math.round(live.speedKph) : "–"} km/h</dd>
+            </dl>
+          </div>
+
+          {chart && (
+            <svg
+              viewBox={`0 0 ${DELTA_W} ${DELTA_H}`}
+              preserveAspectRatio="none"
+              role="img"
+              aria-label={`Gap around the lap. Above the middle line ${driver.driverCode} is ahead, below it ${rival.driverCode} is.`}
+              className="mt-2 block h-9 w-full short:hidden @5xl:h-12"
+            >
+              <defs>
+                <clipPath id="battle-ahead"><rect width={DELTA_W} height={DELTA_H / 2} /></clipPath>
+                <clipPath id="battle-behind"><rect y={DELTA_H / 2} width={DELTA_W} height={DELTA_H / 2} /></clipPath>
+              </defs>
+              <path d={chart.area} clipPath="url(#battle-ahead)" fill="#34d399" fillOpacity={0.3} />
+              <path d={chart.area} clipPath="url(#battle-behind)" fill="#fb7185" fillOpacity={0.3} />
+              <line x1={0} x2={DELTA_W} y1={DELTA_H / 2} y2={DELTA_H / 2} stroke="#fff" strokeOpacity={0.25} vectorEffect="non-scaling-stroke" />
+              <path d={chart.line} fill="none" stroke="#e4e4e7" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+              <line
+                x1={snapshot.progress * DELTA_W} x2={snapshot.progress * DELTA_W} y1={0} y2={DELTA_H}
+                stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          )}
+
+          <dl className="mt-2 hidden grid-cols-3 gap-1.5 text-center @5xl:grid">
+            {sectors.map(([mine, theirs], i) => {
+              const diff = mine != null && theirs != null ? theirs - mine : null;
+              return (
+                <div key={i} className="rounded-lg bg-white/[0.05] py-1">
+                  <dt className="text-[11px] text-zinc-400">Sector {i + 1}</dt>
+                  <dd className={cn("text-xs font-semibold tabular-nums", diff == null ? "text-zinc-500" : diff >= 0 ? "text-emerald-400" : "text-rose-400")}>
+                    {diff == null ? "–" : `${diff >= 0 ? driver.driverCode : rival.driverCode} ${Math.abs(diff).toFixed(3)}`}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </>
+      )}
+    </section>
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Telemetry Dock (onboard cameras)
+// ---------------------------------------------------------------------------
+
+interface TelemetryDockProps {
   year: number;
   circuit: BuiltCircuit3D;
   activeDriver: NightFlightDriverLap | null;
-  snapshot: NightFlightFrameSnapshot;
+  snapshotStore: SnapshotStore;
   isPaused: boolean;
   onTogglePause: () => void;
   playbackSpeed: number;
@@ -536,472 +505,173 @@ interface OnboardTelemetryDockProps {
   onJumpCorner: (delta: -1 | 1) => void;
 }
 
-const OnboardTelemetryDock = memo(function OnboardTelemetryDock({
-  year,
-  circuit,
-  activeDriver,
-  snapshot,
-  isPaused,
-  onTogglePause,
-  playbackSpeed,
-  onPlaybackSpeedChange,
-  onSeekProgress,
-  onJumpCorner,
-}: OnboardTelemetryDockProps) {
+function PedalBar({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="hidden w-14 shrink-0 text-xs text-zinc-400 @2xl:block">{label}</span>
+      <div role="img" aria-label={`${label} ${value}%`} className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+        <div className="h-full origin-left rounded-full" style={{ transform: `scaleX(${value / 100})`, backgroundColor: color }} />
+      </div>
+    </div>
+  );
+}
+
+const TelemetryDock = memo(function TelemetryDock({
+  year, circuit, activeDriver, snapshotStore, isPaused, onTogglePause, playbackSpeed, onPlaybackSpeedChange, onSeekProgress, onJumpCorner,
+}: TelemetryDockProps) {
+  const snapshot = useStore(snapshotStore);
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
 
-  const [s1End, s2End] = useMemo(
-    () => normalizeSectorBoundaries(circuit.sectorBoundaries),
-    [circuit.sectorBoundaries],
-  );
+  const [s1End, s2End] = useMemo(() => normalizeSectorBoundaries(circuit.sectorBoundaries), [circuit.sectorBoundaries]);
+  const sectorWidths = [s1End, s2End - s1End, 1 - s2End];
 
   const seekFromClientX = useCallback(
     (clientX: number) => {
-      const el = scrubberRef.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const p = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      onSeekProgress(p);
+      const rect = scrubberRef.current?.getBoundingClientRect();
+      // Stop short of 1: that is the start line again
+      if (rect && rect.width > 0) onSeekProgress(Math.max(0, Math.min(0.999, (clientX - rect.left) / rect.width)));
     },
     [onSeekProgress],
   );
 
-  const handleScrubberPointerDown = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      draggingRef.current = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      seekFromClientX(e.clientX);
-    },
-    [seekFromClientX],
-  );
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    draggingRef.current = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    seekFromClientX(e.clientX);
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (draggingRef.current) seekFromClientX(e.clientX);
+  };
+  const onPointerEnd = () => { draggingRef.current = false; };
 
-  const handleScrubberPointerMove = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      if (!draggingRef.current) return;
-      seekFromClientX(e.clientX);
-    },
-    [seekFromClientX],
-  );
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const step = e.shiftKey ? 0.05 : 0.015;
+    const target = e.key === "ArrowLeft" ? snapshot.progress - step
+      : e.key === "ArrowRight" ? snapshot.progress + step
+      : e.key === "Home" ? 0
+      : e.key === "End" ? 0.995
+      : null;
+    if (target == null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    onSeekProgress(Math.max(0, Math.min(0.999, target)));
+  };
 
-  const handleScrubberPointerUp = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!draggingRef.current) return;
-    draggingRef.current = false;
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // noop
-    }
-  }, []);
-
-  const handleScrubberKeyDown = useCallback(
-    (e: ReactKeyboardEvent<HTMLDivElement>) => {
-      const step = e.shiftKey ? 0.05 : 0.015;
-      if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        e.stopPropagation();
-        onSeekProgress(Math.max(0, snapshot.progress - step));
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        e.stopPropagation();
-        onSeekProgress(Math.min(1, snapshot.progress + step));
-      } else if (e.key === "Home") {
-        e.preventDefault();
-        onSeekProgress(0);
-      } else if (e.key === "End") {
-        e.preventDefault();
-        onSeekProgress(0.995);
-      }
-    },
-    [onSeekProgress, snapshot.progress],
-  );
-
-  const speedInt = Math.max(0, Math.round(snapshot.speedKph));
-  const rpmInt = Math.max(0, Math.round(snapshot.rpm));
-  const throttlePct = Math.max(0, Math.min(100, Math.round(snapshot.throttle)));
-  const brakePct = Math.max(0, Math.min(100, Math.round(snapshot.brake)));
-  const gearLabel = snapshot.gear > 0 ? `G${Math.min(8, Math.round(snapshot.gear))}` : "N";
-  const aeroLabel = year >= 2026 ? "ACTIVE AERO" : "DRS";
+  const speed = Math.max(0, Math.round(snapshot.speedKph));
   const progressPct = Math.max(0, Math.min(100, snapshot.progress * 100));
-
-  // Calibrate 15-LED strip across F1 V6 turbo-hybrid operating band (5,200 .. 12,400 RPM)
-  const litLeds = Math.max(
-    0,
-    Math.min(15, Math.round(((rpmInt - 5200) / (12400 - 5200)) * 15)),
-  );
-  const atRedline = litLeds >= 14;
-  const activeSectorHex = SECTOR_NEON_HEX[snapshot.sector];
+  // The lights cover the V6 working band, 5,200 to 12,400 rpm
+  const litLeds = Math.max(0, Math.min(15, Math.round(((snapshot.rpm - 5200) / 7200) * 15)));
+  const nextSpeed = PLAYBACK_SPEEDS[(PLAYBACK_SPEEDS.findIndex((s) => s === playbackSpeed) + 1) % PLAYBACK_SPEEDS.length];
 
   return (
-    <section
-      aria-label="Onboard Telemetry Dock"
-      className="pointer-events-auto w-full max-w-[740px] overflow-hidden rounded-lg border border-white/[0.11] bg-surface-sunken/90 backdrop-blur-xl shadow-[0_18px_48px_rgba(0,0,0,0.8)]"
-    >
-      {/* Top Edge: 15-LED Horizontal RPM Shift Light Strip */}
-      <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-sunken/85 px-3 py-1.5">
-        {/* Driver Tag */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span
-            className="h-3 w-[3px] rounded-[1px]"
-            style={{ backgroundColor: activeDriver?.teamColor || "#e10600" }}
-          />
-          <span className="font-display text-[11px] font-bold text-white">
-            {activeDriver
-              ? `${activeDriver.rank === 1 ? "POLE" : `P${activeDriver.rank}`} ${activeDriver.driverCode}`
-              : "ONBOARD"}
-          </span>
-        </div>
-
-        {/* 15 Shift Light LEDs */}
-        <div
-          className="flex flex-1 items-center justify-center gap-1 sm:gap-1.5"
-          aria-label={`Engine RPM shift lights: ${rpmInt} RPM`}
-        >
-          {RPM_SHIFT_LEDS.map((led) => {
-            const isLit = led.idx < litLeds;
-            return (
-              <span
-                key={led.idx}
-                className={cn(
-                  "h-[6px] w-full max-w-[20px] rounded-[1.5px] transition-opacity duration-75",
-                  atRedline && isLit && "animate-pulse",
-                )}
-                style={{
-                  backgroundColor: isLit ? led.color : "rgba(255,255,255,0.08)",
-                  boxShadow: isLit ? led.glow : "none",
-                }}
-              />
-            );
-          })}
-        </div>
-
-        {/* Live Sector Tag */}
-        <div className="flex shrink-0 items-center gap-1 text-[11px] font-bold">
-          <span
-            className="h-1.5 w-1.5 rounded-full"
-            style={{
-              backgroundColor: activeSectorHex,
-              boxShadow: `0 0 8px ${activeSectorHex}`,
-            }}
-          />
-          <span style={{ color: activeSectorHex }}>S{snapshot.sector}</span>
-        </div>
+    <section aria-label="Live telemetry" className={cn(PANEL, "pointer-events-auto w-full max-w-[720px] overflow-hidden")}>
+      <div className="flex gap-1 px-2.5 pt-2 short:hidden" aria-hidden="true">
+        {RPM_LED_COLORS.map((color, i) => (
+          <span key={i} className="h-1 flex-1 rounded-full" style={{ backgroundColor: i < litLeds ? color : "rgba(255,255,255,0.09)" }} />
+        ))}
       </div>
 
-      {/* Main 3-Column Horizontal Telemetry Readout */}
-      <div className="grid grid-cols-1 gap-2.5 px-3.5 py-2.5 sm:grid-cols-[1.02fr_auto_1.08fr] sm:items-center sm:gap-4">
-        {/* Column 1: Pedals & Aero */}
-        <div className="flex flex-col gap-1.5">
-          {/* Throttle Bar */}
-          <div className="flex items-center gap-2">
-            <span className="w-7 shrink-0 font-mono text-[11px] font-bold tracking-wider text-emerald-400">
-              THR
-            </span>
-            <div className="h-2 flex-1 overflow-hidden rounded-[2px] bg-white/[0.07]">
-              <div
-                className="h-full rounded-[2px] bg-emerald-400 transition-[width] duration-75"
-                style={{
-                  width: `${throttlePct}%`,
-                  boxShadow: throttlePct > 8 ? "0 0 10px rgba(16,185,129,0.55)" : "none",
-                }}
-              />
-            </div>
-            <span className="w-8 shrink-0 text-right font-mono text-[11px] font-semibold tabular-nums text-zinc-200">
-              {throttlePct}%
-            </span>
-          </div>
-
-          {/* Brake Bar */}
-          <div className="flex items-center gap-2">
-            <span className="w-7 shrink-0 font-mono text-[11px] font-bold tracking-wider text-red-400">
-              BRK
-            </span>
-            <div className="h-2 flex-1 overflow-hidden rounded-[2px] bg-white/[0.07]">
-              <div
-                className="h-full rounded-[2px] bg-[#ef4444] transition-[width] duration-75"
-                style={{
-                  width: `${brakePct}%`,
-                  boxShadow: brakePct > 5 ? "0 0 10px rgba(239,68,68,0.65)" : "none",
-                }}
-              />
-            </div>
-            <span className="w-8 shrink-0 text-right font-mono text-[11px] font-semibold tabular-nums text-zinc-200">
-              {brakePct}%
-            </span>
-          </div>
-
-          {/* Active Aero / DRS Status Badge */}
-          <div className="mt-0.5 flex items-center justify-between gap-2">
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-display text-[11px] font-bold transition-all",
-                snapshot.drsActive
-                  ? "border-cyan-400/60 bg-cyan-500/20 text-cyan-200 shadow-[0_0_14px_rgba(34,211,238,0.35)]"
-                  : "border-white/[0.08] bg-white/[0.03] text-zinc-500",
-              )}
-            >
-              <span
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full",
-                  snapshot.drsActive
-                    ? "bg-cyan-300 shadow-[0_0_8px_#67e8f9]"
-                    : "bg-zinc-600",
-                )}
-              />
-              {aeroLabel}
-            </span>
-            <span className="text-[11px] font-semibold text-zinc-500">
-              {snapshot.drsActive ? "OPEN" : "CLOSED"}
-            </span>
-          </div>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 short:py-1 @2xl:gap-5 @2xl:px-4">
+        <div className="flex items-center gap-2.5">
+          <p className="w-[3.4rem] text-right leading-none @2xl:w-[4.6rem]">
+            <span className="block text-3xl font-bold tabular-nums tracking-tight text-white @2xl:text-[42px]">{speed}</span>
+            <span className="text-[11px] text-zinc-400">km/h</span>
+          </p>
+          <p className="grid size-11 place-items-center rounded-lg border border-white/15 leading-none @2xl:size-13">
+            <span className="sr-only">Gear</span>
+            <span className="text-xl font-bold tabular-nums text-white @2xl:text-2xl">{snapshot.gear > 0 ? snapshot.gear : "N"}</span>
+          </p>
         </div>
 
-        {/* Column 2: Speed & Gearbox Hero */}
-        <div className="flex items-center justify-between gap-3 border-y border-white/[0.07] py-2 sm:justify-center sm:border-x sm:border-y-0 sm:px-5 sm:py-0">
-          <div className="flex flex-col items-start sm:items-end">
-            <div className="flex items-baseline gap-1.5 leading-none">
-              <span className="font-mono text-[38px] sm:text-[42px] font-bold leading-none tracking-tight tabular-nums text-white">
-                {speedInt}
-              </span>
-              <span className="font-display text-[11px] font-bold text-zinc-400">
-                KM/H
-              </span>
-            </div>
-            <span className="mt-1 font-mono text-[11px] font-semibold tracking-wider tabular-nums text-zinc-400">
-              {rpmInt.toLocaleString("en-US")} RPM
-            </span>
-          </div>
-
-          {/* Sharp Framed Gear Box */}
-          <div
-            className={cn(
-              "flex h-[52px] min-w-[50px] flex-col items-center justify-center rounded-md border bg-surface-sunken px-2 transition-colors",
-              atRedline
-                ? "border-t-2 border-white/20 border-t-[#e10600] shadow-[0_0_16px_rgba(225,6,0,0.28)]"
-                : "border-white/[0.14]",
-            )}
-          >
-            <span className="text-[11px] font-bold text-zinc-500">
-              GEAR
-            </span>
-            <span className="font-display text-[22px] font-bold leading-none tabular-nums text-white">
-              {gearLabel}
-            </span>
-          </div>
-        </div>
-
-        {/* Column 3: Timing & Corner Ahead */}
-        <div className="flex flex-col gap-1.5">
-          {/* Lap Clock + S1 / S2 Splits */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-baseline gap-1.5">
-              <span className="font-display text-[11px] font-bold text-zinc-500">
-                LAP
-              </span>
-              <span className="font-mono text-[14px] font-bold tabular-nums text-white">
-                {formatLapHundredths(snapshot.lapTimeSec)}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums">
-              <span className="inline-flex items-center gap-1">
-                <span style={{ color: SECTOR_NEON_HEX[1] }} className="font-bold">
-                  S1
-                </span>
-                <span className={snapshot.s1TimeSec != null ? "text-zinc-200" : "text-zinc-600"}>
-                  {formatSplitShort(snapshot.s1TimeSec)}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span style={{ color: SECTOR_NEON_HEX[2] }} className="font-bold">
-                  S2
-                </span>
-                <span className={snapshot.s2TimeSec != null ? "text-zinc-200" : "text-zinc-600"}>
-                  {formatSplitShort(snapshot.s2TimeSec)}
-                </span>
-              </span>
-            </div>
-          </div>
-
-          {/* Next Corner + Prev/Next Corner Jump Buttons */}
-          <div className="flex items-center justify-between gap-2 rounded-md border border-white/[0.07] bg-white/[0.025] px-2 py-1">
-            <div className="flex min-w-0 items-center gap-1.5">
-              {snapshot.nextCorner ? (
+        <div className="space-y-2">
+          <PedalBar label="Throttle" value={Math.round(snapshot.throttle)} color="#34d399" />
+          <PedalBar label="Brake" value={Math.round(snapshot.brake)} color="#ef4444" />
+          <p className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+            <span className="flex min-w-0 items-center gap-1">
+              {snapshot.nextCorner && (
                 <>
-                  <TurnDirectionGlyph
-                    direction={snapshot.nextCorner.direction}
-                    className="shrink-0 text-brand"
-                  />
-                  <span className="truncate font-display text-[11px] font-bold text-zinc-100 tabular-nums">
-                    NEXT {snapshot.nextCorner.label.toUpperCase()}{" "}
-                    {snapshot.nextCorner.direction.toUpperCase()} ·{" "}
-                    {Math.round(snapshot.nextCorner.distanceM)}M
+                  <TurnDirectionGlyph direction={snapshot.nextCorner.direction} className="shrink-0 text-zinc-200" />
+                  <span className="truncate tabular-nums">
+                    {snapshot.nextCorner.label} in {Math.round(snapshot.nextCorner.distanceM)} m
                   </span>
                 </>
-              ) : (
-                <span className="truncate font-display text-[11px] font-bold text-zinc-400">
-                  MAIN STRAIGHT
-                </span>
               )}
-            </div>
+            </span>
+            <span className={cn("hidden shrink-0 @2xl:inline", snapshot.drsActive ? "font-semibold text-cyan-300" : "text-zinc-500")}>
+              {year >= 2026 ? "Active aero" : "DRS"} {snapshot.drsActive ? "open" : "closed"}
+            </span>
+          </p>
+        </div>
 
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={() => onJumpCorner(-1)}
-                title="Previous corner (ArrowLeft)"
-                aria-label="Jump to previous corner"
-                className="flex h-7 w-7 items-center justify-center rounded border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:border-white/25 hover:bg-white/10 hover:text-white cursor-pointer"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => onJumpCorner(1)}
-                title="Next corner (ArrowRight)"
-                aria-label="Jump to next corner"
-                className="flex h-7 w-7 items-center justify-center rounded border border-white/10 bg-white/[0.04] text-zinc-300 transition hover:border-white/25 hover:bg-white/10 hover:text-white cursor-pointer"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
+        <div className="text-right">
+          <p className="flex items-center justify-end gap-1.5 text-xs font-semibold text-white">
+            <span className="size-2 rounded-full" style={{ backgroundColor: activeDriver?.teamColor }} />
+            {activeDriver?.driverCode}
+          </p>
+          <p className="text-base font-bold tabular-nums text-white @2xl:text-lg">{formatLapHundredths(snapshot.lapTimeSec)}</p>
+          <p className="text-[11px] font-semibold" style={{ color: SECTOR_NEON_HEX[snapshot.sector] }}>Sector {snapshot.sector}</p>
         </div>
       </div>
 
-      {/* Bottom Edge: Docked Interactive Sector-Colored Lap Scrubber */}
-      <div className="flex items-center gap-2.5 border-t border-white/[0.08] bg-surface-sunken/88 px-3 py-1.5">
-        {/* Play / Pause */}
+      <div className="flex items-center gap-1 border-t border-white/[0.08] px-1.5 @2xl:gap-1.5 @2xl:px-2">
         <button
-          type="button"
-          onClick={onTogglePause}
-          title={isPaused ? "Resume lap playback (Space)" : "Pause lap playback (Space)"}
-          aria-label={isPaused ? "Play" : "Pause"}
-          className={cn(
-            "flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition cursor-pointer",
-            isPaused
-              ? "border-brand/65 bg-brand/22 text-white shadow-[0_0_12px_rgba(225,6,0,0.35)]"
-              : "border-white/12 bg-white/[0.05] text-zinc-100 hover:border-white/28 hover:bg-white/10",
-          )}
+          type="button" onClick={onTogglePause} className={ICON_BUTTON}
+          aria-label={isPaused ? "Play" : "Pause"} title={isPaused ? "Play (Space)" : "Pause (Space)"}
         >
-          {isPaused ? <Play className="h-3.5 w-3.5 translate-x-[1px]" /> : <Pause className="h-3.5 w-3.5" />}
+          {isPaused ? <Play className="size-4" /> : <Pause className="size-4" />}
+        </button>
+        <button type="button" onClick={() => onJumpCorner(-1)} aria-label="Previous corner" title="Previous corner (←)" className={cn(ICON_BUTTON, "hidden @2xl:inline-flex")}>
+          <ChevronLeft className="size-4" />
         </button>
 
-        {/* Interactive Sector Slider */}
         <div
           ref={scrubberRef}
           role="slider"
           tabIndex={0}
-          aria-label="Lap telemetry progress"
+          aria-label="Position on the lap"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progressPct)}
-          onPointerDown={handleScrubberPointerDown}
-          onPointerMove={handleScrubberPointerMove}
-          onPointerUp={handleScrubberPointerUp}
-          onPointerCancel={handleScrubberPointerUp}
-          onKeyDown={handleScrubberKeyDown}
-          className="group relative flex h-8 flex-1 touch-none items-center cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-brand"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
+          onKeyDown={onKeyDown}
+          className="relative mx-1.5 flex h-11 flex-1 cursor-pointer touch-none items-center rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @5xl:h-9"
         >
-          {/* 3-Sector Base Track */}
-          <div className="relative flex h-[6px] w-full overflow-hidden rounded-[2px] bg-white/10">
-            <div
-              className="h-full opacity-45"
-              style={{
-                width: `${s1End * 100}%`,
-                backgroundColor: SECTOR_NEON_HEX[1],
-              }}
-            />
-            <div
-              className="h-full opacity-45"
-              style={{
-                width: `${(s2End - s1End) * 100}%`,
-                backgroundColor: SECTOR_NEON_HEX[2],
-              }}
-            />
-            <div
-              className="h-full opacity-45"
-              style={{
-                width: `${(1 - s2End) * 100}%`,
-                backgroundColor: SECTOR_NEON_HEX[3],
-              }}
-            />
-
-            {/* Elapsed Vivid Sector Overlay (clip-path for pixel-exact alignment at any progress) */}
-            <div
-              className="pointer-events-none absolute inset-0 flex h-full"
-              style={{ clipPath: `inset(0 ${(100 - progressPct).toFixed(3)}% 0 0)` }}
-            >
-              <div style={{ width: `${s1End * 100}%`, backgroundColor: SECTOR_NEON_HEX[1] }} />
-              <div style={{ width: `${(s2End - s1End) * 100}%`, backgroundColor: SECTOR_NEON_HEX[2] }} />
-              <div style={{ width: `${(1 - s2End) * 100}%`, backgroundColor: SECTOR_NEON_HEX[3] }} />
+          <div className="relative flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
+            {sectorWidths.map((w, i) => (
+              <span key={i} className="h-full opacity-40" style={{ width: `${w * 100}%`, backgroundColor: SECTOR_NEON_HEX[(i + 1) as 1 | 2 | 3] }} />
+            ))}
+            <div className="absolute inset-0 flex gap-0.5" style={{ clipPath: `inset(0 ${(100 - progressPct).toFixed(2)}% 0 0)` }}>
+              {sectorWidths.map((w, i) => (
+                <span key={i} className="h-full" style={{ width: `${w * 100}%`, backgroundColor: SECTOR_NEON_HEX[(i + 1) as 1 | 2 | 3] }} />
+              ))}
             </div>
           </div>
-
-          {/* Clickable Corner Tick Markers */}
-          {circuit.corners.map((corner) => {
-            const leftPct = Math.max(0.5, Math.min(99.5, corner.progress * 100));
-            return (
-              <button
-                key={`tick-${corner.number}-${corner.letter}`}
-                type="button"
-                tabIndex={-1}
-                onPointerDown={(e) => {
-                  e.stopPropagation();
-                  onSeekProgress(corner.progress);
-                }}
-                title={`${corner.label} · ${corner.direction}`}
-                aria-label={`Jump to ${corner.label}`}
-                style={{ left: `${leftPct}%` }}
-                className="absolute top-1/2 h-3.5 w-2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center cursor-pointer group/tick"
-              >
-                <span className="h-2.5 w-[1.5px] bg-white/30 transition-all group-hover/tick:h-4 group-hover/tick:bg-white" />
-              </button>
-            );
-          })}
-
-          {/* Crisp Playhead Needle */}
-          <div
-            className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-            style={{ left: `${progressPct}%` }}
-          >
-            <div className="h-4 w-[3px] rounded-[1px] bg-white shadow-[0_0_10px_rgba(255,255,255,0.9)]" />
-          </div>
+          <span className="pointer-events-none absolute size-3.5 -translate-x-1/2 rounded-full bg-white shadow" style={{ left: `${progressPct}%` }} />
         </div>
 
-        {/* Playback Speed Selector (0.5x | 1x | 1.5x) */}
-        <div className="inline-flex shrink-0 items-center rounded border border-white/10 bg-white/[0.03] p-0.5">
-          {PLAYBACK_SPEEDS.map((spd) => {
-            const active = Math.abs(playbackSpeed - spd) < 0.01;
-            return (
-              <button
-                key={spd}
-                type="button"
-                onClick={() => onPlaybackSpeedChange(spd)}
-                className={cn(
-                  "rounded-[3px] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums transition cursor-pointer",
-                  active
-                    ? "bg-brand text-white"
-                    : "text-zinc-400 hover:text-white",
-                )}
-              >
-                {spd}×
-              </button>
-            );
-          })}
-        </div>
+        <button type="button" onClick={() => onJumpCorner(1)} aria-label="Next corner" title="Next corner (→)" className={cn(ICON_BUTTON, "hidden @2xl:inline-flex")}>
+          <ChevronRight className="size-4" />
+        </button>
+        <button
+          type="button" onClick={() => onPlaybackSpeedChange(nextSpeed)} className={cn(ICON_BUTTON, "tabular-nums")}
+          aria-label={`Playback speed ${playbackSpeed}×, switch to ${nextSpeed}×`} title="Playback speed"
+        >
+          {playbackSpeed}×
+        </button>
       </div>
     </section>
   );
 });
 
 // ---------------------------------------------------------------------------
-// ZONE C (CIRCUIT Mode): Compact Horizontal Circuit Spec & Control Bar
+// Circuit Bar (overview camera)
 // ---------------------------------------------------------------------------
 
-interface CircuitSpecBarProps {
+interface CircuitBarProps {
   circuit: BuiltCircuit3D;
   isPaused: boolean;
   onTopView: () => void;
@@ -1009,773 +679,364 @@ interface CircuitSpecBarProps {
   onTogglePause: () => void;
 }
 
-const CircuitSpecBar = memo(function CircuitSpecBar({
-  circuit,
-  isPaused,
-  onTopView,
-  onResetView,
-  onTogglePause,
-}: CircuitSpecBarProps) {
+const CircuitBar = memo(function CircuitBar({ circuit, isPaused, onTopView, onResetView, onTogglePause }: CircuitBarProps) {
+  const stats: Array<[string, string]> = [
+    ["Length", `${(circuit.totalLengthM / 1000).toFixed(3)} km`],
+    ["Turns", String(circuit.corners.length)],
+    ["Longest straight", `${Math.round(circuit.longestStraight.lengthM).toLocaleString("en-US")} m`],
+    ["Top speed", `${Math.round(circuit.maxSpeedKph)} km/h`],
+    ["Elevation", `${Math.round(circuit.elevationSwingM)} m`],
+  ];
+  const action = cn(ICON_BUTTON, "flex-1 bg-white/[0.06] px-3");
   return (
     <section
-      aria-label="Circuit Specifications and View Controls"
-      className="pointer-events-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 px-3.5 py-2 backdrop-blur-xl shadow-[0_14px_38px_rgba(0,0,0,0.72)]"
+      aria-label="Circuit facts and view"
+      className={cn(PANEL, "pointer-events-auto flex w-full max-w-[860px] flex-col gap-2.5 p-3 @5xl:w-auto @5xl:flex-row @5xl:items-center @5xl:gap-5")}
     >
-      {/* Telemetry Metrics */}
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-        <div className="flex items-baseline gap-1.5">
-          <span className="font-display text-[11px] font-bold text-zinc-500">
-            LENGTH
-          </span>
-          <span className="font-mono text-xs font-bold tabular-nums text-white">
-            {(circuit.totalLengthM / 1000).toFixed(3)} KM
-          </span>
-        </div>
-
-        <span className="h-3.5 w-px bg-white/10" aria-hidden="true" />
-
-        <div className="flex items-baseline gap-1.5">
-          <span className="font-display text-[11px] font-bold text-zinc-500">
-            TURNS
-          </span>
-          <span className="font-mono text-xs font-bold tabular-nums text-white">
-            {circuit.corners.length}
-          </span>
-        </div>
-
-        <span className="hidden h-3.5 w-px bg-white/10 sm:block" aria-hidden="true" />
-
-        <div className="hidden items-baseline gap-1.5 sm:flex">
-          <span className="font-display text-[11px] font-bold text-zinc-500">
-            STRAIGHT
-          </span>
-          <span className="font-mono text-xs font-bold tabular-nums text-white">
-            {Math.round(circuit.longestStraight.lengthM).toLocaleString("en-US")} M
-          </span>
-        </div>
-
-        <span className="hidden h-3.5 w-px bg-white/10 md:block" aria-hidden="true" />
-
-        <div className="hidden items-baseline gap-1.5 md:flex">
-          <span className="font-display text-[11px] font-bold text-zinc-500">
-            TOP SPEED
-          </span>
-          <span className="font-mono text-xs font-bold tabular-nums text-white">
-            {Math.round(circuit.maxSpeedKph)} KM/H
-          </span>
-        </div>
-
-        <span className="hidden h-3.5 w-px bg-white/10 xl:block" aria-hidden="true" />
-
-        <div className="hidden items-baseline gap-1.5 xl:flex">
-          <span className="font-display text-[11px] font-bold text-zinc-500">
-            ELEV Δ
-          </span>
-          <span className="font-mono text-xs font-bold tabular-nums text-white">
-            {Math.round(circuit.elevationSwingM)} M
-          </span>
-        </div>
-      </div>
-
-      {/* Divider + Orbit View Actions */}
-      <div className="flex items-center gap-1.5 border-l border-white/12 pl-3">
-        <button
-          type="button"
-          onClick={onTopView}
-          title="Top-down orthographic overview (T)"
-          className="inline-flex h-7 items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-2 font-display text-[11px] font-bold text-zinc-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white cursor-pointer"
-        >
-          <Compass className="h-3 w-3 text-zinc-400" />
-          <span>TOP</span>
-          <KeyCap className="hidden sm:inline-flex">T</KeyCap>
+      <dl className="flex justify-between gap-3 short:hidden @5xl:gap-5">
+        {stats.map(([label, value], i) => (
+          <div key={label} className={cn(i === 2 && "hidden @2xl:block", i === 4 && "hidden @7xl:block")}>
+            <dt className="whitespace-nowrap text-[11px] text-zinc-400">{label}</dt>
+            <dd className="whitespace-nowrap text-sm font-bold tabular-nums text-white">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="flex gap-1.5">
+        <button type="button" onClick={onTopView} title="View from above (T)" className={action}>
+          <Compass className="size-4" /> Top
         </button>
-
-        <button
-          type="button"
-          onClick={onResetView}
-          title="Reset orbit camera (R)"
-          className="inline-flex h-7 items-center gap-1 rounded border border-white/10 bg-white/[0.04] px-2 font-display text-[11px] font-bold text-zinc-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white cursor-pointer"
-        >
-          <RotateCcw className="h-3 w-3 text-zinc-400" />
-          <span>RESET</span>
-          <KeyCap className="hidden sm:inline-flex">R</KeyCap>
+        <button type="button" onClick={onResetView} title="Reset the view (R)" className={action}>
+          <RotateCcw className="size-4" /> Reset
         </button>
-
-        <button
-          type="button"
-          onClick={onTogglePause}
-          title={isPaused ? "Resume cars (Space)" : "Pause cars (Space)"}
-          className={cn(
-            "inline-flex h-7 items-center gap-1 rounded border px-2 font-display text-[11px] font-bold transition cursor-pointer",
-            isPaused
-              ? "border-brand/65 bg-brand/22 text-white"
-              : "border-white/10 bg-white/[0.04] text-zinc-200 hover:border-white/25 hover:bg-white/10 hover:text-white",
-          )}
-        >
-          {isPaused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
-          <span>{isPaused ? "PLAY" : "PAUSE"}</span>
-          <KeyCap className="hidden sm:inline-flex">SPC</KeyCap>
+        <button type="button" onClick={onTogglePause} title={isPaused ? "Play (Space)" : "Pause (Space)"} className={action}>
+          {isPaused ? <Play className="size-4" /> : <Pause className="size-4" />} {isPaused ? "Play" : "Pause"}
         </button>
       </div>
     </section>
   );
 });
 
+const LiveMiniMap = memo(function LiveMiniMap({ circuit, snapshotStore }: { circuit: BuiltCircuit3D; snapshotStore: SnapshotStore }) {
+  const snapshot = useStore(snapshotStore);
+  return <NightFlightMiniMap circuit={circuit} carDots={snapshot.carDots} activeSector={snapshot.sector} />;
+});
+
 // ---------------------------------------------------------------------------
-// Main HUD Component: Slipstream Pit-Wall 3D Studio
+// Main HUD Component
 // ---------------------------------------------------------------------------
 
-export const NightFlightHud = memo(function NightFlightHud({
-  year,
-  round,
-  totalRounds,
-  raceName,
-  raceDateLabel,
-  circuitLocation,
-  sessionName,
-  circuit,
-  driverLaps,
-  activeDriverCode,
-  onSelectDriver,
-  visibleRivalCodes,
-  onToggleRivalCode,
-  mode,
-  onModeChange,
-  cameraMode,
-  onCameraModeChange,
-  atmosphere,
-  onAtmosphereChange,
-  audioMode,
-  onAudioModeChange,
-  layers,
-  onToggleLayer,
-  isPaused,
-  onTogglePause,
-  playbackSpeed,
-  onPlaybackSpeedChange,
-  isRecording,
-  onToggleRecording,
-  snapshot,
-  onPrevRound,
-  onNextRound,
-  canPrevRound,
-  canNextRound,
-  onTopView,
-  onResetView,
-  onSeekProgress,
-  onJumpCorner,
-  onToggleFullscreen,
-  isFullscreen,
-  onExit,
-}: NightFlightHudProps) {
-  // Timing Tower auto-collapsed on <768px mobile so 3D viewport stays wide open
-  const [towerOpen, setTowerOpen] = useState<boolean>(() =>
-    typeof window !== "undefined" ? window.innerWidth >= 768 : true,
-  );
-  const [zenHud, setZenHud] = useState(false);
-  const [layersOpen, setLayersOpen] = useState(false);
+const isPhoneWidth = () => window.innerWidth < 1024;
+
+export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHudProps) {
+  const {
+    year, round, roundOptions, onSelectRound, sessionName, circuit, driverLaps, activeDriver, onSelectDriver,
+    lineup, onLineupChange, rival, onSelectRival, mode, cameraMode, onCameraModeChange, atmosphere, onAtmosphereChange,
+    audioMode, onAudioModeChange, layers, onToggleLayer, isRecording, onToggleRecording, snapshotStore,
+    onPrevRound, onNextRound, canPrevRound, canNextRound, onToggleFullscreen, isFullscreen, onExit, rootRef,
+  } = props;
+
+  const [listOpen, setListOpen] = useState(() => !isPhoneWidth());
+  const [hudHidden, setHudHidden] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
+  const settingsRef = useRef<HTMLDivElement | null>(null);
+  const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
 
-  const layersPopoverRef = useRef<HTMLDivElement | null>(null);
-
-  // Live recording timer (MM:SS)
   useEffect(() => {
-    if (!isRecording) {
-      setRecSeconds(0);
-      return;
-    }
-    const id = window.setInterval(() => {
-      setRecSeconds((s) => s + 1);
-    }, 1000);
+    if (!isRecording) { setRecSeconds(0); return; }
+    const id = window.setInterval(() => setRecSeconds((s) => s + 1), 1000);
     return () => window.clearInterval(id);
   }, [isRecording]);
 
-  // Dismiss Layers popover on outside click or Escape key (before page Escape exit)
+  // Close on an outside press, or on Escape before the page takes it as "exit"
   useEffect(() => {
-    if (!layersOpen) return;
-
-    const handleOutside = (ev: PointerEvent) => {
-      if (
-        layersPopoverRef.current &&
-        !layersPopoverRef.current.contains(ev.target as Node)
-      ) {
-        setLayersOpen(false);
-      }
+    if (!settingsOpen) return;
+    const onPress = (ev: PointerEvent) => {
+      const target = ev.target as Node;
+      if (!settingsRef.current?.contains(target) && !settingsButtonRef.current?.contains(target)) setSettingsOpen(false);
     };
-
-    const handleEscape = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopImmediatePropagation();
-        setLayersOpen(false);
-      }
+    const onEscape = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      setSettingsOpen(false);
+      settingsButtonRef.current?.focus();
     };
-
-    window.addEventListener("pointerdown", handleOutside);
-    window.addEventListener("keydown", handleEscape, { capture: true });
+    window.addEventListener("pointerdown", onPress);
+    window.addEventListener("keydown", onEscape, { capture: true });
     return () => {
-      window.removeEventListener("pointerdown", handleOutside);
-      window.removeEventListener("keydown", handleEscape, { capture: true });
+      window.removeEventListener("pointerdown", onPress);
+      window.removeEventListener("keydown", onEscape, { capture: true });
     };
-  }, [layersOpen]);
+  }, [settingsOpen]);
 
-  // HUD-local hotkeys: [H] Zen HUD toggle & [D] Grid Timing Tower toggle
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
-      if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat) return;
-      if (isEditableTarget(ev.target)) return;
-
-      const lower = ev.key.toLowerCase();
-      if (lower === "h") {
-        ev.preventDefault();
-        setZenHud((prev) => !prev);
-      } else if (lower === "d") {
-        ev.preventDefault();
-        setTowerOpen((prev) => !prev);
-      }
+      if (ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || isEditableTarget(ev.target)) return;
+      const key = ev.key.toLowerCase();
+      if (key === "h") { ev.preventDefault(); setHudHidden((v) => !v); }
+      else if (key === "d") { ev.preventDefault(); setListOpen((v) => !v); }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const activeDriver = useMemo(
-    () => driverLaps.find((d) => d.driverCode === activeDriverCode) ?? driverLaps[0] ?? null,
-    [driverLaps, activeDriverCode],
-  );
-
   const hasDrivers = driverLaps.length > 0;
-  const specLabel = `${(sessionName || "QUALIFYING").toUpperCase()} · ${year} ${
-    year >= 2026 ? "F226" : "F222"
-  } SPEC`;
-  const shortGpName = useMemo(() => formatShortGpLabel(raceName), [raceName]);
-  const activeLayerCount = useMemo(
-    () => LAYER_ITEMS.filter((item) => layers[item.key]).length,
-    [layers],
-  );
+  const activeCode = activeDriver?.driverCode ?? "";
+  const pickDriver = useCallback((code: string) => {
+    onSelectDriver(code);
+    if (isPhoneWidth()) setListOpen(false);
+  }, [onSelectDriver]);
+  const pickRival = useCallback((code: string) => {
+    onSelectRival(code);
+    if (isPhoneWidth()) setListOpen(false);
+  }, [onSelectRival]);
+  const endBattle = useCallback(() => onLineupChange("solo"), [onLineupChange]);
+  const closeList = useCallback(() => setListOpen(false), []);
 
-  const cycleAtmosphere = useCallback(() => {
-    const order: NightFlightAtmosphere[] = ["midnight", "dusk", "daylight"];
-    const next = order[(order.indexOf(atmosphere) + 1) % order.length];
-    onAtmosphereChange(next);
-  }, [atmosphere, onAtmosphereChange]);
-
-  const cycleAudio = useCallback(() => {
-    const next = AUDIO_OPTIONS[(AUDIO_OPTIONS.findIndex((o) => o.id === audioMode) + 1) % AUDIO_OPTIONS.length];
-    onAudioModeChange(next.id);
-  }, [audioMode, onAudioModeChange]);
-
-  const handleCameraPillClick = useCallback(
-    (cam: NightFlightCameraMode) => {
-      if (cam !== "orbit" && !hasDrivers) return;
-      onCameraModeChange(cam);
-    },
-    [hasDrivers, onCameraModeChange],
-  );
-
-  // Zen HUD Mode: unobstructed 3D viewport with single restore pill
-  if (zenHud) {
+  if (hudHidden) {
     return (
-      <div className="pointer-events-none fixed inset-0 z-20 flex items-start justify-end px-3 py-3 sm:px-4 sm:py-3.5">
-        <button
-          type="button"
-          onClick={() => setZenHud(false)}
-          title="Show Pit-Wall HUD (H)"
-          className="pointer-events-auto inline-flex items-center gap-1.5 rounded-lg border border-white/15 border-t-2 border-t-[#e10600] bg-surface-sunken/85 px-2.5 py-1.5 font-display text-[11px] font-bold text-white backdrop-blur-xl shadow-[0_10px_28px_rgba(0,0,0,0.65)] transition hover:border-white/30 cursor-pointer"
-        >
-          <Eye className="h-3.5 w-3.5 text-brand" />
-          <span>SHOW HUD</span>
-          <KeyCap>H</KeyCap>
+      <div className="pointer-events-none absolute inset-0 z-20 flex items-start justify-end p-3">
+        <button type="button" onClick={() => setHudHidden(false)} title="Show controls (H)" className={cn(PANEL, ICON_BUTTON, "pointer-events-auto px-3")}>
+          <Eye className="size-4" /> Show controls
         </button>
       </div>
     );
   }
 
+  const lineupControl = (
+    <Segmented
+      label="Cars on track"
+      options={LINEUP_OPTIONS}
+      value={lineup}
+      onChange={onLineupChange}
+      isDisabled={(id) => id !== "solo" && driverLaps.length < 2}
+      className="flex-1"
+    />
+  );
+  const driverButton = (
+    <button
+      type="button"
+      onClick={() => setListOpen((v) => !v)}
+      aria-expanded={listOpen}
+      title="Drivers (D)"
+      className={cn(ICON_BUTTON, "px-3 text-white")}
+    >
+      <ListOrdered aria-hidden="true" className="hidden size-4 text-zinc-400 @5xl:block" />
+      <span className="size-2 rounded-full" style={{ backgroundColor: activeDriver?.teamColor }} />
+      {activeCode || "Drivers"}
+      <ChevronDown aria-hidden="true" className="size-3.5 text-zinc-400" />
+    </button>
+  );
+
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between overflow-hidden px-3 py-3 sm:px-4 sm:py-3.5">
-      {/* =====================================================================
-          ZONE A — Top Unified Pit-Wall Command Bar
-         ===================================================================== */}
-      <header className="pointer-events-auto flex w-full shrink-0 items-center justify-between gap-2 rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 px-2 py-1.5 backdrop-blur-xl shadow-[0_12px_36px_rgba(0,0,0,0.7)] sm:px-3">
-        {/* Left: Brand Badge + Round Switcher + Mode Segmented Control */}
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <div className="hidden shrink-0 items-center rounded-[5px] bg-brand sm:inline-flex px-2 py-1 font-display text-[11px] sm:text-[11px] font-bold text-white shadow-[0_0_14px_rgba(225,6,0,0.4)]">
-            SLIPSTREAM 3D
-          </div>
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col gap-2 overflow-hidden p-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] @5xl:p-3">
+      {/* Top bar */}
+      <div className="flex shrink-0 flex-col gap-2 short:flex-row">
+        <header className={cn(PANEL, "pointer-events-auto flex min-w-0 shrink-0 items-center gap-1 p-1 short:flex-1 @5xl:gap-1.5")}>
+          <button type="button" onClick={onExit} aria-label={mode === "onboard" ? "Back to the circuit view" : "Back to the race weekend"} title="Back (Esc)" className={ICON_BUTTON}>
+            <ArrowLeft className="size-4" />
+            <span className="hidden @5xl:inline">Back</span>
+          </button>
+          <button type="button" onClick={onPrevRound} disabled={!canPrevRound} aria-label="Previous round" className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
+            <ChevronLeft className="size-4" />
+          </button>
+          <Combobox
+            ariaLabel="Circuit"
+            value={String(round)}
+            onValueChange={(v) => onSelectRound(Number(v))}
+            options={roundOptions}
+            placeholder={`${year} round ${round}`}
+            searchPlaceholder="Search a race, circuit or city"
+            container={rootRef}
+            className="flex-1 border-white/12 bg-white/[0.05] text-sm font-semibold @5xl:w-64 @5xl:flex-none"
+          />
+          <button type="button" onClick={onNextRound} disabled={!canNextRound} aria-label="Next round" className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
+            <ChevronRight className="size-4" />
+          </button>
 
-          {/* Round Switcher */}
-          <div
-            className="flex min-w-0 items-center rounded-md border border-white/[0.09] bg-white/[0.03]"
-            title={`${year} Round ${round}/${totalRounds} · ${raceName}${
-              circuitLocation ? ` (${circuitLocation})` : ""
-            }${raceDateLabel ? ` · ${raceDateLabel}` : ""}`}
-          >
-            <button
-              type="button"
-              onClick={onPrevRound}
-              disabled={!canPrevRound}
-              aria-label="Previous round"
-              className="flex h-7 w-6 shrink-0 items-center justify-center text-zinc-400 transition hover:bg-white/[0.07] hover:text-white disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <span className="max-w-[112px] truncate px-1 font-display text-[11px] sm:max-w-[175px] md:max-w-[200px] xl:max-w-[160px] 2xl:max-w-[230px] sm:text-[11px] font-bold text-zinc-100 tabular-nums">
-              {year} R{round} · {shortGpName}
-            </span>
-            <button
-              type="button"
-              onClick={onNextRound}
-              disabled={!canNextRound}
-              aria-label="Next round"
-              className="flex h-7 w-6 shrink-0 items-center justify-center text-zinc-400 transition hover:bg-white/[0.07] hover:text-white disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          <div className="ml-3 hidden w-60 @5xl:flex">{lineupControl}</div>
+          <div className="hidden flex-1 @5xl:block" />
 
-          {/* Mode Segmented Switcher (CIRCUIT | ONBOARD) */}
-          <div
-            role="tablist"
-            aria-label="3D Telemetry View Mode"
-            className="inline-flex shrink-0 items-center rounded-md border border-white/[0.1] bg-surface-sunken/90 p-0.5"
+          {isRecording && (
+            <button type="button" onClick={onToggleRecording} aria-label="Stop recording and save" className={cn(ICON_BUTTON, "bg-red-600 tabular-nums text-white hover:bg-red-500")}>
+              <span className="size-2 rounded-full bg-white" /> {formatRecordingTimer(recSeconds)}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onAudioModeChange(audioMode === "off" ? "v6" : "off")}
+            aria-label={audioMode === "off" ? "Turn engine sound on" : "Turn engine sound off"}
+            title="Engine sound (M)"
+            className={cn(ICON_BUTTON, audioMode !== "off" && "text-white")}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "track"}
-              onClick={() => onModeChange("track")}
-              className={cn(
-                "rounded-[4px] px-2 py-1 font-display text-[11px] font-bold transition cursor-pointer",
-                mode === "track"
-                  ? "bg-brand text-white shadow-[0_0_10px_rgba(225,6,0,0.45)]"
-                  : "text-zinc-400 hover:text-white",
-              )}
-            >
-              CIRCUIT
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === "onboard"}
-              disabled={!hasDrivers}
-              title={
-                hasDrivers
-                  ? "Ride onboard with live telemetry"
-                  : "No driver lap telemetry available for this round"
-              }
-              onClick={() => hasDrivers && onModeChange("onboard")}
-              className={cn(
-                "rounded-[4px] px-2 py-1 font-display text-[11px] font-bold transition",
-                mode === "onboard"
-                  ? "bg-brand text-white shadow-[0_0_10px_rgba(225,6,0,0.45)] cursor-pointer"
-                  : hasDrivers
-                    ? "text-zinc-400 hover:text-white cursor-pointer"
-                    : "text-zinc-600 cursor-not-allowed",
-              )}
-            >
-              ONBOARD
-            </button>
-          </div>
+            {audioMode === "off" ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
+            <span className="hidden @5xl:inline">{AUDIO_OPTIONS.find((o) => o.id === audioMode)?.label}</span>
+          </button>
+          <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} title={isFullscreen ? "Exit fullscreen" : "Fullscreen"} className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
+            {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </button>
+          <button
+            ref={settingsButtonRef}
+            type="button"
+            onClick={() => setSettingsOpen((v) => !v)}
+            aria-expanded={settingsOpen}
+            aria-haspopup="dialog"
+            aria-label="Scene settings"
+            title="Scene settings"
+            className={cn(ICON_BUTTON, settingsOpen && "bg-white/12 text-white")}
+          >
+            <SlidersHorizontal className="size-4" />
+            <span className="hidden @7xl:inline">Settings</span>
+          </button>
+        </header>
+
+        {/* Phone and tablet: driver and lineup get their own row */}
+        <div className={cn(PANEL, "pointer-events-auto flex shrink-0 items-center gap-1 p-1 short:flex-1 @5xl:hidden")}>
+          {driverButton}
+          {lineupControl}
         </div>
-
-        {/* Center (xl+): Session + 3D Car Spec Badge + Race Weekend Link */}
-        <div className="hidden shrink-0 items-center gap-2 xl:flex">
-          <div className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-bold text-zinc-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-            <span>{specLabel}</span>
-          </div>
-
-          <Link
-            to={`/${year}/race/${round}`}
-            className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.03] px-2 py-1 font-display text-[11px] font-bold text-zinc-300 transition hover:border-white/25 hover:bg-white/[0.08] hover:text-white"
-          >
-            <span>RACE WEEKEND</span>
-            <ArrowUpRight className="h-3 w-3 text-brand" />
-          </Link>
-        </div>
-
-        {/* Right: Atmosphere + Audio + REC + Zen + Fullscreen + EXIT */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-          {/* Atmosphere Segmented Control (lg+ full segmented, md compact cycle) */}
-          <div
-            role="group"
-            aria-label="Scene Atmosphere"
-            className="hidden items-center rounded-md border border-white/[0.09] bg-surface-sunken/85 p-0.5 lg:inline-flex"
-          >
-            {ATMOSPHERE_OPTIONS.map((opt) => {
-              const active = atmosphere === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onAtmosphereChange(opt.id)}
-                  className={cn(
-                    "rounded-[4px] border border-transparent px-1.5 py-1 font-display text-[11px] font-bold transition cursor-pointer",
-                    active ? opt.activeClass : "text-zinc-500 hover:text-zinc-200",
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Compact Atmosphere Cycle Button on md..lg */}
-          <button
-            type="button"
-            onClick={cycleAtmosphere}
-            title={`Atmosphere: ${atmosphere.toUpperCase()} (click to cycle)`}
-            className="hidden h-7 items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.04] px-2 font-display text-[11px] font-bold text-zinc-200 transition hover:border-white/25 hover:text-white md:inline-flex lg:hidden cursor-pointer"
-          >
-            {atmosphere === "midnight" ? (
-              <Moon className="h-3 w-3 text-zinc-300" />
-            ) : atmosphere === "dusk" ? (
-              <Sunset className="h-3 w-3 text-amber-300" />
-            ) : (
-              <Sun className="h-3 w-3 text-sky-300" />
-            )}
-            <span>{atmosphere}</span>
-          </button>
-
-          {/* Audio Pill (2xl+ segmented V6 HYBRID | V8 | V10 | AMBIENT | OFF [M], compact cycling pill below) */}
-          <div
-            role="group"
-            aria-label="Telemetry Audio Mode"
-            className="hidden items-center rounded-md border border-white/[0.09] bg-surface-sunken/85 p-0.5 2xl:inline-flex"
-          >
-            {AUDIO_OPTIONS.map((opt) => {
-              const active = audioMode === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onAudioModeChange(opt.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-[4px] border border-transparent px-1.5 py-1 font-display text-[11px] font-bold transition cursor-pointer",
-                    active ? opt.activeClass : "text-zinc-500 hover:text-zinc-200",
-                  )}
-                >
-                  <span>{opt.label}</span>
-                  {opt.id === "off" && <KeyCap className="text-[11px]">M</KeyCap>}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={cycleAudio}
-            title={`Audio: ${audioMode.toUpperCase()} (M to mute/unmute)`}
-            className={cn(
-              "inline-flex h-7 items-center gap-1 rounded-md border px-2 font-display text-[11px] font-bold transition 2xl:hidden cursor-pointer",
-              audioMode !== "off"
-                ? "border-brand/55 bg-brand/20 text-red-100"
-                : "border-white/[0.09] bg-white/[0.04] text-zinc-400 hover:text-white",
-            )}
-          >
-            {audioMode === "off" ? (
-              <VolumeX className="h-3.5 w-3.5" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5" />
-            )}
-            <span className="hidden sm:inline">
-              {audioMode === "surge" ? "AMB" : audioMode.toUpperCase()}
-            </span>
-          </button>
-
-          {/* REC Button with Live MM:SS Timer */}
-          <button
-            type="button"
-            onClick={onToggleRecording}
-            title={isRecording ? "Stop & download 60fps 3D video clip" : "Record 60fps 3D clip"}
-            className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-[11px] font-bold tabular-nums transition cursor-pointer",
-              isRecording
-                ? "border-red-500/80 bg-red-600/30 text-red-100 shadow-[0_0_16px_rgba(239,68,68,0.45)]"
-                : "border-white/[0.09] bg-white/[0.04] text-zinc-300 hover:border-red-500/45 hover:text-white",
-            )}
-          >
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full bg-brand",
-                isRecording && "animate-pulse shadow-[0_0_8px_#ef4444]",
-              )}
-            />
-            <span>{isRecording ? formatRecordingTimer(recSeconds) : "REC"}</span>
-          </button>
-
-          {/* Zen HUD Eye Toggle [H] */}
-          <button
-            type="button"
-            onClick={() => setZenHud(true)}
-            title="Zen HUD — hide overlays (H)"
-            aria-label="Hide HUD"
-            className="hidden h-7 items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.04] px-1.5 text-zinc-300 transition hover:border-white/25 hover:text-white sm:inline-flex cursor-pointer"
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-            <KeyCap className="hidden 2xl:inline-flex">H</KeyCap>
-          </button>
-
-          {/* Fullscreen Toggle */}
-          <button
-            type="button"
-            onClick={onToggleFullscreen}
-            title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
-            className="hidden h-7 w-7 items-center justify-center rounded-md border border-white/[0.09] bg-white/[0.04] text-zinc-300 transition hover:border-white/25 hover:text-white sm:inline-flex cursor-pointer"
-          >
-            {isFullscreen ? (
-              <Minimize2 className="h-3.5 w-3.5" />
-            ) : (
-              <Maximize2 className="h-3.5 w-3.5" />
-            )}
-          </button>
-
-          {/* EXIT [ESC] */}
-          <button
-            type="button"
-            onClick={onExit}
-            title={mode === "onboard" ? "Return to Circuit overview (Esc)" : "Exit to Race Weekend (Esc)"}
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-white/12 bg-white/[0.06] px-2 font-display text-[11px] font-bold text-zinc-100 transition hover:border-brand/60 hover:bg-brand/22 hover:text-white cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">EXIT</span>
-            <KeyCap className="hidden 2xl:inline-flex">ESC</KeyCap>
-          </button>
-        </div>
-      </header>
-
-      {/* =====================================================================
-          MIDDLE BAND — ZONE B (Left Collapsible Timing Tower) + Open 3D Canvas
-         ===================================================================== */}
-      <div className="pointer-events-none flex min-h-0 flex-1 items-start justify-between py-2.5">
-        <TimingTower
-          open={towerOpen}
-          onToggleOpen={() => setTowerOpen((v) => !v)}
-          sessionName={sessionName}
-          driverLaps={driverLaps}
-          activeDriverCode={activeDriverCode}
-          visibleRivalCodes={visibleRivalCodes}
-          mode={mode}
-          onSelectDriver={onSelectDriver}
-          onModeChange={onModeChange}
-          onToggleRivalCode={onToggleRivalCode}
-        />
       </div>
 
-      {/* =====================================================================
-          BOTTOM BAND — ZONE C (Telemetry Dock / Circuit Bar) + ZONE D (Camera & Layers & Map)
-         ===================================================================== */}
-      <div className="pointer-events-none flex w-full shrink-0 flex-col gap-2 lg:flex-row lg:items-end lg:justify-between lg:gap-3">
-        {/* Left balance spacer on 2xl+ so Zone C aligns to visual viewport center */}
-        <div className="hidden shrink-0 2xl:block 2xl:w-[320px]" aria-hidden="true" />
+      {/* Middle: drivers left, battle right */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 @5xl:flex-row @5xl:items-start @5xl:justify-between">
+        {listOpen ? (
+          <DriverList
+            sessionName={sessionName}
+            driverLaps={driverLaps}
+            activeCode={activeCode}
+            rivalCode={rival?.driverCode ?? null}
+            onClose={closeList}
+            onSelectDriver={pickDriver}
+            onSelectRival={pickRival}
+          />
+        ) : (
+          <div className={cn(PANEL, "pointer-events-auto hidden p-1 @5xl:block")}>{driverButton}</div>
+        )}
+        {lineup === "battle" && activeDriver && (
+          <div className={cn("w-full @5xl:block @5xl:w-auto", listOpen && "hidden")}>
+            <BattlePanel
+              driver={activeDriver}
+              rival={rival}
+              driverLaps={driverLaps}
+              onSelectRival={onSelectRival}
+              onClose={endBattle}
+              snapshotStore={snapshotStore}
+              container={rootRef}
+            />
+          </div>
+        )}
+      </div>
 
-        {/* ZONE C: Center Telemetry Dock (ONBOARD) or Circuit Spec Bar (CIRCUIT) */}
-        <div className="order-2 flex min-w-0 flex-1 justify-center lg:order-1">
+      {/* Bottom: camera strip, then telemetry or circuit facts */}
+      <div className="flex shrink-0 flex-col items-center gap-2 short:flex-row short:items-end @5xl:flex-row @5xl:items-end @5xl:justify-between">
+        <div className="flex w-full flex-col items-end gap-2 short:order-2 short:w-auto @5xl:order-2 @5xl:w-auto">
+          {mode === "onboard" && (
+            <div className="pointer-events-auto hidden @5xl:block short:hidden!">
+              <LiveMiniMap circuit={circuit} snapshotStore={snapshotStore} />
+            </div>
+          )}
+          <div className={cn(PANEL, "pointer-events-auto w-full p-1 @5xl:w-auto")}>
+            <Segmented
+              label="Camera"
+              options={CAMERA_OPTIONS}
+              value={cameraMode}
+              onChange={onCameraModeChange}
+              isDisabled={(id) => id !== "orbit" && !hasDrivers}
+            />
+          </div>
+        </div>
+        <div className="flex w-full min-w-0 justify-center short:order-1 short:flex-1 @5xl:order-1 @5xl:flex-1">
           {mode === "onboard" ? (
-            <OnboardTelemetryDock
+            <TelemetryDock
               year={year}
               circuit={circuit}
               activeDriver={activeDriver}
-              snapshot={snapshot}
-              isPaused={isPaused}
-              onTogglePause={onTogglePause}
-              playbackSpeed={playbackSpeed}
-              onPlaybackSpeedChange={onPlaybackSpeedChange}
-              onSeekProgress={onSeekProgress}
-              onJumpCorner={onJumpCorner}
+              snapshotStore={snapshotStore}
+              isPaused={props.isPaused}
+              onTogglePause={props.onTogglePause}
+              playbackSpeed={props.playbackSpeed}
+              onPlaybackSpeedChange={props.onPlaybackSpeedChange}
+              onSeekProgress={props.onSeekProgress}
+              onJumpCorner={props.onJumpCorner}
             />
           ) : (
-            <CircuitSpecBar
+            <CircuitBar
               circuit={circuit}
-              isPaused={isPaused}
-              onTopView={onTopView}
-              onResetView={onResetView}
-              onTogglePause={onTogglePause}
+              isPaused={props.isPaused}
+              onTopView={props.onTopView}
+              onResetView={props.onResetView}
+              onTogglePause={props.onTogglePause}
             />
           )}
         </div>
-
-        {/* ZONE D: Bottom-Right Mini-Map (Onboard) + Horizontal Camera Strip + Layers Inspector */}
-        <div className="order-1 flex shrink-0 flex-col items-end gap-2 lg:order-2">
-          {mode === "onboard" && (
-            <div className="pointer-events-auto hidden sm:block">
-              <NightFlightMiniMap
-                circuit={circuit}
-                carDots={snapshot.carDots}
-                activeSector={snapshot.sector}
-              />
-            </div>
-          )}
-
-          <div className="pointer-events-auto relative flex flex-wrap items-center justify-end gap-1.5">
-            {/* Horizontal Camera Pill Strip */}
-            <div
-              role="group"
-              aria-label="Camera Presets"
-              className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.1] bg-surface-sunken/88 p-1 backdrop-blur-xl shadow-[0_12px_32px_rgba(0,0,0,0.7)]"
-            >
-              {CAMERA_PILLS.map((cam) => {
-                const isOrbit = cam.id === "orbit";
-                const isActive = isOrbit
-                  ? mode === "track" && cameraMode === "orbit"
-                  : mode === "onboard" && cameraMode === cam.id;
-                const isDisabled = !isOrbit && !hasDrivers;
-
-                return (
-                  <button
-                    key={cam.id}
-                    type="button"
-                    disabled={isDisabled}
-                    onClick={() => handleCameraPillClick(cam.id)}
-                    className={cn(
-                      "rounded-[5px] px-2 py-1 font-display text-[11px] font-bold transition",
-                      isActive
-                        ? "bg-brand text-white shadow-[0_0_12px_rgba(225,6,0,0.45)] cursor-pointer"
-                        : isDisabled
-                          ? "text-zinc-600 cursor-not-allowed"
-                          : "text-zinc-400 hover:bg-white/[0.06] hover:text-white cursor-pointer",
-                    )}
-                  >
-                    {cam.label}
-                  </button>
-                );
-              })}
-
-              <span className="hidden items-center border-l border-white/10 pl-1.5 pr-1 sm:inline-flex">
-                <KeyCap>C</KeyCap>
-              </span>
-            </div>
-
-            {/* Scene Layers Button + Dismissible Popover */}
-            <div ref={layersPopoverRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setLayersOpen((v) => !v)}
-                aria-expanded={layersOpen}
-                aria-haspopup="dialog"
-                className={cn(
-                  "inline-flex h-[34px] items-center gap-1.5 rounded-lg border px-2.5 font-display text-[11px] font-bold backdrop-blur-xl shadow-[0_12px_32px_rgba(0,0,0,0.7)] transition cursor-pointer",
-                  layersOpen
-                    ? "border-brand/70 bg-[#140a0d]/92 text-white"
-                    : "border-white/[0.1] bg-surface-sunken/88 text-zinc-200 hover:border-white/25 hover:text-white",
-                )}
-              >
-                <Layers className="h-3.5 w-3.5 text-brand" />
-                <span>LAYERS</span>
-              </button>
-
-              {layersOpen && (
-                <div
-                  role="dialog"
-                  aria-label="Scene Layers Inspector"
-                  className="absolute right-0 bottom-full z-40 mb-2 w-[264px] overflow-hidden rounded-lg border border-white/[0.12] border-t-2 border-t-[#e10600] bg-surface-sunken/96 backdrop-blur-2xl shadow-[0_22px_56px_rgba(0,0,0,0.9)]"
-                >
-                  {/* Popover Header */}
-                  <div className="flex items-center justify-between border-b border-white/[0.08] bg-white/[0.025] px-3 py-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-display text-[11px] font-bold text-white">
-                        SCENE LAYERS
-                      </span>
-                      <span className="font-mono text-[11px] font-semibold tabular-nums text-zinc-500">
-                        {activeLayerCount}/{LAYER_ITEMS.length}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setLayersOpen(false)}
-                      aria-label="Close layers inspector"
-                      className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-
-                  {/* Layer Toggles */}
-                  <div className="divide-y divide-white/[0.05] px-2 py-1">
-                    {LAYER_ITEMS.map((item) => {
-                      const enabled = layers[item.key];
-                      return (
-                        <button
-                          key={item.key}
-                          type="button"
-                          role="switch"
-                          aria-checked={enabled}
-                          onClick={() => onToggleLayer(item.key)}
-                          className="flex w-full items-center justify-between gap-2 rounded px-1.5 py-2 text-left transition hover:bg-white/[0.04] cursor-pointer"
-                        >
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={cn(
-                                "font-display text-[11px] font-semibold",
-                                enabled ? "text-zinc-100" : "text-zinc-500",
-                              )}
-                            >
-                              {item.label}
-                            </span>
-                            {item.hotkey && <KeyCap>{item.hotkey}</KeyCap>}
-                          </div>
-
-                          <span
-                            className={cn(
-                              "relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition-colors",
-                              enabled
-                                ? "border-brand/80 bg-brand/35"
-                                : "border-white/15 bg-white/[0.06]",
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "h-2.5 w-2.5 rounded-full transition-transform",
-                                enabled
-                                  ? "translate-x-3.5 bg-brand shadow-[0_0_8px_#e10600]"
-                                  : "translate-x-0.5 bg-zinc-500",
-                              )}
-                            />
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Mobile-only Atmosphere quick row (<md) */}
-                  <div className="border-t border-white/[0.08] px-3 py-2 md:hidden">
-                    <p className="mb-1.5 font-display text-[11px] font-bold text-zinc-500">
-                      ATMOSPHERE
-                    </p>
-                    <div className="grid grid-cols-3 gap-1">
-                      {ATMOSPHERE_OPTIONS.map((opt) => {
-                        const active = atmosphere === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => onAtmosphereChange(opt.id)}
-                            className={cn(
-                              "rounded border py-1 font-display text-[11px] font-bold transition cursor-pointer",
-                              active
-                                ? opt.activeClass
-                                : "border-white/10 bg-white/[0.03] text-zinc-400",
-                            )}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* 3D Model + Engine Recording Credit Footer */}
-                  <div className="border-t border-white/[0.07] bg-surface-sunken/85 px-3 py-2 font-mono text-[11px] leading-relaxed text-zinc-500">
-                    3D F226/F222: CarlosCG31 (CC BY 4.0) via interactive-f1 (MIT)
-                    <br />
-                    Engines: wandererscapes (V6, CC0), Ears68 (V8, CC0), Edvvc (V10, CC BY-SA 3.0)
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
       </div>
+
+      {/* Settings: bottom sheet on phones, popover on wide screens */}
+      {settingsOpen && (
+        <div
+          ref={settingsRef}
+          role="dialog"
+          aria-label="Scene settings"
+          className="pointer-events-auto absolute inset-x-0 bottom-0 z-30 max-h-[80%] overflow-y-auto overscroll-contain rounded-t-2xl border border-white/12 bg-surface-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl shadow-black/70 @5xl:inset-x-auto @5xl:top-[68px] @5xl:right-3 @5xl:bottom-auto @5xl:w-80 @5xl:rounded-xl"
+        >
+          <div className="-mt-2 -mr-2 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-white">Scene settings</h2>
+            <button type="button" onClick={() => setSettingsOpen(false)} aria-label="Close settings" className={ICON_BUTTON}>
+              <X className="size-4" />
+            </button>
+          </div>
+
+          <SettingsGroup title="Light">
+            <Segmented label="Light" options={ATMOSPHERE_OPTIONS} value={atmosphere} onChange={onAtmosphereChange} className="rounded-lg bg-white/[0.05] p-0.5" />
+          </SettingsGroup>
+          <SettingsGroup title="Engine sound">
+            <Segmented label="Engine sound" options={AUDIO_OPTIONS} value={audioMode} onChange={onAudioModeChange} className="rounded-lg bg-white/[0.05] p-0.5" />
+          </SettingsGroup>
+          <SettingsGroup title="Show">
+            {LAYER_ITEMS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="switch"
+                aria-checked={layers[item.key]}
+                onClick={() => onToggleLayer(item.key)}
+                className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg px-1 text-sm text-zinc-200 hover:text-white @5xl:min-h-9"
+              >
+                <span className="flex items-center gap-2">
+                  {item.label}
+                  {item.hotkey && <KeyCap className="hidden @5xl:inline-flex">{item.hotkey}</KeyCap>}
+                </span>
+                <span className={cn("flex h-5 w-9 items-center rounded-full p-0.5 transition-colors", layers[item.key] ? "bg-brand" : "bg-white/15")}>
+                  <span className={cn("size-4 rounded-full bg-white transition-transform", layers[item.key] && "translate-x-4")} />
+                </span>
+              </button>
+            ))}
+          </SettingsGroup>
+
+          <div className="mt-4 flex gap-2">
+            <button type="button" onClick={() => { setSettingsOpen(false); onToggleRecording(); }} className={cn(ICON_BUTTON, "flex-1 bg-white/[0.07]")}>
+              <span className="size-2 rounded-full bg-brand" /> {isRecording ? "Stop recording" : "Record a clip"}
+            </button>
+            <button type="button" onClick={() => { setSettingsOpen(false); setHudHidden(true); }} className={cn(ICON_BUTTON, "flex-1 bg-white/[0.07]")}>
+              <EyeOff className="size-4" /> Hide controls
+            </button>
+          </div>
+
+          <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
+            Cars: CarlosCG31 (CC BY 4.0) via interactive-f1 (MIT). Engines: wandererscapes (V6, CC0), Ears68 (V8, CC0), Edvvc (V10, CC BY-SA 3.0).
+          </p>
+        </div>
+      )}
     </div>
   );
 });
+
+function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="mt-3">
+      <p className="mb-1.5 text-xs text-zinc-400">{title}</p>
+      {children}
+    </div>
+  );
+}

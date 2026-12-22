@@ -29,13 +29,21 @@ export interface F1CarVisual {
   resetTrail: () => void;
   setVisible: (v: boolean) => void;
   setShowTrail: (v: boolean) => void;
+  setTeamColor: (hex: string) => void;
+  dispose: () => void;
+}
+
+/** See-through rival: one low-poly mesh, no moving parts, no shadow. */
+export interface GhostCarVisual {
+  group: THREE.Group;
+  /** `opacity` 0..1 lets the caller thin the ghost out near the selected car. */
+  update: (params: Pick<F1CarUpdateParams, "pos" | "tangent" | "up"> & { opacity: number }) => void;
   dispose: () => void;
 }
 
 export interface CreateRealF1CarOptions {
   seasonYear: number;
   teamColorHex: string;
-  isPrimary?: boolean;
 }
 
 // ============================================================================
@@ -63,6 +71,8 @@ const TYRE_MATS = new Set(["Tyre", "livery-tyre"]);
 const METAL_MATS = new Set(["Cover", "Metal", "showroom-Cover", "showroom-Metal"]);
 const SCREEN_MATS = new Set(["Screen"]);
 const RAINLIGHT_MATS = new Set(["Redlight", "showroom-Redlight"]);
+
+const ENDPLATE_TINT = new THREE.Color("#141821");
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -283,7 +293,7 @@ function createTeamMaterials(teamColor: THREE.Color): TeamMaterialKit {
     color: teamColor.clone(), metalness: 0.16, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.05,
   });
   const endplate = new THREE.MeshPhysicalMaterial({
-    color: teamColor.clone().lerp(new THREE.Color("#141821"), 0.56),
+    color: teamColor.clone().lerp(ENDPLATE_TINT, 0.56),
     metalness: 0.22, roughness: 0.28, clearcoat: 0.85, clearcoatRoughness: 0.1,
   });
   const carbon = new THREE.MeshPhysicalMaterial({
@@ -414,7 +424,6 @@ interface SparkParticle {
 }
 
 export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Promise<F1CarVisual> {
-  const isPrimary = Boolean(options.isPrimary);
   const teamColor = normalizeTeamColor(options.teamColorHex);
   const mats = createTeamMaterials(teamColor);
   const ownedGeos: THREE.BufferGeometry[] = [];
@@ -438,7 +447,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
 
   // Root car group (+Z forward, +Y up, +X left, tyres resting precisely at y = 0)
   const group = new THREE.Group();
-  group.name = isPrimary ? "RealF1CarPrimary" : "RealF1Car";
+  group.name = "RealF1Car";
 
   const chassisPivot = new THREE.Group();
   chassisPivot.position.set(0, SUSPENSION_PIVOT_Y, 0);
@@ -452,7 +461,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
 
   // --- Thin Broadcast Slipstream Ribbon (0.22m wide, opacity <= 0.36) ---
   const TRAIL_SEGS = 28, TRAIL_PTS = TRAIL_SEGS + 1, TRAIL_HALF_W = 0.11;
-  const TRAIL_MAX_OPACITY = isPrimary ? 0.34 : 0.24;
+  const TRAIL_MAX_OPACITY = 0.34;
   const trailPos = new Float32Array(TRAIL_PTS * 6), trailUVs = new Float32Array(TRAIL_PTS * 4);
   const trailIdx: number[] = [];
   for (let i = 0; i < TRAIL_PTS; i++) {
@@ -648,6 +657,99 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     resetTrail: () => { clearTrail(); clearSparks(); },
     setVisible: (v: boolean) => { carVisible = v; group.visible = v; sparksPoints.visible = v; trailMesh.visible = v && showTrail; },
     setShowTrail: (v: boolean) => { if (v && !showTrail) clearTrail(); showTrail = v; trailMesh.visible = carVisible && showTrail; },
+    setTeamColor: (hex: string) => {
+      const color = normalizeTeamColor(hex);
+      mats.primary.color.copy(color);
+      mats.endplate.color.copy(color).lerp(ENDPLATE_TINT, 0.56);
+      trailMat.color.copy(color);
+    },
     dispose: () => { for (const g of ownedGeos) g.dispose(); for (const m of ownedMats) m.dispose(); },
+  };
+}
+
+// ============================================================================
+// Ghost Rivals
+// ============================================================================
+
+const GHOST_CELL_M = 0.045;
+const ghostGeometryCache = new Map<string, Promise<THREE.BufferGeometry>>();
+
+/** Welds the whole car into one mesh on a 4.5 cm grid: a rival costs two draw calls instead of 58. */
+function loadGhostGeometry(url: string): Promise<THREE.BufferGeometry> {
+  const existing = ghostGeometryCache.get(url);
+  if (existing) return existing;
+  const promise = loadCachedBaseModel(url).then(({ scene, minY }) => {
+    const toCar = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, -minY, 0);
+    const cells = new Map<string, number>(), positions: number[] = [], index: number[] = [];
+    const v = new THREE.Vector3(), m = new THREE.Matrix4();
+    scene.updateMatrixWorld(true);
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const pos = obj.geometry.attributes.position, idx = obj.geometry.index;
+      m.multiplyMatrices(toCar, obj.matrixWorld);
+      const corner = (i: number) => {
+        v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m);
+        const key = `${Math.round(v.x / GHOST_CELL_M)},${Math.round(v.y / GHOST_CELL_M)},${Math.round(v.z / GHOST_CELL_M)}`;
+        let id = cells.get(key);
+        if (id === undefined) { id = positions.length / 3; cells.set(key, id); positions.push(v.x, v.y, v.z); }
+        return id;
+      };
+      for (let i = 0, n = idx ? idx.count : pos.count; i + 2 < n; i += 3) {
+        const a = corner(i), b = corner(i + 1), c = corner(i + 2);
+        if (a !== b && b !== c && c !== a) index.push(a, b, c);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    return geo;
+  });
+  promise.catch(() => ghostGeometryCache.delete(url));
+  ghostGeometryCache.set(url, promise);
+  return promise;
+}
+
+const GHOST_VERTEX = /* glsl */ `
+  varying vec3 vNormalV; varying vec3 vViewV;
+  void main() {
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vNormalV = normalMatrix * normal; vViewV = -mv.xyz;
+    gl_Position = projectionMatrix * mv;
+  }`;
+// Rim-lit silhouette that melts away when the camera runs into it
+const GHOST_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor; uniform float uOpacity; varying vec3 vNormalV; varying vec3 vViewV;
+  void main() {
+    float rim = pow(1.0 - abs(dot(normalize(vNormalV), normalize(vViewV))), 2.2);
+    float near = smoothstep(3.0, 9.0, length(vViewV));
+    gl_FragColor = vec4(mix(uColor * 0.3, uColor * 0.95 + 0.04, rim), mix(0.42, 0.72, rim) * near * uOpacity);
+  }`;
+
+export async function createGhostCarVisual(options: CreateRealF1CarOptions): Promise<GhostCarVisual> {
+  const geo = await loadGhostGeometry(getModelUrl(options.seasonYear));
+  const uniforms = { uColor: { value: normalizeTeamColor(options.teamColorHex) }, uOpacity: { value: 1 } };
+  const shared = { vertexShader: GHOST_VERTEX, fragmentShader: GHOST_FRAGMENT, uniforms, transparent: true };
+  // Depth first, colour second: only the outer skin shows, not every part inside the car
+  const depthMat = new THREE.ShaderMaterial({ ...shared, colorWrite: false });
+  const skinMat = new THREE.ShaderMaterial({ ...shared, depthWrite: false });
+  const depth = new THREE.Mesh(geo, depthMat), skin = new THREE.Mesh(geo, skinMat);
+  depth.renderOrder = 5; skin.renderOrder = 6;
+  const group = new THREE.Group();
+  group.name = "GhostCar";
+  group.add(depth, skin);
+
+  const fwd = new THREE.Vector3(), up = new THREE.Vector3(), left = new THREE.Vector3(), basis = new THREE.Matrix4();
+  return {
+    group,
+    update: (p) => {
+      group.position.set(...p.pos);
+      uniforms.uOpacity.value = p.opacity;
+      fwd.set(...p.tangent).normalize();
+      left.crossVectors(up.set(...p.up), fwd).normalize();
+      group.quaternion.setFromRotationMatrix(basis.makeBasis(left, up.crossVectors(fwd, left), fwd));
+    },
+    dispose: () => { depthMat.dispose(); skinMat.dispose(); },
   };
 }

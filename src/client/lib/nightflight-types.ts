@@ -13,11 +13,13 @@ export type NightFlightAtmosphere = "midnight" | "dusk" | "daylight";
 
 export type NightFlightAudioMode = "off" | "v6" | "v8" | "v10" | "surge";
 
+/** Who shares the track: only the selected driver, one opponent, or the whole top 10 as ghosts. */
+export type NightFlightLineup = "solo" | "battle" | "all";
+
 export interface NightFlightLayers {
   turnNumbers: boolean;
   pitLane: boolean;
   straightModeZones: boolean;
-  qualifyingTop10: boolean;
   architecture: boolean;
   racingLine: boolean;
 }
@@ -26,7 +28,6 @@ export const DEFAULT_NIGHT_FLIGHT_LAYERS: NightFlightLayers = {
   turnNumbers: true,
   pitLane: true,
   straightModeZones: false, // Overlay, off so the tarmac stays clean
-  qualifyingTop10: true,
   architecture: true,
   racingLine: false, // Clean realistic tarmac by default; toggleable in Layers inspector
 };
@@ -49,6 +50,7 @@ export interface TelemetrySample3D {
   gear: number;     // 0..8
   rpm: number;      // 0..15000
   drs: boolean;
+  lateralM: number; // metres right of the centreline
 }
 
 export interface NightFlightDriverLap {
@@ -163,6 +165,8 @@ export interface NightFlightFrameSnapshot {
     distanceM: number;
   } | null;
   carDots: MiniMapCarDot[];
+  /** Battle opponent; gaps are positive while the selected driver is ahead. */
+  rival: { driverCode: string; speedKph: number; gapSec: number; gapM: number } | null;
 }
 
 export interface NightFlightEngineHandle {

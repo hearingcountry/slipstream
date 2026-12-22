@@ -6,12 +6,14 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { NightFlightAudioEngine } from "@/lib/nightflight-audio";
-import { createRealF1CarVisual, preloadF1CarModels, type F1CarVisual } from "@/lib/nightflight-car";
+import {
+  createGhostCarVisual, createRealF1CarVisual, preloadF1CarModels, type F1CarVisual, type GhostCarVisual,
+} from "@/lib/nightflight-car";
 import { buildTrackMeshes } from "@/lib/nightflight-scene-builders";
 import { buildNightEnvironment, sceneryFor } from "@/lib/nightflight-scenery";
 import { SUN_DIR, createSky } from "@/lib/nightflight-sky";
 import {
-  findNextCorner, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
+  findNextCorner, lapTimeAtProgress, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
 } from "@/lib/nightflight-track";
 import type {
   BuiltCircuit3D, MiniMapCarDot, NightFlightAtmosphere, NightFlightAudioMode, NightFlightCameraMode,
@@ -25,6 +27,7 @@ export interface NightFlightCanvasProps {
   driverLaps: NightFlightDriverLap[];
   activeDriverCode: string;
   visibleRivalCodes: Set<string>;
+  battleRivalCode: string | null;
   mode: NightFlightMode;
   cameraMode: NightFlightCameraMode;
   atmosphere: NightFlightAtmosphere;
@@ -73,7 +76,7 @@ const ATMO_CONFIG: Record<NightFlightAtmosphere, AtmospherePreset> = {
 };
 
 interface CarEntry {
-  lap: NightFlightDriverLap; isPrimary: boolean; visual: F1CarVisual;
+  visual: F1CarVisual; driverCode: string;
   lastProgress: number; lastSpeedKph: number | null; smoothLongG: number; showTrail: boolean;
 }
 interface CarPose {
@@ -88,7 +91,7 @@ interface OverlayTag {
 interface EngineRuntime {
   scene: THREE.Scene; carsRoot: THREE.Group; audio: NightFlightAudioEngine;
   track: BuiltTrackMeshes | null; env: BuiltNightEnvironment | null;
-  carMap: Map<string, CarEntry>; playbackTimeSec: number; snapCamera: boolean;
+  car: CarEntry | null; ghosts: Map<string, GhostCarVisual>; playbackTimeSec: number; snapCamera: boolean;
   cameraOverride: NightFlightCameraMode | null; lookYaw: number; lookPitch: number;
   isDraggingLook: boolean; orbitAutoAfterMs: number;
   applyAtmosphere: (a: NightFlightAtmosphere) => void;
@@ -97,7 +100,6 @@ interface EngineRuntime {
 
 const HUD_INTERVAL_MS = 41.6;
 const SHADOW_MAP_PX = 2048;
-const MAX_CARS = 10;
 const EDGE_INSET = 48;
 const MIN_TAG_DIST_SQ = 42 * 42;
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
@@ -108,17 +110,6 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const getPrimaryLap = (laps: NightFlightDriverLap[], code: string) =>
   laps.find((l) => l.driverCode === code) ?? laps[0] ?? null;
 
-function selectCarLaps(laps: NightFlightDriverLap[], activeCode: string): NightFlightDriverLap[] {
-  const primary = getPrimaryLap(laps, activeCode);
-  const out: NightFlightDriverLap[] = primary ? [primary] : [];
-  for (const lap of laps) {
-    if (out.length >= MAX_CARS) break;
-    if (primary && lap.driverCode === primary.driverCode) continue;
-    out.push(lap);
-  }
-  return out;
-}
-
 function circuitCenter(circuit: BuiltCircuit3D) {
   const cx = (circuit.bounds.minX + circuit.bounds.maxX) * 0.5;
   const cz = (circuit.bounds.minZ + circuit.bounds.maxZ) * 0.5;
@@ -126,20 +117,6 @@ function circuitCenter(circuit: BuiltCircuit3D) {
   for (let i = 0; i < circuit.frames.length; i++) sumY += circuit.frames[i].pos[1];
   const cy = circuit.frames.length > 0 ? sumY / circuit.frames.length : 0;
   return { cx, cy, cz, radius: Math.max(100, circuit.bounds.radius || 300) };
-}
-
-function progressToTimeSec(lap: NightFlightDriverLap, progress: number): number {
-  const samples = lap.samples;
-  const totalSec = Math.max(1, lap.lapTimeSec || samples[samples.length - 1]?.timeSec || 90);
-  const u = wrap01(progress);
-  for (let i = 0; i < samples.length - 1; i++) {
-    const a = samples[i], b = samples[i + 1];
-    if (a.progress <= u && u <= b.progress) {
-      const span = b.progress - a.progress;
-      return lerp(a.timeSec, b.timeSec, span > 1e-6 ? clamp((u - a.progress) / span, 0, 1) : 0);
-    }
-  }
-  return u * totalSec;
 }
 
 function buildCarParams(
@@ -201,7 +178,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     }
 
     const w0 = Math.max(1, container.clientWidth), h0 = Math.max(1, container.clientHeight);
-    const pr0 = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = 1.5; // MSAA already cleans the edges; a full 2x costs almost twice the pixels
+    const pr0 = Math.min(window.devicePixelRatio || 1, maxDpr);
     renderer.setPixelRatio(pr0);
     renderer.setSize(w0, h0, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -270,6 +248,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       if (scene.fog instanceof THREE.FogExp2) { scene.fog.color.setHex(c.fog); scene.fog.density = c.fogD; }
       scene.environmentIntensity = c.envInt;
       renderer.toneMappingExposure = c.exp;
+      bloomPass.enabled = c.bloomStr > 0.1; // Invisible in daylight, yet a dozen full-screen passes
       bloomPass.strength = c.bloomStr; bloomPass.radius = 0.32; bloomPass.threshold = 0.94;
       hemiLight.color.setHex(c.hSky); hemiLight.groundColor.setHex(c.hGnd); hemiLight.intensity = c.hInt;
       keyLight.color.setHex(c.kCol); keyLight.intensity = c.kInt;
@@ -288,7 +267,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
     const resetOrbitView = () => {
       const { cx, cy, cz, radius } = circuitCenter(stateRef.current.circuit);
-      const dist = Math.max(120, radius * 1.5);
+      const dist = Math.max(120, radius * 1.5 * clamp(1.2 / camera.aspect, 1, 1.9)); // Step back on upright phones
       const elev = THREE.MathUtils.degToRad(36), azim = THREE.MathUtils.degToRad(28);
       controls.maxDistance = Math.max(3200, radius * 5.0);
       snapOrbit(
@@ -305,11 +284,11 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     };
 
     const resetAllTrails = () => {
-      for (const e of rt.carMap.values()) { e.visual.resetTrail(); e.lastProgress = -1; e.lastSpeedKph = null; }
+      if (rt.car) { rt.car.visual.resetTrail(); rt.car.lastProgress = -1; rt.car.lastSpeedKph = null; }
     };
 
     const rt: EngineRuntime = {
-      scene, carsRoot, audio, track: null, env: null, carMap: new Map(),
+      scene, carsRoot, audio, track: null, env: null, car: null, ghosts: new Map(),
       playbackTimeSec: 0, snapCamera: true, cameraOverride: null,
       lookYaw: 0, lookPitch: 0, isDraggingLook: false, orbitAutoAfterMs: 0,
       applyAtmosphere, resetOrbitView, resetAllTrails,
@@ -410,7 +389,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       if (isChase) {
         vGoalOffset.copy(vFwd).multiplyScalar(-8.2).addScaledVector(vUp, 2.85)
           .addScaledVector(vRight, clamp(-car.lateralG * 0.22, -0.85, 0.85));
-        vGoalLookOffset.copy(vFwd).multiplyScalar(12).addScaledVector(vUp, 0.75);
+        vGoalLookOffset.copy(vFwd).multiplyScalar(12).addScaledVector(vUp, cssH < 500 ? -1.9 : -0.4); // Keeps the car above the telemetry dock
       } else {
         vGoalOffset.copy(vFwd).multiplyScalar(-28).addScaledVector(vUp, 30).addScaledVector(vRight, 14);
         vGoalLookOffset.copy(vFwd).multiplyScalar(10).addScaledVector(vUp, 0.8);
@@ -470,9 +449,11 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         }
       }
 
-      // Active Driver + Top 3 (max 4 pills) with >42px spatial separation
-      if (layers.qualifyingTop10 && tags.length > 0 && (camMode === "orbit" || camMode === "heli")) {
-        const candidates = [...tags]
+      // Active Driver + Top 3 (max 4 pills) with >42px spatial separation; close cameras only name the battle rival
+      const wideShot = camMode === "orbit" || camMode === "heli";
+      if (tags.length > 0 && (wideShot || stateRef.current.battleRivalCode)) {
+        const candidates = tags
+          .filter((t) => wideShot || !t.isPrimary)
           .sort((a, b) => (a.isPrimary !== b.isPrimary ? (a.isPrimary ? -1 : 1) : a.rank - b.rank))
           .slice(0, 4);
 
@@ -528,8 +509,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       sky.update(elapsedSec);
       rt.env?.update(elapsedSec);
 
-      const selectedLaps = selectCarLaps(s.driverLaps, s.activeDriverCode);
-      const primaryLap = selectedLaps[0] ?? null;
+      const primaryLap = getPrimaryLap(s.driverLaps, s.activeDriverCode);
       const totalLapSec = Math.max(1, primaryLap?.lapTimeSec ?? 90);
       const shouldSnap = forceSnapshot || nowMs - lastSnapshotMs >= HUD_INTERVAL_MS;
       const showTrail = s.layers.racingLine || s.mode === "track";
@@ -544,35 +524,12 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
       let activeCar: CarPose | null = null;
       let primarySample: SampledDriverState3D | null = null;
+      let rival: NightFlightFrameSnapshot["rival"] = null;
       const carDots: MiniMapCarDot[] = [];
       const tags: OverlayTag[] = [];
       let snapshot: NightFlightFrameSnapshot | null = null;
       const carDt = advanceTime && !s.isPaused ? dt * s.playbackSpeed : 0;
-
-      for (let i = 0; i < selectedLaps.length; i++) {
-        const lap = selectedLaps[i];
-        const isPrimary = i === 0;
-        const visible = isPrimary || (s.layers.qualifyingTop10 && s.visibleRivalCodes.has(lap.driverCode));
-        const entry = rt.carMap.get(lap.driverCode);
-        if (!visible) { entry?.visual.setVisible(false); continue; }
-
-        const sampled = sampleDriverAtTime(lap, rt.playbackTimeSec, s.circuit);
-        if (!isPrimary) {
-          // Laps are timed separately, so rivals can share a spot: give them their own side of the track
-          const lane = i % 2 ? 2.2 : -2.2;
-          sampled.x += sampled.right[0] * lane; sampled.y += sampled.right[1] * lane; sampled.z += sampled.right[2] * lane;
-        }
-        const wrapped = Boolean(entry && entry.lastProgress >= 0 && Math.abs(sampled.progress - entry.lastProgress) > 0.35);
-        const params = buildCarParams(sampled, carDt, dt, entry, wrapped);
-
-        if (entry) {
-          if (entry.showTrail !== showTrail) { entry.showTrail = showTrail; entry.visual.setShowTrail(showTrail); }
-          if (wrapped) entry.visual.resetTrail();
-          entry.lastProgress = sampled.progress;
-          entry.visual.setVisible(true);
-          entry.visual.update(params);
-        }
-
+      const place = (lap: NightFlightDriverLap, sampled: SampledDriverState3D, isPrimary: boolean) => {
         carDots.push({
           driverCode: lap.driverCode, teamColor: lap.teamColor, progress: sampled.progress,
           x: sampled.x, z: sampled.z, speedKph: sampled.speed, isPrimary,
@@ -582,19 +539,60 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
           speedKph: sampled.speed, color: lap.teamColor,
           x: sampled.x, y: sampled.y, z: sampled.z, rank: lap.rank, isPrimary,
         });
+      };
 
-        if (isPrimary) {
-          primarySample = sampled;
-          activeCar = {
-            pos: [sampled.x, sampled.y, sampled.z], tangent: sampled.tangent,
-            right: sampled.right, up: sampled.up, speedKph: sampled.speed, lateralG: params.lateralG,
-          };
-          audio.update({
-            speedKph: sampled.speed, rpm: sampled.rpm, gear: sampled.gear,
-            throttle: sampled.throttle, brake: sampled.brake,
-            ersBoosting: false, drs: sampled.drs, lateralG: params.lateralG, isPlaying: !s.isPaused,
-          });
+      if (primaryLap) {
+        const sampled = sampleDriverAtTime(primaryLap, rt.playbackTimeSec, s.circuit);
+        const entry = rt.car ?? undefined;
+        const wrapped = Boolean(entry && (entry.driverCode !== primaryLap.driverCode
+          || (entry.lastProgress >= 0 && Math.abs(sampled.progress - entry.lastProgress) > 0.35)));
+        const params = buildCarParams(sampled, carDt, dt, entry, wrapped);
+        if (entry) {
+          if (entry.showTrail !== showTrail) { entry.showTrail = showTrail; entry.visual.setShowTrail(showTrail); }
+          if (wrapped) entry.visual.resetTrail();
+          if (entry.driverCode !== primaryLap.driverCode) {
+            entry.driverCode = primaryLap.driverCode;
+            entry.visual.setTeamColor(primaryLap.teamColor);
+          }
+          entry.lastProgress = sampled.progress;
+          entry.visual.update(params);
         }
+        primarySample = sampled;
+        activeCar = {
+          pos: [sampled.x, sampled.y, sampled.z], tangent: sampled.tangent,
+          right: sampled.right, up: sampled.up, speedKph: sampled.speed, lateralG: params.lateralG,
+        };
+        audio.update({
+          speedKph: sampled.speed, rpm: sampled.rpm, gear: sampled.gear,
+          throttle: sampled.throttle, brake: sampled.brake,
+          ersBoosting: false, drs: sampled.drs, lateralG: params.lateralG, isPlaying: !s.isPaused,
+        });
+        place(primaryLap, sampled, true);
+
+        for (const lap of s.driverLaps) {
+          if (lap === primaryLap) continue;
+          const visible = s.visibleRivalCodes.has(lap.driverCode);
+          const ghost = rt.ghosts.get(lap.driverCode);
+          if (ghost) ghost.group.visible = visible;
+          if (!visible) continue;
+          const g = sampleDriverAtTime(lap, rt.playbackTimeSec, s.circuit);
+          // Laps start together, so ghosts would sit inside the selected car: ease them alongside when they are close
+          const near = 1 - THREE.MathUtils.smoothstep(Math.hypot(g.x - sampled.x, g.z - sampled.z), 4, 16);
+          const aside = near * (lap.rank % 2 ? 2.4 : -2.4);
+          g.x += g.right[0] * aside; g.z += g.right[2] * aside;
+          ghost?.update({
+            pos: [g.x, g.y, g.z], tangent: g.tangent, up: g.up,
+            opacity: s.battleRivalCode ? 1 : 1 - near * 0.7,
+          });
+          place(lap, g, false);
+          if (shouldSnap && lap.driverCode === s.battleRivalCode) {
+            const gapSec = lapTimeAtProgress(lap, sampled.progress) - rt.playbackTimeSec;
+            // The one who finishes first starts the next lap: read the distance the short way round
+            const lead = wrap01(sampled.progress - g.progress + 0.5) - 0.5;
+            rival = { driverCode: lap.driverCode, speedKph: g.speed, gapSec, gapM: lead * s.circuit.totalLengthM };
+          }
+        }
+        for (const [code, ghost] of rt.ghosts) if (code === primaryLap.driverCode) ghost.group.visible = false;
       }
 
       if (shouldSnap) {
@@ -606,14 +604,14 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
             gear: primarySample.gear, rpm: primarySample.rpm, drsActive: primarySample.drs, sector: primarySample.sector,
             s1TimeSec: primarySample.progress >= s1End ? primaryLap.s1Sec : null,
             s2TimeSec: primarySample.progress >= s2End ? primaryLap.s2Sec : null,
-            nextCorner: findNextCorner(s.circuit, primarySample.progress), carDots,
+            nextCorner: findNextCorner(s.circuit, primarySample.progress), carDots, rival,
           };
         } else {
           const f0 = sampleFrameAtProgress(s.circuit, 0);
           snapshot = {
             mode: s.mode, lapTimeSec: 0, totalLapSec: 90, progress: 0, speedKph: 0, throttle: 0, brake: 0,
             gear: 1, rpm: 6200, drsActive: false, sector: f0.sector, s1TimeSec: null, s2TimeSec: null,
-            nextCorner: findNextCorner(s.circuit, 0), carDots: [],
+            nextCorner: findNextCorner(s.circuit, 0), carDots: [], rival: null,
           };
         }
       }
@@ -637,7 +635,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     };
     const seekToProgress = (progress: number) => {
       const primary = getPrimaryLap(stateRef.current.driverLaps, stateRef.current.activeDriverCode);
-      if (primary) seekToTime(progressToTimeSec(primary, wrap01(progress)));
+      if (primary) seekToTime(lapTimeAtProgress(primary, progress));
     };
     const jumpCorner = (delta: -1 | 1) => {
       const s = stateRef.current;
@@ -737,7 +735,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
     let quality = 1;
     const resize = (w: number, h: number) => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2) * quality;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr) * quality;
       camera.aspect = w / h; camera.updateProjectionMatrix();
       renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
       composer.setPixelRatio(dpr); composer.setSize(w, h);
@@ -753,13 +751,13 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     let rafId = 0, slowMs = 0, slowFrames = 0;
     const loop = (nowMs: number) => {
       rafId = window.requestAnimationFrame(loop);
-      // Below ~36 fps for 60 frames: trade resolution for smoothness (gaps over 250 ms are tab switches or loading)
+      // Below ~45 fps for 60 frames: trade resolution for smoothness (gaps over 250 ms are tab switches or loading)
       // shortcut: quality never climbs back until the page reloads, add recovery if short GPU spikes prove common
       const gapMs = nowMs - lastFrameMs;
-      if (gapMs < 250 && quality > 0.6) {
+      if (gapMs < 250 && quality > 0.5) {
         slowMs += gapMs; slowFrames++;
         if (slowFrames === 60) {
-          if (slowMs / 60 > 28) { quality = Math.max(0.6, quality * 0.8); resize(cssW, cssH); }
+          if (slowMs / 60 > 22) { quality = Math.max(0.5, quality * 0.8); resize(cssW, cssH); }
           slowMs = slowFrames = 0;
         }
       }
@@ -807,55 +805,49 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     };
   }, [props.circuit, props.circuitId]);
 
-  // 3. Load & Dispose Real 3D F1 GLB Cars (Cancellation-Safe, Up to 10 Cars)
+  // 3. One detailed car for the selected driver; switching driver only repaints it
   useEffect(() => {
     const rt = runtimeRef.current;
     if (!rt) return;
-
     preloadF1CarModels(props.seasonYear);
-    const laps = selectCarLaps(props.driverLaps, props.activeDriverCode);
-    const primaryCode = laps[0]?.driverCode ?? "";
-    let cancelled = false;
-    const mounted: CarEntry[] = [];
-    const activeMap = new Map<string, CarEntry>();
-    rt.carMap = activeMap;
-
-    for (const lap of laps) {
-      const isPrimary = lap.driverCode === primaryCode;
-      void createRealF1CarVisual({ seasonYear: props.seasonYear, teamColorHex: lap.teamColor, isPrimary })
-        .then((visual) => {
-          if (cancelled) { visual.dispose(); return; }
-          const s = stateRef.current;
-          const showTrail = s.layers.racingLine || s.mode === "track";
-          const visible = isPrimary || (s.layers.qualifyingTop10 && s.visibleRivalCodes.has(lap.driverCode));
-          const initial = sampleDriverAtTime(lap, rt.playbackTimeSec, s.circuit);
-
-          visual.setShowTrail(showTrail);
-          visual.setVisible(visible);
-          visual.resetTrail();
-          visual.update(buildCarParams(initial, 0, 0.016));
-          rt.carsRoot.add(visual.group, visual.trailMesh, visual.sparksPoints);
-
-          const entry: CarEntry = {
-            lap, isPrimary, visual,
-            lastProgress: initial.progress, lastSpeedKph: initial.speed, smoothLongG: 0, showTrail,
-          };
-          mounted.push(entry);
-          activeMap.set(lap.driverCode, entry);
-        })
-        .catch(() => { /* ignore individual GLB load errors */ });
-    }
-
+    let cancelled = false, visual: F1CarVisual | null = null;
+    void createRealF1CarVisual({ seasonYear: props.seasonYear, teamColorHex: "#ffffff" }).then((v) => {
+      if (cancelled) { v.dispose(); return; }
+      visual = v;
+      const s = stateRef.current, showTrail = s.layers.racingLine || s.mode === "track";
+      v.setShowTrail(showTrail);
+      rt.carsRoot.add(v.group, v.trailMesh, v.sparksPoints);
+      // An empty code makes the next frame paint and place it
+      rt.car = { visual: v, driverCode: "", lastProgress: -1, lastSpeedKph: null, smoothLongG: 0, showTrail };
+    });
     return () => {
       cancelled = true;
-      for (const entry of mounted) {
-        rt.carsRoot.remove(entry.visual.group, entry.visual.trailMesh, entry.visual.sparksPoints);
-        entry.visual.dispose();
-      }
-      mounted.length = 0; activeMap.clear();
-      if (rt.carMap === activeMap) rt.carMap = new Map();
+      rt.car = null;
+      if (visual) { rt.carsRoot.remove(visual.group, visual.trailMesh, visual.sparksPoints); visual.dispose(); }
     };
-  }, [props.seasonYear, props.driverLaps, props.activeDriverCode]);
+  }, [props.seasonYear]);
+
+  // 3b. A ghost for every driver, hidden until the lineup asks for it
+  useEffect(() => {
+    const rt = runtimeRef.current;
+    if (!rt) return;
+    let cancelled = false;
+    const ghosts = new Map<string, GhostCarVisual>();
+    rt.ghosts = ghosts;
+    for (const lap of props.driverLaps) {
+      createGhostCarVisual({ seasonYear: props.seasonYear, teamColorHex: lap.teamColor }).then((ghost) => {
+        if (cancelled) { ghost.dispose(); return; }
+        ghost.group.visible = false;
+        rt.carsRoot.add(ghost.group);
+        ghosts.set(lap.driverCode, ghost);
+      }).catch(() => { /* No model, no ghost: the map, tags and gap still work */ });
+    }
+    return () => {
+      cancelled = true;
+      for (const ghost of ghosts.values()) { rt.carsRoot.remove(ghost.group); ghost.dispose(); }
+      ghosts.clear();
+    };
+  }, [props.seasonYear, props.driverLaps]);
 
   // 4. Lightweight Reactive Sync Effects (Zero rAF Restarts)
   useEffect(() => { runtimeRef.current?.applyAtmosphere(props.atmosphere); }, [props.atmosphere]);

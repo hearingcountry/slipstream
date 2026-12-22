@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import {
   AlertCircle,
@@ -25,6 +25,7 @@ import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { MobileFold } from "@/components/ui/mobile-fold";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RaceHeroHeader } from "@/components/race/RaceHeroHeader";
 import {
@@ -140,6 +141,14 @@ export function RaceExplorerPage() {
   const [lapsUnavailableMsg, setLapsUnavailableMsg] = useState<string | null>(null);
 
   const activeTab = parseExplorerTab(searchParams.get("tab"));
+
+  // Seven tabs do not fit on a phone: keep the open one in view, also when arriving from a link.
+  const tabScroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const scroller = tabScroller.current;
+    const tab = scroller?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (scroller && tab) scroller.scrollLeft = tab.offsetLeft - (scroller.clientWidth - tab.offsetWidth) / 2;
+  }, [activeTab, raceDetail]);
 
   const handleTabChange = useCallback(
     (next: unknown) => {
@@ -499,7 +508,7 @@ export function RaceExplorerPage() {
       {/* 7 Crisp Single-Row Analytics Tabs synced with ?tab= */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <div className="sticky top-14 z-30 -mx-3 border-y border-white/[0.06] bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5">
-          <div className="flex w-full overflow-x-auto">
+          <div ref={tabScroller} className="flex w-full overflow-x-auto">
             <TabsList className="min-w-full shrink-0 flex-nowrap justify-start">
               <TabsTrigger value="strategy" className="shrink-0 whitespace-nowrap">
                 <Layers className="h-3.5 w-3.5 text-red-400" />
@@ -686,6 +695,7 @@ export function RaceExplorerPage() {
             activeSession={activeSession}
           />
 
+          <MobileFold label="Race control messages and team radio">
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <RaceControlPanel
               rcm={rcm}
@@ -704,6 +714,7 @@ export function RaceExplorerPage() {
               loading={sessionLoading}
             />
           </div>
+          </MobileFold>
         </TabsContent>
       </Tabs>
     </div>

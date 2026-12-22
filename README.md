@@ -9,11 +9,14 @@ Slipstream is an unofficial Formula 1 analytics dashboard covering the **2018–
 [Open the live Slipstream dashboard](https://slipstream.dicky-suryananda.workers.dev/2026)
 
 <p align="center">
-  <img src="docs/screenshots/season.png" alt="Season overview with championship summary and latest race in 60 seconds" width="48%" />
+  <img src="docs/screenshots/season.png" alt="Season page with a full-width banner for the drivers' champion" width="48%" />
   <img src="docs/screenshots/telemetry-story.png" alt="Telemetry Lab Story mode explaining a lap in plain English" width="48%" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/race-weekend.png" alt="Race weekend page with position trace" width="96%" />
+  <img src="docs/screenshots/race-weekend.png" alt="Race weekend page with the circuit photo and position trace" width="96%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/mobile.png" alt="Season, race weekend, World Atlas and Era Compare on a phone" width="96%" />
 </p>
 
 ---
@@ -22,7 +25,7 @@ Slipstream is an unofficial Formula 1 analytics dashboard covering the **2018–
 
 | View | Route | What you can explore |
 | --- | --- | --- |
-| Season | `/2026` | Championship standings, points progression, results, calendar and pit-stop lab |
+| Season | `/2026` | Champion banners, latest race, championship standings, points progression, results, calendar and pit-stop lab |
 | Race Weekend | `/2026/race/1` | Classifications, pit stops, tyre strategy, overtakes, radio and the 2D replay |
 | Telemetry Lab | `/2026/race/1/telemetry` | Compare laps in **Story** mode (a plain-English explanation of who was quicker and where) or **Pro** mode (speed, pedals, gears, aero and corner tables) |
 | Constructors | `/constructors` | Per-team directory, standings, drivers, power unit and race wins |
@@ -30,9 +33,11 @@ Slipstream is an unofficial Formula 1 analytics dashboard covering the **2018–
 | World Atlas | `/atlas` | Circuits, calendars and historical pole times |
 | Driver Dossier | `/drivers/<id>` | Career progression, seasons, teammates and Grand Prix results |
 
-The sidebar groups views, folds sections, and collapses to an icon rail; its state is remembered. Every view is reachable from it, the mobile bottom bar, or **Ctrl/⌘ K** global search across all nine seasons.
+The sidebar lists every view and collapses to an icon rail; its state is remembered. The season and Grand Prix pickers sit in the header, and **Ctrl/⌘ K** searches all nine seasons.
 
-**Deep links preserve context.** Race-weekend shortcuts such as *Overtakes & Pit Stops* or *Radio & Results* open the **Race** session directly, and the active session is written to the URL so a shared link reopens on the same data.
+**On phones**, a bottom bar holds the four main views and **More** holds the rest. Pages lead with the result; secondary filters, long tables and feeds open on tap. Telemetry overlay toggles appear in **Pro** mode. A few chart controls, such as season playback and the Atlas map colours, are desktop and tablet only.
+
+**Deep links preserve context.** The active tab and session are written to the URL, so a shared link reopens on the same data.
 
 Night Flight 3D is disabled. Legacy links redirect to the corresponding Race Weekend or the season dashboard. The 2D replay remains available when the race has supporting data.
 
@@ -133,6 +138,10 @@ Slipstream uses a **dark pit-wall palette** with a single red accent, `tabular-n
 ### Tokens
 
 Surfaces use three named steps (`surface-sunken`, `surface-raised`, `surface-elevated`) plus `brand` for the F1 red, defined in `src/client/index.css`. Prefer these over raw hex values. Body-size labels use sentence case with an 11 px floor; the mono token now resolves to the sans family with tabular figures, so numbers align without a terminal look.
+
+### Phone layout
+
+Wrap secondary content in `MobileFold` (`src/client/components/ui/mobile-fold.tsx`): it is one button on phones and renders normally from 640 px up. The champion banner classes live in `src/shared/season-headline.ts` because the Worker's first paint and the React page must match.
 
 ### Plain-English telemetry
 

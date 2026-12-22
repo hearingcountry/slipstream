@@ -349,7 +349,7 @@ export function CompareSelectorDeck({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(125px,0.85fr)]">
+          <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(125px,0.85fr)]">
             <ReuiSelect
               ariaLabel="Select Driver A"
               value={selection.driverA}
@@ -435,7 +435,7 @@ export function CompareSelectorDeck({
               {isContrastOverride && (
                 <span
                   title="Same driver or team on both sides, so one colour was changed to keep them apart"
-                  className="inline-flex items-center gap-1 rounded border border-amber-400/30 bg-amber-400/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-300"
+                  className="hidden items-center gap-1 rounded border border-amber-400/30 sm:inline-flex bg-amber-400/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-300"
                 >
                   <Sparkles className="h-2.5 w-2.5" />
                   Colour adjusted
@@ -447,7 +447,7 @@ export function CompareSelectorDeck({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(125px,0.85fr)]">
+          <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(125px,0.85fr)]">
             <ReuiSelect
               ariaLabel="Select Driver B"
               value={selection.driverB}

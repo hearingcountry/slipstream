@@ -17,6 +17,7 @@ import { Deferred } from "@/components/ui/deferred";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { MobileFold } from "@/components/ui/mobile-fold";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FirstPaint } from "@/components/season/FirstPaint";
@@ -274,12 +275,14 @@ export function SeasonOverviewPage() {
             <ChampionshipProgression overview={overview} />
           </Deferred>
           <Deferred minHeight={700}>
+            <MobileFold label="Show every result, race by race">
             <SeasonResultsMatrix
               year={activeYear}
               races={overview.races}
               resultsMatrix={overview.resultsMatrix}
               entrants={overview.entrants}
             />
+            </MobileFold>
           </Deferred>
         </TabsContent>
 

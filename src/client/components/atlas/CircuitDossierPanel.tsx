@@ -25,6 +25,7 @@ import type { EChartsOption } from "@/lib/echarts";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { Badge } from "@/components/ui/badge";
+import { MobileFold } from "@/components/ui/mobile-fold";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn, formatDateShort, formatDelta, formatLapTime } from "@/lib/utils";
@@ -554,6 +555,7 @@ export function CircuitDossierPanel({
           />
         </div>
 
+        <MobileFold key={entry.circuitId} label="Contract, tyres and pole history">
         {/* 4. Contract Status Card (TracingInsights/circuit-contracts) */}
         <div className="rounded-xl border border-white/[0.08] bg-surface-sunken p-3">
           <div className="flex items-start justify-between gap-2">
@@ -718,6 +720,8 @@ export function CircuitDossierPanel({
             </div>
           )}
         </div>
+
+        </MobileFold>
 
         {/* 7. Direct Deep-Link Action Buttons */}
         <div className="grid grid-cols-1 gap-2 pt-0.5 sm:grid-cols-2">

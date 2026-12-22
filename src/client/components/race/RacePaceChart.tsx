@@ -13,6 +13,7 @@ import type { TiCornersRaw } from "@shared/types";
 import { COMPOUND_COLORS } from "@shared/f1-constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { MobileFold } from "@/components/ui/mobile-fold";
 import { Switch } from "@/components/ui/switch";
 import { ReuiSelect } from "@/components/ui/select";
 import { SimpleTooltip } from "@/components/ui/tooltip";
@@ -1051,6 +1052,7 @@ export function RacePaceChart({
   return (
     <div className="space-y-5">
       {/* Compact Interactive Pace Control Bar */}
+      <MobileFold label="Choose drivers and lap filters">
       <Card>
         <CardContent className="space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1179,6 +1181,7 @@ export function RacePaceChart({
           </div>
         </CardContent>
       </Card>
+      </MobileFold>
 
       {/* Chart 1: Full-Width Pace Distribution Boxplot */}
       <Card>

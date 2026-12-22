@@ -565,7 +565,7 @@ export function HeadToHeadHeroCard({
           </span>{" "}
           {driverA.starts} starts ({driverA.finished} fin · {driverA.dnfs} DNF)
         </span>
-        <span className="font-mono text-[11px] text-zinc-500">
+        <span className="font-mono text-[11px] text-zinc-500 max-sm:hidden">
           Click driver name to open full Career Dossier
         </span>
         <span className="font-mono tabular-nums">

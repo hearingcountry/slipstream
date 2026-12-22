@@ -380,7 +380,7 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(mergeGeometries(Array.from({ length: 8 }, (_, k) => makeBox(0.8, 0.7, 0.12, -1.55 + (k % 4) * 1.03, k < 4 ? 25.4 : 24.5, k < 4 ? 0.7 : 0.38, 0.35))), lamp, masts, arch);
 
   // --- Mist lying in the woods, well away from any camera path ---
-  const mistMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.5, map: keep(makeCanvasTex(256, 128, (ctx) => {
+  const mistMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.32, map: keep(makeCanvasTex(256, 128, (ctx) => {
     for (let i = 0; i < 26; i++) {
       const x = 50 + rand() * 156, y = 64 + (rand() - 0.5) * 42, g = ctx.createRadialGradient(x, y, 0, x, y, 18 + rand() * 22);
       g.addColorStop(0, "rgba(255,255,255,.11)"); g.addColorStop(1, "rgba(255,255,255,0)");
@@ -418,9 +418,9 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
       glass.emissiveIntensity = night * 0.7;
       lamp.emissiveIntensity = night * 5;
       mistMat.color.set(a === "midnight" ? 0x1b2536 : a === "dusk" ? 0x94888f : 0xd3dde2);
-      // Ardennes air is damp: thicker haze than the shared setting, which the canvas puts back on every change
+      // Ardennes air is damp: slightly thicker haze than the shared setting, which the canvas puts back on every change
       const fog = (group.parent as THREE.Scene | null)?.fog;
-      if (fog instanceof THREE.FogExp2) { fog.density *= 1.4; if (a !== "midnight") fog.color.set(a === "dusk" ? 0x7a6d74 : 0xbfccd2); }
+      if (fog instanceof THREE.FogExp2) { fog.density *= 1.1; if (a !== "midnight") fog.color.set(a === "dusk" ? 0x7a6d74 : 0xbfccd2); }
     },
   };
 }

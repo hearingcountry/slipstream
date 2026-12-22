@@ -244,7 +244,7 @@ function facadeMaterial(maps: { map: THREE.Texture | null; emissiveMap: THREE.Te
       .replace("#include <emissivemap_fragment>", `
         float luck = pick(floor(vEmissiveMapUv * 4.0) + vSeed), blur = smoothstep(0.35, 0.9, max(fwidth(vEmissiveMapUv.x), fwidth(vEmissiveMapUv.y)) * 4.0);
         vec3 lamp = mix(vec3(1.0, 0.62, 0.27), vec3(1.0, 0.84, 0.6), fract(luck * 17.0));
-        totalEmissiveRadiance *= glazed * mix(step(0.56, luck) * (0.35 + 1.1 * fract(luck * 7.0)), 0.36, blur) * lamp;`);
+        totalEmissiveRadiance *= glazed * mix(step(0.7, luck) * (0.3 + 1.1 * fract(luck * 7.0)), 0.24, blur) * lamp;`);
   };
   mat.customProgramCacheKey = () => "monaco-facade";
   return mat;
@@ -589,7 +589,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
         #endif
         vWPos = (modelMatrix * wp4).xyz;`);
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWPos;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-        if (cameraPosition.y > vWPos.y + 4.0 && distance(cameraPosition, vWPos) < 78.0 + 22.0 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;`);
+        if (cameraPosition.y > vWPos.y + 4.0 && distance(cameraPosition, vWPos) < 92.0 + 3.0 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;`);
     };
     mat.customProgramCacheKey = () => "monaco-cutaway";
     return mat;
@@ -616,7 +616,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
     instance(makeBox(0.8, H + 6, 1.1, 0, (H - 6) / 2, 0), lining, columns, arch);
     instance(makeBox(hw * 2 + 5, 0.5, 0.45), roofMat, beams, arch);
     instance(makeBox(0.34, 0.12, 2.6), tube, tubes, arch);
-    poolsOfLight(spots, 8.5, 0.11, true);
+    poolsOfLight(spots, 13, 0.035, true);
     for (const u of [tIn, tOut]) {
       // Portal; facing() has +x to the left of the direction of travel
       const f = sampleFrame(frames, u), l = inL(u), r = inR(u);
@@ -896,15 +896,15 @@ const build: Venue["build"] = (kit: VenueKit) => {
 
     const lamps: THREE.Matrix4[] = [], spots: THREE.Matrix4[] = [];
     for (let i = 0, count = Math.floor(len / 24); i < count; i++) {
-      const u = i / count, side = (i % 2) as 0 | 1, p = beside(u, side, 1.1), f = frames[at(u)], s = side ? 1 : -1;
+      const u = i / count, side = (i % 2) as 0 | 1, p = beside(u, side, 1.1), f = frames[at(u)];
       if (inTunnel(u, 0.002) || sides[side].gap[at(u)] || !clear(p.x, p.z, 0.4, 4.5)) continue;
       lamps.push(facing(p.x, p.y, p.z, -p.ox, -p.oz)); glow.push([p.x - p.ox * 2.4, p.y + 8.4, p.z - p.oz * 2.4]);
       const x = new THREE.Matrix4().makeBasis(new THREE.Vector3(...f.right), new THREE.Vector3(...f.up), new THREE.Vector3(...f.tangent).negate());
-      spots.push(x.setPosition(f.pos[0] + f.right[0] * s * 3, f.pos[1], f.pos[2] + f.right[2] * s * 3));
+      spots.push(x.setPosition(p.x - p.ox * 2.6, f.pos[1], p.z - p.oz * 2.6)); // Right under the lamp head
     }
     instance(mergeGeometries([new THREE.CylinderGeometry(0.07, 0.13, 8.6, 8).translate(0, 4.3, 0), makeBox(0.08, 0.08, 2.5, 0, 8.5, 1.2), makeBox(0.34, 0.12, 0.8, 0, 8.5, 2.5)]), flat(0x3a4446, { metalness: 0.4, roughness: 0.5 }), lamps, arch);
     instance(makeBox(0.26, 0.05, 0.62, 0, 8.42, 2.5), lampMat, lamps, arch);
-    poolsOfLight(spots, 11, 0.2, false);
+    poolsOfLight(spots, 21, 0.3, false);
   }
 
   // --- Marquees on the quays and between the two straights ---

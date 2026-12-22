@@ -258,7 +258,11 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const [ox, oz] = map.toMap(0, 0), toMask = new THREE.Vector4(Math.cos(map.turn) / M.size, Math.sin(map.turn) / M.size, (ox - M.x) / M.size, (oz - M.z) / M.size);
     const mat = surfaceMaterial("marina-floor", { ...groundUniforms(sc, texs), tMask: { value: mask }, uNight, uMask: { value: toMask } }, [], /* glsl */ `
       vec2 mp = vec2(dot(vWPos.xz, uMask.xy) + uMask.z, dot(vWPos.xz, vec2(-uMask.y, uMask.x)) + uMask.w);
-      vec3 mk = texture2D(tMask, vec2(mp.x, 1.0 - mp.y)).rgb;
+      // B-spline sampling: plain bilinear shows the mask's 1.3 m pixels as saw teeth along every edge
+      vec2 mt = vec2(mp.x, 1.0 - mp.y) * 2048.0 - 0.5, mi = floor(mt), f1 = mt - mi, f2 = f1 * f1, f3 = f2 * f1;
+      vec2 w0 = (1.0 - f1) * (1.0 - f1) * (1.0 - f1) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, gA = w0 + w1, gB = 1.0 - gA;
+      vec2 pA = (mi - 0.5 + w1 / gA) / 2048.0, pB = (mi + 1.5 + w3 / gB) / 2048.0;
+      vec3 mk = gA.y * (gA.x * texture2D(tMask, pA).rgb + gB.x * texture2D(tMask, vec2(pB.x, pA.y)).rgb) + gB.y * (gA.x * texture2D(tMask, vec2(pA.x, pB.y)).rgb + gB.x * texture2D(tMask, pB).rgb);
       if (mp.x < 0.0 || mp.x > 1.0 || mp.y < 0.0 || mp.y > 1.0) mk = vec3(0.0);
       float asph = texture2D(tAsphalt, vWPos.xz / 2.7).r, gr = texture2D(tGravel, vWPos.xz / 3.0).r, big = fbm2(vWPos.xz * 0.03);
       float grass = smoothstep(0.4, 0.6, mk.r + (gr - 0.5) * 0.06), road = smoothstep(0.35, 0.65, mk.g), kerb = smoothstep(0.3, 0.6, mk.b);
@@ -415,7 +419,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
         blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
         polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
         vertexShader: "attribute float aArcMeters; varying float vArc, vLat; void main() { vArc = aArcMeters; vLat = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-        fragmentShader: `varying float vArc, vLat; void main() { gl_FragColor = vec4(vec3(0.97, 1.0, 1.06) * (0.93 + 0.07 * cos(vArc * 1.5708)) * ${gain}, 1.0); }`,
+        fragmentShader: `varying float vArc, vLat; void main() { gl_FragColor = vec4(vec3(1.14, 1.0, 0.8) * (0.93 + 0.07 * cos(vArc * 1.5708)) * ${gain}, 1.0); }`,
       }));
       mesh.renderOrder = 1;
       arch.add(mesh);
@@ -902,14 +906,14 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false; mesh.renderOrder = 2;
     // The bay itself goes nearly black at night, so the streaks carry it
-    const shade = new THREE.Mesh(new THREE.CircleGeometry(9000, 48).rotateX(-Math.PI / 2).translate(kit.cx, seaY + 0.03, kit.cz), new THREE.MeshBasicMaterial({ color: 0x3c424e, transparent: true, depthWrite: false, fog: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const shade = new THREE.Mesh(new THREE.CircleGeometry(9000, 48).rotateX(-Math.PI / 2).translate(kit.cx, seaY + 0.03, kit.cz), new THREE.MeshBasicMaterial({ color: 0x5c6676, transparent: true, depthWrite: false, fog: false, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     shade.renderOrder = 1;
     onNight.push((k) => { mesh.visible = k > 0; shade.visible = k === 1; });
     group.add(shade); arch.add(mesh);
   }
 
   // The only real light added: soft, shadowless fill, as wide as the projectors that ring the lap
-  const fill = new THREE.HemisphereLight(0xf2f6ff, 0x8d9096, 0);
+  const fill = new THREE.HemisphereLight(0xfff4e4, 0x96918a, 0);
   group.add(fill);
 
   return {

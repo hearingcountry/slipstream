@@ -18,7 +18,7 @@ import { buildWater } from "./nightflight-water";
 // ============================================================================
 
 export interface Scenery {
-  moon?: number; // share of the usual night light, for venues that bring their own lamps
+  moon?: number; // share of the usual night light, for venues with their own lamps or none at all
   street: boolean; // walls right at the track edge
   armco?: boolean; // steel barriers instead of concrete on a street circuit
   ground: "grass" | "desert" | "city";
@@ -54,7 +54,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   zandvoort: { base: DRY, treeCount: 500, hillsM: 30, waterDeg: 270 },
   istanbul: { base: DRY }, catalunya: { base: DRY }, "paul-ricard": { base: DRY }, portimao: { base: DRY, treeCount: 900 },
   austin: { base: DRY, hillsM: 30 }, hungaroring: { base: DRY, treeCount: 3000 }, mugello: { base: PARK, hillsM: 240, treeCount: 4400 },
-  spielberg: { base: FOREST, hillsM: 520, treeCount: 4200 }, "spa-francorchamps": { base: FOREST, treeCount: 6000, hillsM: 210, kerb: "#f0b400" }, nurburgring: { base: FOREST },
+  spielberg: { base: FOREST, hillsM: 520, treeCount: 4200 }, "spa-francorchamps": { base: FOREST, treeCount: 6000, hillsM: 210, moon: 0.6, kerb: "#f0b400" }, nurburgring: { base: FOREST },
   "mexico-city": { base: PARK, city: 120, hillsM: 220 },
   bahrain: { base: DESERT }, lusail: { base: DESERT, city: 30 },
   "yas-marina": { base: DESERT, city: 90, treeCount: 700, waterDeg: 300, hillsM: 10 },
@@ -63,7 +63,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   "las-vegas": { base: CITY, trees: ["palm"], hillsM: 420, treeCount: 500 },
   "marina-bay": { base: CITY, trees: ["palm", "broadleaf"], waterDeg: 90, hillsM: 0 },
   baku: { base: CITY, waterDeg: 90, hillsM: 120 },
-  monaco: { base: CITY, moon: 0.42, armco: true, facade: "riviera", groundA: "#77726a", groundB: "#928b7e", hillsM: 0, treeCount: 3400 },
+  monaco: { base: CITY, moon: 0.5, armco: true, facade: "riviera", groundA: "#77726a", groundB: "#928b7e", hillsM: 0, treeCount: 3400 },
   sirius: { base: CITY, waterDeg: 250, hillsM: 420, city: 120 },
   madring: { base: CITY, hillsM: 90, city: 260 },
 };

@@ -267,8 +267,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
     const resetOrbitView = () => {
       const { cx, cy, cz, radius } = circuitCenter(stateRef.current.circuit);
-      const dist = Math.max(120, radius * 1.5 * clamp(1.2 / camera.aspect, 1, 1.9)); // Step back on upright phones
-      const elev = THREE.MathUtils.degToRad(36), azim = THREE.MathUtils.degToRad(28);
+      const dist = Math.max(120, radius * 1.42 * clamp(1.2 / camera.aspect, 1, 1.9)); // Step back on upright phones
+      const elev = THREE.MathUtils.degToRad(29), azim = THREE.MathUtils.degToRad(28);
       controls.maxDistance = Math.max(3200, radius * 5.0);
       snapOrbit(
         cx + Math.sin(azim) * Math.cos(elev) * dist,

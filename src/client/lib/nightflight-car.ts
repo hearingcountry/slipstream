@@ -98,6 +98,7 @@ function normalizeTeamColor(hex: string): THREE.Color {
 let sharedCarbonTex: THREE.CanvasTexture | null | undefined;
 let sharedSlipstreamTex: THREE.CanvasTexture | null | undefined;
 let sharedSparkTex: THREE.CanvasTexture | null | undefined;
+let sharedContactTex: THREE.CanvasTexture | null | undefined;
 
 function buildCanvasTexture(
   w: number,
@@ -174,6 +175,17 @@ function getSlipstreamTexture(): THREE.CanvasTexture | null {
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     },
   ));
+}
+
+/** Soft dark patch under the floor and the four tyres; the sun's shadow alone leaves the car floating. */
+function getContactTexture(): THREE.CanvasTexture | null {
+  if (sharedContactTex !== undefined) return sharedContactTex;
+  return (sharedContactTex = buildCanvasTexture(128, 256, (ctx) => {
+    ctx.filter = "blur(9px)";
+    ctx.fillStyle = "rgba(0,0,0,.85)";
+    ctx.fillRect(38, 44, 52, 168);
+    for (const x of [16, 90]) { ctx.fillRect(x, 34, 22, 36); ctx.fillRect(x, 176, 22, 40); }
+  }));
 }
 
 function getSparkTexture(): THREE.CanvasTexture | null {
@@ -281,7 +293,7 @@ function paintLivery(material: THREE.Material, uniforms: LiveryUniforms): void {
       .replace("#include <common>", "#include <common>\nuniform mat4 uWorldToCar; varying vec3 vCar;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar = (uWorldToCar * modelMatrix * vec4(position, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uAccent; varying vec3 vCar;")
+      .replace("#include <common>", "#include <common>\nuniform vec3 uAccent; const vec3 uHalo = vec3(-1.25, 0.12, 0.7); varying vec3 vCar;")
       .replace("#include <color_fragment>", `#include <color_fragment>
         // Car space in metres: x runs nose (-) to tail (+), y up, z across
         float sweep = vCar.y - (0.34 + 0.13 * smoothstep(-0.9, 1.6, vCar.x) - 0.16 * smoothstep(-1.0, -2.6, vCar.x));
@@ -290,7 +302,10 @@ function paintLivery(material: THREE.Material, uniforms: LiveryUniforms): void {
         float pin = smoothstep(-edge, edge, sweep) * (1.0 - smoothstep(0.022 - edge, 0.022 + edge, sweep));
         float spine = (1.0 - smoothstep(0.05 - edge, 0.05 + edge, abs(vCar.z))) * step(0.62, vCar.y) * step(-0.1, vCar.x);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.014, 0.018), lower);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, max(pin, spine));`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, max(pin, spine));
+        // The halo and the cockpit rim stay carbon, as on the real cars
+        float halo = step(uHalo.x, vCar.x) * step(vCar.x, uHalo.y) * smoothstep(uHalo.z, uHalo.z + 0.01, vCar.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.013, 0.015), halo);`);
   };
   material.customProgramCacheKey = () => "f1-livery";
 }
@@ -502,6 +517,38 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
   modelMount.add(carScene);
   chassisPivot.add(modelMount);
 
+  const contactMat = new THREE.MeshBasicMaterial({ color: 0x000000, map: getContactTexture(), transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 6.6).rotateX(-Math.PI / 2), contactMat);
+  contact.position.y = 0.015;
+  contact.renderOrder = 1;
+  ownedGeos.push(contact.geometry);
+  ownedMats.push(contactMat);
+  group.add(contact);
+
+  // Steering wheel display; the model only has a blank panel there
+  const dashTex = buildCanvasTexture(160, 72, () => {}, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; });
+  const dash = dashTex && new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.04).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ map: dashTex, toneMapped: false }));
+  if (dash) {
+    dash.position.set(is2026 ? -0.641 : -0.705, 0.6615, 0);
+    carScene.add(dash);
+    ownedGeos.push(dash.geometry);
+    ownedMats.push(dash.material);
+  }
+  let dashSpeed = 0, dashDrawn = -1, dashAtMs = 0;
+  const drawDash = (): void => {
+    const ctx = (dashTex?.image as HTMLCanvasElement | undefined)?.getContext("2d"), nowMs = performance.now(), speed = dashSpeed;
+    if (!dashTex || !ctx || speed === dashDrawn || nowMs - dashAtMs < 100) return;
+    dashDrawn = speed; dashAtMs = nowMs;
+    ctx.fillStyle = "#05080c"; ctx.fillRect(0, 0, 160, 72);
+    for (let i = 0; i < 12; i++) { ctx.fillStyle = i * 29 < speed ? (i < 5 ? "#25d366" : i < 9 ? "#ff3b30" : "#4c7dff") : "#1b222b"; ctx.fillRect(5 + i * 12.7, 5, 9, 8); }
+    ctx.fillStyle = "#f3f6f9"; ctx.textAlign = "center"; ctx.font = "700 44px Arial, sans-serif"; ctx.fillText(String(speed), 80, 58);
+    dashTex.needsUpdate = true;
+  };
+
+  // A texture upload every frame costs visible stutter, so only the driver's own view pays for it
+  const dashAt = new THREE.Vector3();
+  if (dash) dash.onBeforeRender = (_r, _s, camera) => { if (dashAt.setFromMatrixPosition(dash.matrixWorld).distanceTo(camera.position) < 1.1) drawDash(); };
+
   // --- Thin Broadcast Slipstream Ribbon (0.22m wide, opacity <= 0.36) ---
   const TRAIL_SEGS = 28, TRAIL_PTS = TRAIL_SEGS + 1, TRAIL_HALF_W = 0.11;
   const TRAIL_MAX_OPACITY = 0.34;
@@ -666,6 +713,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
 
     if (jumped) clearSparks();
     if (showTrail && carVisible) updateTrail(params.speedKph);
+    dashSpeed = Math.round(params.speedKph);
 
     vSparkOrigin.copy(vPos).addScaledVector(vFwd, -(rearX - 0.35)).addScaledVector(vOrthoUp, 0.05);
     if (carVisible && params.speedKph > 275 && dt > 0) {
@@ -712,7 +760,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
       livery.uAccent.value.set(color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? 0xc8102e : 0xf4f5f7);
       bandMat.color.set(COMPOUND_COLORS[compound?.toUpperCase() ?? ""] ?? COMPOUND_COLORS.SOFT);
     },
-    dispose: () => { for (const g of ownedGeos) g.dispose(); for (const m of ownedMats) m.dispose(); },
+    dispose: () => { dashTex?.dispose(); for (const g of ownedGeos) g.dispose(); for (const m of ownedMats) m.dispose(); },
   };
 }
 

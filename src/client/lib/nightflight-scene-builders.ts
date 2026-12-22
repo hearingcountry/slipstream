@@ -103,6 +103,19 @@ export interface TracksideSide {
   pit: Float32Array; // 1 where the pit lane runs alongside
 }
 
+/** Drops the lit stretches of a lap-long flag array that are shorter than `min` samples: a few metres of wall on their own read as litter. */
+export function dropShortRuns(on: Uint8Array, min: number): Uint8Array {
+  const n = on.length, start = on.indexOf(0), out = on.slice();
+  if (start < 0) return out;
+  for (let i = 1, run = 0; i <= n; i++) {
+    const k = (start + i) % n;
+    if (on[k]) { run++; continue; }
+    if (run < min) for (let d = 1; d <= run; d++) out[(k - d + n) % n] = 0;
+    run = 0;
+  }
+  return out;
+}
+
 /** Per-side verge layout: wide run-off outside corners, squeezed wherever another piece of track or the pit lane is close. */
 export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [left: TracksideSide, right: TracksideSide] {
   const { frames, trackHalfWidthM: hw, totalLengthM: len, pitLanePoints: pit } = circuit, n = frames.length, step = len / n;
@@ -157,6 +170,7 @@ export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [lef
     }
     const w = smooth(smooth(wall, 3, "min"), 3), gap = new Uint8Array(n);
     for (let i = 0; i < n; i++) if (w[i] < hw + 0.95) { gap[i] = 1; w[i] = Math.max(w[i], hw + 0.2); }
+    dropShortRuns(gap.map((g) => 1 - g), 18 / step).forEach((v, i) => { gap[i] = 1 - v; });
     const e = smooth(smooth(edge, 2, "min"), 2);
     for (let i = 0; i < n; i++) e[i] = Math.max(e[i], hw + 0.3);
     return {
@@ -402,12 +416,6 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
     col = mix(col, tarmac, isTarmac);
     bump = mix(bump, asph * 0.006, isTarmac);
 
-    // Painted run-off stripes outside the quick corners
-    float diag = fract((v_aArcMeters + e * 1.6) * 0.16), dw = clamp(fwidth(v_aArcMeters) * 0.3, 0.01, 0.4);
-    float stripe = smoothstep(0.5 - dw, 0.5 + dw, diag) * (1.0 - smoothstep(0.98 - dw, 0.98, diag));
-    float painted = isTarmac * smoothstep(0.62, 0.74, v_aRunoff) * smoothstep(2.9, 3.0 + fw, e) * (1.0 - smoothstep(5.4, 5.5 + fw, e));
-    col = mix(col, mix(vec3(0.045, 0.13, 0.32), vec3(0.62), stripe) * (0.75 + 0.5 * asph), painted * 0.82);
-
     float grav = (1.0 - uStreet) * smoothstep(0.34, 0.42, v_aRunoff) * smoothstep(6.1 - fw, 6.3 + fw, e + wob * 0.15) * (1.0 - smoothstep(0.3, 0.6, v_aPit));
     float gt = texture2D(tGravel, p / 2.2).r;
     col = mix(col, uGravelCol * (0.45 + 1.1 * mix(gt, texture2D(tGravel, p / 13.0).r, smoothstep(25.0, 160.0, dist))), grav);
@@ -445,7 +453,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   bank.receiveShadow = true;
   group.add(bank);
 
-  // B. Racing surface: aggregate, rubbered line, repair seams, white track limits
+  // B. Racing surface: aggregate, rubbered line, repairs and skid marks, white track limits
   const asphaltMesh = new THREE.Mesh(
     extrudeClosedRibbon(fine, 0, () => [-hw, hw]),
     surfaceMaterial("asphalt", uniforms, ["aLatMeters", "aArcMeters", "aCurvature"], /* glsl */ `
@@ -457,8 +465,23 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
       float tyres = exp(-pow((abs(gd) - 0.85) / 0.5, 2.0));
       float rubber = clamp(exp(-pow(gd / 2.7, 2.0)) * 0.5 + tyres * 0.5 * (0.7 + 0.3 * macro), 0.0, 1.0);
       col = mix(vec3(0.118, 0.12, 0.125), vec3(0.042, 0.043, 0.047), rubber * 0.72) * (0.62 + 0.76 * grain) * mix(0.88, 1.12, macro);
-      float seam = 1.0 - smoothstep(0.02, 0.05 + fwidth(v_aLatMeters), abs(v_aLatMeters + 0.3));
-      col *= 1.0 - seam * 0.3 * (1.0 - smoothstep(30.0, 90.0, dist));
+
+      // Years of repairs: resurfaced lengths, sealed joints between them and rubber from locked wheels
+      float bay = floor(v_aArcMeters / 47.0), inBay = v_aArcMeters - bay * 47.0, h1 = hash21(vec2(bay, 3.1)), h2 = hash21(vec2(bay, 8.7));
+      float fa = max(fwidth(v_aArcMeters), 0.01), fl = max(fwidth(v_aLatMeters), 0.01);
+      col *= mix(0.9, 1.08, h1);
+      float joint = (1.0 - smoothstep(0.03, 0.06 + fa, inBay)) * step(0.4, h2) * 0.06 / (0.06 + fa);
+      float pw = uHalf * (0.35 + 0.4 * h2), pl = 9.0 + 24.0 * h1, pc = (h1 - 0.5) * uHalf;
+      vec2 pd = vec2(abs(inBay - 24.0) - pl * 0.5, abs(v_aLatMeters - pc) - pw * 0.5);
+      float patchOn = step(0.62, hash21(vec2(bay, 5.3)));
+      float inPatch = patchOn * (1.0 - smoothstep(-fa, fa, pd.x)) * (1.0 - smoothstep(-fl, fl, pd.y));
+      float rim = patchOn * (1.0 - smoothstep(0.03, 0.05 + max(fa, fl), abs(max(pd.x, pd.y)))) * 0.05 / (0.05 + max(fa, fl));
+      col *= 1.0 - 0.15 * inPatch;
+      col *= 1.0 - max(0.5 * joint, 0.26 * rim);
+      float skidAt = (h2 - 0.5) * uHalf * 0.9 + (inBay - 20.0) * (h1 - 0.5) * 0.03;
+      float skid = step(0.45, hash21(vec2(bay, 1.9))) * smoothstep(3.0, 14.0, inBay) * (1.0 - smoothstep(22.0, 40.0, inBay))
+        * (1.0 - smoothstep(0.1, 0.17 + fl, abs(abs(v_aLatMeters - skidAt) - 0.8))) * 0.16 / (0.16 + fl);
+      col *= 1.0 - 0.38 * skid * (0.6 + 0.4 * a2);
       bump = a1 * 0.008 * (1.0 - smoothstep(10.0, 50.0, dist));
       rough = mix(0.93, 0.68, rubber);
 
@@ -479,8 +502,9 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
     params: THREE.MeshStandardMaterialParameters, tex: THREE.Texture | null, shadow = true,
   ) => {
     if (tex) extraTextures.push(tex);
+    const runs = ([0, 1] as const).map((side) => dropShortRuns(Uint8Array.from(frames, (_, fi) => +mask(fi, side)), 18 / (fine.totalLengthM / n)));
     const mesh = new THREE.Mesh(
-      extrudeDualWallProfile(fine, wallOff, profile, { uvScaleM, mask }),
+      extrudeDualWallProfile(fine, wallOff, profile, { uvScaleM, mask: (fi, side) => runs[side][fi] === 1 }),
       new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, flatShading: true, side: THREE.DoubleSide, ...params }),
     );
     mesh.castShadow = shadow;
@@ -521,7 +545,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   const fence = addWall([[0.3, wallH - 0.1, 0], [0.3, 3.7, 0.86], [-0.15, 4.3, 1]], 4, open, { transparent: true, depthWrite: false, metalness: 0.3 }, fenceTex, false);
   fence.renderOrder = 2;
 
-  const tyreMask = (fi: number, side: 0 | 1) => open(fi, side) && sides[side].runoff[fi] > (sc.street ? 0.75 : 0.6);
+  const tyreMask = (fi: number, side: 0 | 1) => open(fi, side) && sides[side].runoff[fi] > (sc.street ? 0.97 : 0.8);
   addWall([[-1.15, -0.1, 0], [-1.15, 1.0, 1], [-0.12, 1.0, 1], [-0.12, -0.1, 0]], 3.2, tyreMask, {}, makeCanvasTex(256, 96, (ctx) => {
     ctx.fillStyle = "#17181a"; ctx.fillRect(0, 0, 256, 96);
     for (let x = 0; x < 256; x += 32) {
@@ -530,7 +554,8 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
         ctx.fillStyle = "#3a3d41"; ctx.fillRect(x + 5, y + 4, 22, 1.5);
       }
     }
-    ctx.fillStyle = "#d9dbdd"; ctx.fillRect(0, 24, 128, 44); ctx.fillStyle = "#c3161c"; ctx.fillRect(128, 24, 128, 44);
+    // Conveyor belt that holds the stacks together
+    ctx.fillStyle = "#b9bcbd"; ctx.fillRect(0, 34, 256, 26); ctx.fillStyle = "rgba(20,22,24,.5)"; ctx.fillRect(0, 34, 3, 26); ctx.fillRect(0, 57, 256, 3);
   }, true));
 
   // Hoardings in 48 m blocks along the faster parts

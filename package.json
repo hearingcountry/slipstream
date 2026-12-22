@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "deploy": "vite build && wrangler deploy",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.worker.json",
+    "check:engine": "tsx scripts/check-engine-pitch.ts",
     "cf-typegen": "wrangler types",
     "db:migrate:local": "wrangler d1 migrations apply slipstream-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply slipstream-db --remote",

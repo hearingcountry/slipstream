@@ -9,6 +9,7 @@ import { facadeTextures } from "./nightflight-buildings";
 import { fbm, mulberry, smooth } from "./nightflight-noise";
 import { buildTree, leafTexture, type TreeKind } from "./nightflight-vegetation";
 import { VENUES } from "./nightflight-venues";
+import { buildWater } from "./nightflight-water";
 
 // ============================================================================
 // Trackside world: terrain, water, trees, buildings, grandstands, pit building.
@@ -17,7 +18,8 @@ import { VENUES } from "./nightflight-venues";
 // ============================================================================
 
 export interface Scenery {
-  street: boolean; // concrete walls right at the track edge
+  street: boolean; // walls right at the track edge
+  armco?: boolean; // steel barriers instead of concrete on a street circuit
   ground: "grass" | "desert" | "city";
   groundA: string; groundB: string;
   trees: TreeKind[]; treeCount: number;
@@ -59,7 +61,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   "las-vegas": { base: CITY, trees: ["palm"], hillsM: 420, treeCount: 500 },
   "marina-bay": { base: CITY, trees: ["palm", "broadleaf"], waterDeg: 130, hillsM: 10 },
   baku: { base: CITY, waterDeg: 90, hillsM: 120 },
-  monaco: { base: CITY, facade: "riviera", waterDeg: 120, hillsM: 480, treeCount: 1500 },
+  monaco: { base: CITY, armco: true, facade: "riviera", groundA: "#8b8377", groundB: "#a89f8f", hillsM: 0, treeCount: 3400 },
   sirius: { base: CITY, waterDeg: 250, hillsM: 420, city: 120 },
   madring: { base: CITY, hillsM: 90, city: 260 },
 };
@@ -174,27 +176,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
   terrain.receiveShadow = true;
   group.add(terrain);
 
-  if (wdir) {
-    const waterMat = new THREE.MeshStandardMaterial({ color: 0x0d3f4d, roughness: 0.12, metalness: 0.1, envMapIntensity: 1.5 });
-    waterMat.onBeforeCompile = (sh) => {
-      sh.uniforms.uTime = uTime;
-      sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vWPos;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", `#include <common>
-          varying vec3 vWPos; uniform float uTime;
-          vec2 wave(vec2 p, vec2 d, float f, float s) { return d * cos(dot(p, d) * f + uTime * s); }`)
-        .replace("#include <normal_fragment_maps>", `
-          vec2 wp = vWPos.xz + 6.0 * vec2(sin(vWPos.z * 0.021), cos(vWPos.x * 0.017));
-          vec2 sl = wave(wp, vec2(0.8, 0.6), 0.22, 0.9) + wave(wp, vec2(-0.5, 0.86), 0.41, 1.3) + wave(wp, vec2(0.96, -0.28), 0.93, 1.9) + wave(wp, vec2(0.2, 0.98), 1.7, 2.6);
-          sl *= 0.045 * (1.0 - 0.75 * smoothstep(80.0, 1200.0, length(cameraPosition - vWPos)));
-          normal = normalize((viewMatrix * vec4(normalize(vec3(-sl.x, 1.0, -sl.y)), 0.0)).xyz);`);
-    };
-    const water = new THREE.Mesh(new THREE.CircleGeometry(9000, 48).rotateX(-Math.PI / 2), waterMat);
-    water.position.set(cx, seaY, cz);
-    group.add(water);
-  }
+  if (wdir) group.add(buildWater(cx, cz, seaY, uTime));
 
   // --- Placement helpers ---
   /** Clear of every barrier (on the side the point is on), the pit lane, the shoreline and earlier props. */

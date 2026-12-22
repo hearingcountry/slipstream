@@ -81,7 +81,13 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
   };
   const std = (color: number | string, roughness = 0.8, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more });
   const concrete = std(0x9c9b96, 0.95), steel = std(0x59616a, 0.5, { metalness: 0.5 }), dark = std(0x23272c, 0.7), white = std(0xd9dcdd, 0.7), red = std(0x9e231d, 0.65);
-  const glass = std(0x2c3f4a, 0.12, { metalness: 0.6, emissive: 0xffd9a0, emissiveIntensity: 0 });
+  // Some offices keep the light on, some draw the blind, some have gone home
+  const glass = std(0x2c3f4a, 0.12, { metalness: 0.6, emissive: 0xffd9a0, emissiveIntensity: 0, emissiveMap: keep(makeCanvasTex(256, 32, (ctx) => {
+    for (let i = 0; i < 16; i++) {
+      ctx.fillStyle = `hsl(${30 + rand() * 25},30%,${[6, 30, 55, 90][Math.floor(rand() * 4)]}%)`; ctx.fillRect(i * 16, 0, 16, 32);
+      ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(i * 16, 0, 1, 32); ctx.fillRect(i * 16, 22, 16, 10);
+    }
+  }, true)) });
   const lamp = std(0xf2f2ee, 0.4, { emissive: 0xfff1d0, emissiveIntensity: 0 });
 
   /** A ribbon along the track: `profile` gives metres from the centreline and height for each point across. */
@@ -187,9 +193,10 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // --- Main pit building: charcoal, with a run of white canopies on the roof ---
   const pit = circuit.pitLanePoints;
-  for (let p = 0.979; p < 1.034 && pit.length > 2; p += 14 / circuit.totalLengthM) {
+  for (let p = 0.979; p < 1.034; p += 14 / circuit.totalLengthM) {
     const f = frame(p);
-    let q = pit[0];
+    let q: [number, number, number] = [f.pos[0] + f.right[0] * 21, 0, f.pos[2] + f.right[2] * 21]; // Older seasons come without a pit lane
+    if (pit.length > 2) q = pit[0];
     for (const c of pit) if ((c[0] - f.pos[0]) ** 2 + (c[2] - f.pos[2]) ** 2 < (q[0] - f.pos[0]) ** 2 + (q[2] - f.pos[2]) ** 2) q = c;
     const lane = (q[0] - f.pos[0]) * f.right[0] + (q[2] - f.pos[2]) * f.right[2];
     if (lane < 11 || lane > 45) continue;
@@ -346,6 +353,8 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
   }
   const folkMesh = new THREE.Mesh(mergeGeometries(folk), folkMat);
   folkMesh.castShadow = true;
+  // No tree may stand between the bottom of the hill and the stand above Raidillon
+  for (let p = 0.134; p < 0.18; p += 0.001) for (const b of [6, 14, 22, 30, 38]) { const s = spot(p, -1, b); claim(s.x, s.z, 9); }
   arch.add(folkMesh);
 
   // --- Service road along Kemmel, slim gantries, marshal posts, floodlights around the pits ---
@@ -382,7 +391,9 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
     // Upright cards that turn to the camera about their own centre (kept in the normal)
     sh.vertexShader = sh.vertexShader.replace("#include <begin_vertex>", `
       vec2 toCam = normalize(cameraPosition.xz - normal.xz);
-      vec3 transformed = normal + vec3(toCam.y * position.x, position.y, -toCam.x * position.x);`);
+      // They lie down to nothing when seen from high above, where a card would show as a streak
+      float level = 1.0 - smoothstep(0.2, 0.5, (cameraPosition.y - normal.y) / distance(cameraPosition, normal));
+      vec3 transformed = normal + level * vec3(toCam.y * position.x, position.y, -toCam.x * position.x);`);
   };
   const mistPos: number[] = [], mistUv: number[] = [], mistAt: number[] = [];
   for (let tries = 0, k = 0; tries < 900 && k < 34; tries++) {
@@ -406,10 +417,10 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
       const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
       glass.emissiveIntensity = night * 0.7;
       lamp.emissiveIntensity = night * 5;
-      mistMat.color.set(a === "midnight" ? 0x1b2536 : a === "dusk" ? 0xc9a79a : 0xd3dde2);
+      mistMat.color.set(a === "midnight" ? 0x1b2536 : a === "dusk" ? 0x94888f : 0xd3dde2);
       // Ardennes air is damp: thicker haze than the shared setting, which the canvas puts back on every change
       const fog = (group.parent as THREE.Scene | null)?.fog;
-      if (fog instanceof THREE.FogExp2) { fog.density *= 1.4; if (a === "daylight") fog.color.set(0xbfccd2); }
+      if (fog instanceof THREE.FogExp2) { fog.density *= 1.4; if (a !== "midnight") fog.color.set(a === "dusk" ? 0x7a6d74 : 0xbfccd2); }
     },
   };
 }

@@ -678,7 +678,11 @@ function buildStartFinishAssembly(
 function buildPitLaneLayer(circuit: BuiltCircuit3D): THREE.Group {
   const pit = new THREE.Group();
   pit.name = "PitLaneLayer";
-  const pts = circuit.pitLanePoints;
+  const pts = [...circuit.pitLanePoints], reach = circuit.trackHalfWidthM + 2.5;
+  // Both ends stop at the track edge instead of lying across the racing surface
+  const onTrack = (p: [number, number, number]) => circuit.frames.some((f) => Math.abs((p[0] - f.pos[0]) * f.right[0] + (p[2] - f.pos[2]) * f.right[2]) < reach && Math.hypot(p[0] - f.pos[0], p[2] - f.pos[2]) < reach + 8);
+  while (pts.length > 3 && onTrack(pts[0])) pts.shift();
+  while (pts.length > 3 && onTrack(pts[pts.length - 1])) pts.pop();
   if (pts.length < 3) return pit;
 
   const n = pts.length, halfW = 2.7, railW = 0.16;

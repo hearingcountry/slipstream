@@ -185,7 +185,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
       float rough0 = smoothstep(26.0, 40.0, v_aFar + (dry - 0.5) * 22.0);
       // Clumps blend together with distance, or they read as camouflage from the air
       float clump = mix(mid, 0.5, smoothstep(50.0, 220.0, dist) * 0.8), tufts = smoothstep(0.35, 0.75, clump * 0.75 + fine * 0.35);
-      col = mix(col, mix(col * 0.62, vec3(0.2, 0.17, 0.075), tufts * 0.62) * (0.7 + 0.6 * clump), rough0 * 0.8);
+      col = mix(col, mix(col * 0.62, vec3(0.2, 0.17, 0.075), tufts * 0.45) * (0.82 + 0.36 * clump), rough0 * 0.8);
       bump += rough0 * (mid * 0.35 + tufts * 0.12) * (1.0 - smoothstep(30.0, 160.0, dist));
       float dirt = smoothstep(0.66, 0.74, fbm2(p * 0.034 + 40.0) + (mid - 0.5) * 0.16) * smoothstep(20.0, 34.0, v_aFar);
       col = mix(col, vec3(0.17, 0.125, 0.082) * (0.5 + 0.95 * fine), dirt * 0.8);
@@ -483,7 +483,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     }
     if (!wooded && fbm(x / 130 + 40, z / 130) < 0.47 && rand() > 0.12) continue;
     const m = onMesh(x, z);
-    if (!clear(x, z, 7, 34)) continue;
+    if (!clear(x, z, 7, 34) || (wooded && woods(x, z, m.d).paved)) continue;
     plant(looseKind(), x, z, m.h, 0.85, true);
     placed++;
   }

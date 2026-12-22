@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { clamp, makeCanvasTex } from "./nightflight-scene-builders";
+import { GLSL_NOISE, clamp, makeCanvasTex } from "./nightflight-scene-builders";
 import { TREE_SHAPES, type TreeShape } from "./nightflight-tree-data";
 
 // ============================================================================
 // Trees come in two versions made from the same scanned models: a cloud of leaf
 // cards for the ones beside the camera, and one camera-facing picture (picked by
 // how far above the tree the camera is) for everything else. They dissolve into
-// each other through MSAA coverage, so nothing pops.
+// each other leaf by leaf over a few metres, so nothing pops.
 // ============================================================================
 
 export type TreeKind = TreeShape["kind"];
@@ -38,7 +38,7 @@ function treeGeometry(shape: TreeShape, height: number, rand: () => number): { c
     n.y += palm ? 1.4 : 0.45;
     n.normalize();
     const cell = palm ? shape.clump : shape.clump + (i % 3), cu = cell % LEAF_CELLS, cv = LEAF_CELLS - 1 - Math.floor(cell / LEAF_CELLS);
-    const fu = !palm && rand() > 0.5, fv = !palm && rand() > 0.5;
+    const fu = shape.kind !== "palm" && shape.kind !== "conifer" && rand() > 0.5, fv = !palm && rand() > 0.5;
     const corner = (a: number, b: number) => {
       const p = o.clone().addScaledVector(u, a * 2 - 1).addScaledVector(v, b * 2 - 1).multiplyScalar(height);
       const s = palm ? ((i % 4) + a) / 4 : fu ? 1 - a : a, t = fv ? 1 - b : b;
@@ -88,6 +88,9 @@ export function buildTree(kind: TreeKind, rand: () => number): { crown: THREE.Bu
   return treeGeometry(shapes[Math.floor(rand() * shapes.length)], NOMINAL_HEIGHT[kind], rand);
 }
 
+// Foliage has no sheen at this scale; the default 4% of sky on every card turns it grey
+const MATT = ["#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularColor = material.specularColorBlended = vec3(0.0); material.specularF90 = 0.0;"] as const;
+
 const loadTexture = (name: string, done?: () => void) => {
   const tex = new THREE.TextureLoader().load(`/textures/${name}.webp`, done);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -108,9 +111,9 @@ function softLeaf(params: THREE.MeshStandardMaterialParameters, fade: string, un
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vNear = 1.0 - smoothstep(uNearM - 12.0, uNearM, distance(cameraPosition, instanceMatrix[3].xyz + vec3(0.0, 0.5 * length(instanceMatrix[1].xyz), 0.0)));`);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vNear;")
+      .replace("#include <common>", `#include <common>\n${GLSL_NOISE}\nvarying float vNear;`)
       .replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0"))
-      .replace("#include <alphatest_fragment>", fade);
+      .replace("#include <alphatest_fragment>", fade).replace(...MATT);
   };
   mat.customProgramCacheKey = () => key;
   return mat;
@@ -167,6 +170,7 @@ const FAR_VERTEX = /* glsl */ `
 `;
 
 const FAR_FRAGMENT = /* glsl */ `
+  ${GLSL_NOISE}
   uniform sampler2D uAtlas;
   varying vec2 vP; varying float vMix, vCover, vLift; varying vec3 vTint;
   flat varying vec4 vCellA, vCellB, vHalf;
@@ -222,7 +226,7 @@ export function buildForest(spots: TreeSpot[], rand: () => number, keep: (t: THR
     uCells: { value: TREE_SHAPES.flatMap((s) => [new THREE.Vector4(...s.cells[0], ...s.cells[1]), new THREE.Vector4(...s.cells[2], ...s.cells[3])]) },
     uSizes: { value: TREE_SHAPES.map((s) => new THREE.Vector3(s.r, s.cellW, s.kind === "shrub" ? 128 : 256)) },
   };
-  const farMat = new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.8, alphaToCoverage: true });
+  const farMat = new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.8, alphaToCoverage: true, shadowSide: THREE.DoubleSide });
   farMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -230,17 +234,16 @@ export function buildForest(spots: TreeSpot[], rand: () => number, keep: (t: THR
       .replace("#include <beginnormal_vertex>", "vec3 farP = farPoint(); vec3 objectNormal = farNormal;")
       .replace("#include <begin_vertex>", "vec3 transformed = farP;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\n${FAR_FRAGMENT}`)
+      .replace("#include <common>", `#include <common>\n${FAR_FRAGMENT}`).replace(...MATT)
       .replace("#include <map_fragment>", `
         vec4 tree = farTree();
-        // A crisp edge up close, plain coverage once a crown is only a few pixels wide
-        float px = max(fwidth(vP.x), fwidth(vP.y));
-        float cover = mix(clamp((tree.a - 0.42) / max(fwidth(tree.a), 0.02) + 0.5, 0.0, 1.0), clamp(tree.a * 1.25, 0.0, 1.0), smoothstep(0.012, 0.04, px)) * vCover;
+        float cover = clamp((tree.a - 0.42) / max(fwidth(tree.a), 0.02) + 0.5, 0.0, 1.0);
+        if (vCover < 0.999) cover *= step(vnoise(vP * 34.0), vCover); // Dissolves leaf by leaf: blended coverage shows as a grid
         if (cover < 0.06) discard;
         diffuseColor = vec4(tree.rgb * vTint * vLift, cover);`);
   };
   farMat.customProgramCacheKey = () => "tree-far";
-  const farDepth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+  const farDepth = new THREE.MeshDepthMaterial();
   farDepth.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader
@@ -286,7 +289,8 @@ export function buildForest(spots: TreeSpot[], rand: () => number, keep: (t: THR
 
   // --- Leaf-card trees around the camera ---
   const leafMat = softLeaf({ map: leaves, side: THREE.DoubleSide, vertexColors: true, alphaToCoverage: true }, /* glsl */ `
-    diffuseColor.a = clamp((diffuseColor.a - 0.4) / max(fwidth(diffuseColor.a), 0.02) + 0.5, 0.0, 1.0) * vNear;
+    diffuseColor.a = clamp((diffuseColor.a - 0.4) / max(fwidth(diffuseColor.a), 0.02) + 0.5, 0.0, 1.0);
+    if (vNear < 0.999) diffuseColor.a *= step(vnoise(vMapUv * 60.0), vNear);
     if (diffuseColor.a < 0.06) discard;`, { uNearM }, "tree-leaf");
   const barkTex = makeCanvasTex(64, 128, (ctx) => {
     ctx.fillStyle = "#6d6154"; ctx.fillRect(0, 0, 64, 128);
@@ -296,7 +300,7 @@ export function buildForest(spots: TreeSpot[], rand: () => number, keep: (t: THR
     }
   }, true);
   if (barkTex) { barkTex.wrapT = THREE.RepeatWrapping; keep(barkTex); }
-  const barkMat = softLeaf({ map: barkTex, alphaToCoverage: true }, "diffuseColor.a = vNear; if (vNear < 0.06) discard;", { uNearM }, "tree-bark");
+  const barkMat = softLeaf({ map: barkTex }, "if (vnoise(vMapUv * 9.0) > vNear) discard;", { uNearM }, "tree-bark");
   const counts = new Array<number>(TREE_SHAPES.length).fill(0);
   for (let i = 0; i < total; i++) counts[look[i * 4]]++;
   const near = TREE_SHAPES.map((shape, id) => {

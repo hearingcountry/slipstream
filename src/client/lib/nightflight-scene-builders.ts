@@ -470,7 +470,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   asphaltMesh.receiveShadow = true;
   group.add(asphaltMesh);
 
-  // C. Barriers: concrete on street circuits, Armco elsewhere; catch fence, tyre walls and hoardings on top
+  // C. Barriers: concrete on most street circuits, Armco elsewhere; catch fence, tyre walls and hoardings on top
   const wallOff = { left: sides[0].wall, right: sides[1].wall };
   const open = (fi: number, side: 0 | 1) => sides[side].gap[fi] === 0;
   const addWall = (
@@ -489,7 +489,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   };
 
   const wallH = sc.street ? 1.05 : 0.95;
-  if (sc.street) {
+  if (sc.street && !sc.armco) {
     addWall([[0, -0.1, 0], [0.12, 0.3, 0.3], [0.2, wallH, 1], [0.5, wallH, 1], [0.6, -0.1, 0]], 4, open, {}, makeCanvasTex(256, 64, (ctx) => {
       ctx.fillStyle = "#c9c6bf"; ctx.fillRect(0, 0, 256, 64);
       for (let i = 0; i < 260; i++) { ctx.fillStyle = `rgba(${i % 2 ? "70,66,60" : "240,238,232"},.07)`; ctx.fillRect(Math.random() * 256, Math.random() * 64, 3 + Math.random() * 26, 1 + Math.random() * 5); }

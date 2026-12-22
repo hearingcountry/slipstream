@@ -93,7 +93,7 @@ function layoutOf(circuit: BuiltCircuit3D): Layout {
       for (let i = 0; i < fx.length; i++) {
         const d2 = (fx[i] - x) ** 2 + (fz[i] - z) ** 2, k = 1 / (d2 + 30) ** 3;
         sum += fy[i] * k; w += k;
-        cap = Math.min(cap, fy[i] + 1.15 * Math.max(0, Math.sqrt(d2) - 21));
+        cap = Math.min(cap, fy[i] + 1.4 * Math.max(0, Math.sqrt(d2) - 31));
       }
       return Math.min(sum / w, cap);
     },
@@ -115,7 +115,7 @@ function shape(x: number, z: number, _h: number, d: number, circuit: BuiltCircui
   let h = road + (hill - road) * smooth(30, 230, d);
   const r = L.rock(x, z);
   if (r > -60) h += (5 - h) * smooth(-60, -10, r);
-  if (quay) h = Math.min(h, quayTop(h, s)) - 0.9 * smooth(60, 40, s);
+  if (quay) h = Math.min(h, quayTop(h, s)) - 0.8 * smooth(105, 82, s);
   return h + (-11 - h) * smooth(quay ? 26 : 34, quay ? 6 : -4, s);
 }
 
@@ -364,7 +364,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
   });
   const quayY = (x: number, z: number, s: number) => quayTop(L.trackY(x, z) - 0.3, s);
   {
-    const cols = [0, 3, 8, 14, 20, 27, 35, 44], pos: number[] = [], wall: number[] = [], idx: number[] = [], wIdx: number[] = [];
+    const cols = [0, 3, 8, 14, 20, 27, 35, 44, 54, 66, 80], pos: number[] = [], wall: number[] = [], idx: number[] = [], wIdx: number[] = [];
     quay.forEach(([x, z], i) => {
       const [ix, iz] = inward[i], y = quayY(x, z, 0);
       for (const c of cols) { const px = x + ix * c, pz = z + iz * c; pos.push(px, quayY(px, pz, c), pz); }
@@ -404,11 +404,12 @@ const build: Venue["build"] = (kit: VenueKit) => {
     g.setAttribute("aUp", new THREE.BufferAttribute(Float32Array.from({ length: pos.length / 3 }, (_, i) => g.attributes.normal.getY(i)), 1));
     mesh(g, surfaceMaterial("monaco-rock", uniforms, ["aUp"], /* glsl */ `
       float strata = fbm2(vec2(vWPos.y * 0.42 + fbm2(vWPos.xz * 0.05) * 5.0, (vWPos.x + vWPos.z) * 0.035)), grit = texture2D(tGravel, vec2(vWPos.x + vWPos.z, vWPos.y) / 5.0).r;
-      col = mix(vec3(0.27, 0.235, 0.19), vec3(0.52, 0.475, 0.4), strata) * (0.55 + 0.8 * grit);
+      float across = vWPos.x + vWPos.z, crack = abs(vnoise(vec2(across * 0.16, vWPos.y * 0.045 + 3.0)) - 0.5) * 2.0, chip = vnoise(vec2(across * 0.55, vWPos.y * 0.8));
+      col = mix(vec3(0.27, 0.235, 0.19), vec3(0.54, 0.49, 0.41), strata * 0.6 + chip * 0.4) * (0.5 + 0.9 * grit) * mix(0.45, 1.0, smoothstep(0.0, 0.22, crack));
       float shrub = smoothstep(0.35, 0.75, v_aUp + (fbm2(vWPos.xz * 0.16 + vWPos.y * 0.1) - 0.5) * 1.3), top = smoothstep(56.0, 57.5, vWPos.y);
       col = mix(col, vec3(0.045, 0.075, 0.025) * (0.5 + 1.2 * vnoise(vWPos.xz * 0.7)), shrub * (1.0 - top));
       col = mix(col, vec3(0.33, 0.29, 0.24) * (0.7 + 0.5 * grit), top);
-      bump = grit * 0.12 * (1.0 - smoothstep(60.0, 200.0, dist));
+      bump = (grit * 0.12 + chip * 0.25 + smoothstep(0.0, 0.3, crack) * 0.4) * (1.0 - smoothstep(60.0, 200.0, dist));
     `), group);
   }
 
@@ -455,13 +456,13 @@ const build: Venue["build"] = (kit: VenueKit) => {
     const [x, z] = L.to(236, -290), l = Math.hypot(sqX - x, sqZ - z), dx = (sqX - x) / l, dz = (sqZ - z) / l, copper = "#a3bcab", ivory = "#fff6df", gold = "#d9b45a", w = 70;
     const parts: Part[] = [[walls(w, 14, 28), "#ffffff"], [walls(28, 17.5, 34), "#ffffff"]], add = (hex: string, g: THREE.BufferGeometry) => parts.push(tag(g, hex));
     const mansard = (mw: number, h: number, d: number, y: number, mx = 0, mz = 0) => new THREE.CylinderGeometry(0.5, 0.7072, 1, 4, 1).rotateY(Math.PI / 4).scale(mw, h, d).translate(mx, y + h / 2, mz);
-    add("#dccba6", makeBox(w + 7, 40, 35, 0, -20.4, 0));
+    add("#fbf4e4", makeBox(w + 7, 40, 35, 0, -20.4, 0));
     // Garden terraces step down towards the sea
-    for (let k = 0; k < 5; k++) {
-      const y = -5.5 * k - 0.4, tw = w + 12 + k * 7, tz = -20 - k * 7;
-      add("#dccba6", makeBox(tw, 30, 7.4, 0, y - 15, tz)); add("#fff6df", makeBox(tw + 0.6, 0.4, 0.5, 0, y + 0.95, tz - 3.5)); add("#fff6df", makeBox(tw, 0.35, 7.6, 0, y - 0.05, tz));
+    for (let k = 0; k < 3; k++) {
+      const y = -7 * k - 0.4, tw = w + 6 + k * 3, tz = -20 - k * 7;
+      if (k < 2) add("#fbf4e4", makeBox(tw, 30, 7.4, 0, y - 15, tz)); else parts.push([walls(tw, 21, 7.4).translate(0, y - 21, tz), "#ffffff"]); add("#fff6df", makeBox(tw + 0.6, 0.4, 0.5, 0, y + 0.95, tz - 3.5)); add("#fff6df", makeBox(tw, 0.35, 7.6, 0, y - 0.05, tz));
       add("#5d7d3c", makeBox(tw * 0.42, 0.7, 3.4, -tw * 0.25, y + 0.3, tz + 0.6)); add("#5d7d3c", makeBox(tw * 0.42, 0.7, 3.4, tw * 0.25, y + 0.3, tz + 0.6));
-      for (let c = -8; c <= 8; c++) { add("#fff6df", makeBox(0.3, 0.9, 0.3, (c * tw) / 17, y + 0.5, tz - 3.5)); if (k < 4) add("#6d6350", makeBox(tw / 26, 3, 0.2, (c * tw) / 17.5, y - 2.6, tz - 3.72)); }
+      for (let c = -8; c <= 8; c++) { add("#fff6df", makeBox(0.3, 0.9, 0.3, (c * tw) / 17, y + 0.5, tz - 3.5)); if (k < 2) add("#6d6350", makeBox(tw / 26, 3, 0.2, (c * tw) / 17.5, y - 2.6, tz - 3.72)); }
     } add(ivory, makeBox(w + 1.2, 1, 29.2, 0, 14.2, 0)); add(ivory, makeBox(29.2, 1, 35.2, 0, 17.8, 0)); add(copper, mansard(w, 5, 27, 14.6)); add(copper, mansard(28, 6, 33, 18.2));
     for (const s of [-1, 1]) {
       parts.push([walls(7, 24.5, 7).translate(s * 15, 0, 16), "#ffffff"]);
@@ -472,7 +473,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
     add(ivory, makeBox(23, 1.6, 4, 0, 13.6, 18)); add(gold, new THREE.CylinderGeometry(2.1, 2.1, 0.5, 20).rotateX(Math.PI / 2).translate(0, 19.6, 17.8)); add("#fbfaf4", new THREE.CylinderGeometry(1.7, 1.7, 0.6, 20).rotateX(Math.PI / 2).translate(0, 19.6, 17.9));
     add("#5a4634", makeBox(3.4, 5, 0.3, 0, 2.6, 17.15)); add("#e8dcc4", makeBox(26, 0.9, 8, 0, 0.2, 20)); add("#b03a2e", makeBox(4, 0.08, 9, 0, 0.7, 20.6));
     instance(bake(parts), facade.belle, [facing(x, squareY, z, dx, dz)], arch, [C("#f3e2c0")]);
-    claim(x, z, dx, dz, w + 6, 40); claim(x - dx * 34, z - dz * 34, dx, dz, w + 26, 38);
+    claim(x, z, dx, dz, w + 6, 40); claim(x - dx * 28, z - dz * 28, dx, dz, w + 14, 24);
     // Square: paving, lawn ring, flower bed, fountain, palms
     const disc = (r: number, h: number, y: number, hex: string) => tag(new THREE.CylinderGeometry(r, r, h, 40).translate(0, y, 0), hex);
     mesh(new THREE.CylinderGeometry(30, 30, 3, 48).translate(sqX, squareY - 1.5, sqZ), paving);
@@ -680,7 +681,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
   const boardStrip = (w: number, h: number) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * w) / 44); return g; };
   {
     const garages: THREE.Matrix4[] = [];
-    for (let u = 0.966, last: P2 = [Infinity, 0]; u < 1.05; u += 1 / len) {
+    for (let u = 0.982, last: P2 = [Infinity, 0]; u < 1.05; u += 1 / len) {
       const f = sampleFrame(frames, u), x = f.pos[0] + f.right[0] * 21.5, z = f.pos[2] + f.right[2] * 21.5;
       if (Math.hypot(x - last[0], z - last[1]) < 11.5 || !free(x, z, -f.right[0], -f.right[2], 12, 9, 1.2)) continue;
       garages.push(facing(x, f.pos[1], z, -f.right[0], -f.right[2]));
@@ -705,7 +706,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
 
     // Open scaffold stands, as every May
     const stands: THREE.Matrix4[] = [];
-    for (const [from, to, side, back] of [[0.713, 0.7475, 0, 1.6], [0.8225, 0.8465, 0, 1.6], [0.952, 1.012, 0, 3], [0.069, 0.079, 1, 2], [0.8, 0.86, 1, 3]] as Array<[number, number, 0 | 1, number]>) {
+    for (const [from, to, side, back] of [[0.713, 0.7475, 0, 1.6], [0.8225, 0.8465, 0, 1.6], [0.952, 1.012, 0, 3], [0.8, 0.86, 1, 3]] as Array<[number, number, 0 | 1, number]>) {
       for (let u = from, last: P2 = [Infinity, 0]; u < to; u += 1 / len) {
         const p = beside(u, side, back + 4);
         if (Math.hypot(p.x - last[0], p.z - last[1]) < 12.05 || !free(p.x, p.z, -p.ox, -p.oz, 12, 8, back - 0.6)) continue;
@@ -764,6 +765,10 @@ const build: Venue["build"] = (kit: VenueKit) => {
   street({ from: 0.29, to: 0.356, side: 0, back: 5, low: 4, high: 9 });
   street({ from: 0.392, to: 0.432, side: 0, back: 7, low: 3, high: 6 });
   street({ from: 0.285, to: 0.31, side: 1, back: 9, low: 2, high: 3, models: [1] });
+  // The streets behind the front row
+  for (const back of [28, 52]) street({ from: 0.085, to: 0.2, side: 0, back, low: 5, high: 10, onGround: true });
+  for (const back of [44, 70, 96]) street({ from: 0.872, to: 0.95, side: 0, back, low: 5, high: 9, onGround: true });
+  street({ from: 0.29, to: 0.35, side: 0, back: 27, low: 6, high: 9, onGround: true });
   // Terraces under the climb: they face the harbour and stop below the road behind them
   const below = (x: number, z: number) => L.trackY(x, z) + 1;
   for (const back of [4, 22, 40, 58, 76]) street({ from: 0.567, to: 0.702, side: 1, back, low: 4, high: 8, onGround: back > 4, topY: below });
@@ -831,7 +836,8 @@ const build: Venue["build"] = (kit: VenueKit) => {
     const skirts: THREE.BufferGeometry[] = [], walks: THREE.BufferGeometry[] = [], rails: THREE.BufferGeometry[] = [];
     for (const side of [0, 1] as const) {
       const s = side ? 1 : -1, open = (u: number) => !inTunnel(u, 0.001) && !sides[side].gap[at(u)] && sides[side].pit[at(u)] < 0.05;
-      for (const [a, b] of runs(open)) skirts.push(ribbon(a, b, (u) => [[s * (wallAt(u, side) + 1.2), 0], [s * (wallAt(u, side) + 1.9), -26]]));
+      const ledge = (u: number) => { const e = sides[side].edge, i = u * n, k = Math.floor(i) % n; return e[k] + (e[(k + 1) % n] - e[k]) * (i % 1); };
+      for (const [a, b] of runs((u) => !inTunnel(u, 0.001) && (!sides[side].gap[at(u)] || sides[side].pit[at(u)] > 0.05))) skirts.push(ribbon(a, b, (u) => [[s * (ledge(u) - 0.15), -0.03], [s * (ledge(u) + 0.5), -26]]));
       // Pavement wherever the ground beside the road is ours
       const walk = (u: number) => { const p = beside(u, side, 4.6); return open(u) && clear(p.x, p.z, 2.8, 5) && L.shore(p.x, p.z).s > 4; };
       for (const [a, b] of runs(walk)) walks.push(ribbon(a, b, (u) => [[s * (wallAt(u, side) + 0.7), 0.02], [s * (wallAt(u, side) + 0.7), 0.14], [s * (wallAt(u, side) + 4.6), 0.14], [s * (wallAt(u, side) + 4.6), -3]]));

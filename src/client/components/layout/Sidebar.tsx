@@ -1,7 +1,9 @@
+import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import {
   Activity,
   Building2,
+  ChevronDown,
   Flag,
   GitCompareArrows,
   Globe2,
@@ -58,6 +60,49 @@ function NavItem({
   );
 }
 
+/** A section of the nav list that folds, remembers it, and opens by itself when it holds the current page. */
+function NavGroup({ id, label, active, children }: { id: string; label: string; active: boolean; children: ReactNode }) {
+  const key = `slipstream:nav:${id}`;
+  const [folded, setFolded] = useState(() => {
+    try { return window.localStorage.getItem(key) === "0"; } catch { return false; }
+  });
+  const [wasActive, setWasActive] = useState(active);
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (active) setFolded(false);
+  }
+  const toggle = () => {
+    setFolded(!folded);
+    try { window.localStorage.setItem(key, folded ? "1" : "0"); } catch { /* storage unavailable */ }
+  };
+  return (
+    <div className="pt-3">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={!folded}
+        aria-controls={`nav-${id}`}
+        className="flex min-h-8 w-full items-center justify-between rounded-md px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white"
+      >
+        {label}
+        <ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform duration-200", folded && "-rotate-90")} />
+      </button>
+      {/* The grid-rows trick animates to the content's own height */}
+      <div
+        id={`nav-${id}`}
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+          folded ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden" inert={folded}>
+          <div className="space-y-1 pt-1">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Sidebar({
   year,
   round,
@@ -69,7 +114,8 @@ export function Sidebar({
   const path = location.pathname.replace(/\/+$/, "") || "/";
 
   const isTelemetry = path.includes("/telemetry");
-  const isRace = path.includes("/race/") && !isTelemetry;
+  const is3d = path.endsWith("/3d") || path === "/night-flight";
+  const isRace = path.includes("/race/") && !isTelemetry && !is3d;
   const isSeason = path === `/${year}` || /^\/\d{4}$/.test(path);
   const isConstructors = path.startsWith("/constructors");
   const isCompare = path.startsWith("/compare");
@@ -81,6 +127,30 @@ export function Sidebar({
     .sort((a, b) => b.round - a.round)[0];
 
   const raceBase = `/${year}/race/${round}`;
+  const raceItems = (
+    <>
+      <NavItem to={`${raceBase}?session=Race`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
+      <NavItem to={`${raceBase}/telemetry?session=Race`} label="Telemetry lab" icon={Activity} active={isTelemetry} collapsed={collapsed} />
+      <NavItem to={`${raceBase}/3d`} label="3D circuit" icon={Route} active={is3d} collapsed={collapsed} />
+    </>
+  );
+  const exploreItems = (
+    <>
+      <NavItem to={`/constructors?year=${year}`} label="Constructors" icon={Building2} active={isConstructors} collapsed={collapsed} />
+      <NavItem to="/compare" label="Era compare" icon={GitCompareArrows} active={isCompare} collapsed={collapsed} />
+      <NavItem to={`/atlas?year=${year}`} label="World atlas" icon={Globe2} active={isAtlas} collapsed={collapsed} />
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
+        title={collapsed ? "Find a driver" : undefined}
+        aria-label={collapsed ? "Find a driver" : undefined}
+        className={cn(itemBase, collapsed && "justify-center px-0", isDriver ? itemActive : itemIdle)}
+      >
+        <Users aria-hidden="true" className="size-4 shrink-0" />
+        {!collapsed && <span className="truncate">Find a driver</span>}
+      </button>
+    </>
+  );
 
   return (
     <aside
@@ -109,30 +179,18 @@ export function Sidebar({
 
       <nav aria-label="Main navigation" className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-2">
         <NavItem to={`/${year}`} label="Season" icon={Trophy} active={isSeason} collapsed={collapsed} end />
-        <NavItem to={`${raceBase}?session=Race`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
-        <NavItem
-          to={`${raceBase}/telemetry?session=Race`}
-          label="Telemetry lab"
-          icon={Activity}
-          active={isTelemetry}
-          collapsed={collapsed}
-        />
-        <NavItem to={`${raceBase}/3d`} label="3D circuit" icon={Route} active={false} collapsed={collapsed} />
-
-        <div className="my-3 border-t border-border" />
-        <NavItem to={`/constructors?year=${year}`} label="Constructors" icon={Building2} active={isConstructors} collapsed={collapsed} />
-        <NavItem to="/compare" label="Era compare" icon={GitCompareArrows} active={isCompare} collapsed={collapsed} />
-        <NavItem to={`/atlas?year=${year}`} label="World atlas" icon={Globe2} active={isAtlas} collapsed={collapsed} />
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
-          title={collapsed ? "Find a driver" : undefined}
-          aria-label={collapsed ? "Find a driver" : undefined}
-          className={cn(itemBase, collapsed && "justify-center px-0", isDriver ? itemActive : itemIdle)}
-        >
-          <Users aria-hidden="true" className="size-4 shrink-0" />
-          {!collapsed && <span className="truncate">Find a driver</span>}
-        </button>
+        {collapsed ? (
+          <>
+            {raceItems}
+            <div className="my-3 border-t border-border" />
+            {exploreItems}
+          </>
+        ) : (
+          <>
+            <NavGroup id="race" label="Race" active={isRace || isTelemetry || is3d}>{raceItems}</NavGroup>
+            <NavGroup id="explore" label="Explore" active={isConstructors || isCompare || isAtlas || isDriver}>{exploreItems}</NavGroup>
+          </>
+        )}
       </nav>
 
       {!collapsed && latest && (

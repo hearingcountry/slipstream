@@ -57,10 +57,12 @@ export function RoundTimelineStrip({
   useEffect(() => {
     if (!activeEntry) return;
     const el = buttonRefs.current.get(activeEntry.round);
-    if (!el) return;
-    el.scrollIntoView({
-      inline: "nearest",
-      block: "nearest",
+    const track = el?.parentElement;
+    if (!el || !track) return;
+    // Scroll only the strip: scrollIntoView would also move the page.
+    const offset = el.getBoundingClientRect().left - track.getBoundingClientRect().left;
+    track.scrollBy({
+      left: offset - (track.clientWidth - el.offsetWidth) / 2,
       behavior: reducedMotion ? "auto" : "smooth",
     });
   }, [activeEntry, reducedMotion]);

@@ -119,7 +119,7 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
 function extractSurname(fullName: string, fallbackCode: string): string {
   const cleaned = fullName.trim();
   if (!cleaned) return fallbackCode;
-  const parts = cleaned.split(/\s+/);
+  const parts = cleaned.replace(/\s+Jr\.?$/i, "").split(/\s+/);
   return parts[parts.length - 1] || fallbackCode;
 }
 
@@ -1121,6 +1121,7 @@ function buildDriverLap(
     });
   }
 
+  const gearRatios = measureGearRatios(samples);
   return {
     rank: input.rank,
     driverId: input.driverId,
@@ -1136,8 +1137,8 @@ function buildDriverLap(
     s2Sec: input.s2Sec,
     s3Sec: input.s3Sec,
     compound: input.compound,
-    samples: smoothLapMotion(samples, frames, totalLengthM, targetLapTime),
-    gearRatios: measureGearRatios(samples),
+    samples: alignGears(smoothLapMotion(samples, frames, totalLengthM, targetLapTime), gearRatios),
+    gearRatios,
   };
 }
 
@@ -1146,6 +1147,18 @@ export function measureGearRatios(samples: Array<Pick<TelemetrySample3D, "gear" 
   return Array.from({ length: 9 }, (_, gear) => {
     const ratios = samples.filter((s) => gear > 0 && s.gear === gear && s.speed > 40 && s.rpm > 0).map((s) => s.rpm / s.speed);
     return ratios.length < 3 ? 0 : ratios.sort((a, b) => a - b)[ratios.length >> 1];
+  });
+}
+
+/** The gear channel lags by up to a second under heavy braking (8th at 200 km/h); step it to where the revs make sense. */
+export function alignGears(samples: TelemetrySample3D[], gearRatios: number[]): TelemetrySample3D[] {
+  const revs = (gear: number, speed: number) => (gearRatios[gear] ?? 0) * speed;
+  return samples.map((s) => {
+    let { gear } = s;
+    if (revs(gear, s.speed) === 0) return s;
+    while (revs(gear, s.speed) < 7800 && revs(gear - 1, s.speed) > 0 && revs(gear - 1, s.speed) < 12200) gear--;
+    while (revs(gear, s.speed) > 12800 && revs(gear + 1, s.speed) > 8500) gear++;
+    return gear === s.gear ? s : { ...s, gear };
   });
 }
 

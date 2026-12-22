@@ -29,7 +29,8 @@ export interface F1CarVisual {
   resetTrail: () => void;
   setVisible: (v: boolean) => void;
   setShowTrail: (v: boolean) => void;
-  setTeamColor: (hex: string) => void;
+  /** Paints the car for a driver; the compound colours the tyre sidewall. */
+  setLivery: (teamColorHex: string, compound: string | null) => void;
   dispose: () => void;
 }
 
@@ -270,6 +271,32 @@ export function preloadF1CarModels(seasonYear: number): void {
 // Per-Team PBR Materials, Wheel / DRS Rigging & Fallback Silhouette
 // ============================================================================
 
+/** Invented two-tone paint: no team's real livery, but the car stops looking like one moulded piece of plastic. */
+interface LiveryUniforms { uWorldToCar: { value: THREE.Matrix4 }; uAccent: { value: THREE.Color }; [key: string]: THREE.IUniform }
+
+function paintLivery(material: THREE.Material, uniforms: LiveryUniforms): void {
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform mat4 uWorldToCar; varying vec3 vCar;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar = (uWorldToCar * modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uAccent; varying vec3 vCar;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        // Car space in metres: x runs nose (-) to tail (+), y up, z across
+        float sweep = vCar.y - (0.34 + 0.13 * smoothstep(-0.9, 1.6, vCar.x) - 0.16 * smoothstep(-1.0, -2.6, vCar.x));
+        float edge = max(fwidth(sweep), 0.002);
+        float lower = 1.0 - smoothstep(-edge, edge, sweep);
+        float pin = smoothstep(-edge, edge, sweep) * (1.0 - smoothstep(0.022 - edge, 0.022 + edge, sweep));
+        float spine = (1.0 - smoothstep(0.05 - edge, 0.05 + edge, abs(vCar.z))) * step(0.62, vCar.y) * step(-0.1, vCar.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.014, 0.018), lower);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, max(pin, spine));`);
+  };
+  material.customProgramCacheKey = () => "f1-livery";
+}
+
+const COMPOUND_COLORS: Record<string, string> = { SOFT: "#e3202b", MEDIUM: "#f2c414", HARD: "#e9ebee", INTERMEDIATE: "#2fa84a", WET: "#1f6fd0" };
+
 interface TeamMaterialKit {
   primary: THREE.MeshPhysicalMaterial;
   endplate: THREE.MeshPhysicalMaterial;
@@ -285,6 +312,7 @@ interface WheelRig {
   steerPivot: THREE.Group | null;
   spinPivot: THREE.Group;
   radius: number;
+  outerZ: number; // tyre's outer face, from the wheel centre
 }
 
 function createTeamMaterials(teamColor: THREE.Color): TeamMaterialKit {
@@ -356,7 +384,8 @@ function rigWheelAssembly(root: THREE.Object3D, wheelName: string, isFront: bool
     if (coaxial) { child.position.sub(center); spinPivot.add(child); }
     else if (steerPivot) { child.position.sub(center); steerPivot.add(child); }
   }
-  return { steerPivot, spinPivot, radius };
+  const outerZ = Math.sign(center.z) * axleBox.getSize(new THREE.Vector3()).z * 0.5;
+  return { steerPivot, spinPivot, radius, outerZ };
 }
 
 function rigDrsFlap(root: THREE.Object3D, is2026: boolean): THREE.Group | null {
@@ -444,6 +473,20 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
   const wheels = WHEEL_DEFS.map((d) => rigWheelAssembly(carScene, d.name, d.isFront, mats.tyre))
     .filter((w): w is WheelRig => w !== null);
   const drsPivot = rigDrsFlap(carScene, is2026);
+
+  const livery: LiveryUniforms = { uWorldToCar: { value: new THREE.Matrix4() }, uAccent: { value: new THREE.Color(0xffffff) } };
+  paintLivery(mats.primary, livery);
+  const bandMat = new THREE.MeshStandardMaterial({ color: COMPOUND_COLORS.SOFT, roughness: 0.8, side: THREE.DoubleSide });
+  ownedMats.push(bandMat);
+  for (const w of wheels) {
+    // Two arcs, like the real sidewall print: the gaps make the wheel visibly turn
+    for (const start of [0.35, 0.35 + Math.PI]) {
+      const band = new THREE.Mesh(new THREE.RingGeometry(w.radius * 0.76, w.radius * 0.84, 28, 1, start, Math.PI - 0.7), bandMat);
+      ownedGeos.push(band.geometry);
+      band.position.z = w.outerZ * 1.01;
+      w.spinPivot.add(band);
+    }
+  }
 
   // Root car group (+Z forward, +Y up, +X left, tyres resting precisely at y = 0)
   const group = new THREE.Group();
@@ -610,6 +653,9 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
       if (w.steerPivot) w.steerPivot.rotation.y = curSteer;
     }
 
+    modelMount.updateWorldMatrix(true, false);
+    livery.uWorldToCar.value.copy(modelMount.matrixWorld).invert();
+
     if (drsPivot) {
       curDrs = damp(curDrs, params.drs ? -0.34 : 0, 16, dt);
       drsPivot.rotation.z = curDrs;
@@ -657,11 +703,14 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     resetTrail: () => { clearTrail(); clearSparks(); },
     setVisible: (v: boolean) => { carVisible = v; group.visible = v; sparksPoints.visible = v; trailMesh.visible = v && showTrail; },
     setShowTrail: (v: boolean) => { if (v && !showTrail) clearTrail(); showTrail = v; trailMesh.visible = carVisible && showTrail; },
-    setTeamColor: (hex: string) => {
+    setLivery: (hex, compound) => {
       const color = normalizeTeamColor(hex);
       mats.primary.color.copy(color);
       mats.endplate.color.copy(color).lerp(ENDPLATE_TINT, 0.56);
       trailMat.color.copy(color);
+      // White pinstripe, unless the car itself is nearly white
+      livery.uAccent.value.set(color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? 0xc8102e : 0xf4f5f7);
+      bandMat.color.set(COMPOUND_COLORS[compound?.toUpperCase() ?? ""] ?? COMPOUND_COLORS.SOFT);
     },
     dispose: () => { for (const g of ownedGeos) g.dispose(); for (const m of ownedMats) m.dispose(); },
   };
@@ -712,19 +761,22 @@ function loadGhostGeometry(url: string): Promise<THREE.BufferGeometry> {
 }
 
 const GHOST_VERTEX = /* glsl */ `
-  varying vec3 vNormalV; varying vec3 vViewV;
+  varying vec3 vNormalW; varying vec3 vToEye;
   void main() {
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vNormalV = normalMatrix * normal; vViewV = -mv.xyz;
-    gl_Position = projectionMatrix * mv;
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vNormalW = mat3(modelMatrix) * normal; vToEye = cameraPosition - world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
   }`;
-// Rim-lit silhouette that melts away when the camera runs into it
+// Smoked glass in the team colour, lit from above; melts away when the camera runs into it
 const GHOST_FRAGMENT = /* glsl */ `
-  uniform vec3 uColor; uniform float uOpacity; varying vec3 vNormalV; varying vec3 vViewV;
+  uniform vec3 uColor; uniform float uOpacity; varying vec3 vNormalW; varying vec3 vToEye;
   void main() {
-    float rim = pow(1.0 - abs(dot(normalize(vNormalV), normalize(vViewV))), 2.2);
-    float near = smoothstep(3.0, 9.0, length(vViewV));
-    gl_FragColor = vec4(mix(uColor * 0.3, uColor * 0.95 + 0.04, rim), mix(0.42, 0.72, rim) * near * uOpacity);
+    vec3 n = normalize(vNormalW), eye = normalize(vToEye);
+    n *= sign(dot(n, eye));
+    float light = 0.1 + 0.42 * smoothstep(-0.4, 1.0, n.y), rim = pow(1.0 - dot(n, eye), 4.0);
+    float near = smoothstep(2.0, 6.0, length(vToEye));
+    gl_FragColor = vec4(uColor * (light + 0.25 * rim), 0.58 * near * uOpacity);
+    #include <colorspace_fragment>
   }`;
 
 export async function createGhostCarVisual(options: CreateRealF1CarOptions): Promise<GhostCarVisual> {

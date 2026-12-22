@@ -789,7 +789,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     if (!rt) return;
     const scenery = sceneryFor(props.circuitId);
     const track = buildTrackMeshes(props.circuit, scenery);
-    const env = buildNightEnvironment(props.circuit, scenery);
+    const env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
     rt.scene.add(env.group, track.group);
     rt.track = track; rt.env = env; rt.playbackTimeSec = 0; rt.snapCamera = true;
     track.setLayers(stateRef.current.layers);

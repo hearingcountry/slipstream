@@ -3,7 +3,12 @@ import type { BuiltCircuit3D, NightFlightAtmosphere } from "./nightflight-types"
 import {
   C, WORLD_UP, clamp, computeCircuitMetrics, computeTrackside, createDisposer, groundUniforms, makeBox, makeCanvasTex,
   makeHoardingTex, mergeGeometries, surfaceMaterial,
+  type TracksideSide,
 } from "./nightflight-scene-builders";
+import { facadeTextures } from "./nightflight-buildings";
+import { fbm, mulberry, smooth } from "./nightflight-noise";
+import { buildTree, leafTexture, type TreeKind } from "./nightflight-vegetation";
+import { VENUES } from "./nightflight-venues";
 
 // ============================================================================
 // Trackside world: terrain, water, trees, buildings, grandstands, pit building.
@@ -11,7 +16,6 @@ import {
 // at the venue's landscape, not a survey of the actual buildings.
 // ============================================================================
 
-type TreeKind = "broadleaf" | "conifer" | "palm";
 export interface Scenery {
   street: boolean; // concrete walls right at the track edge
   ground: "grass" | "desert" | "city";
@@ -65,6 +69,30 @@ export function sceneryFor(circuitId: string): Scenery {
   return { ...base, ...over };
 }
 
+/** What a hand-made venue gets to build with; everything is in world metres, y up. */
+export interface VenueKit {
+  circuit: BuiltCircuit3D; sc: Scenery; sides: [left: TracksideSide, right: TracksideSide];
+  cx: number; cz: number; radius: number; seaY: number;
+  /** Added objects are disposed with the scenery; `arch` can be switched off by the user, `group` cannot. */
+  group: THREE.Group; arch: THREE.Group;
+  rand: () => number; uTime: { value: number };
+  ground: (x: number, z: number) => { h: number; d: number };
+  clear: (x: number, z: number, margin: number, pitMargin?: number) => boolean;
+  claim: (x: number, z: number, r: number) => void;
+  facing: (x: number, y: number, z: number, dirX: number, dirZ: number, sx?: number, sy?: number, sz?: number) => THREE.Matrix4;
+  instance: (geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], parent: THREE.Group, colors?: THREE.Color[]) => void;
+  keep: <T extends THREE.Texture | null>(texture: T) => T;
+}
+export interface Venue {
+  /** Reshapes the terrain; h is the generic height, d the distance to the track. */
+  shape?: (x: number, z: number, h: number, d: number, circuit: BuiltCircuit3D) => number;
+  /** Runs before the generic props, so whatever it claims stays free of them. `skip` turns generic parts off. */
+  build: (kit: VenueKit) => {
+    skip?: Array<"pit" | "stands" | "masts" | "bridges" | "city" | "trees">;
+    applyAtmosphere?: (atmosphere: NightFlightAtmosphere) => void;
+  };
+}
+
 export interface BuiltNightEnvironment {
   group: THREE.Group;
   architectureGroup: THREE.Group;
@@ -73,147 +101,8 @@ export interface BuiltNightEnvironment {
   dispose: () => void;
 }
 
-// Deterministic so a circuit looks the same on every visit
-function mulberry(seed: number) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const smooth = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-function noise2(x: number, z: number): number {
-  const h = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
-  const i = Math.floor(x), j = Math.floor(z), u = smooth(0, 1, x - i), v = smooth(0, 1, z - j);
-  return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
-}
-const fbm = (x: number, z: number) => noise2(x, z) * 0.55 + noise2(x * 2.1 + 9, z * 2.1 + 3) * 0.3 + noise2(x * 4.3 + 21, z * 4.3 + 17) * 0.15;
-
-/** Leaf cards sit on the crown surface with outward normals, which reads as volume without real foliage geometry. */
-function buildTree(kind: TreeKind, rand: () => number): { crown: THREE.BufferGeometry; trunk: THREE.BufferGeometry } {
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [];
-  const quad = (p: THREE.Vector3[], n: THREE.Vector3, shade: number, v0 = 0, v1 = 1) => {
-    const uvs = [[0, v0], [1, v0], [1, v1], [0, v1]];
-    for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(p[k].x, p[k].y, p[k].z); nor.push(n.x, n.y, n.z); uv.push(...uvs[k]); col.push(shade, shade, shade); }
-  };
-  if (kind === "palm") {
-    for (let i = 0; i < 13; i++) {
-      const a = (i / 13) * Math.PI * 2 + rand() * 0.3, droop = i % 3 === 0 ? 0.2 : 0.75 + rand() * 0.35;
-      const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), side = new THREE.Vector3(-out.z, 0, out.x);
-      const n = new THREE.Vector3(out.x * 0.5, 0.85, out.z * 0.5).normalize();
-      let prev = new THREE.Vector3(0, 8, 0);
-      for (let s = 0; s < 4; s++) {
-        const t = (s + 1) / 4, next = new THREE.Vector3(out.x * t * 3.5, 8 + 1.1 * Math.sin(t * 2.2) - droop * t * t * 3.4, out.z * t * 3.5);
-        quad([
-          prev.clone().addScaledVector(side, -0.55), prev.clone().addScaledVector(side, 0.55),
-          next.clone().addScaledVector(side, 0.55), next.clone().addScaledVector(side, -0.55),
-        ], n, 0.85 + 0.15 * t, s / 4, t);
-        prev = next;
-      }
-    }
-  } else if (kind === "conifer") {
-    // One painted fir silhouette does both jobs: whole-tree cross planes and the drooping branches around them
-    const up = new THREE.Vector3(0, 0.75, 0);
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI, x = Math.cos(a) * 2.3, z = Math.sin(a) * 2.3;
-      quad([new THREE.Vector3(-x, 0.7, -z), new THREE.Vector3(x, 0.7, z), new THREE.Vector3(x, 11.6, z), new THREE.Vector3(-x, 11.6, -z)], new THREE.Vector3(-z / 4, 0.8, x / 4).normalize(), 0.72);
-    }
-    for (let i = 0; i < 26; i++) {
-      const g = i / 26, a = i * 2.39996 + rand() * 0.4, reach = 2.5 * (1 - g) + 0.35, y = 2.2 + g * 8.4, w = reach * 0.42;
-      const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)), side = new THREE.Vector3(-out.z, 0, out.x);
-      const root = new THREE.Vector3(0, y, 0), tip = out.clone().multiplyScalar(reach).add(new THREE.Vector3(0, y - reach * 0.42, 0));
-      quad([root.clone().addScaledVector(side, -w), root.clone().addScaledVector(side, w), tip.clone().addScaledVector(side, w), tip.clone().addScaledVector(side, -w)], out.clone().add(up).normalize(), 0.7 + g * 0.3);
-    }
-  } else {
-    // Overlapping lobes instead of one ball
-    const lobes = Array.from({ length: 5 }, (_, i) => new THREE.Vector4(Math.cos(i * 2.4) * (i ? 1.35 : 0), i ? 4.4 + rand() * 1.6 : 6.4, Math.sin(i * 2.4) * (i ? 1.35 : 0), 1.25 + rand() * 0.45));
-    const count = 45;
-    for (let i = 0; i < count; i++) {
-      const lobe = lobes[i % 5], a = i * 2.39996, y = 1 - (2 * (Math.floor(i / 5) + 0.5)) / (count / 5), ring = Math.sqrt(1 - y * y);
-      const dir = new THREE.Vector3(Math.cos(a) * ring, y, Math.sin(a) * ring);
-      const c = new THREE.Vector3(lobe.x, lobe.y, lobe.z).addScaledVector(dir, lobe.w);
-      const n = new THREE.Vector3(c.x * 0.4, (c.y - 4.6) * 0.45, c.z * 0.4).add(dir).normalize();
-      const size = 0.95 + rand() * 0.4;
-      const face = n.clone().add(new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(0.9)).normalize();
-      const t = new THREE.Vector3().crossVectors(Math.abs(face.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : WORLD_UP, face).normalize();
-      const b = new THREE.Vector3().crossVectors(face, t);
-      const corner = (u: number, v: number) => c.clone().addScaledVector(t, u * size).addScaledVector(b, v * size);
-      quad([corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)], n, 0.5 + 0.5 * smooth(2.8, 7.2, c.y));
-    }
-  }
-  const crown = new THREE.BufferGeometry();
-  crown.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  crown.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  crown.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  crown.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  const h = kind === "palm" ? 8 : kind === "conifer" ? 3 : 4.6;
-  return { crown, trunk: new THREE.CylinderGeometry(0.13, kind === "palm" ? 0.2 : 0.24, h + 1, 6, 1, true).translate(0, h / 2 - 0.5, 0) };
-}
-
-function leafTexture(kind: TreeKind, rand: () => number) {
-  return makeCanvasTex(256, 256, (ctx) => {
-    ctx.clearRect(0, 0, 256, 256);
-    if (kind === "palm") {
-      ctx.fillStyle = "#7c8a45"; ctx.fillRect(125, 0, 6, 250);
-      for (let y = 6; y < 250; y += 7) {
-        const w = 118 * Math.sin(Math.min(1, (y + 24) / 130) * 1.45);
-        for (const s of [-1, 1]) {
-          ctx.strokeStyle = `hsl(${78 + rand() * 18} ${38 + rand() * 14}% ${26 + rand() * 16}%)`; ctx.lineWidth = 5;
-          ctx.beginPath(); ctx.moveTo(128, y); ctx.quadraticCurveTo(128 + s * w * 0.6, y - 4, 128 + s * w, y + 20); ctx.stroke();
-        }
-      }
-      return;
-    }
-    if (kind === "conifer") {
-      ctx.lineCap = "round";
-      for (let i = 0; i < 1500; i++) {
-        // y=0 is the tip; branches widen in steps towards the base and sweep down
-        const t = rand(), y = 6 + t * 246, tier = 0.72 + 0.28 * ((t * 9) % 1), half = t * 112 * tier + 3, x = (rand() * 2 - 1) * half, lit = i / 1500;
-        ctx.strokeStyle = `hsl(${100 + rand() * 30} ${22 + rand() * 12}% ${9 + lit * 15 + rand() * 5}%)`; ctx.lineWidth = 2.6;
-        ctx.beginPath(); ctx.moveTo(128 + x, y); ctx.lineTo(128 + x + Math.sign(x) * (4 + rand() * 7), y + 6 + rand() * 6); ctx.stroke();
-      }
-      return;
-    }
-    for (let i = 0; i < 460; i++) {
-      const r = Math.sqrt(rand()) * (94 + 22 * Math.sin(rand() * 40)), a = rand() * 7, lit = i / 460;
-      ctx.save();
-      ctx.translate(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); ctx.rotate(rand() * 7);
-      ctx.fillStyle = `hsl(${76 + rand() * 26} ${28 + rand() * 14}% ${15 + lit * 19 + rand() * 6}%)`;
-      ctx.beginPath(); ctx.ellipse(0, 0, 8, 4.2, 0, 0, 7); ctx.fill();
-      ctx.restore();
-    }
-  });
-}
-
-function facadeTextures(kind: Scenery["facade"], rand: () => number) {
-  // One 4-bay x 4-floor tile; night windows live in a separate emissive map
-  const lit = Array.from({ length: 16 }, () => rand() > 0.45);
-  const draw = (night: boolean) => makeCanvasTex(256, 256, (ctx) => {
-    ctx.fillStyle = night ? "#000" : "#f1eee8"; ctx.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 16; i++) {
-      const w = kind === "tower" ? 54 : 26, h = kind === "tower" ? 42 : 40;
-      const x = (i % 4) * 64, y = Math.floor(i / 4) * 64, wx = x + (64 - w) / 2, wy = y + 12;
-      if (night) {
-        if (lit[i]) { ctx.fillStyle = i % 3 ? "#ffd9a0" : "#cfe2ff"; ctx.fillRect(wx, wy, w, h); }
-        continue;
-      }
-      const g = ctx.createLinearGradient(0, wy, 0, wy + h);
-      g.addColorStop(0, "#7f98ab"); g.addColorStop(1, "#33424f");
-      ctx.fillStyle = g; ctx.fillRect(wx, wy, w, h);
-      ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fillRect(wx + w / 2 - 1.5, wy, 3, h);
-      if (kind === "riviera") {
-        ctx.fillStyle = "#5d7566"; ctx.fillRect(wx - 9, wy, 8, h); ctx.fillRect(wx + w + 1, wy, 8, h);
-        ctx.fillStyle = "rgba(60,56,52,.8)"; ctx.fillRect(wx - 10, wy + h - 12, w + 20, 2); ctx.fillRect(wx - 10, wy + h, w + 20, 3);
-      } else { ctx.fillStyle = "rgba(40,44,50,.35)"; ctx.fillRect(x, y, 64, 3); }
-    }
-  }, true);
-  const map = draw(false), emissiveMap = draw(true);
-  for (const t of [map, emissiveMap]) if (t) t.wrapT = THREE.RepeatWrapping;
-  return { map, emissiveMap };
-}
-
-export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): BuiltNightEnvironment {
+export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circuitId: string): BuiltNightEnvironment {
+  const venue = VENUES[circuitId];
   const group = new THREE.Group(), arch = new THREE.Group();
   group.name = "SlipstreamScenery";
   arch.name = "CircuitArchitectureProps";
@@ -246,6 +135,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): Bui
     h += (fbm(x / 95, z / 95) - 0.5) * 9 * smooth(45, 260, d) + fbm(x / 1150 + 5, z / 1150) ** 1.6 * sc.hillsM * 1.9 * smooth(260, 2300, d);
     const sea = inland(x, z);
     if (sea < 60) h += (seaY - 7 - h) * smooth(60, -10, sea);
+    if (venue?.shape) h = venue.shape(x, z, h, d, circuit);
     return { h, d };
   };
 
@@ -343,6 +233,9 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): Bui
     }
   };
 
+  const built = venue?.build({ circuit, sc, sides, cx, cz, radius, seaY, group, arch, rand, uTime, ground, clear, claim, facing, instance, keep });
+  const skip = new Set(built?.skip);
+
   const white = new THREE.MeshStandardMaterial({ color: 0xcfd2d5, roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.6 });
   const concrete = new THREE.MeshStandardMaterial({ color: 0xa9a9a6, roughness: 0.92 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x35505f, roughness: 0.12, metalness: 0.6, emissive: 0xffdca8, emissiveIntensity: 0 });
@@ -358,7 +251,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): Bui
   const garages: THREE.Matrix4[] = [];
   const pitLen = pit.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pit[i - 1][0], p[2] - pit[i - 1][2]) : 0), 0);
   let run = 0, next = pitLen * 0.28;
-  for (let i = 1; i < pit.length; i++) {
+  for (let i = 1; i < pit.length && !skip.has("pit"); i++) {
     const a = pit[i - 1], b = pit[i], seg = Math.hypot(b[0] - a[0], b[2] - a[2]);
     for (; seg > 0.01 && run + seg >= next && next < pitLen * 0.76 && garages.length < 22; next += 12) {
       const t = (next - run) / seg, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, y = a[1] + (b[1] - a[1]) * t;
@@ -393,8 +286,8 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): Bui
     stands.push(facing(x, f.pos[1], z, -rx, -rz));
     standXZ.push([x, z]);
   };
-  for (const side of [0, 1] as const) for (let m = -260; m <= 260; m += 12) tryStand(((Math.round(m / metre) % n) + n) % n, side);
-  const cap = stands.length + (sc.city > 200 ? 14 : 26);
+  if (!skip.has("stands")) for (const side of [0, 1] as const) for (let m = -260; m <= 260; m += 12) tryStand(((Math.round(m / metre) % n) + n) % n, side);
+  const cap = skip.has("stands") ? 0 : stands.length + (sc.city > 200 ? 14 : 26);
   for (let i = 4; i < n && stands.length < cap; i += 4) {
     if (sides[0].runoff[i] > 0.55) tryStand(i, 0); else if (sides[1].runoff[i] > 0.55) tryStand(i, 1);
   }
@@ -433,7 +326,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): Bui
 
   // --- Floodlights and two sponsor bridges ---
   const masts: THREE.Matrix4[] = [];
-  for (let i = 3, k = 0; i < n; i += Math.max(4, Math.round(62 / metre)), k++) {
+  for (let i = 3, k = 0; i < n && !skip.has("masts"); i += Math.max(4, Math.round(62 / metre)), k++) {
     const f = frames[i], side = (k % 2) as 0 | 1, s = side === 0 ? -1 : 1, off = sides[side].wall[i] + 2.6;
     const x = f.pos[0] + f.right[0] * s * off, z = f.pos[2] + f.right[2] * s * off;
     if (clear(x, z, 1.6, 6)) masts.push(facing(x, f.pos[1], z, -f.right[0] * s, -f.right[2] * s));
@@ -445,7 +338,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): Bui
   instance(makeBox(2, 0.38, 0.1, 0, 13.6, 2.27, 0.5), lampMat, masts, arch);
 
   const bridges: THREE.Matrix4[] = [], half = hw + (sc.street ? 4 : 12);
-  for (let i = Math.floor(n * 0.14); i < n * 0.92 && bridges.length < 2; i += 4) {
+  for (let i = Math.floor(n * 0.14); i < n * 0.92 && bridges.length < 2 && !skip.has("bridges"); i += 4) {
     const f = frames[i];
     if (Math.abs(f.curvature) > 0.0015 || sides.some((s) => s.gap[i] || s.wall[i] > half - 0.8) || (bridges.length && i < n * 0.55)) continue;
     bridges.push(facing(f.pos[0], f.pos[1], f.pos[2], -f.tangent[0], -f.tangent[2]));
@@ -458,7 +351,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): Bui
   const facades = facadeTextures(sc.facade, rand);
   keep(facades.map); keep(facades.emissiveMap);
   const facadeMat = new THREE.MeshStandardMaterial({ ...facades, roughness: 0.55, metalness: 0.05, emissive: 0xffffff, emissiveIntensity: 0 });
-  if (sc.city > 0) {
+  if (sc.city > 0 && !skip.has("city")) {
     const riviera = sc.facade === "riviera";
     const palette = (riviera ? ["#e8c9a0", "#e9dcc3", "#d99f7a", "#f0e4cf", "#dcb48a", "#e6cdb8"] : ["#c9cdd1", "#aab4bd", "#d8d2c7", "#8fa0ae", "#bcb3a6", "#e3e4e4"]).map(C);
     // Fixed sizes keep the window grid at real scale; instances only move and turn
@@ -496,7 +389,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): Bui
 
   // --- Trees: thick beside the track where they are seen, scattered beyond ---
   const phone = matchMedia("(pointer: coarse)").matches;
-  const want = Math.round(sc.treeCount * (phone ? 0.45 : 1)), forest = new THREE.Group();
+  const want = skip.has("trees") ? 0 : Math.round(sc.treeCount * (phone ? 0.45 : 1)), forest = new THREE.Group();
   const picks = new Map<TreeKind, { mats: THREE.Matrix4[]; cols: THREE.Color[] }>();
   for (let tries = 0, placed = 0; tries < want * 5 && placed < want; tries++) {
     let x: number, z: number;
@@ -538,6 +431,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery): Bui
       facadeMat.emissiveIntensity = night * 0.5;
       glass.emissiveIntensity = night * 0.4;
       lampMat.emissiveIntensity = night * 3;
+      built?.applyAtmosphere?.(a);
     },
     update: (elapsedSec) => { uTime.value = elapsedSec; },
     dispose: disposeAll,

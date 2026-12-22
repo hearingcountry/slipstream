@@ -955,6 +955,7 @@ function buildDriverLap(
       s3Sec: input.s3Sec,
       compound: input.compound,
       samples: [],
+      gearRatios: [],
     };
   }
 
@@ -1078,6 +1079,7 @@ function buildDriverLap(
       s3Sec: input.s3Sec,
       compound: input.compound,
       samples: [],
+      gearRatios: [],
     };
   }
 
@@ -1135,7 +1137,21 @@ function buildDriverLap(
     s3Sec: input.s3Sec,
     compound: input.compound,
     samples: smoothLapMotion(samples, frames, totalLengthM, targetLapTime),
+    gearRatios: measureGearRatios(samples),
   };
+}
+
+/** Rpm arrives a few times a second and out of step with the gear; the ratio between rpm and speed is fixed per gear. */
+export function measureGearRatios(samples: Array<Pick<TelemetrySample3D, "gear" | "rpm" | "speed">>): number[] {
+  return Array.from({ length: 9 }, (_, gear) => {
+    const ratios = samples.filter((s) => gear > 0 && s.gear === gear && s.speed > 40 && s.rpm > 0).map((s) => s.rpm / s.speed);
+    return ratios.length < 3 ? 0 : ratios.sort((a, b) => a - b)[ratios.length >> 1];
+  });
+}
+
+/** Engine speed that changes in the same instant as the gear shown on screen. */
+export function crankRpm(gearRatios: number[], s: Pick<TelemetrySample3D, "gear" | "rpm" | "speed">): number {
+  return (gearRatios[s.gear] ?? 0) * s.speed || s.rpm;
 }
 
 const MOTION_STEP_SEC = 0.1;

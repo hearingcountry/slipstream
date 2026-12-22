@@ -13,7 +13,7 @@ import { buildTrackMeshes } from "@/lib/nightflight-scene-builders";
 import { buildNightEnvironment, sceneryFor } from "@/lib/nightflight-scenery";
 import { SUN_DIR, createSky } from "@/lib/nightflight-sky";
 import {
-  findNextCorner, lapTimeAtProgress, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
+  crankRpm, findNextCorner, lapTimeAtProgress, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
 } from "@/lib/nightflight-track";
 import type {
   BuiltCircuit3D, MiniMapCarDot, NightFlightAtmosphere, NightFlightAudioMode, NightFlightCameraMode,
@@ -563,9 +563,9 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
           right: sampled.right, up: sampled.up, speedKph: sampled.speed, lateralG: params.lateralG,
         };
         audio.update({
-          speedKph: sampled.speed, rpm: sampled.rpm, gear: sampled.gear,
+          speedKph: sampled.speed, rpm: crankRpm(primaryLap.gearRatios, sampled), gear: sampled.gear,
           throttle: sampled.throttle, brake: sampled.brake,
-          ersBoosting: false, drs: sampled.drs, lateralG: params.lateralG, isPlaying: !s.isPaused,
+          ersBoosting: false, isPlaying: !s.isPaused,
         });
         place(primaryLap, sampled, true);
 
@@ -601,7 +601,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
           snapshot = {
             mode: s.mode, lapTimeSec: rt.playbackTimeSec, totalLapSec, progress: primarySample.progress,
             speedKph: primarySample.speed, throttle: primarySample.throttle, brake: primarySample.brake,
-            gear: primarySample.gear, rpm: primarySample.rpm, drsActive: primarySample.drs, sector: primarySample.sector,
+            gear: primarySample.gear, rpm: crankRpm(primaryLap.gearRatios, primarySample), drsActive: primarySample.drs, sector: primarySample.sector,
             s1TimeSec: primarySample.progress >= s1End ? primaryLap.s1Sec : null,
             s2TimeSec: primarySample.progress >= s2End ? primaryLap.s2Sec : null,
             nextCorner: findNextCorner(s.circuit, primarySample.progress), carDots, rival,

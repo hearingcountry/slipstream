@@ -69,6 +69,8 @@ export interface NightFlightDriverLap {
   s3Sec: number | null;
   compound: string | null;
   samples: TelemetrySample3D[];
+  /** Rpm per km/h for each gear (index = gear), 0 where the lap never used it. */
+  gearRatios: number[];
 }
 
 export interface SplineFrame3D {

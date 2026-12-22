@@ -75,12 +75,22 @@ function layoutOf(circuit: BuiltCircuit3D): Layout {
   ];
   const sea: P2[] = [...coast.map((c) => c.p), [9500, 9500], [-9500, 9500]], rockPoly = ROCK.map(([x, z]) => to(x, z));
   const fx = Float64Array.from(circuit.frames, (f) => f.pos[0]), fy = Float64Array.from(circuit.frames, (f) => f.pos[1]), fz = Float64Array.from(circuit.frames, (f) => f.pos[2]);
+  // Flat arrays: the terrain and the building rows ask for the shore some hundred thousand times
+  const sx = Float64Array.from(sea, (p) => p[0]), sz = Float64Array.from(sea, (p) => p[1]), m = sea.length;
   const layout: Layout = {
     to, coast,
     shore: (x, z) => {
-      let best = Infinity, at = 1;
-      for (let i = 1; i < coast.length; i++) { const d = segDist2(coast[i - 1].p, coast[i].p, x, z); if (d < best) { best = d; at = i; } }
-      return { s: Math.sqrt(best) * (inside(sea, x, z) ? -1 : 1), quay: coast[at].quay && coast[at - 1].quay };
+      let best = Infinity, at = 1, wet = false;
+      for (let i = 0, j = m - 1; i < m; j = i++) {
+        const ax = sx[j], az = sz[j], bx = sx[i], bz = sz[i], dx = bx - ax, dz = bz - az;
+        if (az > z !== bz > z && x < (dx * (z - az)) / dz + ax) wet = !wet;
+        if (i === 0 || i >= coast.length) continue; // The outer edge of the sea is not a shore
+        let t = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz);
+        t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const u = ax + dx * t - x, v = az + dz * t - z, d = u * u + v * v;
+        if (d < best) { best = d; at = i; }
+      }
+      return { s: Math.sqrt(best) * (wet ? -1 : 1), quay: coast[at].quay && coast[at - 1].quay };
     },
     rock: (x, z) => {
       let best = Infinity;
@@ -91,9 +101,10 @@ function layoutOf(circuit: BuiltCircuit3D): Layout {
       // Between two roads the ground climbs from one to the other, but never within reach of the lower one
       let sum = 0, w = 0, cap = Infinity;
       for (let i = 0; i < fx.length; i++) {
-        const d2 = (fx[i] - x) ** 2 + (fz[i] - z) ** 2, k = 1 / (d2 + 30) ** 3;
+        const d2 = (fx[i] - x) ** 2 + (fz[i] - z) ** 2, r = d2 + 30, k = 1 / (r * r * r);
         sum += fy[i] * k; w += k;
-        cap = Math.min(cap, fy[i] + 1.4 * Math.max(0, Math.sqrt(d2) - 31));
+        const y = d2 < 961 ? fy[i] : fy[i] + 1.4 * (Math.sqrt(d2) - 31);
+        if (y < cap) cap = y;
       }
       return Math.min(sum / w, cap);
     },
@@ -179,8 +190,8 @@ function buildModel({ style, w, d, floors, tiled, far }: Model): THREE.BufferGeo
     for (let f = 1; f < floors; f++) {
       const span = f % 3 === 1 ? w - 1.4 : w * 0.46, y = f * FLOOR;
       add("#efe8da", span, 0.18, 1.1, 0, y + 0.02, d / 2 + 0.55);
-      add("#33363a", span, 0.07, 0.07, 0, y + 1.02, d / 2 + 1.06); add("#5b5d5f", span, 0.05, 0.05, 0, y + 0.55, d / 2 + 1.06);
-      for (let k = 0; k <= 6; k++) add("#33363a", 0.06, 0.95, 0.06, (k / 6 - 0.5) * span, y + 0.55, d / 2 + 1.06);
+      add("#33363a", span, 0.07, 0.07, 0, y + 1.02, d / 2 + 1.06); parts.push(tag(new THREE.PlaneGeometry(span, 0.05).translate(0, y + 0.55, d / 2 + 1.06), "#5b5d5f"));
+      for (let k = 0; k <= 8; k++) parts.push(tag(new THREE.PlaneGeometry(0.06, 0.95).translate((k / 8 - 0.5) * span, y + 0.55, d / 2 + 1.06), "#33363a"));
     }
   } else {
     // Full-width sun terraces: the look of the 1970s blocks above the harbour
@@ -436,8 +447,24 @@ const build: Venue["build"] = (kit: VenueKit) => {
     return true;
   };
   const claim = (x: number, z: number, dx: number, dz: number, w: number, d: number) => { footprint(x, z, dx, dz, w, d, (px, pz) => { used.add(key(px, pz)); return true; }); };
+  /** Room up to the nearest barrier, pit lane or shore. The rows ask thousands of times, so it is worked out once per 2 m cell. */
+  const rooms = new Map<number, number>();
+  const room = (x: number, z: number) => {
+    const i = Math.round(x / 2), j = Math.round(z / 2), k = i * 65536 + j, known = rooms.get(k);
+    if (known !== undefined) return known;
+    const px = i * 2, pz = j * 2;
+    let best = 40;
+    for (let q = 0; q < n; q++) {
+      const { pos, right } = frames[q], a = px - pos[0], b = pz - pos[2], d2 = a * a + b * b;
+      if (d2 < 3600) best = Math.min(best, Math.sqrt(d2) - sides[a * right[0] + b * right[2] > 0 ? 1 : 0].wall[q]);
+    }
+    for (const p of circuit.pitLanePoints) best = Math.min(best, Math.hypot(p[0] - px, p[2] - pz) - 4);
+    if (best > 0) best = Math.min(best, L.shore(px, pz).s);
+    rooms.set(k, best);
+    return best;
+  };
   const free = (x: number, z: number, dx: number, dz: number, w: number, d: number, margin: number) =>
-    footprint(x, z, dx, dz, w - 3, d - 3, (px, pz) => !used.has(key(px, pz))) && footprint(x, z, dx, dz, w, d, (px, pz) => clear(px, pz, margin, 6) && L.shore(px, pz).s > 3);
+    footprint(x, z, dx, dz, w, d, (px, pz) => room(px, pz) > margin) && footprint(x, z, dx, dz, w - 3, d - 3, (px, pz) => !used.has(key(px, pz)));
   const ceiling = (x: number, z: number, dx: number, dz: number, w: number, d: number) => {
     let y = Infinity;
     footprint(x, z, dx, dz, w + 3, d + 3, (px, pz) => { y = Math.min(y, roomY.get(key(px, pz)) ?? Infinity); return true; });
@@ -446,7 +473,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
 
   // --- Landmarks first, so that the rows fill in around them ---
   const facade = { belle: facadeMaterial(facadeTextures("riviera", () => 1)), modern: facadeMaterial(modernTextures(false)), tower: facadeMaterial(modernTextures(true)) };
-  for (const m of Object.values(facade)) { keep(m.map); keep(m.emissiveMap); nightLights.push([m, 0.95]); }
+  for (const m of Object.values(facade)) { keep(m.map); keep(m.emissiveMap); nightLights.push([m, 1.25]); }
   const palms: THREE.Matrix4[] = [], trees: THREE.Matrix4[] = [];
   const plant = (list: THREE.Matrix4[], x: number, y: number, z: number, size: number) => { const a = rand() * 6.28; list.push(facing(x, y - 0.1, z, Math.sin(a), Math.cos(a), size, size * (0.9 + rand() * 0.25), size)); };
 
@@ -820,7 +847,11 @@ const build: Venue["build"] = (kit: VenueKit) => {
     for (let k = -4; k <= 4; k++) museum.push(tag(new THREE.CylinderGeometry(0.75, 0.85, 17, 8).translate(k * 2.7, 8.5, 11.4), "#fff9ec"));
     instance(bake(museum), facade.belle, [facing(mx, 57.5, mz, 0.42, 0.9)], arch, [C("#f7efde")]);
   }
-  slots.forEach(({ mats, cols }, k) => instance(buildModel(MODELS[k]), facade[MODELS[k].style], mats, arch, cols));
+  slots.forEach(({ mats, cols }, k) => {
+    // Hundreds of blocks far up the hill: runs of 100 from west to east cost far fewer draws than instance()'s own grid
+    const geo = buildModel(MODELS[k]), order = mats.map((_, i) => i).sort((a, b) => mats[a].elements[12] - mats[b].elements[12]);
+    for (let i = 0; i < order.length; i += 100) { const run = order.slice(i, i + 100); instance(geo, facade[MODELS[k].style], run.map((j) => mats[j]), arch, run.map((j) => cols[j])); }
+  });
 
   // --- Streets: retaining walls under the track, pavements, railings, lamps ---
   const runs = (ok: (u: number) => boolean) => {
@@ -950,9 +981,10 @@ const build: Venue["build"] = (kit: VenueKit) => {
       fragmentShader: /* glsl */ `
         uniform float uTime, uPower; varying vec2 vP; varying vec2 vW; varying float vFade;
         void main() {
-          float wob = 0.35 * sin(vW.x * 1.3 + vW.y * 0.9 + uTime * 2.1) + 0.25 * sin(vW.y * 2.3 - vW.x * 1.1 - uTime * 2.9);
-          float across = exp(-pow((vP.x + wob * 0.7) * 2.1, 2.0)), along = smoothstep(0.0, 0.25, vP.y) * (1.0 - smoothstep(0.4, 1.0, vP.y));
-          gl_FragColor = vec4(vec3(1.0, 0.66, 0.34) * across * along * (0.65 + wob) * uPower * vFade, 1.0);
+          // Each wavelet shows its own sliver of the lamp, a little to one side
+          float wob = 0.3 * sin(vW.x * 4.3 + vW.y * 2.9 + uTime * 2.6) + 0.22 * sin(vW.y * 7.1 - vW.x * 5.3 - uTime * 3.7), gap = 0.55 + 0.45 * sin(vW.x * 6.7 + vW.y * 8.9 + uTime * 1.9);
+          float across = exp(-pow((vP.x + wob * 0.6) * 2.2, 2.0)), along = smoothstep(0.0, 0.25, vP.y) * (1.0 - smoothstep(0.4, 1.0, vP.y));
+          gl_FragColor = vec4(vec3(1.0, 0.66, 0.34) * across * along * gap * uPower * vFade, 1.0);
           #include <colorspace_fragment>
         }`,
     });
@@ -965,8 +997,10 @@ const build: Venue["build"] = (kit: VenueKit) => {
       applyAtmosphere: (a) => {
         const night = a === "midnight" ? 1 : a === "dusk" ? 0.5 : 0;
         for (const [m, full] of nightLights) m.emissiveIntensity = full * night;
+        // Unlit walls sink back so that the windows carry the town
+        for (const m of Object.values(facade)) m.color.setScalar(1 - 0.5 * smooth(0.5, 1, night));
         for (const o of nightOnly) o.visible = night > 0;
-        mat.uniforms.uPower.value = night * 0.6;
+        mat.uniforms.uPower.value = night * 0.85;
       },
     };
   }

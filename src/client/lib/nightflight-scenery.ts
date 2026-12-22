@@ -7,7 +7,7 @@ import {
 } from "./nightflight-scene-builders";
 import { facadeTextures } from "./nightflight-buildings";
 import { fbm, mulberry, smooth } from "./nightflight-noise";
-import { buildTree, leafTexture, type TreeKind } from "./nightflight-vegetation";
+import { buildForest, type TreeKind, type TreeSpot } from "./nightflight-vegetation";
 import { VENUES } from "./nightflight-venues";
 
 // ============================================================================
@@ -86,6 +86,8 @@ export interface VenueKit {
 export interface Venue {
   /** Reshapes the terrain; h is the generic height, d the distance to the track. */
   shape?: (x: number, z: number, h: number, d: number, circuit: BuiltCircuit3D) => number;
+  /** Where woods stand: 0 open ground to 1 closed forest, and the share of conifers in it. */
+  woods?: (x: number, z: number, d: number, circuit: BuiltCircuit3D) => { wood: number; conifer: number };
   /** Runs before the generic props, so whatever it claims stays free of them. `skip` turns generic parts off. */
   build: (kit: VenueKit) => {
     skip?: Array<"pit" | "stands" | "masts" | "bridges" | "city" | "trees">;
@@ -146,33 +148,75 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     for (let v = -half, s = 20; v > -8200; s *= 1.22) { v -= s; out.unshift(v); }
     return out.map((v) => v + c);
   };
+  // Countryside gets woods; streets and deserts keep loose trees
+  const wooded = sc.ground === "grass" && sc.treeCount >= 2000, share = sc.trees.filter((t) => t === "conifer").length / sc.trees.length;
+  const woods = (x: number, z: number, d: number) => {
+    if (venue?.woods) return venue.woods(x, z, d, circuit);
+    const edge = 0.74 - sc.treeCount / 17000;
+    return { wood: wooded ? smooth(edge, edge + 0.05, fbm(x / 170 + 40, z / 170)) : 0, conifer: share && smooth(0.62 - share * 0.35, 0.66 - share * 0.35, fbm(x / 210 + 9, z / 210 + 70)) };
+  };
   const xs = axis(cx), zs = axis(cz), nx = xs.length, tIdx: number[] = [];
-  const tPos = new Float32Array(nx * zs.length * 3), far = new Float32Array(nx * zs.length);
+  const tPos = new Float32Array(nx * zs.length * 3), far = new Float32Array(nx * zs.length), aWood = new Float32Array(nx * zs.length);
   zs.forEach((z, j) => xs.forEach((x, i) => {
     const v = j * nx + i, g = ground(x, z);
-    tPos.set([x, g.h, z], v * 3); far[v] = g.d;
+    tPos.set([x, g.h, z], v * 3); far[v] = g.d; aWood[v] = woods(x, z, g.d).wood;
     if (i < nx - 1 && j < zs.length - 1) tIdx.push(v, v + nx, v + 1, v + 1, v + nx, v + nx + 1);
   }));
   const terrainGeo = new THREE.BufferGeometry();
   terrainGeo.setAttribute("position", new THREE.BufferAttribute(tPos, 3));
   terrainGeo.setAttribute("aFar", new THREE.BufferAttribute(far, 1));
+  terrainGeo.setAttribute("aWood", new THREE.BufferAttribute(aWood, 1));
   terrainGeo.setIndex(tIdx);
   terrainGeo.computeVertexNormals();
   const terrain = new THREE.Mesh(terrainGeo, surfaceMaterial("terrain", {
     ...groundUniforms(sc, textures), uSeaY: { value: wdir ? seaY : -1e6 }, uCity: { value: sc.ground === "city" ? 1 : 0 },
-    uWooded: { value: sc.ground === "desert" ? 0 : clamp(sc.treeCount / 4000, 0.25, 1) },
-  }, ["aFar"], /* glsl */ `
-    col = groundAlbedo(vWPos.xz, dist, bump);
-    float wn = fbm2(vWPos.xz * 0.0062) * 0.7 + fbm2(vWPos.xz * 0.05) * 0.3;
+    uGrass: { value: sc.ground === "grass" ? 1 : 0 }, uWooded: { value: sc.ground === "desert" || wooded ? 0 : clamp(sc.treeCount / 4000, 0.25, 1) },
+  }, ["aFar", "aWood"], /* glsl */ `
+    vec2 p = vWPos.xz;
+    col = groundAlbedo(p, dist, bump);
+    float wn = fbm2(p * 0.0062) * 0.7 + fbm2(p * 0.05) * 0.3;
+    float fine = texture2D(tGravel, p / 3.0).r, mid = vnoise(p * 0.35) * 0.6 + vnoise(p * 1.3) * 0.4;
+    if (uGrass > 0.5) {
+      // Meadows of different ages, then rough grass gone to seed past the mown strip, then bare earth
+      float meadow = vnoise(p * 0.0042 + 11.0), dry = fbm2(p * 0.021 + 3.0);
+      col *= mix(vec3(0.78, 0.86, 0.72), vec3(1.32, 1.14, 0.92), smoothstep(0.25, 0.8, meadow * 0.6 + dry * 0.4));
+      float rough0 = smoothstep(26.0, 40.0, v_aFar + (dry - 0.5) * 22.0);
+      float tufts = smoothstep(0.35, 0.75, mid * 0.75 + fine * 0.35);
+      col = mix(col, mix(col * 0.62, vec3(0.2, 0.17, 0.075), tufts * 0.62) * (0.7 + 0.6 * mid), rough0 * 0.8);
+      bump += rough0 * (mid * 0.35 + tufts * 0.12) * (1.0 - smoothstep(30.0, 160.0, dist));
+      float dirt = smoothstep(0.66, 0.74, fbm2(p * 0.034 + 40.0) + (mid - 0.5) * 0.16) * smoothstep(20.0, 34.0, v_aFar);
+      col = mix(col, vec3(0.17, 0.125, 0.082) * (0.5 + 0.95 * fine), dirt * 0.8);
+      // Hay meadows and pasture where it is open and far from the track
+      float strip = smoothstep(-0.25, 0.25, sin(dot(p, normalize(vec2(0.8, 0.6))) * 0.55));
+      col = mix(col, col * mix(vec3(1.12, 1.08, 0.9), vec3(0.86, 0.92, 0.82), strip), smoothstep(170.0, 260.0, v_aFar) * (1.0 - smoothstep(500.0, 1500.0, dist)));
+    }
     // Lawns between the blocks of a street circuit, woodland on the distant slopes
-    col = mix(col, vec3(0.085, 0.15, 0.035) * (0.5 + texture2D(tGravel, vWPos.xz / 3.0).r), uCity * smoothstep(0.52, 0.56, wn) * smoothstep(34.0, 40.0, v_aFar));
+    col = mix(col, vec3(0.085, 0.15, 0.035) * (0.5 + fine), uCity * smoothstep(0.52, 0.56, wn) * smoothstep(34.0, 40.0, v_aFar));
     float woods = smoothstep(0.62 - uWooded * 0.3, 0.7 - uWooded * 0.25, wn) * smoothstep(220.0, 700.0, v_aFar);
-    col = mix(col, vec3(0.03, 0.058, 0.02) * (0.55 + 0.9 * vnoise(vWPos.xz * 0.09)), woods * step(0.01, uWooded));
+    col = mix(col, vec3(0.03, 0.058, 0.02) * (0.55 + 0.9 * vnoise(p * 0.09)), woods * step(0.01, uWooded));
+    // Forest floor under the trees; from far away it has to pass for the canopy itself
+    float floorK = smoothstep(0.25, 0.75, v_aWood + (mid - 0.5) * 0.3);
+    vec3 litter = mix(vec3(0.062, 0.05, 0.03), vec3(0.04, 0.06, 0.022), smoothstep(0.35, 0.65, mid)) * (0.6 + 0.8 * fine);
+    vec3 canopy = mix(vec3(0.022, 0.036, 0.016), vec3(0.05, 0.075, 0.024), vnoise(p * 0.012 + 5.0)) * (0.5 + 1.0 * vnoise(p * 0.07));
+    col = mix(col, mix(litter, canopy, smoothstep(250.0, 900.0, dist)), floorK);
     // Beach at the waterline
-    col = mix(col, vec3(0.45, 0.38, 0.27) * (0.6 + 0.7 * texture2D(tGravel, vWPos.xz / 2.4).r), 1.0 - smoothstep(uSeaY + 0.7, uSeaY + 1.7, vWPos.y));
-  `, ["uSeaY", "uCity", "uWooded"]));
+    col = mix(col, vec3(0.45, 0.38, 0.27) * (0.6 + 0.7 * texture2D(tGravel, p / 2.4).r), 1.0 - smoothstep(uSeaY + 0.7, uSeaY + 1.7, vWPos.y));
+  `, ["uSeaY", "uCity", "uGrass", "uWooded"]));
   terrain.receiveShadow = true;
   group.add(terrain);
+  /** Height and distance to the track read off the terrain mesh itself, so what stands on it neither floats nor sinks. */
+  const slot = (list: number[], v: number) => {
+    let a = 0, b = list.length - 2;
+    while (a < b) { const m = (a + b + 1) >> 1; if (list[m] <= v) a = m; else b = m - 1; }
+    return a;
+  };
+  const onMesh = (x: number, z: number) => {
+    const i = slot(xs, x), j = slot(zs, z), u = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1), w = clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1), v = j * nx + i;
+    const lerp = (get: (k: number) => number) => (u + w < 1
+      ? get(v) + u * (get(v + 1) - get(v)) + w * (get(v + nx) - get(v))
+      : get(v + nx + 1) + (1 - u) * (get(v + nx) - get(v + nx + 1)) + (1 - w) * (get(v + 1) - get(v + nx + 1)));
+    return { h: lerp((k) => tPos[k * 3 + 1]), d: lerp((k) => far[k]) };
+  };
 
   if (wdir) {
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x0d3f4d, roughness: 0.12, metalness: 0.1, envMapIntensity: 1.5 });
@@ -387,11 +431,41 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     });
   }
 
-  // --- Trees: thick beside the track where they are seen, scattered beyond ---
-  const phone = matchMedia("(pointer: coarse)").matches;
-  const want = skip.has("trees") ? 0 : Math.round(sc.treeCount * (phone ? 0.45 : 1)), forest = new THREE.Group();
-  const picks = new Map<TreeKind, { mats: THREE.Matrix4[]; cols: THREE.Color[] }>();
-  for (let tries = 0, placed = 0; tries < want * 5 && placed < want; tries++) {
+  // --- Trees: closed woods where `woods` says so, wider apart and in bigger clumps with distance, plus loose ones ---
+  const phone = matchMedia("(pointer: coarse)").matches, spots: TreeSpot[] = [];
+  const TALL: Record<TreeKind, [min: number, spread: number]> = { conifer: [17, 11], broadleaf: [11, 9], palm: [8, 5], shrub: [1.6, 2.6] };
+  const plant = (kind: TreeKind, x: number, z: number, y: number, scale: number, open: boolean, shade = 1) =>
+    spots.push({ kind, x, y: y - 0.15, z, height: (TALL[kind][0] + rand() * TALL[kind][1]) * scale, open, shade });
+  const free = (x: number, z: number, d: number, margin: number, pitMargin: number) =>
+    d > 90 + margin ? inland(x, z) >= 62 + margin && !taken.has(`${cell(x)},${cell(z)}`) : clear(x, z, margin, pitMargin);
+  const loose = sc.trees.filter((t) => t !== "conifer"), looseKind = () => (loose.length ? loose : sc.trees)[Math.floor(rand() * (loose.length || sc.trees.length))];
+  if ((wooded || venue?.woods) && !skip.has("trees")) {
+    const thin = phone ? 1.4 : 1;
+    // Each band: spacing, distances from the track it covers, half size of the area, tree scale
+    for (const [gap, from, to, half, scale] of [
+      [7.4, 0, 130, radius + 140, 1], [10, 130, 400, radius + 400, 1.12], [17, 400, 1e9, radius + 1000, 1.4], [42, 0, 1e9, radius + 3600, 2.3],
+    ]) {
+      const step = gap * thin, outer = half > radius + 1100;
+      for (let gx = cx - half; gx < cx + half; gx += step) for (let gz = cz - half; gz < cz + half; gz += step) {
+        const x = gx + (rand() - 0.5) * step * 0.95, z = gz + (rand() - 0.5) * step * 0.95;
+        if (outer && Math.max(Math.abs(x - cx), Math.abs(z - cz)) < radius + 1000) continue;
+        const m = onMesh(x, z);
+        if (m.d < from || m.d >= to) continue;
+        const { wood, conifer } = woods(x, z, m.d);
+        if (rand() > wood || !free(x, z, m.d, 7, 34)) continue;
+        // Edge trees keep their low branches and are smaller; bushes close the gap below them
+        const edge = wood < 0.93 || m.d < 42, kind = conifer > 0 ? (rand() < 0.06 + conifer * 0.88 ? "conifer" : "broadleaf") : looseKind();
+        const grow = m.d < 60 ? 0.62 + 0.38 * smooth(20, 60, m.d) : 1, stand = 0.82 + 0.4 * fbm(x / 60 + 3, z / 60);
+        plant(kind, x, z, m.h, scale * grow, edge, stand);
+        if (edge && m.d < 130 && rand() < 0.75) {
+          const bx = x + (rand() - 0.5) * 8, bz = z + (rand() - 0.5) * 8, b = onMesh(bx, bz);
+          if (free(bx, bz, b.d, 4.5, 30)) plant("shrub", bx, bz, b.h, 1, true, stand);
+        }
+      }
+    }
+  }
+  const single = skip.has("trees") ? 0 : Math.round((wooded ? 420 : sc.treeCount) * (phone ? 0.45 : 1));
+  for (let tries = 0, placed = 0; tries < single * 5 && placed < single; tries++) {
     let x: number, z: number;
     if (rand() < 0.72) {
       const i = Math.floor(rand() * n), f = frames[i], side = rand() > 0.5 ? 1 : 0, off = (sides[side].wall[i] + 9 + rand() ** 1.8 * 210) * (side ? 1 : -1);
@@ -400,27 +474,13 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
       const a = rand() * Math.PI * 2, r = Math.sqrt(rand()) * (radius + 900);
       x = cx + Math.cos(a) * r; z = cz + Math.sin(a) * r;
     }
-    if (fbm(x / 130 + 40, z / 130) < (sc.treeCount > 3000 ? 0.4 : 0.47) && rand() > 0.12) continue;
+    if (!wooded && fbm(x / 130 + 40, z / 130) < 0.47 && rand() > 0.12) continue;
+    const m = onMesh(x, z);
     if (!clear(x, z, 7, 34)) continue;
-    const kind = sc.trees[Math.floor(rand() * sc.trees.length)], size = (kind === "palm" ? 0.8 : 0.95) + rand() * 0.75, a = rand() * 6.28;
-    const slot = picks.get(kind) ?? { mats: [], cols: [] };
-    picks.set(kind, slot);
-    slot.mats.push(facing(x, ground(x, z).h - 0.1, z, Math.sin(a), Math.cos(a), size, size * (0.88 + rand() * 0.3), size));
-    slot.cols.push(new THREE.Color().setHSL(0.2 + rand() * 0.09, 0.25, 0.68 + rand() * 0.25));
+    plant(looseKind(), x, z, m.h, 0.85, true);
     placed++;
   }
-  const bark = new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 1 });
-  picks.forEach(({ mats, cols }, kind) => {
-    const { crown, trunk } = buildTree(kind, rand);
-    const leaf = new THREE.MeshStandardMaterial({ map: keep(leafTexture(kind, rand)), alphaTest: 0.35, side: THREE.DoubleSide, vertexColors: true, roughness: 0.9 });
-    // Keep crown normals outward on back faces too, otherwise half the cards go black
-    leaf.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0"));
-    };
-    instance(crown, leaf, mats, forest, cols);
-    instance(trunk, bark, mats, forest);
-  });
-  group.add(forest);
+  group.add(buildForest(spots, rand, keep, phone ? 55 : 95));
 
   const disposeAll = createDisposer(group, textures);
   return {

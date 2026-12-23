@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "@/lib/echarts";
 import { ArrowRightLeft, Flame, MapPin, Zap } from "@/components/ui/icons";
 import type { TiCornersRaw } from "@shared/types";
@@ -29,6 +29,8 @@ interface OvertakesPanelProps {
   loading?: boolean;
 }
 
+const FEED_COLLAPSED_ROWS = 10;
+
 type LeaderboardSort = "net" | "made" | "lost";
 
 interface HotspotPin {
@@ -54,6 +56,10 @@ export function OvertakesPanel({
   const [excludeLap1, setExcludeLap1] = useState(false);
   const [sortBy, setSortBy] = useState<LeaderboardSort>("net");
   const [hoveredHotspot, setHoveredHotspot] = useState<HotspotPin | null>(null);
+  const [showAllPasses, setShowAllPasses] = useState(false);
+
+  // New race or session: collapse the feed again.
+  useEffect(() => setShowAllPasses(false), [parsedOvertakes]);
 
   const lap1Count = useMemo(
     () => parsedOvertakes.events.filter((e) => e.lap === 1).length,
@@ -564,7 +570,7 @@ export function OvertakesPanel({
                   <span className="text-xs font-semibold text-zinc-100">
                     Driver Made / Lost / Net Leaderboard
                   </span>
-                  <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px] font-mono">
+                  <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs font-mono">
                     {(["net", "made", "lost"] as LeaderboardSort[]).map((mode) => (
                       <button
                         key={mode}
@@ -584,7 +590,7 @@ export function OvertakesPanel({
                 </div>
 
                 <div className="max-h-[272px] overflow-y-auto pr-1 space-y-1.5">
-                  <div className="grid grid-cols-[1fr_42px_42px_42px] sm:grid-cols-[1fr_54px_54px_54px] items-center px-2 pb-1 text-[11px] text-zinc-500 border-b border-white/[0.06]">
+                  <div className="grid grid-cols-[1fr_42px_42px_42px] sm:grid-cols-[1fr_54px_54px_54px] items-center px-2 pb-1 text-xs text-zinc-500 border-b border-white/[0.06]">
                     <span>Driver</span>
                     <span className="text-right text-emerald-400/80">Made</span>
                     <span className="text-right text-amber-400/80">Lost</span>
@@ -621,7 +627,7 @@ export function OvertakesPanel({
                             <span className="font-mono font-bold text-zinc-100">
                               {row.driverCode}
                             </span>
-                            <span className="hidden truncate text-[11px] text-zinc-400 sm:inline">
+                            <span className="hidden truncate text-xs text-zinc-400 sm:inline">
                               {meta?.shortName ?? ""}
                             </span>
                           </div>
@@ -667,12 +673,12 @@ export function OvertakesPanel({
                   <span className="text-xs font-semibold text-zinc-200">
                     Recorded Pass Feed
                   </span>
-                  <span className="font-mono text-[11px] text-zinc-500">
+                  <span className="font-mono text-xs text-zinc-500">
                     {activeStats.events.length} events
                   </span>
                 </div>
-                <div className="max-h-[272px] overflow-y-auto rounded-lg border border-white/[0.06] bg-surface-sunken divide-y divide-white/[0.04]">
-                  {activeStats.events.map((ev) => {
+                <div className={cn("overflow-y-auto rounded-lg border border-white/[0.06] bg-surface-sunken divide-y divide-white/[0.04]", showAllPasses && "max-h-[272px]")}>
+                  {(showAllPasses ? activeStats.events : activeStats.events.slice(0, FEED_COLLAPSED_ROWS)).map((ev) => {
                     const attMeta = driverMap.get(ev.overtaker);
                     const defMeta = driverMap.get(ev.overtaken);
                     return (
@@ -681,7 +687,7 @@ export function OvertakesPanel({
                         className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs hover:bg-white/[0.025]"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-8 shrink-0 font-mono text-[11px] tabular-nums text-zinc-500">
+                          <span className="w-8 shrink-0 font-mono text-xs tabular-nums text-zinc-500">
                             {ev.lap != null ? `L${ev.lap}` : "—"}
                           </span>
                           <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-zinc-100">
@@ -691,7 +697,7 @@ export function OvertakesPanel({
                             />
                             {ev.overtaker}
                           </span>
-                          <span className="text-[11px] text-emerald-400">passed</span>
+                          <span className="text-xs text-emerald-400">passed</span>
                           <span className="inline-flex items-center gap-1.5 font-mono text-zinc-300">
                             <span
                               className="h-2 w-2 rounded-full"
@@ -702,12 +708,12 @@ export function OvertakesPanel({
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
                           {ev.sector != null && ev.sector >= 1 && ev.sector <= 3 && (
-                            <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-[11px] text-zinc-400">
+                            <span className="rounded bg-white/[0.06] px-1 py-0.5 font-mono text-xs text-zinc-400">
                               S{ev.sector}
                             </span>
                           )}
                           {ev.position != null && (
-                            <Badge variant="mono" className="py-0 text-[11px]">
+                            <Badge variant="mono" className="py-0 text-xs">
                               P{Math.round(ev.position)}
                             </Badge>
                           )}
@@ -716,6 +722,16 @@ export function OvertakesPanel({
                     );
                   })}
                 </div>
+                {activeStats.events.length > FEED_COLLAPSED_ROWS && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllPasses((v) => !v)}
+                    aria-expanded={showAllPasses}
+                    className="cursor-pointer text-xs font-medium text-zinc-300 underline-offset-2 hover:text-white hover:underline"
+                  >
+                    {showAllPasses ? "Show fewer passes" : `Show all ${activeStats.events.length} passes`}
+                  </button>
+                )}
               </div>
             </div>
           </>

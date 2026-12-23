@@ -8,6 +8,7 @@ import {
   Check,
   Compass,
   Disc,
+  Download,
   Layers,
   Link2,
   Loader2,
@@ -33,7 +34,12 @@ import {
 } from "@shared/f1-constants";
 import { api } from "@/lib/api";
 import { buildLapStory } from "@/lib/lap-story";
-import { TelemetryModeToggle, TelemetryStory, type TelemetryViewMode } from "@/components/telemetry/TelemetryStory";
+import {
+  exportStoryPng,
+  TelemetryModeToggle,
+  TelemetryStory,
+  type TelemetryViewMode,
+} from "@/components/telemetry/TelemetryStory";
 import {
   alignTelemetrySeries,
   assignDistinctDriverColors,
@@ -53,6 +59,7 @@ import { TrackDominanceMap } from "@/components/telemetry/TrackDominanceMap";
 import { HaloTelemetryHud } from "@/components/telemetry/HaloTelemetryHud";
 import { GgTractionCircle } from "@/components/telemetry/GgTractionCircle";
 import { TelemetryChartsStack } from "@/components/telemetry/TelemetryChartsStack";
+import { TelemetryMoreMenu } from "@/components/telemetry/TelemetryMoreMenu";
 import {
   CornerAnalysisTable,
   DriverTelemetryKpiCards,
@@ -1696,17 +1703,8 @@ export function TelemetryLabPage() {
   return (
     <div className="space-y-3">
       {/* 1. Single Compact Command Bar — GP Badge + Inline Session Pills + Cross-Era Badge + Weather + Toggle Pills + Copy Link */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-surface-raised/95 px-3 py-2">
+      <div className="relative flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-surface-raised/95 px-3 py-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <Link
-            to={`/${year}/race/${round}`}
-            className="inline-flex h-9 items-center gap-1 rounded-md border border-white/10 bg-surface-raised px-2.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white sm:h-7 sm:px-2"
-            title="Back to Race Weekend"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            <span className="hidden sm:inline">Race</span>
-          </Link>
-
           <div className="flex items-center gap-1.5 min-w-0">
             <Badge variant="primary" className="px-1.5 py-0 font-mono text-xs">
               R{String(round).padStart(2, "0")}
@@ -1718,29 +1716,43 @@ export function TelemetryLabPage() {
 
           <div className="hidden h-4 w-px bg-white/10 sm:block" />
 
-          {/* Inline Session Pills */}
+          {/* Session pills from sm up; one select on phones */}
           <div className="flex flex-wrap items-center gap-1">
             {raceLoading ? (
               <Skeleton className="h-9 w-44 sm:h-7" />
             ) : availableSessions.length > 0 ? (
-              availableSessions.map((ses) => {
-                const isActive = ses === activeSession;
-                return (
-                  <button
-                    key={ses}
-                    type="button"
-                    onClick={() => handleSelectSession(ses)}
-                    className={cn(
-                      "data-touch-target h-9 rounded border px-2.5 font-mono text-xs font-semibold transition cursor-pointer sm:h-7 sm:px-2",
-                      isActive
-                        ? "border-red-500/50 bg-brand text-white shadow-sm shadow-red-950/60"
-                        : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",
-                    )}
-                  >
-                    {SESSION_SHORT_LABELS[ses] ?? ses}
-                  </button>
-                );
-              })
+              <>
+                <ReuiSelect
+                  ariaLabel="Select session"
+                  value={activeSession}
+                  onValueChange={handleSelectSession}
+                  options={availableSessions.map((ses) => ({
+                    value: ses,
+                    label: SESSION_SHORT_LABELS[ses] ?? ses,
+                  }))}
+                  className="h-9 min-h-0 min-w-[112px] px-2.5 font-mono text-xs font-semibold sm:hidden"
+                />
+                <div className="hidden flex-wrap items-center gap-1 sm:flex">
+                  {availableSessions.map((ses) => {
+                    const isActive = ses === activeSession;
+                    return (
+                      <button
+                        key={ses}
+                        type="button"
+                        onClick={() => handleSelectSession(ses)}
+                        className={cn(
+                          "data-touch-target h-9 rounded border px-2.5 font-mono text-xs font-semibold transition cursor-pointer sm:h-7 sm:px-2",
+                          isActive
+                            ? "border-red-500/50 bg-brand text-white shadow-sm shadow-red-950/60"
+                            : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",
+                        )}
+                      >
+                        {SESSION_SHORT_LABELS[ses] ?? ses}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             ) : (
               <Badge variant="outline" className="text-xs text-zinc-500">
                 No sessions synced
@@ -1757,95 +1769,208 @@ export function TelemetryLabPage() {
           )}
         </div>
 
-        {/* Right: Weather Chip + Toggle Pills + Copy Link. Phones get these only in Pro mode. */}
-        <div className={cn("flex flex-wrap items-center gap-1.5", viewMode === "story" && "max-sm:hidden")}>
-          {weatherSummary && (
-            <div
-              className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-sunken px-2 py-0.5 font-mono text-xs text-zinc-300 xl:inline-flex tabular-nums"
-              title={`Air ${weatherSummary.air.toFixed(1)}°C · Track ${weatherSummary.track.toFixed(1)}°C`}
-            >
-              <Thermometer className="h-3 w-3 text-amber-400" />
-              <span>{weatherSummary.air.toFixed(0)}°</span>
-              <span className="text-zinc-600">/</span>
-              <span className="text-zinc-200">{weatherSummary.track.toFixed(0)}°C</span>
-              {weatherSummary.rain && (
-                <span className="rounded bg-sky-500/20 px-1 text-xs font-bold text-sky-300">
-                  WET
-                </span>
-              )}
-            </div>
-          )}
-
-          {[
-            ...(showZoneTogglePill
-              ? [
-                  {
-                    label: zoneToggleLabel,
-                    tooltip:
-                      zoneToggleLabel === "Straight mode"
-                        ? "Highlight 2026 Active-Aero Straight Mode (low-drag wing) zones on the track map and telemetry charts."
-                        : "Highlight DRS activation zones on the track map and telemetry charts.",
-                    active: showStraightModeZones,
-                    toggle: () => setShowStraightModeZones(!showStraightModeZones),
-                    activeClass: "border-white/25 bg-white/10 text-zinc-100",
-                  },
-                ]
-              : []),
-            {
-              label: "Corners",
-              tooltip:
-                "Show turn numbers (T1, T2, …) and vertical corner reference markers across the track map and speed trace.",
-              active: showCornerNumbers,
-              toggle: () => setShowCornerNumbers(!showCornerNumbers),
-              activeClass: "border-white/25 bg-white/10 text-zinc-100",
-            },
-            {
-              label: "Dirty air",
-              tooltip:
-                "Show the gap-to-car-ahead channel to spot slipstream tow and aerodynamic dirty-air turbulence.",
-              active: showDirtyAirChannel,
-              toggle: () => setShowDirtyAirChannel(!showDirtyAirChannel),
-              activeClass: "border-white/25 bg-white/10 text-zinc-100",
-            },
-            {
-              label: "Elevation",
-              tooltip:
-                "Overlay the track elevation profile (Z-axis) to inspect gradient changes and verify lap distance alignment.",
-              active: showElevationCheck,
-              toggle: () => setShowElevationCheck(!showElevationCheck),
-              activeClass: "border-white/25 bg-white/10 text-zinc-100",
-            },
-          ].map((pill) => (
-            <SimpleTooltip key={pill.label} content={pill.tooltip}>
-              <button
-                type="button"
-                aria-pressed={pill.active}
-                onClick={pill.toggle}
-                className={cn(
-                  "h-9 rounded-md border px-2.5 text-xs font-medium transition cursor-pointer sm:h-8 sm:px-3",
-                  pill.active
-                    ? pill.activeClass
-                    : "border-white/[0.07] bg-surface-raised text-zinc-400 hover:border-white/15 hover:text-zinc-200",
+        {/* Right: Weather + Corners/Straight toggles (phones see these only in Pro mode), then one More menu */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className={cn("flex flex-wrap items-center gap-1.5", viewMode === "story" && "max-sm:hidden")}>
+            {weatherSummary && (
+              <div
+                className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-sunken px-2 py-0.5 font-mono text-xs text-zinc-300 xl:inline-flex tabular-nums"
+                title={`Air ${weatherSummary.air.toFixed(1)}°C · Track ${weatherSummary.track.toFixed(1)}°C`}
+              >
+                <Thermometer className="h-3 w-3 text-amber-400" />
+                <span>{weatherSummary.air.toFixed(0)}°</span>
+                <span className="text-zinc-600">/</span>
+                <span className="text-zinc-200">{weatherSummary.track.toFixed(0)}°C</span>
+                {weatherSummary.rain && (
+                  <span className="rounded bg-sky-500/20 px-1 text-xs font-bold text-sky-300">
+                    WET
+                  </span>
                 )}
+              </div>
+            )}
+
+            {[
+              ...(showZoneTogglePill
+                ? [
+                    {
+                      label: zoneToggleLabel,
+                      tooltip:
+                        zoneToggleLabel === "Straight mode"
+                          ? "Highlight 2026 Active-Aero Straight Mode (low-drag wing) zones on the track map and telemetry charts."
+                          : "Highlight DRS activation zones on the track map and telemetry charts.",
+                      active: showStraightModeZones,
+                      toggle: () => setShowStraightModeZones(!showStraightModeZones),
+                      activeClass: "border-white/25 bg-white/10 text-zinc-100",
+                    },
+                  ]
+                : []),
+              {
+                label: "Corners",
+                tooltip:
+                  "Show turn numbers (T1, T2, …) and vertical corner reference markers across the track map and speed trace.",
+                active: showCornerNumbers,
+                toggle: () => setShowCornerNumbers(!showCornerNumbers),
+                activeClass: "border-white/25 bg-white/10 text-zinc-100",
+              },
+            ].map((pill) => (
+              <SimpleTooltip key={pill.label} content={pill.tooltip}>
+                <button
+                  type="button"
+                  aria-pressed={pill.active}
+                  onClick={pill.toggle}
+                  className={cn(
+                    "h-9 rounded-md border px-2.5 text-xs font-medium transition cursor-pointer sm:h-8 sm:px-3",
+                    pill.active
+                      ? pill.activeClass
+                      : "border-white/[0.07] bg-surface-raised text-zinc-400 hover:border-white/15 hover:text-zinc-200",
+                  )}
+                >
+                  {pill.label}
+                </button>
+              </SimpleTooltip>
+            ))}
+          </div>
+
+          <TelemetryMoreMenu>
+            <Link
+              to={`/${year}/race/${round}`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full justify-start")}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Race Weekend
+            </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!lapStory}
+              onClick={() => {
+                if (lapStory) exportStoryPng(lapStory);
+              }}
+              className="w-full justify-start"
+            >
+              <Download aria-hidden="true" className="h-3.5 w-3.5" />
+              Save as image
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCopyShareLink}
+              className={cn("w-full justify-start", copiedLink && "border-emerald-500/40 text-emerald-300")}
+              title="Copy shareable telemetry URL (includes cross-era compare params)"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+              {copiedLink ? "Copied" : "Copy link"}
+            </Button>
+            {[
+              {
+                label: "Dirty air",
+                tooltip:
+                  "Show the gap-to-car-ahead channel to spot slipstream tow and aerodynamic dirty-air turbulence.",
+                active: showDirtyAirChannel,
+                toggle: () => setShowDirtyAirChannel(!showDirtyAirChannel),
+              },
+              {
+                label: "Elevation",
+                tooltip:
+                  "Overlay the track elevation profile (Z-axis) to inspect gradient changes and verify lap distance alignment.",
+                active: showElevationCheck,
+                toggle: () => setShowElevationCheck(!showElevationCheck),
+              },
+            ].map((pill) => (
+              <Button
+                key={pill.label}
+                variant="outline"
+                size="sm"
+                aria-pressed={pill.active}
+                title={pill.tooltip}
+                onClick={pill.toggle}
+                className={cn("w-full justify-start", pill.active && "border-white/25 bg-white/10 text-zinc-100")}
               >
                 {pill.label}
-              </button>
-            </SimpleTooltip>
-          ))}
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCopyShareLink}
-            className={cn(
-              "h-9 px-2.5 font-mono text-xs sm:h-7 sm:px-2",
-              copiedLink && "border-emerald-500/40 text-emerald-300",
+              </Button>
+            ))}
+            {slotSpecs.map((spec, idx) => {
+              const resolved = resolvedSlotByUid.get(spec.uid) ?? null;
+              const name = resolved?.displayCode ?? spec.driverCode;
+              const fastestLapNum = resolved?.group.fastestLap?.lapNumber;
+              const isOnFastest =
+                resolved != null && fastestLapNum != null && resolved.lapNumber === fastestLapNum;
+              return (
+                <div key={spec.uid} className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
+                  <p className="font-mono text-xs font-semibold text-zinc-300">
+                    Slot {idx + 1}{name ? ` · ${name}` : ""}
+                  </p>
+                  {circuitYearOptions.length > 1 && (idx >= 1 || spec.year !== year || spec.round !== round) && (
+                    <div role="group" aria-label={`Season for slot ${idx + 1}`} className="flex flex-wrap gap-1">
+                      {circuitYearOptions.map((opt) => {
+                        const active = opt.value === String(spec.year);
+                        return (
+                          <Button
+                            key={opt.value}
+                            variant="outline"
+                            size="sm"
+                            aria-pressed={active}
+                            title={opt.sublabel}
+                            onClick={() => handleSlotYearChange(idx, opt.value)}
+                            className={cn("font-mono", active && "border-white/25 bg-white/10 text-zinc-100")}
+                          >
+                            {opt.label}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!fastestLapNum || isOnFastest}
+                    onClick={() => {
+                      if (fastestLapNum != null) handleLapChange(idx, fastestLapNum);
+                    }}
+                    className="w-full justify-start whitespace-normal text-left"
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    {isOnFastest
+                      ? `On ${name}'s fastest valid lap`
+                      : `Jump to fastest valid lap${fastestLapNum != null ? ` (L${fastestLapNum})` : ""}`}
+                  </Button>
+                  {idx >= 1 && slotSpecs.length > 1 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleRemoveSlot(idx)}
+                      className="w-full justify-start whitespace-normal text-left"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Remove {name || `slot ${idx + 1}`} from comparison
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+            {slotSpecs.length >= 2 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSwapPrimaryDrivers}
+                className="w-full justify-start whitespace-normal text-left"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                Swap reference driver 1 and compare driver 2
+              </Button>
             )}
-            title="Copy shareable telemetry URL (includes cross-era compare params)"
-          >
-            {copiedLink ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}
-            {copiedLink ? "Copied" : "Copy Link"}
-          </Button>
+            {slotSpecs.length < 3 && driversWithLaps.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleAddDriver}
+                className="w-full justify-start whitespace-normal text-left"
+              >
+                <Plus className="h-3.5 w-3.5 text-red-400" />
+                {slotSpecs.length === 1 ? "Add compare driver" : "Add 3rd driver"}
+              </Button>
+            )}
+          </TelemetryMoreMenu>
         </div>
       </div>
 
@@ -1902,8 +2027,6 @@ export function TelemetryLabPage() {
               const ctxKey = buildEraContextKey(spec.year, spec.round, spec.session);
               const eraCtx = isPrimaryCtx ? null : eraContextMap[ctxKey];
               const isSlotCrossYear = spec.year !== year || spec.round !== round;
-              const showYearSelector =
-                circuitYearOptions.length > 1 && (idx >= 1 || isSlotCrossYear);
 
               const slotDriverOptions = isPrimaryCtx
                 ? primaryDriverSelectOptions
@@ -1911,8 +2034,6 @@ export function TelemetryLabPage() {
 
               const lapOptions = resolved ? buildLapOptions(resolved.group) : [];
               const fastestLapNum = resolved?.group.fastestLap?.lapNumber;
-              const isOnFastest =
-                resolved != null && fastestLapNum != null && resolved.lapNumber === fastestLapNum;
               const cacheEntry = resolved ? telemetryMap[resolved.cacheKey] : undefined;
               const accentColor =
                 resolved?.traceColor ?? (isSlotCrossYear ? "#FACC15" : "#e10600");
@@ -1960,23 +2081,8 @@ export function TelemetryLabPage() {
                       )}
                     </div>
 
-                    {/* Season Year Selector Pill (on Compare Slots 2 & 3, or Slot 1 if swapped to cross-year) */}
-                    {showYearSelector ? (
-                      <ReuiSelect
-                        ariaLabel={`Select season year for Slot ${idx + 1}`}
-                        value={String(spec.year)}
-                        onValueChange={(nextYear) => handleSlotYearChange(idx, nextYear)}
-                        options={circuitYearOptions}
-                        className={cn(
-                          "order-1 h-8 min-h-0 min-w-[68px] max-w-[92px] shrink-0 gap-1 px-1.5 font-mono text-xs font-bold sm:h-7",
-                          isSlotCrossYear
-                            ? spec.year >= 2026
-                              ? "border-cyan-400/45 bg-cyan-500/12 text-cyan-200 hover:border-cyan-400/65"
-                              : "border-amber-400/45 bg-amber-500/12 text-amber-200 hover:border-amber-400/65"
-                            : "border-white/10 bg-surface-raised text-zinc-300",
-                        )}
-                      />
-                    ) : isCrossYearMode ? (
+                    {/* Season shown as a badge on cross-year slots; changed under More */}
+                    {isCrossYearMode ? (
                       <span
                         className={cn(
                           "order-1 inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 font-mono text-xs font-bold",
@@ -2011,65 +2117,10 @@ export function TelemetryLabPage() {
                       className="order-last h-8 min-h-0 w-full basis-full min-w-0 px-2 font-mono text-xs sm:order-2 sm:h-7 sm:w-auto sm:basis-auto sm:min-w-[104px] sm:max-w-[152px] sm:flex-1"
                     />
 
-                    {/* Action buttons: Row 1 right edge on <sm, inline right edge on sm+ */}
-                    <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3">
-                      {/* Quick Fastest Lap button */}
-                      <button
-                        type="button"
-                        disabled={!fastestLapNum || isOnFastest}
-                        onClick={() => {
-                          if (fastestLapNum != null) handleLapChange(idx, fastestLapNum);
-                        }}
-                        className={cn(
-                          "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition cursor-pointer disabled:cursor-default sm:h-7 sm:w-7",
-                          isOnFastest
-                            ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-300"
-                            : "border-white/10 bg-surface-raised text-zinc-400 hover:border-white/25 hover:text-amber-300",
-                        )}
-                        aria-label={
-                          isOnFastest
-                            ? `${resolved?.displayCode ?? spec.driverCode} is on fastest valid lap`
-                            : `Jump ${resolved?.displayCode ?? spec.driverCode} to fastest valid lap${fastestLapNum != null ? ` (Lap ${fastestLapNum})` : ""}`
-                        }
-                        title={
-                          isOnFastest
-                            ? "On driver's fastest valid lap"
-                            : `Jump to fastest valid lap (L${fastestLapNum ?? ""})`
-                        }
-                      >
-                        <Zap className="h-3.5 w-3.5" />
-                      </button>
-
-                      {/* Swap D1 <-> D2 on Slot 0 */}
-                      {idx === 0 && slotSpecs.length >= 2 && (
-                        <button
-                          type="button"
-                          onClick={handleSwapPrimaryDrivers}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/10 bg-surface-raised text-zinc-400 transition hover:border-white/25 hover:text-white cursor-pointer sm:h-7 sm:w-7"
-                          aria-label="Swap reference driver 1 and compare driver 2"
-                          title="Swap Reference Driver 1 ↔ Driver 2"
-                        >
-                          <ArrowLeftRight className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-
-                      {/* Remove Slot on D2/D3 */}
-                      {idx >= 1 && slotSpecs.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSlot(idx)}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-transparent text-zinc-500 transition hover:border-red-500/35 hover:text-red-400 cursor-pointer sm:h-7 sm:w-7"
-                          aria-label={`Remove ${(resolved?.displayCode ?? spec.driverCode) || `slot ${idx + 1}`} from comparison`}
-                          title={`Remove ${resolved?.displayCode ?? spec.driverCode}`}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-
-                      {(eraCtx?.loading || cacheEntry?.loading) && (
-                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-red-400" />
-                      )}
-                    </div>
+                    {/* Slot actions (jump to fastest lap, swap, remove) live in the More menu */}
+                    {(eraCtx?.loading || cacheEntry?.loading) && (
+                      <Loader2 className="order-2 h-3.5 w-3.5 shrink-0 animate-spin text-red-400 sm:order-3" />
+                    )}
                   </div>
 
                   {/* Cross-Year Session Error Recovery */}
@@ -2129,18 +2180,6 @@ export function TelemetryLabPage() {
               );
             })}
 
-            {/* Compact inline + Add Driver slot button */}
-            {slotSpecs.length < 3 && driversWithLaps.length > 0 && (
-              <button
-                type="button"
-                onClick={handleAddDriver}
-                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/14 bg-surface-sunken/80 px-3.5 text-xs font-medium text-zinc-400 transition hover:border-red-500/45 hover:bg-[#121520] hover:text-zinc-100 cursor-pointer sm:min-h-[48px] sm:w-auto"
-                title="Add another driver or cross-era season overlay (up to 3 slots)"
-              >
-                <Plus className="h-3.5 w-3.5 text-red-400" />
-                <span>{slotSpecs.length === 1 ? "Add Compare" : "Add 3rd"}</span>
-              </button>
-            )}
           </>
         )}
       </div>

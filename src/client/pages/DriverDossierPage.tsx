@@ -50,6 +50,8 @@ import {
   hexToRgba,
 } from "@/components/compare/compare-helpers";
 
+const CIRCUITS_COLLAPSED = 10;
+
 type CircuitMasteryRow = DriverDossierResponse["circuitStats"][number];
 type AvailableDriver = CrossSeasonCompareResponse["availableDrivers"][number];
 
@@ -127,7 +129,7 @@ function CareerStatTile({
           style={{ backgroundColor: accentColor ?? "#FACC15" }}
         />
       )}
-      <span className="text-[11px] font-semibold text-zinc-400">
+      <span className="text-xs font-semibold text-zinc-400">
         {label}
       </span>
       <div
@@ -171,6 +173,7 @@ export function DriverDossierPage() {
   const [isNotFound, setIsNotFound] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [circuitFilter, setCircuitFilter] = useState("");
+  const [showAllCircuits, setShowAllCircuits] = useState(false);
   const [availableDrivers, setAvailableDrivers] = useState<AvailableDriver[]>([]);
 
   useEffect(() => {
@@ -268,6 +271,7 @@ export function DriverDossierPage() {
     (nextDriverId: string) => {
       if (!nextDriverId || nextDriverId === driverId) return;
       setCircuitFilter("");
+      setShowAllCircuits(false);
       navigate(`/drivers/${encodeURIComponent(nextDriverId)}`);
     },
     [driverId, navigate],
@@ -483,15 +487,16 @@ export function DriverDossierPage() {
   }, [isMobile, prefersReducedMotion, seasonsAsc]);
 
   const filteredCircuits = useMemo<CircuitMasteryRow[]>(() => {
-    const all = dossier?.circuitStats ?? [];
+    const all = [...(dossier?.circuitStats ?? [])].sort((a, b) => b.totalPoints - a.totalPoints);
     const q = circuitFilter.trim().toLowerCase();
-    if (!q) return all;
+    // The filter always searches every circuit; the top-10 cut only applies to the unfiltered list.
+    if (!q) return showAllCircuits ? all : all.slice(0, CIRCUITS_COLLAPSED);
     return all.filter(
       (c) =>
         c.circuitName.toLowerCase().includes(q) ||
         c.circuitId.toLowerCase().includes(q),
     );
-  }, [circuitFilter, dossier?.circuitStats]);
+  }, [circuitFilter, dossier?.circuitStats, showAllCircuits]);
 
   const maxCircuitPoints = useMemo(
     () =>
@@ -524,7 +529,7 @@ export function DriverDossierPage() {
               <div className="font-display text-xs font-semibold text-zinc-100">
                 {c.circuitName}
               </div>
-              <div className="font-mono text-[11px] text-zinc-500">
+              <div className="font-mono text-xs text-zinc-500">
                 Latest: {c.latestYear} R{String(c.latestRound).padStart(2, "0")}
               </div>
             </div>
@@ -548,7 +553,7 @@ export function DriverDossierPage() {
         cell: ({ row }) => {
           const w = row.original.wins;
           return w > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-400/15 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded border border-amber-400/35 bg-amber-400/15 px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-amber-300">
               <Trophy className="h-2.5 w-2.5" />
               {w}
             </span>
@@ -582,7 +587,7 @@ export function DriverDossierPage() {
         cell: ({ row }) => {
           const p = row.original.poles;
           return p > 0 ? (
-            <span className="inline-flex items-center rounded border border-purple-500/35 bg-purple-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-purple-300">
+            <span className="inline-flex items-center rounded border border-purple-500/35 bg-purple-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-purple-300">
               {p}
             </span>
           ) : (
@@ -600,7 +605,7 @@ export function DriverDossierPage() {
           return (
             <span
               className={cn(
-                "inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums",
+                "inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums",
                 getRankBadgeClass(bf),
               )}
             >
@@ -657,7 +662,7 @@ export function DriverDossierPage() {
         enableSorting: false,
         header: "",
         cell: ({ row }) => (
-          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-400">
+          <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-400">
             <span>
               {row.original.latestYear} R{String(row.original.latestRound).padStart(2, "0")}
             </span>
@@ -796,7 +801,7 @@ export function DriverDossierPage() {
             <span>{latestSeason?.seasonYear ?? selectedSeason} Season</span>
           </Link>
           <span className="text-zinc-600">/</span>
-          <span className="font-mono text-[11px] text-zinc-400">
+          <span className="font-mono text-xs text-zinc-400">
             Driver profile · {driver.code}
           </span>
         </div>
@@ -809,11 +814,11 @@ export function DriverDossierPage() {
               onValueChange={handleQuickSwitchDriver}
               options={driverSwitchOptions}
               align="end"
-              className="h-8 min-h-[32px] sm:h-7 sm:min-h-0 w-[195px] sm:w-[225px] text-[11px]"
+              className="h-8 min-h-[32px] sm:h-7 sm:min-h-0 w-[195px] sm:w-[225px] text-xs"
             />
           )}
           {firstYear != null && lastYear != null && (
-            <Badge variant="mono" className="text-[11px]">
+            <Badge variant="mono" className="text-xs">
               {firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`} ·{" "}
               {plural(careerTotals.seasonsSynced, "season")}
             </Badge>
@@ -888,7 +893,7 @@ export function DriverDossierPage() {
                     </span>
                   )}
                   {latestSeason && (
-                    <Badge variant="outline" className="font-mono text-[11px]">
+                    <Badge variant="outline" className="font-mono text-xs">
                       <span
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: accentColor }}
@@ -911,7 +916,7 @@ export function DriverDossierPage() {
                     </span>
                   )}
                   {dobInfo && (
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
                       <Calendar className="h-3.5 w-3.5 text-zinc-500" />
                       {dobInfo.formatted}
                       {dobInfo.age != null ? ` (Age ${dobInfo.age})` : ""}
@@ -956,7 +961,7 @@ export function DriverDossierPage() {
 
           {/* Animated Career Totals Stat Strip */}
           <div className="space-y-2">
-            <h2 className="text-[11px] font-semibold text-zinc-400">
+            <h2 className="text-xs font-semibold text-zinc-400">
               {careerTotalsLabel}
             </h2>
             <NumberFlowGroup>
@@ -993,7 +998,7 @@ export function DriverDossierPage() {
           </div>
 
           {/* Compact Secondary Telemetry Averages */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/[0.06] pt-3 font-mono text-[11px] tabular-nums text-zinc-400">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/[0.06] pt-3 font-mono text-xs tabular-nums text-zinc-400">
             <span>
               Fastest Laps:{" "}
               <strong className="text-zinc-200">{careerTotals.fastestLaps}</strong>
@@ -1034,7 +1039,7 @@ export function DriverDossierPage() {
               Career, season by season
             </h2>
           </div>
-          <span className="font-mono text-[11px] text-zinc-500">
+          <span className="font-mono text-xs text-zinc-500">
             Open a season card to see that year’s championship
           </span>
         </div>
@@ -1074,14 +1079,14 @@ export function DriverDossierPage() {
                         <div className="font-mono text-base font-bold leading-none tabular-nums text-white group-hover:text-red-300 transition-colors">
                           {s.seasonYear}
                         </div>
-                        <div className="mt-0.5 text-[11px] text-zinc-500">
+                        <div className="mt-0.5 text-xs text-zinc-500">
                           {getEraLabel(s.seasonYear)}
                         </div>
                       </div>
                       {s.finalPosition != null && (
                         <span
                           className={cn(
-                            "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums",
+                            "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums",
                             getRankBadgeClass(s.finalPosition),
                           )}
                         >
@@ -1108,7 +1113,7 @@ export function DriverDossierPage() {
                         <div className="truncate text-xs font-semibold text-zinc-200">
                           {s.teamName}
                         </div>
-                        <div className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                        <div className="font-mono text-xs text-zinc-500 tabular-nums">
                           {s.driverNumber != null ? `#${s.driverNumber} · ` : ""}
                           {s.starts} starts
                         </div>
@@ -1140,7 +1145,7 @@ export function DriverDossierPage() {
                       <div className="text-xs font-bold text-white">
                         {formatPointsValue(s.points)}
                       </div>
-                      <div className="text-[11px] text-zinc-500">Pts</div>
+                      <div className="text-xs text-zinc-500">Pts</div>
                     </div>
                     <div>
                       <div
@@ -1151,7 +1156,7 @@ export function DriverDossierPage() {
                       >
                         {s.wins}
                       </div>
-                      <div className="text-[11px] text-zinc-500">Wins</div>
+                      <div className="text-xs text-zinc-500">Wins</div>
                     </div>
                     <div>
                       <div
@@ -1162,13 +1167,13 @@ export function DriverDossierPage() {
                       >
                         {s.poles}
                       </div>
-                      <div className="text-[11px] text-zinc-500">Poles</div>
+                      <div className="text-xs text-zinc-500">Poles</div>
                     </div>
                   </div>
                 </Link>
 
                 {/* Subtle bottom action strip */}
-                <div className="flex items-center justify-between border-t border-white/[0.05] bg-surface-sunken/80 px-3 py-1.5 font-mono text-[11px]">
+                <div className="flex items-center justify-between border-t border-white/[0.05] bg-surface-sunken/80 px-3 py-1.5 font-mono text-xs">
                   <Link
                     to={`/${s.seasonYear}`}
                     onClick={() => setSeason(s.seasonYear)}
@@ -1206,7 +1211,7 @@ export function DriverDossierPage() {
               Bars show points scored each season. The line shows where they finished in the championship, so higher is better.
             </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs">
             <span className="inline-flex items-center gap-1.5 text-zinc-300">
               <span
                 className="inline-block h-2.5 w-2.5 rounded-sm"
@@ -1244,12 +1249,12 @@ export function DriverDossierPage() {
               Best and worst circuits
             </CardTitle>
             <CardDescription>
-              Career results at every circuit in our data. Select a row to open their latest race there.
+              Career results by circuit, ranked by total points. Select a row to open their latest race there.
             </CardDescription>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="mono" className="text-[11px]">
+            <Badge variant="mono" className="text-xs">
               <Flag className="h-3 w-3 text-zinc-400" />
               {dossier.circuitStats.length} Circuits
               {circuitsWonCount > 0 ? ` · ${circuitsWonCount} Won` : ""}
@@ -1281,6 +1286,13 @@ export function DriverDossierPage() {
                 : "No circuit results recorded for this driver."
             }
           />
+          {!circuitFilter.trim() && dossier.circuitStats.length > CIRCUITS_COLLAPSED && (
+            <div className="mt-3 flex justify-center">
+              <Button variant="secondary" size="sm" onClick={() => setShowAllCircuits((v) => !v)} aria-expanded={showAllCircuits}>
+                {showAllCircuits ? `Show top ${CIRCUITS_COLLAPSED} circuits` : `Show all ${dossier.circuitStats.length} circuits`}
+              </Button>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

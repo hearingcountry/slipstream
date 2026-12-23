@@ -2,13 +2,9 @@ import { useMemo } from "react";
 import { Cpu } from "@/components/ui/icons";
 import type { PowerUnitSummary, SeasonOverviewResponse } from "@shared/types";
 import { getConstructorColor, getPowerUnitColor } from "@shared/f1-constants";
-import type { EChartsOption } from "@/lib/echarts";
-import { useIsMobile } from "@/hooks/useViewport";
 import { Badge } from "@/components/ui/badge";
-import { EChartBox } from "@/components/charts/EChartBox";
 import { cn } from "@/lib/utils";
 import {
-  escapeHtml,
   formatAxisTeamName,
   formatPoints,
   hexToRgba,
@@ -16,10 +12,6 @@ import {
 
 interface PowerUnitBattlePanelProps {
   overview: SeasonOverviewResponse;
-}
-
-interface TooltipDatum {
-  dataIndex?: number;
 }
 
 /**
@@ -149,7 +141,6 @@ function deriveFallbackPowerUnits(overview: SeasonOverviewResponse): PowerUnitSu
 
 export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
   const { season, powerUnitSummary } = overview;
-  const isMobile = useIsMobile();
 
   const suppliers = useMemo<PowerUnitSummary[]>(() => {
     const source =
@@ -171,227 +162,6 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
         return b.completionRate - a.completionRate;
       });
   }, [powerUnitSummary, overview]);
-
-  const chartOption = useMemo<EChartsOption>(() => {
-    if (suppliers.length === 0) return {};
-
-    const maxPts = Math.max(10, ...suppliers.map((s) => s.points));
-    const yPtsMax = Math.ceil((maxPts * 1.15) / 50) * 50;
-
-    return {
-      backgroundColor: "transparent",
-      animationDuration: 450,
-      grid: isMobile
-        ? {
-            top: 34,
-            left: 38,
-            right: 40,
-            bottom: 44,
-          }
-        : {
-            top: 38,
-            left: 52,
-            right: 52,
-            bottom: 30,
-          },
-      legend: {
-        top: 0,
-        right: 8,
-        icon: "roundRect",
-        itemWidth: 10,
-        itemHeight: 8,
-        itemGap: 16,
-        textStyle: { color: "#94a3b8", fontSize: 10.5 },
-        data: ["Total Points", "Reliability %"],
-      },
-      tooltip: {
-        trigger: "axis",
-        confine: true,
-        axisPointer: { type: "shadow" },
-        backgroundColor: "rgba(12, 15, 22, 0.96)",
-        borderColor: "rgba(255, 255, 255, 0.14)",
-        borderWidth: 1,
-        padding: [10, 12],
-        textStyle: { color: "#f4f4f6", fontSize: 12 },
-        formatter: (rawParams: unknown) => {
-          const list = (Array.isArray(rawParams) ? rawParams : [rawParams]) as TooltipDatum[];
-          const idx = list[0]?.dataIndex ?? 0;
-          const pu = suppliers[idx];
-          if (!pu) return "";
-          const rateColor =
-            pu.completionRate >= 90
-              ? "#34d399"
-              : pu.completionRate >= 80
-                ? "#fbbf24"
-                : "#f87171";
-          const teamNames = pu.teams.map((t) => formatAxisTeamName(t.teamName)).join(" · ");
-
-          return `<div style="min-width:220px;font-size:11px;">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;font-weight:700;color:#ffffff;">
-              <span style="display:inline-block;width:8px;height:8px;border-radius:999px;background:${pu.color};"></span>
-              <span>${escapeHtml(pu.engineManufacturer)} Power Unit</span>
-            </div>
-            <div style="margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.08);font-size:10px;color:#94a3b8;">
-              ${escapeHtml(teamNames)}
-            </div>
-            <div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-              <span style="color:#a1a1aa;">Points</span>
-              <strong style="color:#ffffff;">${formatPoints(pu.points)} pts</strong>
-            </div>
-            <div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-              <span style="color:#a1a1aa;">Wins / Poles / Podiums</span>
-              <span><strong>${pu.wins}</strong> / <strong>${pu.poles}</strong> / <strong>${pu.podiums}</strong></span>
-            </div>
-            <div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-              <span style="color:#a1a1aa;">Reliability</span>
-              <strong style="color:${rateColor};">${pu.completionRate.toFixed(1)}% <span style="color:#71717a;font-weight:400;">(${pu.finishedStarts}/${pu.totalStarts})</span></strong>
-            </div>
-            ${
-              pu.totalLaps > 0
-                ? `<div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-                    <span style="color:#a1a1aa;">Race Laps</span>
-                    <span>${pu.totalLaps.toLocaleString()}</span>
-                  </div>`
-                : ""
-            }
-          </div>`;
-        },
-      },
-      xAxis: {
-        type: "category",
-        data: suppliers.map((s) => s.engineManufacturer),
-        axisLine: { lineStyle: { color: "rgba(255,255,255,0.1)" } },
-        axisTick: { show: false },
-        axisLabel: isMobile
-          ? {
-              color: "#e4e4e7",
-              fontSize: 9.5,
-              fontWeight: 600,
-              margin: 8,
-              interval: 0,
-              rotate: 20,
-              width: 64,
-              overflow: "truncate",
-            }
-          : {
-              color: "#e4e4e7",
-              fontSize: 11,
-              fontWeight: 600,
-              margin: 10,
-            },
-      },
-      yAxis: [
-        {
-          type: "value",
-          name: "PTS",
-          min: 0,
-          max: yPtsMax,
-          nameTextStyle: {
-            color: "#71717a",
-            fontSize: 10,
-            fontFamily: '"Chakra Petch", sans-serif',
-            padding: isMobile ? [0, 12, 0, 0] : [0, 20, 0, 0],
-          },
-          splitLine: {
-            lineStyle: { color: "rgba(255,255,255,0.05)", type: "dashed" },
-          },
-          axisLabel: {
-            color: "#8b93a7",
-            fontSize: isMobile ? 9.5 : 10.5,
-            fontFamily: '"Chakra Petch", sans-serif',
-          },
-        },
-        {
-          type: "value",
-          name: "REL %",
-          min: 0,
-          max: 100,
-          interval: 25,
-          nameTextStyle: {
-            color: "#34d399",
-            fontSize: 10,
-            fontFamily: '"Chakra Petch", sans-serif',
-            padding: isMobile ? [0, 0, 0, 10] : [0, 0, 0, 18],
-          },
-          splitLine: { show: false },
-          axisLabel: {
-            color: "#34d399",
-            fontSize: isMobile ? 9.5 : 10,
-            fontFamily: '"Chakra Petch", sans-serif',
-            formatter: (val: number) => `${val}%`,
-          },
-        },
-      ],
-      series: [
-        {
-          name: "Total Points",
-          type: "bar",
-          yAxisIndex: 0,
-          barMaxWidth: 42,
-          itemStyle: {
-            color: "#94a3b8",
-            borderRadius: [5, 5, 0, 0],
-          },
-          label: {
-            show: true,
-            position: "top",
-            color: "#e4e4e7",
-            fontSize: 11,
-            fontWeight: 700,
-            fontFamily: '"Chakra Petch", sans-serif',
-            formatter: (p: { value?: number }) => formatPoints(p.value),
-          },
-          data: suppliers.map((pu) => ({
-            value: pu.points,
-            itemStyle: {
-              color: {
-                type: "linear",
-                x: 0,
-                y: 0,
-                x2: 0,
-                y2: 1,
-                colorStops: [
-                  { offset: 0, color: pu.color },
-                  { offset: 1, color: hexToRgba(pu.color, 0.45) },
-                ],
-              },
-              borderRadius: [5, 5, 0, 0],
-            },
-          })),
-        },
-        {
-          name: "Reliability %",
-          type: "line",
-          yAxisIndex: 1,
-          smooth: false,
-          symbol: "diamond",
-          symbolSize: 9,
-          itemStyle: {
-            color: "#34d399",
-            borderColor: "#08090c",
-            borderWidth: 1.5,
-          },
-          lineStyle: {
-            color: "#34d399",
-            width: 2,
-            type: "dashed",
-          },
-          label: {
-            show: true,
-            position: "top",
-            distance: 6,
-            color: "#34d399",
-            fontSize: 10,
-            fontWeight: 600,
-            fontFamily: '"Chakra Petch", sans-serif',
-            formatter: (p: { value?: number }) =>
-              typeof p.value === "number" ? `${p.value.toFixed(1)}%` : "",
-          },
-          data: suppliers.map((pu) => pu.completionRate),
-        },
-      ],
-    };
-  }, [suppliers, isMobile]);
 
   if (suppliers.length === 0) {
     return null;
@@ -419,7 +189,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
             Combined championship points, wins, poles, podiums, race mileage, and reliability by engine supplier
           </p>
         </div>
-        <Badge variant="mono" className="text-[11px]">
+        <Badge variant="mono" className="text-xs">
           {suppliers.length} PU Suppliers · {season.year}
         </Badge>
       </div>
@@ -454,7 +224,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
                 {/* Supplier Header + Rank */}
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <span className="text-[11px] font-semibold text-zinc-500">
+                    <span className="text-xs font-semibold text-zinc-500">
                       P{idx + 1} Supplier
                     </span>
                     <h3 className="truncate font-display text-sm font-bold text-white">
@@ -465,7 +235,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
                     <div className="font-mono text-xl font-bold leading-none tabular-nums text-white">
                       {formatPoints(pu.points)}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-zinc-500">
+                    <div className="mt-0.5 text-xs text-zinc-500">
                       pts
                     </div>
                   </div>
@@ -478,7 +248,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
                     return (
                       <span
                         key={team.constructorId}
-                        className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-1.5 py-0.5 text-[11px] font-medium text-zinc-300"
+                        className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-1.5 py-0.5 text-xs font-medium text-zinc-300"
                       >
                         <span
                           className="h-1.5 w-1.5 shrink-0 rounded-full"
@@ -495,26 +265,26 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
               <div className="relative mt-3.5 space-y-2 border-t border-white/[0.06] pt-3">
                 <div className="grid grid-cols-3 gap-2 font-mono text-xs tabular-nums">
                   <div>
-                    <div className="font-sans text-[11px] font-semibold text-zinc-500">
+                    <div className="font-sans text-xs font-semibold text-zinc-500">
                       Wins
                     </div>
                     <div className="font-bold text-zinc-100">{pu.wins}</div>
                   </div>
                   <div>
-                    <div className="font-sans text-[11px] font-semibold text-zinc-500">
+                    <div className="font-sans text-xs font-semibold text-zinc-500">
                       Poles
                     </div>
                     <div className="font-bold text-zinc-100">{pu.poles}</div>
                   </div>
                   <div>
-                    <div className="font-sans text-[11px] font-semibold text-zinc-500">
+                    <div className="font-sans text-xs font-semibold text-zinc-500">
                       Podiums
                     </div>
                     <div className="font-bold text-zinc-100">{pu.podiums}</div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-white/[0.05] pt-2 font-mono text-[11px] tabular-nums">
+                <div className="flex items-center justify-between border-t border-white/[0.05] pt-2 font-mono text-xs tabular-nums">
                   <span className="text-zinc-400">
                     Rel{" "}
                     <strong className={rateColor}>{pu.completionRate.toFixed(1)}%</strong>
@@ -527,29 +297,6 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
             </article>
           );
         })}
-      </div>
-
-      {/* Clean ECharts Comparison Chart (Points Bars + Reliability % Line) */}
-      <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-4">
-        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-display text-xs font-semibold text-zinc-100">
-              Supplier Points vs Reliability Comparison
-            </h3>
-            <p className="text-[11px] text-zinc-500">
-              Combined constructor championship points (bars) paired with classified finish reliability (dashed line)
-            </p>
-          </div>
-          <span className="font-mono text-[11px] text-zinc-500">
-            Hover any supplier for full mileage & podium breakdown
-          </span>
-        </div>
-
-        <EChartBox
-          option={chartOption}
-          height={290}
-          exportName={`slipstream-${season.year}-power-unit-battle`}
-        />
       </div>
     </section>
   );

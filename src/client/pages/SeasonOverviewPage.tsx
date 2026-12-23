@@ -12,6 +12,7 @@ import {
 import type { DhlPitStopRow, SeasonOverviewResponse } from "@shared/types";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { HERO } from "@shared/season-headline";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Deferred } from "@/components/ui/deferred";
 import { Badge } from "@/components/ui/badge";
@@ -52,10 +53,12 @@ function SeasonOverviewSkeleton({ year }: { year: number }) {
       <FirstPaint year={year} fallback={
         <div className="space-y-4">
           <Skeleton className="h-7 w-40" />
-          <Skeleton className="h-[30rem] rounded-2xl sm:h-[36rem]" />
+          <div className={HERO.grid}>
+            <Skeleton className="h-[22rem] rounded-2xl sm:h-[24rem]" />
+            <Skeleton className="h-[22rem] rounded-2xl sm:h-[24rem]" />
+          </div>
         </div>
       } />
-      <Skeleton className="h-80 rounded-2xl sm:h-[30rem]" />
 
       {/* 4 Benchmark Tiles Skeleton */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -224,7 +227,7 @@ export function SeasonOverviewPage() {
         >
           <Badge
             variant="primary"
-            className="border-red-500/40 bg-surface-raised/95 font-mono text-[11px] text-red-200 shadow-lg shadow-black/50 backdrop-blur-md"
+            className="border-red-500/40 bg-surface-raised/95 font-mono text-xs text-red-200 shadow-lg shadow-black/50 backdrop-blur-md"
           >
             <Loader2 className="h-3 w-3 animate-spin text-red-400" />
             Syncing {activeYear}…
@@ -239,7 +242,6 @@ export function SeasonOverviewPage() {
         )}
       >
         <SeasonKpiStrip overview={overview} />
-        <LatestRaceInSixty overview={overview} />
 
       {/* 4 Focused Workspace Tabs synced with ?tab= */}
       <Tabs
@@ -271,6 +273,7 @@ export function SeasonOverviewPage() {
 
         {/* Tab 1: Championship Progression + Results Heatmap Matrix */}
         <TabsContent value="championship" className="space-y-8">
+          <LatestRaceInSixty overview={overview} />
           <Deferred minHeight={900}>
             <ChampionshipProgression overview={overview} />
           </Deferred>

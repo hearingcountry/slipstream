@@ -198,7 +198,7 @@ export function ComparePage() {
       {/* Editorial Top Header */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-400">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-400">
             <GitCompareArrows className="h-3.5 w-3.5" />
             Compare drivers across seasons
           </div>
@@ -210,18 +210,18 @@ export function ComparePage() {
 
         <div className="flex flex-wrap items-center gap-1.5">
           {loading && data && (
-            <Badge variant="primary" className="font-mono text-[11px]">
+            <Badge variant="primary" className="font-mono text-xs">
               <Loader2 className="h-3 w-3 animate-spin" />
               Updating
             </Badge>
           )}
           {data && (
             <>
-              <Badge variant="mono" className="text-[11px] max-sm:hidden">
+              <Badge variant="mono" className="text-xs max-sm:hidden">
                 {formatDriverYearTag(data.driverA.driverCode, data.driverA.seasonYear)} vs{" "}
                 {formatDriverYearTag(data.driverB.driverCode, data.driverB.seasonYear)}
               </Badge>
-              <Badge variant="outline" className="font-mono text-[11px] tabular-nums max-sm:hidden">
+              <Badge variant="outline" className="font-mono text-xs tabular-nums max-sm:hidden">
                 {data.sharedCircuits.length} shared circuits
               </Badge>
             </>
@@ -250,7 +250,7 @@ export function ComparePage() {
                 <p className="text-xs font-semibold text-red-200">
                   Unable to load requested driver comparison
                 </p>
-                <p className="font-mono text-[11px] text-zinc-400">{error}</p>
+                <p className="font-mono text-xs text-zinc-400">{error}</p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -297,7 +297,7 @@ export function ComparePage() {
             colorB={colors.colorB}
           />
 
-          {/* 2-Column Analytics Row: 6-Axis Radar + Cumulative Points Progression */}
+          {/* Cumulative points progression */}
           <CompareAnalyticsRow
             driverA={data.driverA}
             driverB={data.driverB}

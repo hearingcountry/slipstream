@@ -93,7 +93,8 @@ function FocusToggle({ code, focused, onToggle }: { code: string; focused: boole
         "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition",
         focused
           ? "border-red-400/50 bg-red-500/15 text-red-300"
-          : "border-white/[0.08] text-zinc-500 hover:border-white/25 hover:text-zinc-200",
+          : // Quiet until the driver cell is hovered or focused; touch screens have no hover, so always shown there.
+            "border-white/[0.08] text-zinc-500 opacity-0 hover:border-white/25 hover:text-zinc-200 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 pointer-coarse:opacity-100",
       )}
     >
       <Crosshair aria-hidden="true" className="size-3.5" />
@@ -407,7 +408,7 @@ export function ClassificationPanel({
           const ent = entrantByCode.get(code);
           const color = getConstructorColor(r.constructorId, r.teamColor);
           return (
-            <div className="flex items-center gap-2">
+            <div className="group/cell flex items-center gap-2">
               <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />
               <Link
                 to={`/drivers/${r.driverId}`}
@@ -650,7 +651,7 @@ export function ClassificationPanel({
           const ent = entrantByCode.get(code);
           const color = getConstructorColor(r.constructorId, r.teamColor);
           return (
-            <div className="flex items-center gap-2">
+            <div className="group/cell flex items-center gap-2">
               <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />
               <Link
                 to={`/drivers/${r.driverId}`}

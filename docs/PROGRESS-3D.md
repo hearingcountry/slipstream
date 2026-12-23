@@ -115,3 +115,14 @@ Cabang `t3/d51fb1ed`. Belum selesai: Suzuka 55 dan Monza 51-54 fps, p99 33-42 ms
 - Menyembunyikan mesh terrain (shader rumput/hutan di `nightflight-scenery.ts`) menaikkan Monza dari 45 ke 97 fps; bagian di luar `groundAlbedo` (blok rumput, lantai hutan, kolam) memakan sekitar 6 ms. Membatasi noise halus untuk jarak jauh, melewati fetch tekstur beach/paved dan fetch `near` di atas 260 m tidak mengubah fps (41 menjadi 42), jadi tidak disimpan.
 - MSAA 4x pada target setengah-float memakan sekitar 7 ms di 1192x810 (4x: 50 fps, 2x: 59, tanpa: 68). Karena itu penurunan kualitas otomatis kini mulai dari 2x MSAA sebelum memperkecil kanvas.
 - Pengukuran berfluktuasi ±6 fps antar putaran; agen lain memakai GPU yang sama sesekali.
+
+## Suzuka dan Monza: rincian biaya GPU (23 Desember 2026, cabang di worktree t3-9e2997ef, build produksi, 1440x810, AMD Radeon 680M)
+
+Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (hook debug lokal, tidak di-commit). Penting: layar menyegel ke 60 Hz, jadi fps rata-rata 53-55 berarti campuran bingkai 16,7 dan 33 ms; yang perlu dilihat adalah waktu GPU per bingkai.
+- Monza, waktu GPU per bingkai: Circuit (orbit) 17-19 ms, Heli 10-12, Chase 12-14. Di Circuit, melewati batas 16,7 ms terus-menerus.
+- Rincian di Circuit (Monza): pohon jauh (kartu impostor, 324 blok, sekitar 80 ribu instance per bingkai, ~213 draw call, bukan 43) sekitar 10 ms; terrain sekitar 5 ms (derau di shader, bukan fetch tekstur: mengganti semua fetch dengan konstanta tidak mengubah apa-apa); sisanya sekitar 3 ms. Di Chase pohon jauh sekitar 6,5 ms, dari itu sekitar 4 ms hanya karena melempar bayangan (kartu impostor 2048 px peta bayangan); terrain hanya 0,5 ms.
+- Isi biaya pohon jauh di Circuit: pencahayaan PBR per piksel sekitar 4,8 ms (satu lookup IBL irradiance + satu lookup IBL radiance yang dikalikan nol), fetch atlas sekitar 1,2 ms, sisanya (~5 ms) adalah fill/ROP kartu beralpha-to-coverage di target MSAA 4x half-float, walau fragmen dibuat sepele. Tanpa MSAA, Chase turun dari 12,7 ke 4,8 ms.
+- Peta bayangan seluruh sirkuit dirender ulang tiap 40 bingkai di Circuit dan menambah sekitar 6 ms pada satu bingkai itu, sehingga p99 selalu 33 ms. Sekarang tiap 120 bingkai dari jauh.
+- Yang sudah masuk (hasil piksel sama): pohon melewati fetch atlas kedua ketika bobotnya nol dan lookup langit pantul yang dikalikan nol; terrain melewati derau bobot-nol; bayangan 120 bingkai. Selisih diukur A/B dalam satu halaman: sekitar 1,3 ms di Circuit Monza, 0,3 ms di Chase.
+- Dicoba dan dibuang: target render `R11F_G11F_B10F` (setengah byte per sampel) menghasilkan layar hitam di build ini.
+- Belum diselesaikan: target 60 fps dengan p99 di bawah 20 ms di Monza. Sisa ide: LOD kartu pohon di Circuit (lebih sedikit instance jauh), pencahayaan per vertex untuk kartu, bake derau terrain, pohon tanpa menerima bayangan (mengubah tampilan).

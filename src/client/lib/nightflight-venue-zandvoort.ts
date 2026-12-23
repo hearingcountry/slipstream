@@ -71,7 +71,7 @@ const dune = (x: number, z: number) => {
 /** Dune height beside the lap in metres: the sea side (west, low x) gets a taller, closer wall of crests, the horizon you see from the track. */
 const duneLift = (x: number, z: number, d: number, circuit: BuiltCircuit3D) => {
   const { minX, maxX } = circuit.bounds, sea = smooth((minX + maxX) / 2 + 40, minX - 200, x);
-  return dune(x, z) * (24 + 22 * sea) * smooth(40 - 14 * sea, 170, d);
+  return dune(x, z) * (16 + 14 * sea) * smooth(40 - 14 * sea, 170, d);
 };
 /** Open ground by the track, as [from, to, metres]: the straight and the corners with stands. Forest beyond. */
 function openAreas(A: Anchors): Array<[number, number, number]> {

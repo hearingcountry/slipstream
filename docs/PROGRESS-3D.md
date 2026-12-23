@@ -73,3 +73,10 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 
 - Dicek ulang 23 Desember 2026 (tampilan Circuit dan Chase): Yas Marina, Melbourne, Mexico City, dan Spielberg sudah wajar. Baku dikeringkan (tanah beige, pohon 1100→450); bercak hijau dari atas masih ada.
 - Deploy ke Cloudflare belum jalan: login OAuth dari browser ini ditolak ("unsupported browser").
+
+## Tinggi lintasan dan trackside (23 Desember 2026, cabang improve-circuit-elevation-realism)
+
+- Tinggi jalan memang dari GPS telemetri dan skalanya benar (Spa 102 m, Spielberg 63 m, Interlagos 43 m, Suzuka 40 m). Perbaikan: median 5 bingkai membuang lonjakan GPS, pengangkatan hanya untuk lintasan di bawah 30 m (maks 1,4x), mobil mengikuti jalan yang sudah dihaluskan.
+- Kemiringan tikungan (`BANKED_CORNERS`): Zandvoort T3/T14 18 derajat, Mexico T17 sekitar 10, Monza T11 sekitar 4 (dua terakhir perkiraan).
+- Kerb menonjol 5 cm, zona pengereman gelap dari kecepatan lap, pagar dan kerb ikut kemiringan.
+- Zandvoort: bukit pasir bergaris sempit dengan dinding lebih tinggi di sisi laut, rumpun marram dan semak rendah.

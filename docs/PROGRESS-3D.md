@@ -77,3 +77,4 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 ## Signature detail per sirkuit (cabang t3/enhance-circuit-signatures-2)
 
 - Yas Marina (23 Des 2026): hotel dengan podium dan menara bertingkat, marina dengan dermaga dan kapal pesiar (`nightflight-boats.ts`), kincir ria, atap cangkang merah tiga cuping dengan menara peluncur dan loop roller coaster. Dicek: orbit, chase, 76 fps rata-rata (p95 24,9 ms) di 1440x810, dev server. Terowongan pit exit belum dibuat. Data pit lane kosong untuk musim ini, jadi atap dan paddock dipasang pada garis start/finish.
+- Miami (23 Des 2026): stadion oval dengan tribun tiga warna, lapangan, menara lampu (sebelumnya tidak muncul karena tidak ada tempat yang cocok; sekarang dicari di sepanjang lintasan lurus terpanjang); marina palsu di dalam tikungan 8 dengan dermaga, kapal, dan paviliun; tribun di tikungan 11 dan 13. Dicek: orbit saja; chase dan FPS belum diukur.

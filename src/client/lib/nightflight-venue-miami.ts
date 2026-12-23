@@ -3,12 +3,15 @@ import { computeTrackside, makeBox, makeCanvasTex, mergeGeometries, sampleFrame 
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
+import { buildMarina, type Pier } from "./nightflight-boats";
 
 // ============================================================================
 // Miami International Autodrome, Miami Gardens, Florida. The race starts at 13:00, so this is a daylight build only.
 // What makes it Miami: a flat site laid out over the car parks of Hard Rock Stadium, the stadium's bowl with its white
 // canopy ring beside the pit straight, a long pit building with a three-storey office block on top, grandstands on the
 // far side of the longest straight, and Snake Creek, a canal that runs along that straight behind the grandstands.
+// Also: a marina basin with a quay, pontoons, yachts and sail-roof pavilions on the infield of turn 8 (the real one is a
+// fake harbour in the paddock), an oval stadium with colour-banded tiers, a pitch and light towers, and stands at turns 11-13.
 // Palms come from the generic scatter. Nothing is in fixed world coordinates.
 // Layout 2026: the corners are read from kit.circuit by number (turns 1 and 17 here). The 2022-2024 layouts were
 // reworked (esses at turns 4-7, turns 14-15 chicane), and no 2026 change turned up in search, so the 2026 data decides.
@@ -166,7 +169,7 @@ function buildMiami(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // --- Grandstands along the longest straight, on the side away from the pit lane ---
   if (Number.isFinite(s0)) for (const p of along(s0, s1, 110)) stand(p, A.canalSide, 16, 100, 10, teal, true);
-  for (const num of [1, 17]) {
+  for (const num of [1, 11, 13, 17]) {
     const side = outside(num), c = circuit.corners.find((k) => k.number === num && !k.letter);
     if (side && c) stand(c.progress, side, 18, 46, 6, grey, false);
   }
@@ -200,24 +203,61 @@ function buildMiami(kit: VenueKit): ReturnType<Venue["build"]> {
   // --- Hard Rock Stadium: a ribbed bowl with a white canopy ring, on the pit side beyond the car parks ---
   const R = 115, H = 46;
   if (Number.isFinite(s0)) {
-    const mid = frame(wrap(s0 + span(s0, s1) / 2)), [rx, rz] = unitRight(mid);
-    for (const dist of [200, 240, 280, 320, 360]) {
-      const x = mid.pos[0] + rx * A.pitSide * dist, z = mid.pos[2] + rz * A.pitSide * dist;
-      if (!fits(x, z, R + 20)) continue;
+    // Pit side of the straight first, nearest to the middle; walks outwards until a whole bowl fits clear of the track
+    const spots: Array<[number, number]> = [];
+    for (let d = 200; d <= 800; d += 40) for (const t of [0.5, 0.3, 0.7, 0.1, 0.9]) {
+      const f = frame(wrap(s0 + span(s0, s1) * t)), [rx, rz] = unitRight(f);
+      spots.push([f.pos[0] + rx * A.pitSide * d, f.pos[2] + rz * A.pitSide * d]);
+    }
+    for (const [x, z] of spots) {
+      if (!fits(x, z, R * 1.12 + 30)) continue;
       const ribs = keep(makeCanvasTex(512, 64, (ctx) => {
         ctx.fillStyle = "#c9c6bd"; ctx.fillRect(0, 0, 512, 64);
         for (let k = 0; k < 512; k += 512 / 24) { ctx.fillStyle = "#9b988f"; ctx.fillRect(k, 0, 3, 64); }
         for (let k = 0; k < 40; k++) { ctx.fillStyle = `rgba(60,55,48,${rand() * 0.12})`; ctx.fillRect(rand() * 512, rand() * 64, 6 + rand() * 20, 4 + rand() * 10); }
       }, true));
       if (ribs) ribs.repeat.set(20, 1);
+      // Oval bowl: ribbed outer wall, three colour-banded seating tiers, a striped pitch, a white canopy ring and four light towers
       const bowl = new THREE.Group();
       bowl.position.set(x, ground(x, z).h, z);
+      bowl.scale.set(1.12, 1, 0.82);
+      const cone = (rTop: number, rBot: number, h: number, y: number, mat: THREE.Material) => bowl.add(new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, 120, 1, true).translate(0, y + h / 2, 0), mat));
       bowl.add(new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 120, 1, true).translate(0, H / 2, 0), std(0xffffff, 0.8, { map: ribs })));
-      bowl.add(new THREE.Mesh(new THREE.RingGeometry(R - 34, R + 6, 120).rotateX(-Math.PI / 2).translate(0, H + 1, 0), std(0xe8e8e4, 0.6, { side: THREE.DoubleSide })));
-      bowl.add(new THREE.Mesh(new THREE.CylinderGeometry(R - 34, R - 34, H - 6, 120, 1, true).translate(0, (H - 6) / 2, 0), std(0x2a2f33, 0.9, { side: THREE.BackSide })));
+      bowl.add(new THREE.Mesh(new THREE.RingGeometry(R - 30, R + 6, 120).rotateX(-Math.PI / 2).translate(0, H + 1, 0), std(0xe8e8e4, 0.6, { side: THREE.DoubleSide })));
+      const tier = (hex: number) => std(hex, 0.85, { side: THREE.DoubleSide });
+      cone(R - 32, R - 56, 14, 4, tier(0x1f6f7a)); cone(R - 36, R - 58, 12, 18, tier(0xd9732a)); cone(R - 34, R - 36, 14, 30, tier(0x1f6f7a));
+      const turf = keep(makeCanvasTex(128, 128, (ctx) => { for (let k = 0; k < 8; k++) { ctx.fillStyle = k % 2 ? "#3f7d3a" : "#356f33"; ctx.fillRect(k * 16, 0, 16, 128); } ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 2; ctx.strokeRect(6, 6, 116, 116); }));
+      bowl.add(new THREE.Mesh(new THREE.CircleGeometry(R - 58, 72).rotateX(-Math.PI / 2).translate(0, 4.2, 0), std(0xffffff, 0.95, { map: turf })));
+      for (const a of [0.7, 2.4, 3.9, 5.5]) {
+        const tx = Math.cos(a) * (R + 4), tz = Math.sin(a) * (R + 4);
+        bowl.add(new THREE.Mesh(makeBox(2, H + 24, 2, tx, (H + 24) / 2, tz), steel), new THREE.Mesh(makeBox(12, 5, 1.2, tx, H + 24, tz).rotateY(-a), white));
+      }
       for (const m of bowl.children) (m as THREE.Mesh).castShadow = (m as THREE.Mesh).receiveShadow = true;
       arch.add(bowl);
       claim(x, z, R);
+      break;
+    }
+  }
+
+  // --- Marina: a basin with a quay, pontoons, boats and white sail-roof pavilions on the infield side of turn 8 ---
+  {
+    const c8 = circuit.corners.find((k) => k.number === 8 && !k.letter), out8 = outside(8);
+    if (c8 && out8) for (const dist of [110, 150, 190, 240]) {
+      const f = frame(c8.progress), [rx, rz] = unitRight(f), x = c8.x - rx * out8 * dist, z = c8.z - rz * out8 * dist, hw = 66, hd = 38;
+      if (!fits(x, z, hw + 20)) continue;
+      const y = ground(x, z).h, wy = y + 0.22, dir: [number, number] = [f.tangent[0], f.tangent[2]], at = facing(x, wy, z, dir[0], dir[1]);
+      const inBasin = (px: number, pz: number) => { const dx = px - x, dz = pz - z, u = dx * dir[1] - dz * dir[0], v = dx * dir[0] + dz * dir[1]; return Math.abs(u) < hd - 1 && Math.abs(v) < hw - 1; };
+      put(std(0x2d6f7a, 0.12, { metalness: 0.1 }), makeBox(hd * 2, 0.2, hw * 2, 0, 0, 0), at);
+      for (const [w, d, ox, oz] of [[hd * 2 + 5, 2.5, 0, hw + 1.2], [hd * 2 + 5, 2.5, 0, -hw - 1.2], [2.5, hw * 2, hd + 1.2, 0], [2.5, hw * 2, -hd - 1.2, 0]]) put(concrete, makeBox(w, 0.9, d, ox, 0.1, oz), at);
+      const piers: Pier[] = [];
+      for (const s of [-1, 1]) for (const k of [-1, 0, 1]) piers.push({ x: x + dir[1] * s * (hd - 2) + dir[0] * k * 26, z: z - dir[0] * s * (hd - 2) + dir[1] * k * 26, dx: -dir[1] * s, dz: dir[0] * s, len: hd * 0.9, width: 2.6 });
+      buildMarina(kit, wy, piers, inBasin);
+      for (const [pv, sgn] of [[0, 1], [1, -1]]) {
+        const px = x - dir[0] * (hw + 14) * sgn, pz = z - dir[1] * (hw + 14) * sgn, pf = facing(px, y, pz, dir[0], dir[1]);
+        put(white, makeBox(18, 0.6, 12, 0, 5.2 + pv * 0.6, 0), pf);
+        for (const [ax, az] of [[-8, -5], [8, -5], [-8, 5], [8, 5]]) put(steel, makeBox(0.3, 5.2, 0.3, ax, 2.6, az), pf);
+      }
+      claim(x, z, hw + 18);
       break;
     }
   }

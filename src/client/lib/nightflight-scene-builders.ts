@@ -68,6 +68,7 @@ export function sampleFrame(frames: SplineFrame3D[], progress: number): SplineFr
     curvature: a.curvature + (b.curvature - a.curvature) * t,
     speedHintKph: a.speedHintKph + (b.speedHintKph - a.speedHintKph) * t,
     isStraightZone: t < 0.5 ? a.isStraightZone : b.isStraightZone,
+    ...(a.bank || b.bank ? { bank: (a.bank ?? 0) + ((b.bank ?? 0) - (a.bank ?? 0)) * t } : {}),
   };
 }
 
@@ -223,10 +224,18 @@ export function surfaceMaterial(key: string, uniforms: SurfaceUniforms, attrs: s
   return mat;
 }
 
+/** Height of a banked cross-section at `lat` metres to the right: linear across the track, back to level over `fall` m beside it. */
+export function bankRise(bank: number | undefined, lat: number, hw: number, fall: number): number {
+  if (!bank) return 0;
+  const out = Math.max(0, Math.abs(lat) - hw);
+  return Math.tan(bank) * Math.max(-hw, Math.min(hw, lat)) * (fall > 0 ? Math.max(0, 1 - out / fall) : 1);
+}
+
 function extrudeClosedRibbon(
   circuit: BuiltCircuit3D,
   yOffset: number,
   getSpan: (fi: number) => [number, number],
+  fall = 0,
 ): THREE.BufferGeometry {
   const { frames, totalLengthM } = circuit, n = frames.length, cols = n + 1;
   const pos = new Float32Array(cols * 6), norm = new Float32Array(cols * 6), uv = new Float32Array(cols * 4);
@@ -235,10 +244,12 @@ function extrudeClosedRibbon(
   for (let i = 0; i <= n; i++) {
     const fi = i % n, f = frames[fi], [latL, latR] = getSpan(fi), arcM = i === n ? totalLengthM : f.sMeters;
     const vL = i * 2, vR = vL + 1;
+    const rL = bankRise(f.bank, latL, circuit.trackHalfWidthM, fall), rR = bankRise(f.bank, latR, circuit.trackHalfWidthM, fall), tilt = f.bank ? Math.tan(f.bank) : 0, nl = 1 / Math.hypot(1, tilt);
     for (let k = 0; k < 3; k++) {
-      pos[vL * 3 + k] = f.pos[k] + f.right[k] * latL + f.up[k] * yOffset;
-      pos[vR * 3 + k] = f.pos[k] + f.right[k] * latR + f.up[k] * yOffset;
-      norm[vL * 3 + k] = f.up[k]; norm[vR * 3 + k] = f.up[k];
+      pos[vL * 3 + k] = f.pos[k] + f.right[k] * latL + f.up[k] * (yOffset + rL);
+      pos[vR * 3 + k] = f.pos[k] + f.right[k] * latR + f.up[k] * (yOffset + rR);
+      const nk = (f.up[k] - f.right[k] * tilt) * nl; // the higher edge leans the surface away from it
+      norm[vL * 3 + k] = nk; norm[vR * 3 + k] = nk;
     }
     uv[vL * 2] = i / n; uv[vL * 2 + 1] = 0; uv[vR * 2] = i / n; uv[vR * 2 + 1] = 1;
     aLat[vL] = latL; aLat[vR] = latR; aCurv[vL] = f.curvature; aCurv[vR] = f.curvature;
@@ -434,7 +445,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
     rough = mix(0.97, 0.7, kerb);
   `, ["uHalf", "uStreet", "uMow"], { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   sides.forEach((s, k) => {
-    const geo = extrudeClosedRibbon(fine, -0.02, (fi) => (k === 0 ? [-s.edge[fi], -hw + 0.05] : [hw - 0.05, s.edge[fi]]));
+    const geo = extrudeClosedRibbon(fine, -0.02, (fi) => (k === 0 ? [-s.edge[fi], -hw + 0.05] : [hw - 0.05, s.edge[fi]]), 6);
     for (const [name, src] of [["aRunoff", s.runoff], ["aKerb", s.kerb], ["aPit", s.pit]] as const) {
       const a = new Float32Array((n + 1) * 2);
       for (let i = 0; i <= n; i++) a[i * 2] = a[i * 2 + 1] = src[i % n];

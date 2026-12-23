@@ -85,6 +85,8 @@ export interface SplineFrame3D {
   curvature: number; // signed rad/m (+left / -right)
   speedHintKph: number;
   isStraightZone: boolean;
+  /** Roll in radians: positive lifts the right-hand edge. Absent on flat circuits. */
+  bank?: number;
 }
 
 export interface CircuitCorner3D {

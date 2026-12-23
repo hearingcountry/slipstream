@@ -1710,29 +1710,43 @@ export function TelemetryLabPage() {
 
           <div className="hidden h-4 w-px bg-white/10 sm:block" />
 
-          {/* Inline Session Pills */}
+          {/* Session pills from sm up; one select on phones */}
           <div className="flex flex-wrap items-center gap-1">
             {raceLoading ? (
               <Skeleton className="h-9 w-44 sm:h-7" />
             ) : availableSessions.length > 0 ? (
-              availableSessions.map((ses) => {
-                const isActive = ses === activeSession;
-                return (
-                  <button
-                    key={ses}
-                    type="button"
-                    onClick={() => handleSelectSession(ses)}
-                    className={cn(
-                      "data-touch-target h-9 rounded border px-2.5 font-mono text-xs font-semibold transition cursor-pointer sm:h-7 sm:px-2",
-                      isActive
-                        ? "border-red-500/50 bg-brand text-white shadow-sm shadow-red-950/60"
-                        : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",
-                    )}
-                  >
-                    {SESSION_SHORT_LABELS[ses] ?? ses}
-                  </button>
-                );
-              })
+              <>
+                <ReuiSelect
+                  ariaLabel="Select session"
+                  value={activeSession}
+                  onValueChange={handleSelectSession}
+                  options={availableSessions.map((ses) => ({
+                    value: ses,
+                    label: SESSION_SHORT_LABELS[ses] ?? ses,
+                  }))}
+                  className="h-9 min-h-0 min-w-[112px] px-2.5 font-mono text-xs font-semibold sm:hidden"
+                />
+                <div className="hidden flex-wrap items-center gap-1 sm:flex">
+                  {availableSessions.map((ses) => {
+                    const isActive = ses === activeSession;
+                    return (
+                      <button
+                        key={ses}
+                        type="button"
+                        onClick={() => handleSelectSession(ses)}
+                        className={cn(
+                          "data-touch-target h-9 rounded border px-2.5 font-mono text-xs font-semibold transition cursor-pointer sm:h-7 sm:px-2",
+                          isActive
+                            ? "border-red-500/50 bg-brand text-white shadow-sm shadow-red-950/60"
+                            : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",
+                        )}
+                      >
+                        {SESSION_SHORT_LABELS[ses] ?? ses}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
             ) : (
               <Badge variant="outline" className="text-xs text-zinc-500">
                 No sessions synced

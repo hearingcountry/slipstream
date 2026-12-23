@@ -19,8 +19,6 @@ export interface RaceStoryInput {
   rainShare: number;
 }
 
-/** One-line helper so the Replay link is easy to wire once it reads `lap`; unsupported builds just open the tab. */
-export const replayLapHref = (lap: number) => `?tab=replay&lap=${lap}`;
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 

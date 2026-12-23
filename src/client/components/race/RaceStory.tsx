@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { buildRaceStory } from "@/lib/race-story";
 import type { RaceDetailResponse } from "@shared/types";
 import type { ParsedLap, TrackStatusBand, WeatherSummary } from "./race-utils";
+import { ReplayLapLink } from "./ReplayLapLink";
 
 interface RaceStoryProps {
   activeSession: string;
@@ -40,7 +41,7 @@ export function RaceStory({ activeSession, raceDetail, parsedLaps, trackStatusBa
             <span aria-hidden className="size-1 shrink-0 translate-y-[-2px] rounded-full bg-zinc-500" />
             <span className="min-w-0">
               {line.text}
-              {line.lap != null && <span className="ml-1.5 whitespace-nowrap text-xs text-zinc-500">Lap {line.lap}</span>}
+              {line.lap != null && <ReplayLapLink lap={line.lap} className="ml-1.5 align-middle" />}
             </span>
           </li>
         ))}

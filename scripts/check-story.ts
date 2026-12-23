@@ -1,6 +1,6 @@
 // Self-check: the Race Story only states what the data proves.
 import assert from "node:assert/strict";
-import { buildRaceStory, replayLapHref } from "../src/client/lib/race-story";
+import { buildRaceStory } from "../src/client/lib/race-story";
 import type { RaceResultRow } from "../src/shared/types";
 
 const row = (p: Partial<RaceResultRow>): RaceResultRow =>
@@ -46,5 +46,4 @@ assert.equal(fl([])?.text, "Fastest lap: Piastri, 1:27.335.");
 
 // Weather and the replay helper.
 assert.ok(text({ ...base, hasRain: true, rainShare: 0.381 }).includes("Wet race: rain in 38% of the weather readings."));
-assert.equal(replayLapHref(7), "?tab=replay&lap=7");
 console.log("race story checks passed");

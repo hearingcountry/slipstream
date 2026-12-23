@@ -28,6 +28,7 @@ interface Anchors {
   straight: [number, number]; // longest straight: start and end progress
   stadium: [number, number]; // the Foro Sol section: corner 12 to corner 16
   valley: number; // mean track height: the floor the basin settles to away from the road
+  lake: { x: number; z: number; rx: number; rz: number } | null; // the park lagoon in the infield
 }
 
 const memo = new WeakMap<BuiltCircuit3D, Anchors>();
@@ -38,7 +39,17 @@ function anchors(circuit: BuiltCircuit3D): Anchors {
   const at = (num: number) => (circuit.corners.find((c) => c.number === num && !c.letter) ?? circuit.corners.find((c) => c.number === num))?.progress ?? NaN;
   const longest = circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((best, z) => (!best || z.lengthM > best.lengthM ? z : best), null);
   const valley = circuit.frames.reduce((s, q) => s + q.pos[1], 0) / Math.max(1, circuit.frames.length);
-  const out: Anchors = { straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN], stadium: [at(12), at(16)], valley };
+  // The lagoon goes where the infield is widest: the grid point nearest the circuit's middle that is furthest from the track
+  const mx = circuit.frames.reduce((a, q) => a + q.pos[0], 0) / Math.max(1, circuit.frames.length), mz = circuit.frames.reduce((a, q) => a + q.pos[2], 0) / Math.max(1, circuit.frames.length);
+  let lake: Anchors["lake"] = null, bestScore = 0;
+  for (let gx = -160; gx <= 160; gx += 20) for (let gz = -160; gz <= 160; gz += 20) {
+    const x = mx + gx, z = mz + gz;
+    let d2 = Infinity;
+    for (let i = 0; i < circuit.frames.length; i += 3) d2 = Math.min(d2, (circuit.frames[i].pos[0] - x) ** 2 + (circuit.frames[i].pos[2] - z) ** 2);
+    const d = Math.sqrt(d2), score = d - Math.hypot(gx, gz) * 0.15;
+    if (d > 95 && score > bestScore) { bestScore = score; lake = { x, z, rx: Math.min(120, (d - 40) * 0.95), rz: Math.min(80, (d - 40) * 0.6) }; }
+  }
+  const out: Anchors = { straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN], stadium: [at(12), at(16)], valley, lake };
   memo.set(circuit, out);
   return out;
 }
@@ -68,7 +79,8 @@ export const mexicoCity: Venue = {
     const road = y - 0.55, base = A.valley + (road - A.valley) * smooth(90, 30, d);
     const rolling = smooth(200, 700, d) * (0.3 + fbm(x / 500 + 4, z / 500)) * 48;
     const far = smooth(900, 2200, d) * fbm(x / 1400 + 11, z / 1400) * 90;
-    return base + rolling + far;
+    const L = A.lake, pond = L ? smooth(1, 0.72, Math.hypot((x - L.x) / L.rx, (z - L.z) / L.rz)) : 0;
+    return base + rolling + far - pond * 3.4;
   },
   // Open dry ground by the track and the straight; tree stands beyond, thicker further out
   woods: (x, z, d, circuit) => {
@@ -76,7 +88,7 @@ export const mexicoCity: Venue = {
     const open = during(p, A.straight[0], A.straight[1], 0.004) > 0.5 ? 70 : 45;
     const rag = (fbm(x / 40, z / 40) - 0.5) * 20;
     // Parkland, not forest: at most under half the ground carries trees (the first render was a closed forest)
-    return { wood: 0.45 * clamp01(smooth(open - 6, open + 14, d + rag)), conifer: smooth(0.42, 0.6, fbm(x / 260 + 2, z / 260 + 30)) };
+    return { wood: 0.16 * clamp01(smooth(open - 6, open + 14, d + rag)), conifer: 0.5 * smooth(0.42, 0.6, fbm(x / 260 + 2, z / 260 + 30)) };
   },
   build: buildMexico,
 };
@@ -185,12 +197,39 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(14.6, 0.5, 11.6, 0, 7.25, 0), dark, hall, arch);
   instance(makeBox(9, 3.4, 0.3, 0, 1.7, 5.7), dark, hall, arch);
 
+  // --- Peralta: the banked last corner leads onto the straight under a big curved grandstand on its outside
+  const outside = (num: number): Side | null => {
+    const c = circuit.corners.find((k) => k.number === num && !k.letter);
+    return c?.direction === "Left" ? 1 : c?.direction === "Right" ? -1 : null;
+  };
+  for (const [num, len, rows] of [[17, 110, 18], [16, 60, 14], [1, 70, 14]] as const) {
+    const side = outside(num), c = circuit.corners.find((k) => k.number === num && !k.letter);
+    if (side && c) stand(c.progress, side, 14, len, rows, seatRed, true, num === 17 ? 8 : 0);
+  }
+  // Floodlight towers of the stadium: lattice masts behind the rim with lamp banks facing the track
+  if (Number.isFinite(A.stadium[0])) for (const p of along(A.stadium[0], A.stadium[1], 70)) for (const side of [-1, 1] as const) {
+    const s = spot(p, side, 34), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
+    put(steel, makeBox(1.4, 46, 1.4, 0, 23, 0), at);
+    put(white, makeBox(9, 5, 1, 0, 46, 0), at);
+    put(dark, makeBox(8.2, 4.2, 0.3, 0, 46, 0.6), at);
+    claim(s.x, s.z, 6);
+  }
+
+  // --- Lagoon in the infield: still water in the basin the shape cut, with a pale rim
+  if (A.lake) {
+    const { x, z, rx, rz } = A.lake, y = A.valley - 1;
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(rx * 1.02, 1, rz * 1.02).translate(x, y, z), std(0x4e7f78, 0.12, { metalness: 0.1 }));
+    lake.receiveShadow = true;
+    arch.add(lake);
+    claim(x, z, Math.max(rx, rz) + 8);
+  }
+
   // --- Housing: low concrete blocks with rooftop water tanks, in a ring around the circuit, and a far skyline beyond
   const blockGeo = makeBox(1, 1, 1, 0, 0.5, 0), tankGeo = new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, 0.5, 0);
   const blockCols = ["#c9b9a0", "#d8cbb4", "#b56d4f", "#e2d6bd", "#a9a39a", "#c7a27f", "#e7e0cf"].map((c) => new THREE.Color(c));
   const tankCols = ["#2b3440", "#3f6f9a", "#1f2a30"].map((c) => new THREE.Color(c));
   const blocks: THREE.Matrix4[] = [], blockC: THREE.Color[] = [], tanks: THREE.Matrix4[] = [], tankC: THREE.Color[] = [];
-  for (let i = 0; i < 6000 && blocks.length < 320; i++) {
+  for (let i = 0; i < 6000 && blocks.length < 800; i++) {
     const a = rand() * Math.PI * 2, dist = radius * (1.05 + rand() * 0.6);
     const x = cx + Math.cos(a) * dist, z = cz + Math.sin(a) * dist, g = ground(x, z);
     if (g.d < 70 || !clear(x, z, 16)) continue;

@@ -58,7 +58,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   spielberg: { base: FOREST, hillsM: 520, treeCount: 4200, groundA: "#46692b", groundB: "#6a8638" }, "spa-francorchamps": { base: FOREST, treeCount: 6000, hillsM: 210, moon: 0.6, kerb: "#f0b400", orbit: { from: 2, to: 3, elev: 11, dist: 320 } }, nurburgring: { base: FOREST },
   "mexico-city": { base: PARK, city: 120, hillsM: 220 },
   bahrain: { base: DESERT }, lusail: { base: DESERT, city: 30, moon: 0.14 },
-  "yas-marina": { base: DESERT, city: 90, treeCount: 700, waterDeg: 300, hillsM: 10 },
+  "yas-marina": { base: DESERT, city: 28, treeCount: 700, waterDeg: 300, hillsM: 10 },
   jeddah: { base: CITY, trees: ["palm"], groundA: "#a3937a", groundB: "#b8a88b", waterDeg: 260, hillsM: 10, city: 220 },
   miami: { base: CITY, trees: ["palm"], ground: "grass", groundA: "#5d7a34", groundB: "#7d8f48", hillsM: 0, city: 150 },
   "las-vegas": { base: CITY, trees: ["palm"], hillsM: 420, treeCount: 500, moon: 0.14 },

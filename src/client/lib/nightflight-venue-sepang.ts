@@ -68,6 +68,21 @@ export const sepang: Venue = {
   build: buildSepang,
 };
 
+/** The twin canopy: two white petal-shaped wings dipping to the tower in the middle and sweeping up at both ends, higher at the back. Local +z faces the track. */
+function twinCanopy(len: number, depth: number, roofY: number): THREE.BufferGeometry {
+  const cols = 28, rows = 8, pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+    const u = (j / cols) * 2 - 1, v = i / rows, x = (u * (len + 4)) / 2, z = 4 - v * (depth + 14);
+    pos.push(x, roofY + 11 * Math.abs(u) ** 1.7 + 5 * v * v + 1.8 * Math.sin(v * Math.PI), z);
+  }
+  for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const a = i * (cols + 1) + j, b = a + cols + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   const { circuit, arch, group, ground, clear, claim, facing, instance, keep, rand } = kit;
   const fine = densifyCircuit(circuit, 3), sides = computeTrackside(fine, false), n = fine.frames.length;
@@ -97,7 +112,7 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   const grand: Side = pitSide < 0 ? 1 : -1;
 
   const std = (color: number, roughness = 0.8, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more });
-  const concrete = std(0xb3b1a9, 0.95), white = std(0xe7e9e8, 0.6), dark = std(0x2b3036, 0.7), seat = std(0x2f5f86, 0.7);
+  const sail = std(0xf1f2f0, 0.55, { side: THREE.DoubleSide, emissive: 0x4a4a46 }), concrete = std(0xb3b1a9, 0.95), white = std(0xe7e9e8, 0.6), dark = std(0x2b3036, 0.7), seat = std(0x2f5f86, 0.7);
   const steel = std(0x5d646c, 0.5, { metalness: 0.5 }), glass = std(0x2d4a58, 0.15, { metalness: 0.5 });
   const shirts = ["#b8322c", "#e8e6e1", "#e0a22a", "#2d5a8a", "#1f2a33", "#f2f2f2", "#3d8b4f"], skin = ["#e9c09a", "#c48d60", "#8d5b36"];
   const any = (list: string[]) => list[Math.floor(rand() * list.length)];
@@ -135,8 +150,9 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
       put(seat, makeBox(len - 1, 0.12, going * 0.8, 0, y + 0.06, z - going / 2), at);
       put(crowd, row, at);
     }
-    put(white, makeBox(len + 4, 0.5, depth + 8, 0, roofY, -depth / 2 + 1, 0.1), at);
-    for (const x of [-len / 2, len / 2]) {
+    if (len > 150) put(sail, twinCanopy(len, depth, roofY), at);
+    else put(white, makeBox(len + 4, 0.5, depth + 8, 0, roofY, -depth / 2 + 1, 0.1), at);
+    for (const x of len > 150 ? [-len / 2, -len / 4, 0, len / 4, len / 2] : [-len / 2, len / 2]) {
       put(steel, makeBox(0.4, roofY, 0.4, x, roofY / 2, 0.6), at);
       put(steel, makeBox(0.4, roofY, 0.4, x, roofY / 2, -depth - 0.5), at);
     }
@@ -149,8 +165,12 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   };
 
   // --- Main straight: three grandstand sections on the open side, the tower in the middle one ---
-  const sections = along(A0, A1, 130), mid = Math.floor(sections.length / 2);
-  sections.slice(Math.max(0, mid - 1), mid + 2).forEach((p, i, list) => stand(p, grand, 120, i === Math.floor(list.length / 2)));
+  // One long stand under the twin canopy, with the tower in its middle; falls back to three sections where the long one will not fit
+  const sections = along(A0, A1, 130), mid = Math.floor(sections.length / 2), twin = along(A0, A1, 20);
+  const centre = twin[Math.floor(twin.length / 2)];
+  const roomy = Number.isFinite(A0) && clear(spot(centre, grand, 16).x, spot(centre, grand, 16).z, 6) && clear(spot(wrap(centre + 100 / L), grand, 16).x, spot(wrap(centre + 100 / L), grand, 16).z, 6) && clear(spot(wrap(centre - 100 / L), grand, 16).x, spot(wrap(centre - 100 / L), grand, 16).z, 6);
+  if (roomy) stand(centre, grand, 220, true);
+  else sections.slice(Math.max(0, mid - 1), mid + 2).forEach((p, i, list) => stand(p, grand, 120, i === Math.floor(list.length / 2)));
 
   // --- Two-storey pit building: 14 m garage modules along the pit side, lower garages and offices above ---
   const hall: THREE.Matrix4[] = [];
@@ -184,14 +204,23 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   // Oil palm: a grey-brown ringed trunk and a crown of seven drooping fronds, planted about 12 m apart
   const palmTrunk: THREE.Matrix4[] = [], palmTop: THREE.Matrix4[] = [], palmTint: THREE.Color[] = [];
   const palmTints = ["#3f6b2a", "#4d7a31", "#56803a", "#355e25", "#6a8a3c"].map((c) => new THREE.Color(c));
-  const frond = (k: number) => new THREE.BoxGeometry(0.6, 0.1, 4.6).translate(0, 0, 2.3).rotateX(0.6).rotateY((k * Math.PI * 2) / 7);
-  const palmCrown = mergeGeometries([0, 1, 2, 3, 4, 5, 6].map(frond));
+  const frond = (k: number) => new THREE.BoxGeometry(1.5, 0.12, 5.2).translate(0, 0, 2.6).rotateX(0.5).rotateY((k * Math.PI * 2) / 9);
+  const palmCrown = mergeGeometries([0, 1, 2, 3, 4, 5, 6, 7, 8].map(frond));
   scatter(12, (x, z, d) => estate(x, z) && wooded(x, z, d, circuit) > 0.6 && rand() > 0.12, (x, z) => {
     const h = 8 + rand() * 5, y = ground(x, z).h, a = rand() * Math.PI * 2, s = 0.9 + rand() * 0.3;
     palmTrunk.push(facing(x, y - 0.3, z, Math.cos(a), Math.sin(a), 1, h + 0.3, 1));
     palmTop.push(facing(x, y + h, z, Math.cos(a), Math.sin(a), s, s, s));
     palmTint.push(palmTints[Math.floor(rand() * palmTints.length)]);
   });
+  // Ornamental palms in a row along the main straight, behind the stands and the pit building
+  for (const side of [-1, 1] as const) for (const p of along(A0, A1, 16)) {
+    const q = spot(p, side, side === grand ? 52 : 40);
+    if (!clear(q.x, q.z, 4)) continue;
+    const h = 11 + rand() * 3, y = ground(q.x, q.z).h, a = rand() * Math.PI * 2;
+    palmTrunk.push(facing(q.x, y - 0.3, q.z, Math.cos(a), Math.sin(a), 1.2, h + 0.3, 1.2));
+    palmTop.push(facing(q.x, y + h, q.z, Math.cos(a), Math.sin(a), 1.25, 1.25, 1.25));
+    palmTint.push(palmTints[Math.floor(rand() * palmTints.length)]);
+  }
   instance(new THREE.CylinderGeometry(0.2, 0.3, 1, 6).translate(0, 0.5, 0), std(0x7a6a52, 0.9), palmTrunk, group);
   instance(palmCrown, std(0xffffff, 0.8), palmTop, group, palmTint);
 

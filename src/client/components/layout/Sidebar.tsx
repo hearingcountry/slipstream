@@ -4,6 +4,8 @@ import {
   Activity,
   Building2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Flag,
   GitCompareArrows,
   Globe2,
@@ -15,6 +17,8 @@ import {
 } from "@/components/ui/icons";
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import { cn } from "@/lib/utils";
+import { DEFAULT_RACE_VIEW, RACE_VIEWS, parseRaceView } from "@/lib/race-views";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { RaceSummary } from "@shared/types";
 
 interface SidebarProps {
@@ -57,6 +61,34 @@ function NavItem({
       <Icon aria-hidden="true" className="size-4 shrink-0" />
       {!collapsed && <span className="truncate">{label}</span>}
     </NavLink>
+  );
+}
+
+const stepClass = "grid size-8 shrink-0 place-items-center rounded-md transition-colors";
+
+/** Round stepper: previous and next Grand Prix of the season, on the same view. */
+function RoundStepper({ races, round, hrefFor }: { races: RaceSummary[]; round: number; hrefFor: (r: RaceSummary) => string }) {
+  const sorted = [...races].sort((a, b) => a.round - b.round);
+  const i = sorted.findIndex((r) => r.round === round);
+  if (i < 0) return null;
+  const step = (target: RaceSummary | undefined, label: string, Icon: AppIconComponent) =>
+    target ? (
+      <Link to={hrefFor(target)} aria-label={`${label}: ${target.shortName}`} className={cn(stepClass, "text-zinc-300 hover:bg-white/[0.07] hover:text-white")}>
+        <Icon aria-hidden="true" className="size-4" />
+      </Link>
+    ) : (
+      <span aria-disabled="true" aria-label={label} className={cn(stepClass, "text-zinc-600")}>
+        <Icon aria-hidden="true" className="size-4" />
+      </span>
+    );
+  return (
+    <div className="flex items-center justify-between gap-1">
+      {step(sorted[i - 1], "Previous round", ChevronLeft)}
+      <p className="min-w-0 truncate text-xs font-medium text-zinc-200" aria-live="polite">
+        R{round} · {sorted[i].shortName.replace(/ Grand Prix$/i, "")}
+      </p>
+      {step(sorted[i + 1], "Next round", ChevronRight)}
+    </div>
   );
 }
 
@@ -111,6 +143,7 @@ export function Sidebar({
   races,
 }: SidebarProps) {
   const location = useLocation();
+  const selectedSession = useSlipstreamStore((s) => s.selectedSession);
   const path = location.pathname.replace(/\/+$/, "") || "/";
 
   const isTelemetry = path.includes("/telemetry");
@@ -127,9 +160,37 @@ export function Sidebar({
     .sort((a, b) => b.round - a.round)[0];
 
   const raceBase = `/${year}/race/${round}`;
+  const query = new URLSearchParams(location.search);
+  const session = query.get("session") ?? selectedSession;
+  const activeView = parseRaceView(query.get("tab"));
+  // The stepper keeps the page the reader is on: its view and session on the race page, the route suffix elsewhere.
+  const suffix = isTelemetry ? "/telemetry" : is3d ? "/3d" : "";
+  const stepSearch = isRace ? location.search : is3d ? "" : `?session=${encodeURIComponent(session)}`;
   const raceItems = (
     <>
+      {!collapsed && races.length > 0 && (
+        <RoundStepper races={races} round={round} hrefFor={(r) => `/${year}/race/${r.round}${suffix}${stepSearch}`} />
+      )}
       <NavItem to={`${raceBase}?session=Race`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
+      {!collapsed && isRace && (
+        <ul aria-label="Race weekend views" className="ml-4 space-y-0.5 border-l border-white/[0.08] pl-2">
+          {RACE_VIEWS.map(({ id, label, icon: Icon, color }) => {
+            const active = id === activeView;
+            return (
+              <li key={id}>
+                <Link
+                  to={`${raceBase}?session=${encodeURIComponent(session)}${id === DEFAULT_RACE_VIEW ? "" : `&tab=${id}`}`}
+                  aria-current={active ? "page" : undefined}
+                  className={cn("flex min-h-8 items-center gap-2 rounded-md px-2 text-[13px] transition-colors", active ? itemActive : itemIdle)}
+                >
+                  <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", active && color)} />
+                  <span className="truncate">{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <NavItem to={`${raceBase}/telemetry?session=Race`} label="Telemetry lab" icon={Activity} active={isTelemetry} collapsed={collapsed} />
       <NavItem to={`${raceBase}/3d`} label="3D circuit" icon={Route} active={is3d} collapsed={collapsed} />
     </>

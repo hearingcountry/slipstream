@@ -19,10 +19,19 @@ import { GlobalSearch } from "@/components/layout/GlobalSearch";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { ReuiSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { RACE_VIEWS, parseRaceView } from "@/lib/race-views";
 
 interface AppShellProps {
   children: React.ReactNode;
 }
+
+/** The newest round that already has a winner, or null while the calendar is empty or not yet run. */
+function latestPlayedRound(races: RaceSummary[]): number | null {
+  return races.reduce<number | null>((m, r) => (r.winnerDriverCode && (m === null || r.round > m) ? r.round : m), null);
+}
+
+/** "Abu Dhabi Grand Prix" -> "Abu Dhabi GP". */
+const gpName = (r: RaceSummary) => r.shortName.replace(/ Grand Prix$/i, " GP");
 
 const menuItemClass = "flex min-h-14 w-full items-center gap-3 rounded-lg px-3 text-base font-medium text-zinc-200 active:bg-accent";
 
@@ -93,6 +102,10 @@ export function AppShell({ children }: AppShellProps) {
     dotColor: r.winnerTeamColor ?? undefined,
   }));
 
+  // Round for links: the route's own, else the one picked this visit, else the latest with a winner.
+  const routeRound = Number(cleanPath.match(/^\/\d{4}\/race\/(\d+)/)?.[1]) || null;
+  const activeRound = routeRound ?? (selectedRound > 0 ? selectedRound : (latestPlayedRound(races) ?? 1));
+
   const isTelemetryRoute = location.pathname.includes("/telemetry");
   const isRaceRoute = location.pathname.includes("/race/");
   const isAtlasRoute = location.pathname.startsWith("/atlas");
@@ -101,14 +114,29 @@ export function AppShell({ children }: AppShellProps) {
   const isConstructorRoute = cleanPath === "/constructors" || cleanPath.startsWith("/constructors/");
   const showSeasonSelector = !isCompareRoute && !isDriverRoute && !isConstructorRoute;
 
+  const routeSuffix = isTelemetryRoute ? "/telemetry" : /\/3d$/.test(cleanPath) ? "/3d" : "";
+
   const handleSeasonChange = (val: string) => {
     const nextYear = Number(val);
+    if (isRaceRoute) {
+      // Same circuit in the target season when it ran there, else its latest round. The route itself
+      // updates the store, so the picker only flips once the page moves.
+      const circuitId = races.find((r) => r.round === activeRound)?.circuitId;
+      const kept = new URLSearchParams();
+      for (const key of ["tab", "session"]) {
+        const v = new URLSearchParams(location.search).get(key);
+        if (v) kept.set(key, v);
+      }
+      const query = kept.size > 0 ? `?${kept}` : "";
+      api
+        .getSeasonRaces(nextYear, false)
+        .then((res) => (res.races.find((r) => r.circuitId === circuitId)?.round ?? latestPlayedRound(res.races) ?? 1))
+        .catch(() => 1)
+        .then((round) => navigate(`/${nextYear}/race/${round}${routeSuffix}${query}`));
+      return;
+    }
     setSeason(nextYear);
-    if (isTelemetryRoute) {
-      navigate(`/${nextYear}/race/1/telemetry`);
-    } else if (isRaceRoute) {
-      navigate(`/${nextYear}/race/1`);
-    } else if (isAtlasRoute) {
+    if (isAtlasRoute) {
       navigate(`/atlas?year=${nextYear}`);
     } else {
       navigate(`/${nextYear}`);
@@ -118,15 +146,31 @@ export function AppShell({ children }: AppShellProps) {
   const handleRoundChange = (val: string) => {
     const nextRound = Number(val);
     setRound(nextRound);
-    if (isTelemetryRoute) {
-      navigate(`/${selectedSeason}/race/${nextRound}/telemetry`);
-    } else {
-      navigate(`/${selectedSeason}/race/${nextRound}`);
-    }
+    navigate(`/${selectedSeason}/race/${nextRound}${routeSuffix}${location.search}`);
   };
 
+  // One title per route. The 3D page sets and restores its own.
+  useEffect(() => {
+    if (routeSuffix === "/3d" || cleanPath === "/night-flight") return;
+    const query = new URLSearchParams(location.search);
+    const year = Number(cleanPath.match(/^\/(\d{4})(\/|$)/)?.[1]) || Number(query.get("year")) || selectedSeason;
+    const race = races.find((r) => r.seasonYear === year && r.round === routeRound);
+    const gp = race ? `${gpName(race)} ${year}` : `Round ${routeRound} ${year}`;
+    let title: string;
+    if (isTelemetryRoute) title = `Telemetry · ${gp}`;
+    else if (isRaceRoute) {
+      const view = RACE_VIEWS.find((v) => v.id === parseRaceView(query.get("tab")));
+      title = `${gp} · ${view?.label}`;
+    } else if (isAtlasRoute) title = `World atlas ${year}`;
+    else if (isCompareRoute) title = "Era compare";
+    else if (isDriverRoute) title = "Driver dossier";
+    else if (isConstructorRoute) title = `Constructors ${year}`;
+    else title = `Season ${year}`;
+    document.title = `${title} — Slipstream`;
+  }, [cleanPath, location.search, routeSuffix, routeRound, races, selectedSeason, isTelemetryRoute, isRaceRoute, isAtlasRoute, isCompareRoute, isDriverRoute, isConstructorRoute]);
+
   const menuItems = [
-    { to: `/${selectedSeason}/race/${selectedRound}/3d`, label: "3D circuit", icon: Route },
+    { to: `/${selectedSeason}/race/${activeRound}/3d`, label: "3D circuit", icon: Route },
     { to: `/constructors?year=${selectedSeason}`, label: "Constructors", icon: Building2 },
     { to: "/compare", label: "Era compare", icon: GitCompareArrows },
   ];
@@ -155,6 +199,7 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div
+      data-sidebar={sidebarCollapsed ? "collapsed" : "open"}
       className="min-h-screen bg-background text-foreground transition-[grid-template-columns] duration-200 lg:grid lg:grid-cols-[var(--sidebar-w)_minmax(0,1fr)]"
       style={{ "--sidebar-w": sidebarCollapsed ? "68px" : "248px" } as React.CSSProperties}
     >
@@ -163,7 +208,7 @@ export function AppShell({ children }: AppShellProps) {
       </a>
       <Sidebar
         year={selectedSeason}
-        round={selectedRound}
+        round={activeRound}
         collapsed={sidebarCollapsed}
         onToggleCollapsed={toggleSidebar}
         races={races}
@@ -191,7 +236,7 @@ export function AppShell({ children }: AppShellProps) {
                 <ReuiSelect
                   ariaLabel="Select Grand Prix"
                   align="end"
-                  value={String(selectedRound)}
+                  value={String(activeRound)}
                   onValueChange={handleRoundChange}
                   options={raceOptions}
                   className="hidden min-w-[140px] max-w-[175px] sm:inline-flex xl:min-w-[160px] xl:max-w-[215px]"
@@ -205,7 +250,7 @@ export function AppShell({ children }: AppShellProps) {
         {/* Rendered before the race list loads so the page does not shift down. */}
         {isRaceRoute && (
           <div className="border-b border-border px-3 py-2 sm:hidden">
-            <ReuiSelect ariaLabel="Select Grand Prix" value={String(selectedRound)}
+            <ReuiSelect ariaLabel="Select Grand Prix" value={String(activeRound)}
               onValueChange={handleRoundChange} options={raceOptions} className="w-full" />
           </div>
         )}
@@ -232,8 +277,8 @@ export function AppShell({ children }: AppShellProps) {
           <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2 py-1.5">
             {[
               { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute },
-              { to: `/${selectedSeason}/race/${selectedRound}?session=Race`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
-              { to: `/${selectedSeason}/race/${selectedRound}/telemetry?session=Race`, label: "Telemetry", icon: Activity, active: isTelemetryRoute },
+              { to: `/${selectedSeason}/race/${activeRound}?session=Race`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
+              { to: `/${selectedSeason}/race/${activeRound}/telemetry?session=Race`, label: "Telemetry", icon: Activity, active: isTelemetryRoute },
               { to: `/atlas?year=${selectedSeason}`, label: "Atlas", icon: Globe2, active: isAtlasRoute },
             ].map(({ to, label, icon: Icon, active }) => (
               <Link key={label} to={to} aria-current={active ? "page" : undefined}

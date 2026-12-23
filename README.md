@@ -33,7 +33,7 @@ Slipstream is an unofficial Formula 1 analytics dashboard covering the **2018–
 | World Atlas | `/atlas` | Circuits, calendars and historical pole times |
 | Driver Dossier | `/drivers/<id>` | Career progression, seasons, teammates and Grand Prix results |
 
-The sidebar lists every view and collapses to an icon rail; its state is remembered. The season and Grand Prix pickers sit in the header, and **Ctrl/⌘ K** searches all nine seasons.
+The sidebar lists every view and collapses to an icon rail; its state is remembered. On a race weekend it also shows a round stepper and the page's eight views (Result, Strategy, Pace & gaps, Overtakes & pits, Speed & weather, Radio & race control, Replay, Simulator), read from `src/client/lib/race-views.ts`. Phones and the collapsed rail keep the same views as a tab bar on the page. The season and Grand Prix pickers sit in the header, and **Ctrl/⌘ K** searches all nine seasons. Without a round in the URL, links open the round you last picked, else the season's latest result. Each route sets its own browser tab title, for example `Abu Dhabi GP 2026 · Pace & gaps — Slipstream`.
 
 **On phones**, a bottom bar holds the four main views and **More** holds the rest. Pages lead with the result; secondary filters, long tables and feeds open on tap. Telemetry overlay toggles appear in **Pro** mode. A few chart controls, such as season playback and the Atlas map colours, are desktop and tablet only.
 

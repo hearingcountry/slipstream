@@ -107,3 +107,11 @@ Branch `t3/enhance-circuit-signatures-3`. FPS diukur di dev server (bukan build 
 - [x] **Baku**: blok bangunan limestone sedang di sekitar tembok (dulu kosong), blok ala Government House dengan barisan tiang dan kubah dekat tikungan 1-2, alun-alun air mancur di dekat tikungan 5, tiang bendera di ujung lintasan lurus pantai, tanah kering tanpa bercak rumput.
 - [x] **Madring**: gugusan empat menara dan dua menara miring di cakrawala, ditempatkan dari pusat dan radius lap. Aula IFEMA dan tikungan Monumental sudah ada sebelumnya.
 - Belum diperiksa: build produksi, klip bingkai selain Las Vegas, tiang bendera dan blok Government House di Baku (kamera tidak mengarah ke sana), menara kembar Madring (hampir tak terlihat berkat kabut), suara, HP.
+
+## Suzuka dan Monza di bawah 60 fps (23 Desember 2026, build produksi, 1440x810, AMD Radeon bawaan)
+
+Cabang `t3/d51fb1ed`. Belum selesai: Suzuka 55 dan Monza 51-54 fps, p99 33-42 ms (kanvas Monza kadang tetap turun ke 953x648). Yang terukur:
+- Bukan jumlah objek: hanya 35-43 draw call dan 160-190 ribu segitiga di kedua sirkuit. Kincir Suzuka, sisa banking Monza dan hutan bersama bukan penyebab utama.
+- Menyembunyikan mesh terrain (shader rumput/hutan di `nightflight-scenery.ts`) menaikkan Monza dari 45 ke 97 fps; bagian di luar `groundAlbedo` (blok rumput, lantai hutan, kolam) memakan sekitar 6 ms. Membatasi noise halus untuk jarak jauh, melewati fetch tekstur beach/paved dan fetch `near` di atas 260 m tidak mengubah fps (41 menjadi 42), jadi tidak disimpan.
+- MSAA 4x pada target setengah-float memakan sekitar 7 ms di 1192x810 (4x: 50 fps, 2x: 59, tanpa: 68). Karena itu penurunan kualitas otomatis kini mulai dari 2x MSAA sebelum memperkecil kanvas.
+- Pengukuran berfluktuasi ±6 fps antar putaran; agen lain memakai GPU yang sama sesekali.

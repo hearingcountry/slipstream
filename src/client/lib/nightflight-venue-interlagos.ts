@@ -10,7 +10,7 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // valley of the Descida do Lago (turns 4-5) and climbs back out through Ferradura and Subida dos Boxes; the lowest point,
 // Curva do Lago, sits beside a small lake; forested slopes close the valley; old concrete grandstands line the main
 // straight, the pit building stands across the track from them, and a newer steel stand has gone up by the S do Senna.
-// Houses crowd the rim of the valley beyond the wood.
+// Houses crowd the rim of the valley beyond the wood, and the ground rises all round the circuit like an amphitheatre.
 // Layout 2026: the corners are read from kit.circuit by number, and the valley floor by its lowest height. Nothing is in
 // fixed world coordinates, so each season's telemetry moves the scenery with the track. Sources disagree on the descent's
 // numbers (4-5 or 5-6); the 2026 corner data decides.
@@ -83,7 +83,10 @@ export const interlagos: Venue = {
     const dl = Math.hypot(x - lake.x, z - lake.z);
     const bowl = smooth(lake.r + 12, lake.r - 6, dl);
     const rim = smooth(160, 500, dl) * smooth(60, 200, d) * (fbm(x / 360 + 5, z / 360) - 0.35) * 60;
-    return h + (lake.level - 2.5 - h) * bowl + rim;
+    // The amphitheatre: the whole circuit sits in a basin and the ground climbs 80-130 m all round it, from 0.4 to 1.3 radii out
+    const { bounds } = circuit, dc = Math.hypot(x - (bounds.minX + bounds.maxX) / 2, z - (bounds.minZ + bounds.maxZ) / 2), R = Math.max(250, bounds.radius || 400);
+    const wall = smooth(R * 0.4, R * 1.3, dc) * smooth(45, 170, d) * (80 + 50 * fbm(x / 520 + 11, z / 520 - 4));
+    return h + (lake.level - 2.5 - h) * bowl + rim + wall;
   },
   // Broadleaf forest on the slopes, open ground by the track and parkland round the lake; tarmac on the straight
   woods: (x, z, d, circuit) => {
@@ -186,7 +189,7 @@ function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
   const straight = along(A.straight[0], A.straight[1], 150), pit = circuit.pitLanePoints;
   let pitSide: Side = 1;
   if (pit.length > 2) {
-    const mid = frame(wrap((A.straight[0] + A.straight[1]) / 2));
+    const mid = frame(wrap(A.straight[0] + ((A.straight[1] - A.straight[0] + 1) % 1) / 2));
     const cx = pit.reduce((s, q) => s + q[0], 0) / pit.length, cz = pit.reduce((s, q) => s + q[2], 0) / pit.length;
     pitSide = (cx - mid.pos[0]) * mid.right[0] + (cz - mid.pos[2]) * mid.right[2] < 0 ? -1 : 1;
   }

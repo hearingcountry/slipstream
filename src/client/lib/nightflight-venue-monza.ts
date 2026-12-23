@@ -161,5 +161,31 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
       for (const u of [0, s.depth]) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 4);
     }
   }
+// The old high-speed banking: the concrete wall of the 1955-69 oval still stands in the woods behind Curva Grande and
+  // the Parabolica, weathered and mossy. It follows the bend it lies behind, so it moves with the turn numbers.
+  const banking = new THREE.MeshStandardMaterial({
+    map: keep(makeCanvasTex(128, 128, (ctx) => {
+      ctx.fillStyle = "#b3b1a8"; ctx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 260; i++) { ctx.fillStyle = `rgba(${60 + rand() * 50},${70 + rand() * 50},${50 + rand() * 30},${0.07 + rand() * 0.14})`; ctx.fillRect(rand() * 128, rand() * 128, 4 + rand() * 18, 3 + rand() * 12); }
+      ctx.strokeStyle = "rgba(40,40,36,0.45)"; ctx.lineWidth = 1.2;
+      for (let x = 0; x < 128; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 128); ctx.stroke(); } // expansion joints
+      const moss = ctx.createLinearGradient(0, 0, 0, 128);
+      moss.addColorStop(0, "rgba(58,86,40,0.35)"); moss.addColorStop(0.35, "rgba(58,86,40,0)"); moss.addColorStop(0.85, "rgba(58,86,40,0)"); moss.addColorStop(1, "rgba(58,86,40,0.25)");
+      ctx.fillStyle = moss; ctx.fillRect(0, 0, 128, 128);
+    }, true)),
+    roughness: 0.95, side: THREE.DoubleSide,
+  });
+  for (const k of [3, 11]) {
+    const at = L.corner(k)?.progress;
+    if (at === undefined) continue;
+    const side = sideOf(circuit, "out", k), start = wrap(at - 0.014), a = Math.round(start * n), count = Math.round(0.03 * n);
+    // Concave ramp, steeper towards the lip (about 30 degrees at the top), with a low back wall
+    ribbon(a, count, side, [[44, -1], [50, 0.8], [58, 4], [66, 8.8], [73, 14.5], [77, 19.5], [78.2, 19.5], [78.2, -1]], banking);
+    for (let r = 0; r <= count; r += 5) {
+      const f = fine.frames[(a + r) % n];
+      for (const u of [46, 58, 70]) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 9);
+    }
+  }
+
   return { skip: ["stands"] };
 }

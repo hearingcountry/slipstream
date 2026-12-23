@@ -32,7 +32,10 @@ function anchors(circuit: BuiltCircuit3D): Anchors {
   const hit = memo.get(circuit);
   if (hit) return hit;
   const at = (num: number) => (circuit.corners.find((c) => c.number === num && !c.letter) ?? circuit.corners.find((c) => c.number === num))?.progress ?? NaN;
-  const longest = circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((best, z) => (!best || z.lengthM > best.lengthM ? z : best), null);
+  const zones = circuit.straightZones;
+  // The start/finish straight: the zone that holds the line (or ends just before / starts just after it); else the longest
+  const holds = (z: typeof zones[number]) => (z.startProgress <= z.endProgress ? z.startProgress <= 0.02 && z.endProgress >= 0 : true) || z.endProgress > 0.97;
+  const longest = zones.filter(holds).sort((a, b) => b.lengthM - a.lengthM)[0] ?? zones.reduce<typeof zones[number] | null>((best, z) => (!best || z.lengthM > best.lengthM ? z : best), null);
   const out: Anchors = {
     straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN],
     degner: [at(8), at(9)], hairpin: at(11), spoon: [at(13), at(14)], casio: [at(16), at(18)],
@@ -171,7 +174,7 @@ function buildSuzuka(kit: VenueKit): ReturnType<Venue["build"]> {
   const straight = along(A.straight[0], A.straight[1], 150), pit = circuit.pitLanePoints;
   let pitSide: Side = 1;
   if (pit.length > 2) {
-    const mid = frame(wrap((A.straight[0] + A.straight[1]) / 2));
+    const mid = frame(wrap(A.straight[0] + ((A.straight[1] - A.straight[0] + 1) % 1) / 2));
     const cx = pit.reduce((s, q) => s + q[0], 0) / pit.length, cz = pit.reduce((s, q) => s + q[2], 0) / pit.length;
     pitSide = (cx - mid.pos[0]) * mid.right[0] + (cz - mid.pos[2]) * mid.right[2] < 0 ? -1 : 1;
   }
@@ -180,7 +183,8 @@ function buildSuzuka(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // The pit building sits between the lane and the wall, one 14 m garage module after another
   const hall: THREE.Matrix4[] = [];
-  if (pit.length > 2) for (const p of along(A.straight[0], A.straight[1], 14)) {
+  if (pit.length > 2) for (const [mi, p] of along(A.straight[0], A.straight[1], 14).entries()) {
+    if (mi % 7 === 6) continue; // a gap between garage blocks
     const f = frame(p);
     let q = pit[0];
     for (const c of pit) if ((c[0] - f.pos[0]) ** 2 + (c[2] - f.pos[2]) ** 2 < (q[0] - f.pos[0]) ** 2 + (q[2] - f.pos[2]) ** 2) q = c;
@@ -193,6 +197,25 @@ function buildSuzuka(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(14, 9.5, 12, 0, 4.75, 0), white, hall, arch);
   instance(makeBox(13.6, 3.2, 0.3, 0, 6, 6.1), glass, hall, arch);
   instance(mergeGeometries([makeBox(15.5, 0.7, 13, 0, 10, 0.5), makeBox(14, 0.6, 0.4, 0, 9.6, 6.6)]), dark, hall, arch);
+
+  // --- Ferris wheel of the circuit's amusement park: behind the main grandstand, its face turned to the straight ---
+  if (Number.isFinite(A.straight[0] + A.straight[1])) {
+    const span = (((A.straight[1] - A.straight[0]) % 1) + 1) % 1, w = spot(wrap(A.straight[0] + span * 0.62), grandSide, 90), R = 27, hub = 31;
+    const at = facing(w.x, ground(w.x, w.z).h - 0.3, w.z, w.inX, w.inZ), tube = (len: number, rz: number, x: number, y: number, z: number, mat: THREE.Material) => put(mat, new THREE.BoxGeometry(1.1, len, 1.1).rotateZ(rz).translate(x, y, z), at);
+    claim(w.x, w.z, R + 8);
+    for (const z of [-1.6, 1.6]) {
+      put(white, new THREE.TorusGeometry(R, 0.8, 6, 44).translate(0, hub, z), at);
+      put(white, new THREE.TorusGeometry(R * 0.55, 0.45, 5, 30).translate(0, hub, z), at);
+      for (let k = 0; k < 12; k++) put(white, new THREE.BoxGeometry(0.5, R * 2, 0.5).rotateZ((k / 12) * Math.PI).translate(0, hub, z), at);
+      for (const sx of [-1, 1]) tube(hub * 1.04, sx * 0.3, sx * hub * 0.15, hub / 2, z * 1.4, steel);
+    }
+    put(steel, new THREE.CylinderGeometry(1.1, 1.1, 4.4, 10).rotateX(Math.PI / 2).translate(0, hub, 0), at);
+    const cabins = [blue, std(0xc8742c), std(0xa8322f), std(0xe4e6e5)];
+    for (let k = 0; k < 20; k++) {
+      const a = (k / 20) * Math.PI * 2;
+      put(cabins[k % 4], new THREE.BoxGeometry(4.2, 3.6, 4.4).translate(Math.sin(a) * R, hub + Math.cos(a) * R - 2.4, 0), at);
+    }
+  }
 
   // --- Hairpin, Spoon and Degner: small stands on the outside of each corner ---
   const hair = outside(11);

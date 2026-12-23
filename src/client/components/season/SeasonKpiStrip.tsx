@@ -2,11 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { HERO, heroBackground, seasonHeadline, tiAssetUrl } from "@shared/season-headline";
 import type { SeasonOverviewResponse } from "@shared/types";
-import { cn } from "@/lib/utils";
 import { buildConstructorAssetMap } from "./season-helpers";
 
 const formatInteger = new Intl.NumberFormat("en-US");
-const formatPoints = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
 function BannerImage({ src, className }: { src: string; className: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -20,8 +18,7 @@ export function SeasonKpiStrip({
   overview: SeasonOverviewResponse;
 }) {
   const { season, kpis, races, entrants, reliability } = overview;
-  const { completed, isComplete, title, meta, champion } = seasonHeadline(overview);
-  const team = kpis.wccLeader;
+  const { completed, title, meta, champion, constructor: team } = seasonHeadline(overview);
   const pit = kpis.fastestPitStop;
   const poles = kpis.mostPoles;
   const carImagePath = team ? buildConstructorAssetMap(entrants).get(team.constructorId)?.carImagePath : null;
@@ -38,6 +35,7 @@ export function SeasonKpiStrip({
         <p className={HERO.meta}>{meta}</p>
       </div>
 
+      <div className={HERO.grid}>
       {champion && (
         <Link to={`/drivers/${champion.driverId}`} className={HERO.banner} style={{ background: heroBackground(champion.color) }}>
           {champion.number != null && <span aria-hidden="true" className={HERO.number}>{champion.number}</span>}
@@ -60,27 +58,28 @@ export function SeasonKpiStrip({
       {team && (
         <Link
           to={`/constructors/${encodeURIComponent(team.constructorId)}?year=${season.year}`}
-          className="@container relative isolate flex min-h-80 flex-col overflow-hidden rounded-2xl p-5 text-white sm:min-h-[30rem] sm:p-8"
-          style={{ background: heroBackground(team.teamColor) }}
+          className={HERO.teamBanner}
+          style={{ background: heroBackground(team.color) }}
         >
-          <span className={HERO.label}>{isComplete ? "Constructors’ champion" : "Constructors’ championship leader"}</span>
+          <span className={HERO.label}>{team.label}</span>
           {/* Long names ("Red Bull Racing") wrap onto a second line instead of shrinking. */}
-          <h2 className="mt-1 text-[13.5cqi] leading-[0.95] font-extrabold tracking-[-0.04em] uppercase sm:text-[11cqi]">{team.name}</h2>
-          <div className="flex flex-1 items-center justify-center py-4">
+          <h2 className={HERO.teamName}>{team.name}</h2>
+          {/* The car fits the space between name and stats, so old low-resolution cars are never stretched wide. */}
+          <div className="relative min-h-0 flex-1">
             {carImagePath && (
               <BannerImage
                 src={tiAssetUrl(season.year, carImagePath, 1280)}
-                // Cars before 2024 are only about 465 px wide, so they are not stretched across the banner.
-                className={cn("w-full drop-shadow-[0_18px_18px_rgba(0,0,0,0.55)]", carImagePath.endsWith(".webp") ? "max-w-5xl" : "max-w-xl")}
+                className="absolute inset-0 h-full w-full object-contain py-2 drop-shadow-[0_18px_18px_rgba(0,0,0,0.55)]"
               />
             )}
           </div>
-          <p className={cn(HERO.stats, "mt-0")}>
-            <span><b className={HERO.points}>{formatPoints.format(team.points)}</b> points</span>
-            <span>{team.wins} {team.wins === 1 ? "win" : "wins"}</span>
+          <p className={HERO.teamStats}>
+            <span><b className={HERO.points}>{team.points}</b> points</span>
+            <span>{team.wins}</span>
           </p>
         </Link>
       )}
+      </div>
 
       <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-card xl:grid-cols-4 xl:divide-y-0">
         {[

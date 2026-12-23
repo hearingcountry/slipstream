@@ -9,7 +9,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (ch) => ENTITIES
 
 // Placeholders mirror AppShell's sidebar, header and <main> so React replaces this without a shift.
 function renderFirstPaint(year: number, overview: SeasonOverviewResponse): string {
-  const { title, meta, champion } = seasonHeadline(overview);
+  const { title, meta, champion, constructor: team } = seasonHeadline(overview);
   if (!champion) return "";
   const span = (cls: string, text: string) => `<span class="${cls}">${escapeHtml(text)}</span>`;
   const { image } = champion;
@@ -23,7 +23,11 @@ function renderFirstPaint(year: number, overview: SeasonOverviewResponse): strin
     ...[champion.wins, champion.teamName, champion.gap].map((text) => (text ? span("", text) : "")),
     "</p>",
   ].join("");
-  return `<div class="lg:pl-[var(--sidebar-w,248px)]"><div class="h-14 border-b border-border"></div><div class="mx-auto w-full max-w-[1520px] px-3 py-4 sm:px-5 sm:py-5"><div id="first-paint" data-year="${year}" class="space-y-4"><div class="${HERO.header}"><h1 class="${HERO.title}">${escapeHtml(title)}</h1><p class="${HERO.meta}">${escapeHtml(meta)}</p></div><div class="${HERO.banner}" style="background:${escapeHtml(heroBackground(champion.color))}">${banner}</div></div></div></div>`;
+  // Same box and text as the React constructors' banner; only the car image arrives later.
+  const teamBanner = team
+    ? `<div class="${HERO.teamBanner}" style="background:${escapeHtml(heroBackground(team.color))}">${span(HERO.label, team.label)}<h2 class="${HERO.teamName}">${escapeHtml(team.name)}</h2><div class="min-h-0 flex-1"></div><p class="${HERO.teamStats}"><span><b class="${HERO.points}">${team.points}</b> points</span>${span("", team.wins)}</p></div>`
+    : "";
+  return `<div class="lg:pl-[var(--sidebar-w,248px)]"><div class="h-14 border-b border-border"></div><div class="mx-auto w-full max-w-[1520px] px-3 py-4 sm:px-5 sm:py-5"><div id="first-paint" data-year="${year}" class="space-y-4"><div class="${HERO.header}"><h1 class="${HERO.title}">${escapeHtml(title)}</h1><p class="${HERO.meta}">${escapeHtml(meta)}</p></div><div class="${HERO.grid}"><div class="${HERO.banner}" style="background:${escapeHtml(heroBackground(champion.color))}">${banner}</div>${teamBanner}</div></div></div></div>`;
 }
 
 /**

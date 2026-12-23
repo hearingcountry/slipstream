@@ -62,7 +62,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   miami: { base: CITY, trees: ["palm"], ground: "grass", groundA: "#5d7a34", groundB: "#7d8f48", hillsM: 0, city: 150 },
   "las-vegas": { base: DESERT, street: true, groundA: "#58503f", groundB: "#6f6450", hillsM: 420, treeCount: 500, moon: 0.14 },
   "marina-bay": { base: CITY, trees: ["palm", "broadleaf"], waterDeg: 90, hillsM: 0 },
-  baku: { base: CITY, waterDeg: 90, hillsM: 120, groundA: "#8a8070", groundB: "#a89d86", treeCount: 450 },
+  baku: { base: CITY, ground: "desert", waterDeg: 90, hillsM: 120, groundA: "#8a8070", groundB: "#a89d86", treeCount: 450 },
   monaco: { base: CITY, moon: 0.5, armco: true, facade: "riviera", groundA: "#77726a", groundB: "#928b7e", hillsM: 0, treeCount: 3400 },
   sirius: { base: CITY, waterDeg: 250, hillsM: 420, city: 120 },
   madring: { base: CITY, hillsM: 90, city: 260 },

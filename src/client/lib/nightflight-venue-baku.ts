@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { C, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
-import { facadeTextures } from "./nightflight-buildings";
+import { createTowers, facadeTextures, planBox } from "./nightflight-buildings";
 import { fbm, smooth } from "./nightflight-noise";
 
 // ============================================================================
@@ -68,7 +68,7 @@ export const baku: Venue = {
 };
 
 function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, ground, claim, clear, facing, instance, keep, rand, arch, sides } = kit;
+  const { circuit, ground, claim, clear, facing, instance, keep, rand, arch, sides, uTime } = kit;
   const { frames } = circuit, n = frames.length, L = circuit.totalLengthM;
   const A = anchors(circuit);
   const wallsOk = Number.isFinite(A.castle[0]) && Number.isFinite(A.castle[1]);
@@ -212,6 +212,77 @@ function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
       claim(x, z, 22);
     }
   }
+
+  // --- Government House: a long neoclassical block with a colonnade and a central drum and dome, inland of turns 1 and 2 ---
+  const towers = createTowers(), corner = (num: number) => circuit.corners.find((c) => c.number === num && !c.letter)?.progress ?? NaN;
+  const gp = (corner(1) + corner(2)) / 2;
+  if (Number.isFinite(gp)) {
+    const { f, dir, side } = inland(circuit, gp), off = sides[side].wall[idx(gp)] + 46, x = f.pos[0] + dir[0] * off, z = f.pos[2] + dir[1] * off, y = ground(x, z).h;
+    const rot = Math.atan2(-f.tangent[2], f.tangent[0]), wing = (u: number, w: number, h: number) => planBox(x + f.tangent[0] * u, z + f.tangent[2] * u, w, 34, rot);
+    if (clear(x, z, 30, 40)) {
+      towers.volume(wing(0, 120, 0), y - 3, y + 26, "stone", { tint: "#e3d9c3", base: y });
+      for (const u of [-70, 70]) towers.volume(wing(u, 28, 0), y - 3, y + 34, "stone", { tint: "#e8dfca", base: y });
+      towers.volume(planBox(x, z, 30, 30, rot), y + 25, y + 38, "stone", { tint: "#e3d9c3", base: y });
+      for (let c = -8; c <= 8; c++) put(white, new THREE.CylinderGeometry(0.7, 0.8, 22, 10).translate(0, 11, 0), at(x - dir[0] * 18 + f.tangent[0] * c * 3.4, y, z - dir[1] * 18 + f.tangent[2] * c * 3.4));
+      put(domeMat, new THREE.SphereGeometry(10, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 38, 0), at(x, y, z));
+      put(white, new THREE.CylinderGeometry(0.5, 0.5, 9, 6).translate(0, 52, 0), at(x, y, z));
+      claim(x, z, 70);
+    }
+  }
+
+  // --- Fountain Square: a paved plaza with a ring of jets round a tall one, inland of turn 5 ---
+  const fp = corner(5);
+  if (Number.isFinite(fp)) {
+    const { f, dir, side } = inland(circuit, fp), off = sides[side].wall[idx(fp)] + 60, x = f.pos[0] + dir[0] * off, z = f.pos[2] + dir[1] * off, y = ground(x, z).h;
+    if (clear(x, z, 40, 50)) {
+      put(white, new THREE.CylinderGeometry(36, 36, 0.5, 40).translate(0, 0.2, 0), at(x, y, z));
+      put(stoneMat, new THREE.CylinderGeometry(15, 15.6, 1.4, 32).translate(0, 0.9, 0), at(x, y, z));
+      const pool = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 0.2, 32).translate(0, 1.5, 0), new THREE.MeshStandardMaterial({ color: 0x2c8aa6, roughness: 0.05, metalness: 0.3 }));
+      pool.position.set(x, y, z); arch.add(pool);
+      const jetMat = new THREE.MeshBasicMaterial({ color: "#f4fbff", transparent: true, opacity: 0.8 });
+      jetMat.onBeforeCompile = (sh) => {
+        sh.uniforms.uJ = uTime;
+        sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uJ;")
+          .replace("#include <begin_vertex>", "vec3 transformed = position; transformed.y *= 0.6 + 0.4 * sin(uJ * 1.9 + instanceMatrix[3].x * 0.5 + instanceMatrix[3].z * 0.7);");
+      };
+      const jets = [new THREE.Matrix4().compose(new THREE.Vector3(x, y + 1.6, z), new THREE.Quaternion(), new THREE.Vector3(1, 22, 1))];
+      for (let a = 0; a < 16; a++) jets.push(new THREE.Matrix4().compose(new THREE.Vector3(x + Math.cos(a * 0.3927) * 10, y + 1.6, z + Math.sin(a * 0.3927) * 10), new THREE.Quaternion(), new THREE.Vector3(1, 7 + (a % 3) * 2, 1)));
+      instance(new THREE.CylinderGeometry(0.1, 0.38, 1, 8, 1, true).translate(0, 0.5, 0), jetMat, jets, arch);
+      claim(x, z, 42);
+    }
+  }
+
+  // --- Caspian boulevard: a mast with a streaming pennant at the seafront end of the long straight ---
+  const mp = 0.995, mf = inland(circuit, mp), mo = sides[mf.seaSide].wall[idx(mp)] + 70;
+  const mx = mf.f.pos[0] - mf.dir[0] * mo, mz = mf.f.pos[2] - mf.dir[1] * mo, my = ground(mx, mz).h;
+  if (clear(mx, mz, 6, 10)) {
+    put(white, new THREE.CylinderGeometry(0.35, 1.1, 150, 10).translate(0, 75, 0), at(mx, my, mz));
+    put(white, new THREE.CylinderGeometry(4, 4.6, 1.5, 16).translate(0, 0.7, 0), at(mx, my, mz));
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(36, 18, 24, 1).translate(18.4, 0, 0), new THREE.MeshBasicMaterial({
+      map: keep(makeCanvasTex(128, 64, (g) => { g.fillStyle = "#19a7b8"; g.fillRect(0, 0, 128, 21); g.fillStyle = "#f4f2ea"; g.fillRect(0, 21, 128, 22); g.fillStyle = "#e0702e"; g.fillRect(0, 43, 128, 21); g.fillStyle = "#f4f2ea"; g.beginPath(); g.arc(64, 32, 9, 0, 7); g.fill(); })), side: THREE.DoubleSide,
+    }));
+    const wave = flag.material as THREE.MeshBasicMaterial;
+    wave.onBeforeCompile = (sh) => {
+      sh.uniforms.uF = uTime;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uF;").replace("#include <begin_vertex>", "vec3 transformed = position; transformed.z += sin(position.x * 0.35 - uF * 3.2) * 2.4 * smoothstep(0.0, 24.0, position.x);");
+    };
+    flag.position.set(mx, my + 138, mz);
+    flag.rotation.y = Math.atan2(mf.dir[0], mf.dir[1]);
+    arch.add(flag);
+    claim(mx, mz, 8);
+  }
+
+  // --- Mid-rise limestone blocks: the city round the walls, none on the sea side or in the Old City ---
+  const blockTints = ["#e6dcc6", "#dccfb6", "#ece6d8", "#d3c3a6", "#e0d8c8"];
+  for (let tries = 0, placed = 0; tries < 1400 && placed < 150; tries++) {
+    const p = rand(), i = idx(p), f = frames[i], side = rand() > 0.5 ? 1 : 0, sg = side ? 1 : -1, w = 20 + rand() * 14, d = 18 + rand() * 8, h = 16 + rand() * 34;
+    const off = sides[side].wall[i] + 16 + d / 2 + rand() ** 1.6 * 240, x = f.pos[0] + f.right[0] * sg * off, z = f.pos[2] + f.right[2] * sg * off;
+    if (seafront(x, z) || (A.centre && Math.hypot(x - A.centre[0], z - A.centre[1]) < 260) || !clear(x, z, Math.max(w, d) * 0.6, 20)) continue;
+    towers.tower(x, ground(x, z).h, z, w, d, h, Math.atan2(-f.tangent[2], f.tangent[0]), rand, [1, 3, 1, 3, 0][placed % 5], blockTints[placed % 5], false);
+    claim(x, z, Math.max(w, d) * 0.6);
+    placed++;
+  }
+  towers.flush(arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 

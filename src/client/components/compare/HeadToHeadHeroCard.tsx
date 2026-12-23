@@ -167,11 +167,11 @@ function DriverCornerHeader({
           <Link
             to={`/drivers/${profile.driverId}`}
             className={cn(
-              "group/name mt-1 inline-flex max-w-full items-center gap-1 font-display text-lg font-bold tracking-tight text-white transition-colors hover:text-red-300 sm:text-2xl",
+              "group/name mt-1 inline-flex max-w-full items-center gap-1 font-display text-lg font-bold tracking-tight text-white transition-colors hover:text-red-300 sm:text-xl xl:text-2xl",
               isRight && "sm:flex-row-reverse",
             )}
           >
-            <span className="truncate group-hover/name:underline decoration-white/30 underline-offset-4">
+            <span className="line-clamp-2 break-words leading-tight group-hover/name:underline decoration-white/30 underline-offset-4">
               {profile.driverName}
             </span>
             <ArrowUpRight className="h-4 w-4 shrink-0 text-zinc-500 transition-transform group-hover/name:-translate-y-0.5 group-hover/name:translate-x-0.5 group-hover/name:text-red-400" />

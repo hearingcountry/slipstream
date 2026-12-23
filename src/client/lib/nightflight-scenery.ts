@@ -52,7 +52,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   suzuka: { base: PARK, treeCount: 4800, hillsM: 200 },
   sepang: { base: PARK, trees: ["palm", "broadleaf"], treeCount: 3800, hillsM: 90 },
   zandvoort: { base: DRY, groundA: "#b8a877", groundB: "#d4c79a", trees: ["conifer", "conifer", "broadleaf"], treeCount: 500, hillsM: 30, waterDeg: 270 }, // pale dune sand
-  istanbul: { base: DRY }, catalunya: { base: DRY }, "paul-ricard": { base: DRY }, portimao: { base: DRY, treeCount: 900 },
+  istanbul: { base: DRY }, catalunya: { base: DRY, groundA: "#938a50", groundB: "#b7a56c", treeCount: 1100, hillsM: 150 }, "paul-ricard": { base: DRY }, portimao: { base: DRY, treeCount: 900 },
   austin: { base: DRY, hillsM: 30 }, hungaroring: { base: DRY, treeCount: 1600, hillsM: 90, groundA: "#a39a55", groundB: "#c9b974" }, mugello: { base: PARK, hillsM: 240, treeCount: 4400 },
   spielberg: { base: FOREST, hillsM: 520, treeCount: 4200, groundA: "#46692b", groundB: "#6a8638" }, "spa-francorchamps": { base: FOREST, treeCount: 6000, hillsM: 210, moon: 0.6, kerb: "#f0b400" }, nurburgring: { base: FOREST },
   "mexico-city": { base: PARK, city: 120, hillsM: 220 },

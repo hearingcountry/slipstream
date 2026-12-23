@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { BookOpen, CircleHelp, Download, Flag } from "@/components/ui/icons";
+import { BookOpen, CircleHelp, Flag } from "@/components/ui/icons";
 import { Term, withTerms } from "@/components/ui/term";
 import { applyWatermark } from "@/lib/watermark";
 import { TELEMETRY_GLOSSARY, type LapStory } from "@/lib/lap-story";
@@ -57,7 +56,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 }
 
 /** Draw the story onto a canvas, stamp the Slipstream mark, and download a PNG. */
-function exportStoryPng(story: LapStory): void {
+export function exportStoryPng(story: LapStory): void {
   const scale = 2;
   const width = 1200;
   const pad = 56;
@@ -128,7 +127,6 @@ function exportStoryPng(story: LapStory): void {
 }
 
 export function TelemetryStory({ story, loading }: { story: LapStory | null; loading: boolean }) {
-  const [saving, setSaving] = useState(false);
   if (!story) {
     return (
       <section aria-live="polite" className="rounded-2xl border border-border bg-card p-5 text-sm text-zinc-400">
@@ -152,22 +150,6 @@ export function TelemetryStory({ story, loading }: { story: LapStory | null; loa
             <BookOpen aria-hidden="true" className="size-4" />
             The lap in plain English
           </p>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => {
-              setSaving(true);
-              try {
-                exportStoryPng(story);
-              } finally {
-                setTimeout(() => setSaving(false), 600);
-              }
-            }}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-surface-raised px-3 text-sm font-medium text-zinc-200 transition-colors hover:border-white/25 hover:text-white disabled:opacity-60 sm:min-h-9"
-          >
-            <Download aria-hidden="true" className="size-4" />
-            Save as image
-          </button>
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-white">
           <span style={{ color: story.faster.color }}>{story.faster.name}</span>

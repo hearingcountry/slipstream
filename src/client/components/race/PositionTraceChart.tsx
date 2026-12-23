@@ -510,14 +510,14 @@ export function PositionTraceChart({
             <TrendingUp className="h-4 w-4 text-red-400" />
             <CardTitle>Lap-by-Lap Position Trace</CardTitle>
             {hasGridColumn && (
-              <Badge variant="mono" className="text-[11px]">
+              <Badge variant="mono" className="text-xs">
                 Grid → Lap {totalLaps}
               </Badge>
             )}
             {trackStatusBands.some((b) => b.status === "4") && (
               <Badge
                 variant="warning"
-                className="border-orange-500/35 bg-orange-500/15 py-0 text-[11px] text-orange-300"
+                className="border-orange-500/35 bg-orange-500/15 py-0 text-xs text-orange-300"
               >
                 SC
               </Badge>
@@ -525,13 +525,13 @@ export function PositionTraceChart({
             {trackStatusBands.some((b) => b.status === "6") && (
               <Badge
                 variant="warning"
-                className="border-amber-500/35 bg-amber-500/15 py-0 text-[11px] text-amber-300"
+                className="border-amber-500/35 bg-amber-500/15 py-0 text-xs text-amber-300"
               >
                 VSC
               </Badge>
             )}
             {trackStatusBands.some((b) => b.status === "5") && (
-              <Badge variant="primary" className="py-0 text-[11px]">
+              <Badge variant="primary" className="py-0 text-xs">
                 RED
               </Badge>
             )}
@@ -543,7 +543,7 @@ export function PositionTraceChart({
 
         {/* 1-Click Scope Pills + Custom Reset */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px]">
+          <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs">
             {scopeButtons.map((btn) => (
               <button
                 key={btn.id}
@@ -566,7 +566,7 @@ export function PositionTraceChart({
               size="sm"
               variant="secondary"
               onClick={onResetHighlight}
-              className="h-7 px-2.5 text-[11px]"
+              className="h-7 px-2.5 text-xs"
             >
               <RotateCcw className="h-3 w-3" />
               Reset ({customDrivers.length})
@@ -621,7 +621,7 @@ export function PositionTraceChart({
                     onClick={() => onToggleCustomDriver(entry.code)}
                     title={`Toggle ${entry.meta?.fullName ?? entry.code}${entry.isPl ? " (Pit Lane Start)" : ""}`}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition cursor-pointer",
+                      "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition cursor-pointer",
                       isPinned
                         ? "border-white/35 bg-white/[0.12] text-white"
                         : isActive
@@ -639,10 +639,10 @@ export function PositionTraceChart({
                     />
                     <span>{entry.code}</span>
                     {entry.isPl && (
-                      <span className="text-[11px] text-amber-400">PL</span>
+                      <span className="text-xs text-amber-400">PL</span>
                     )}
                     {entry.isRetiredEarly && (
-                      <span className="text-[11px] text-red-400">✕</span>
+                      <span className="text-xs text-red-400">✕</span>
                     )}
                   </button>
                 );

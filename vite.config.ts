@@ -5,8 +5,6 @@ import tailwindcss from "@tailwindcss/vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 export default defineConfig({
-  // The disabled Night Flight feature owns the bundled models under public/.
-  publicDir: false,
   plugins: [react(), tailwindcss(), cloudflare()],
   resolve: {
     alias: {

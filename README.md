@@ -33,13 +33,13 @@ Slipstream is an unofficial Formula 1 analytics dashboard covering the **2018–
 | World Atlas | `/atlas` | Circuits, calendars and historical pole times |
 | Driver Dossier | `/drivers/<id>` | Career progression, seasons, teammates and Grand Prix results |
 
-The sidebar lists every view and collapses to an icon rail; its state is remembered. The season and Grand Prix pickers sit in the header, and **Ctrl/⌘ K** searches all nine seasons.
+The sidebar lists every view and collapses to an icon rail; its state is remembered. On a race weekend it also shows a round stepper and the page's eight views (Result, Strategy, Pace & gaps, Overtakes & pits, Speed & weather, Radio & race control, Replay, Simulator), read from `src/client/lib/race-views.ts`. Phones and the collapsed rail keep the same views as a tab bar on the page. The season and Grand Prix pickers sit in the header, and **Ctrl/⌘ K** searches all nine seasons. Without a round in the URL, links open the round you last picked, else the season's latest result. Each route sets its own browser tab title, for example `Abu Dhabi GP 2026 · Pace & gaps — Slipstream`.
 
 **On phones**, a bottom bar holds the four main views and **More** holds the rest. Pages lead with the result; secondary filters, long tables and feeds open on tap. Telemetry overlay toggles appear in **Pro** mode. A few chart controls, such as season playback and the Atlas map colours, are desktop and tablet only.
 
 **Deep links preserve context.** The active tab and session are written to the URL, so a shared link reopens on the same data.
 
-Night Flight 3D is disabled. Legacy links redirect to the corresponding Race Weekend or the season dashboard. The 2D replay remains available when the race has supporting data.
+**3D Circuit** opens from the Race Weekend header (`/2026/race/1/3d`; `/night-flight` opens the default round). It replays the qualifying laps on the real track layout and elevation, with daylight, dusk and night, five cameras, and V6 hybrid, V8 or V10 engine sound synthesised live from speed, gear and throttle. One car runs by default. **Battle** adds an opponent as a see-through ghost with the live gap, and **Top 10** shows the whole front of the grid that way. The track and its elevation come from telemetry, with banked corners, raised kerbs and worn asphalt on top. Each of the 2026 circuits is shown in the light of its real start time (day, dusk or night) and has its own landmarks, such as Monaco's tunnel, Albert Park's lake, Suzuka's figure-8 crossover and Spa's Raidillon climb. The landscape, stands and buildings around the track are a stylised impression of each venue, not a survey. It needs WebGL 2; on slower GPUs the page lowers anti-aliasing and then resolution to stay smooth. Progress and known weak spots are in [docs/PROGRESS-3D.md](docs/PROGRESS-3D.md).
 
 ---
 
@@ -214,7 +214,8 @@ scripts/             Importers for seasons and radio transcripts
 - DHL stationary pit-stop timings. [TracingInsights PitStops archive](https://github.com/TracingInsights-Archive/PitStops)
 - Circuit boundaries and world map geometry. [F1 circuits](https://github.com/bacinger/f1-circuits) and [World Atlas](https://github.com/topojson/world-atlas)
 - Circuit contracts and tyre compound reference data. [Circuit Contracts](https://github.com/TracingInsights/circuit-contracts), [ARIS](https://github.com/AnassNadeem/ARIS), and [F1-StratLab](https://github.com/VforVitorio/F1-StratLab)
-- The disabled 3D feature's assets are derived from models by CarlosCG31 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908) and [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1)
+- 3D cars are derived from models by CarlosCG31 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908) and [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1)
+- 3D skies and ground textures from [Poly Haven, CC0](https://polyhaven.com/license). Engine sound modelled on recordings by [wandererscapes](https://freesound.org/s/410894/) (V6 hybrid, CC0), [Ears68](https://freesound.org/s/181187/) (V8, CC0) and [Edvvc](https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg) (V10, CC BY-SA 3.0)
 
 See [NOTICE.md](NOTICE.md) for third-party terms.
 

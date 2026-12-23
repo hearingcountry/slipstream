@@ -13,7 +13,7 @@ const buttonVariants = cva(
         ghost: "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100",
       },
       size: {
-        sm: "h-7 px-2.5 text-[11px]",
+        sm: "h-7 px-2.5 text-xs",
         default: "h-8 px-3 text-xs",
         lg: "h-9 px-4 text-sm",
         icon: "h-8 w-8",

@@ -29,13 +29,22 @@ export interface F1CarVisual {
   resetTrail: () => void;
   setVisible: (v: boolean) => void;
   setShowTrail: (v: boolean) => void;
+  /** Paints the car for a driver; the compound colours the tyre sidewall. */
+  setLivery: (teamColorHex: string, compound: string | null, driverNumber?: string | null) => void;
+  dispose: () => void;
+}
+
+/** See-through rival: one low-poly mesh, no moving parts, no shadow. */
+export interface GhostCarVisual {
+  group: THREE.Group;
+  /** `opacity` 0..1 lets the caller thin the ghost out near the selected car. */
+  update: (params: Pick<F1CarUpdateParams, "pos" | "tangent" | "up"> & { opacity: number }) => void;
   dispose: () => void;
 }
 
 export interface CreateRealF1CarOptions {
   seasonYear: number;
   teamColorHex: string;
-  isPrimary?: boolean;
 }
 
 // ============================================================================
@@ -64,6 +73,8 @@ const METAL_MATS = new Set(["Cover", "Metal", "showroom-Cover", "showroom-Metal"
 const SCREEN_MATS = new Set(["Screen"]);
 const RAINLIGHT_MATS = new Set(["Redlight", "showroom-Redlight"]);
 
+const ENDPLATE_TINT = new THREE.Color("#141821");
+
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const damp = (cur: number, target: number, lambda: number, dt: number): number =>
@@ -80,6 +91,16 @@ function normalizeTeamColor(hex: string): THREE.Color {
   return new THREE.Color("#0ea5e9");
 }
 
+/** Number plate: dark panel, light digits, a border in the livery's accent colour. Canvas is 208x256, the tail's proportions. No number, no plate. */
+function drawCarNumber(ctx: CanvasRenderingContext2D, text: string | null, trim: string): void {
+  ctx.clearRect(0, 0, 208, 256);
+  if (!text) return;
+  ctx.fillStyle = trim; ctx.fillRect(4, 4, 200, 248);
+  ctx.fillStyle = "#0b0f1a"; ctx.fillRect(16, 16, 176, 224);
+  ctx.fillStyle = "#f4f5f7"; ctx.font = "italic 900 110px 'Arial Black', Impact, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, 104, 128);
+}
+
 // ============================================================================
 // Shared Cached Procedural Textures (Never Disposed Per Car)
 // ============================================================================
@@ -87,6 +108,7 @@ function normalizeTeamColor(hex: string): THREE.Color {
 let sharedCarbonTex: THREE.CanvasTexture | null | undefined;
 let sharedSlipstreamTex: THREE.CanvasTexture | null | undefined;
 let sharedSparkTex: THREE.CanvasTexture | null | undefined;
+let sharedContactTex: THREE.CanvasTexture | null | undefined;
 
 function buildCanvasTexture(
   w: number,
@@ -163,6 +185,17 @@ function getSlipstreamTexture(): THREE.CanvasTexture | null {
       tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     },
   ));
+}
+
+/** Soft dark patch under the floor and the four tyres; the sun's shadow alone leaves the car floating. */
+function getContactTexture(): THREE.CanvasTexture | null {
+  if (sharedContactTex !== undefined) return sharedContactTex;
+  return (sharedContactTex = buildCanvasTexture(128, 256, (ctx) => {
+    ctx.filter = "blur(9px)";
+    ctx.fillStyle = "rgba(0,0,0,.85)";
+    ctx.fillRect(38, 44, 52, 168);
+    for (const x of [16, 90]) { ctx.fillRect(x, 34, 22, 36); ctx.fillRect(x, 176, 22, 40); }
+  }));
 }
 
 function getSparkTexture(): THREE.CanvasTexture | null {
@@ -260,6 +293,40 @@ export function preloadF1CarModels(seasonYear: number): void {
 // Per-Team PBR Materials, Wheel / DRS Rigging & Fallback Silhouette
 // ============================================================================
 
+/** Invented two-tone paint: no team's real livery, but the car stops looking like one moulded piece of plastic. */
+interface LiveryUniforms { uWorldToCar: { value: THREE.Matrix4 }; uAccent: { value: THREE.Color }; [key: string]: THREE.IUniform }
+
+function paintLivery(material: THREE.Material, uniforms: LiveryUniforms): void {
+  material.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform mat4 uWorldToCar; varying vec3 vCar;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar = (uWorldToCar * modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uAccent; uniform sampler2D uNumTex; const vec3 uHalo = vec3(-1.25, 0.12, 0.7); varying vec3 vCar;")
+      .replace("#include <color_fragment>", `#include <color_fragment>
+        // Car space in metres: x runs nose (-) to tail (+), y up, z across
+        float sweep = vCar.y - (0.34 + 0.13 * smoothstep(-0.9, 1.6, vCar.x) - 0.16 * smoothstep(-1.0, -2.6, vCar.x));
+        float edge = max(fwidth(sweep), 0.002);
+        float lower = 1.0 - smoothstep(-edge, edge, sweep);
+        float pin = smoothstep(-edge, edge, sweep) * (1.0 - smoothstep(0.022 - edge, 0.022 + edge, sweep));
+        float spine = (1.0 - smoothstep(0.05 - edge, 0.05 + edge, abs(vCar.z))) * step(0.62, vCar.y) * step(-0.1, vCar.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.014, 0.018), lower);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, max(pin, spine));
+        // Racing number on the tail face, the one part the default chase camera sees square-on; a box decal, no extra mesh
+        vec2 tailUv = vec2((0.2 - vCar.z) / 0.4, (vCar.y - 0.2) / 0.52);
+        float onTail = step(1.1, vCar.x) * step(0.0, tailUv.x) * step(tailUv.x, 1.0) * step(0.0, tailUv.y) * step(tailUv.y, 1.0);
+        vec4 num = texture2D(uNumTex, tailUv);
+        diffuseColor.rgb = mix(diffuseColor.rgb, num.rgb, onTail * num.a);
+        // The halo and the cockpit rim stay carbon, as on the real cars
+        float halo = step(uHalo.x, vCar.x) * step(vCar.x, uHalo.y) * smoothstep(uHalo.z, uHalo.z + 0.01, vCar.y);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.013, 0.015), halo);`);
+  };
+  material.customProgramCacheKey = () => "f1-livery";
+}
+
+const COMPOUND_COLORS: Record<string, string> = { SOFT: "#e3202b", MEDIUM: "#f2c414", HARD: "#e9ebee", INTERMEDIATE: "#2fa84a", WET: "#1f6fd0" };
+
 interface TeamMaterialKit {
   primary: THREE.MeshPhysicalMaterial;
   endplate: THREE.MeshPhysicalMaterial;
@@ -275,6 +342,7 @@ interface WheelRig {
   steerPivot: THREE.Group | null;
   spinPivot: THREE.Group;
   radius: number;
+  outerZ: number; // tyre's outer face, from the wheel centre
 }
 
 function createTeamMaterials(teamColor: THREE.Color): TeamMaterialKit {
@@ -283,7 +351,7 @@ function createTeamMaterials(teamColor: THREE.Color): TeamMaterialKit {
     color: teamColor.clone(), metalness: 0.16, roughness: 0.22, clearcoat: 1.0, clearcoatRoughness: 0.05,
   });
   const endplate = new THREE.MeshPhysicalMaterial({
-    color: teamColor.clone().lerp(new THREE.Color("#141821"), 0.56),
+    color: teamColor.clone().lerp(ENDPLATE_TINT, 0.56),
     metalness: 0.22, roughness: 0.28, clearcoat: 0.85, clearcoatRoughness: 0.1,
   });
   const carbon = new THREE.MeshPhysicalMaterial({
@@ -346,7 +414,8 @@ function rigWheelAssembly(root: THREE.Object3D, wheelName: string, isFront: bool
     if (coaxial) { child.position.sub(center); spinPivot.add(child); }
     else if (steerPivot) { child.position.sub(center); steerPivot.add(child); }
   }
-  return { steerPivot, spinPivot, radius };
+  const outerZ = Math.sign(center.z) * axleBox.getSize(new THREE.Vector3()).z * 0.5;
+  return { steerPivot, spinPivot, radius, outerZ };
 }
 
 function rigDrsFlap(root: THREE.Object3D, is2026: boolean): THREE.Group | null {
@@ -414,7 +483,6 @@ interface SparkParticle {
 }
 
 export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Promise<F1CarVisual> {
-  const isPrimary = Boolean(options.isPrimary);
   const teamColor = normalizeTeamColor(options.teamColorHex);
   const mats = createTeamMaterials(teamColor);
   const ownedGeos: THREE.BufferGeometry[] = [];
@@ -436,9 +504,27 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     .filter((w): w is WheelRig => w !== null);
   const drsPivot = rigDrsFlap(carScene, is2026);
 
+  // One small canvas per car, redrawn only when the driver changes (never per frame)
+  const numTex = buildCanvasTexture(208, 256, () => {}, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; });
+  const livery: LiveryUniforms = {
+    uWorldToCar: { value: new THREE.Matrix4() }, uAccent: { value: new THREE.Color(0xffffff) }, uNumTex: { value: numTex },
+  };
+  paintLivery(mats.primary, livery);
+  const bandMat = new THREE.MeshStandardMaterial({ color: COMPOUND_COLORS.SOFT, roughness: 0.8, side: THREE.DoubleSide });
+  ownedMats.push(bandMat);
+  for (const w of wheels) {
+    // Two arcs, like the real sidewall print: the gaps make the wheel visibly turn
+    for (const start of [0.35, 0.35 + Math.PI]) {
+      const band = new THREE.Mesh(new THREE.RingGeometry(w.radius * 0.76, w.radius * 0.84, 28, 1, start, Math.PI - 0.7), bandMat);
+      ownedGeos.push(band.geometry);
+      band.position.z = w.outerZ * 1.01;
+      w.spinPivot.add(band);
+    }
+  }
+
   // Root car group (+Z forward, +Y up, +X left, tyres resting precisely at y = 0)
   const group = new THREE.Group();
-  group.name = isPrimary ? "RealF1CarPrimary" : "RealF1Car";
+  group.name = "RealF1Car";
 
   const chassisPivot = new THREE.Group();
   chassisPivot.position.set(0, SUSPENSION_PIVOT_Y, 0);
@@ -450,9 +536,41 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
   modelMount.add(carScene);
   chassisPivot.add(modelMount);
 
+  const contactMat = new THREE.MeshBasicMaterial({ color: 0x000000, map: getContactTexture(), transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 6.6).rotateX(-Math.PI / 2), contactMat);
+  contact.position.y = 0.015;
+  contact.renderOrder = 1;
+  ownedGeos.push(contact.geometry);
+  ownedMats.push(contactMat);
+  group.add(contact);
+
+  // Steering wheel display; the model only has a blank panel there
+  const dashTex = buildCanvasTexture(160, 72, () => {}, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; });
+  const dash = dashTex && new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.04).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ map: dashTex, toneMapped: false }));
+  if (dash) {
+    dash.position.set(is2026 ? -0.641 : -0.705, 0.6615, 0);
+    carScene.add(dash);
+    ownedGeos.push(dash.geometry);
+    ownedMats.push(dash.material);
+  }
+  let dashSpeed = 0, dashDrawn = -1, dashAtMs = 0;
+  const drawDash = (): void => {
+    const ctx = (dashTex?.image as HTMLCanvasElement | undefined)?.getContext("2d"), nowMs = performance.now(), speed = dashSpeed;
+    if (!dashTex || !ctx || speed === dashDrawn || nowMs - dashAtMs < 100) return;
+    dashDrawn = speed; dashAtMs = nowMs;
+    ctx.fillStyle = "#05080c"; ctx.fillRect(0, 0, 160, 72);
+    for (let i = 0; i < 12; i++) { ctx.fillStyle = i * 29 < speed ? (i < 5 ? "#25d366" : i < 9 ? "#ff3b30" : "#4c7dff") : "#1b222b"; ctx.fillRect(5 + i * 12.7, 5, 9, 8); }
+    ctx.fillStyle = "#f3f6f9"; ctx.textAlign = "center"; ctx.font = "700 44px Arial, sans-serif"; ctx.fillText(String(speed), 80, 58);
+    dashTex.needsUpdate = true;
+  };
+
+  // A texture upload every frame costs visible stutter, so only the driver's own view pays for it
+  const dashAt = new THREE.Vector3();
+  if (dash) dash.onBeforeRender = (_r, _s, camera) => { if (dashAt.setFromMatrixPosition(dash.matrixWorld).distanceTo(camera.position) < 1.1) drawDash(); };
+
   // --- Thin Broadcast Slipstream Ribbon (0.22m wide, opacity <= 0.36) ---
   const TRAIL_SEGS = 28, TRAIL_PTS = TRAIL_SEGS + 1, TRAIL_HALF_W = 0.11;
-  const TRAIL_MAX_OPACITY = isPrimary ? 0.34 : 0.24;
+  const TRAIL_MAX_OPACITY = 0.34;
   const trailPos = new Float32Array(TRAIL_PTS * 6), trailUVs = new Float32Array(TRAIL_PTS * 4);
   const trailIdx: number[] = [];
   for (let i = 0; i < TRAIL_PTS; i++) {
@@ -601,6 +719,9 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
       if (w.steerPivot) w.steerPivot.rotation.y = curSteer;
     }
 
+    modelMount.updateWorldMatrix(true, false);
+    livery.uWorldToCar.value.copy(modelMount.matrixWorld).invert();
+
     if (drsPivot) {
       curDrs = damp(curDrs, params.drs ? -0.34 : 0, 16, dt);
       drsPivot.rotation.z = curDrs;
@@ -611,6 +732,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
 
     if (jumped) clearSparks();
     if (showTrail && carVisible) updateTrail(params.speedKph);
+    dashSpeed = Math.round(params.speedKph);
 
     vSparkOrigin.copy(vPos).addScaledVector(vFwd, -(rearX - 0.35)).addScaledVector(vOrthoUp, 0.05);
     if (carVisible && params.speedKph > 275 && dt > 0) {
@@ -648,6 +770,110 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     resetTrail: () => { clearTrail(); clearSparks(); },
     setVisible: (v: boolean) => { carVisible = v; group.visible = v; sparksPoints.visible = v; trailMesh.visible = v && showTrail; },
     setShowTrail: (v: boolean) => { if (v && !showTrail) clearTrail(); showTrail = v; trailMesh.visible = carVisible && showTrail; },
-    dispose: () => { for (const g of ownedGeos) g.dispose(); for (const m of ownedMats) m.dispose(); },
+    setLivery: (hex, compound, driverNumber) => {
+      const color = normalizeTeamColor(hex);
+      mats.primary.color.copy(color);
+      mats.endplate.color.copy(color).lerp(ENDPLATE_TINT, 0.56);
+      trailMat.color.copy(color);
+      // White pinstripe, unless the car itself is nearly white
+      livery.uAccent.value.set(color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? 0xc8102e : 0xf4f5f7);
+      bandMat.color.set(COMPOUND_COLORS[compound?.toUpperCase() ?? ""] ?? COMPOUND_COLORS.SOFT);
+      const numCtx = (numTex?.image as HTMLCanvasElement | undefined)?.getContext("2d");
+      if (numTex && numCtx) {
+        drawCarNumber(numCtx, driverNumber ?? null, `#${livery.uAccent.value.getHexString()}`);
+        numTex.needsUpdate = true;
+      }
+    },
+    dispose: () => { dashTex?.dispose(); numTex?.dispose(); for (const g of ownedGeos) g.dispose(); for (const m of ownedMats) m.dispose(); },
+  };
+}
+
+// ============================================================================
+// Ghost Rivals
+// ============================================================================
+
+const GHOST_CELL_M = 0.045;
+const ghostGeometryCache = new Map<string, Promise<THREE.BufferGeometry>>();
+
+/** Welds the whole car into one mesh on a 4.5 cm grid: a rival costs two draw calls instead of 58. */
+function loadGhostGeometry(url: string): Promise<THREE.BufferGeometry> {
+  const existing = ghostGeometryCache.get(url);
+  if (existing) return existing;
+  const promise = loadCachedBaseModel(url).then(({ scene, minY }) => {
+    const toCar = new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, -minY, 0);
+    const cells = new Map<string, number>(), positions: number[] = [], index: number[] = [];
+    const v = new THREE.Vector3(), m = new THREE.Matrix4();
+    scene.updateMatrixWorld(true);
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const pos = obj.geometry.attributes.position, idx = obj.geometry.index;
+      m.multiplyMatrices(toCar, obj.matrixWorld);
+      const corner = (i: number) => {
+        v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(m);
+        const key = `${Math.round(v.x / GHOST_CELL_M)},${Math.round(v.y / GHOST_CELL_M)},${Math.round(v.z / GHOST_CELL_M)}`;
+        let id = cells.get(key);
+        if (id === undefined) { id = positions.length / 3; cells.set(key, id); positions.push(v.x, v.y, v.z); }
+        return id;
+      };
+      for (let i = 0, n = idx ? idx.count : pos.count; i + 2 < n; i += 3) {
+        const a = corner(i), b = corner(i + 1), c = corner(i + 2);
+        if (a !== b && b !== c && c !== a) index.push(a, b, c);
+      }
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    return geo;
+  });
+  promise.catch(() => ghostGeometryCache.delete(url));
+  ghostGeometryCache.set(url, promise);
+  return promise;
+}
+
+const GHOST_VERTEX = /* glsl */ `
+  varying vec3 vNormalW; varying vec3 vToEye;
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vNormalW = mat3(modelMatrix) * normal; vToEye = cameraPosition - world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }`;
+// Smoked glass in the team colour, lit from above; melts away when the camera runs into it
+const GHOST_FRAGMENT = /* glsl */ `
+  uniform vec3 uColor; uniform float uOpacity; varying vec3 vNormalW; varying vec3 vToEye;
+  void main() {
+    vec3 n = normalize(vNormalW), eye = normalize(vToEye);
+    n *= sign(dot(n, eye));
+    float light = 0.1 + 0.42 * smoothstep(-0.4, 1.0, n.y), rim = pow(1.0 - dot(n, eye), 4.0);
+    float near = smoothstep(2.0, 6.0, length(vToEye));
+    gl_FragColor = vec4(uColor * (light + 0.25 * rim), 0.58 * near * uOpacity);
+    #include <colorspace_fragment>
+  }`;
+
+export async function createGhostCarVisual(options: CreateRealF1CarOptions): Promise<GhostCarVisual> {
+  const geo = await loadGhostGeometry(getModelUrl(options.seasonYear));
+  const uniforms = { uColor: { value: normalizeTeamColor(options.teamColorHex) }, uOpacity: { value: 1 } };
+  const shared = { vertexShader: GHOST_VERTEX, fragmentShader: GHOST_FRAGMENT, uniforms, transparent: true };
+  // Depth first, colour second: only the outer skin shows, not every part inside the car
+  const depthMat = new THREE.ShaderMaterial({ ...shared, colorWrite: false });
+  const skinMat = new THREE.ShaderMaterial({ ...shared, depthWrite: false });
+  const depth = new THREE.Mesh(geo, depthMat), skin = new THREE.Mesh(geo, skinMat);
+  depth.renderOrder = 5; skin.renderOrder = 6;
+  const group = new THREE.Group();
+  group.name = "GhostCar";
+  group.add(depth, skin);
+
+  const fwd = new THREE.Vector3(), up = new THREE.Vector3(), left = new THREE.Vector3(), basis = new THREE.Matrix4();
+  return {
+    group,
+    update: (p) => {
+      group.position.set(...p.pos);
+      uniforms.uOpacity.value = p.opacity;
+      fwd.set(...p.tangent).normalize();
+      left.crossVectors(up.set(...p.up), fwd).normalize();
+      group.quaternion.setFromRotationMatrix(basis.makeBasis(left, up.crossVectors(fwd, left), fwd));
+    },
+    dispose: () => { depthMat.dispose(); skinMat.dispose(); },
   };
 }

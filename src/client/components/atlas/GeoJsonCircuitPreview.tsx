@@ -242,7 +242,7 @@ export function GeoJsonCircuitPreview({
       />
 
       {/* Top Overlay Micro-Labels */}
-      <div className="relative z-10 flex items-center justify-between gap-2 px-3 pt-2 text-[11px]">
+      <div className="relative z-10 flex items-center justify-between gap-2 px-3 pt-2 text-xs">
         <span className="inline-flex items-center gap-1.5 text-zinc-400">
           <span
             className="h-1.5 w-1.5 rounded-full"
@@ -378,7 +378,7 @@ export function GeoJsonCircuitPreview({
         ) : (
           <div className="flex flex-col items-center justify-center gap-1.5 text-center text-zinc-500">
             <Compass className="h-6 w-6 opacity-50" />
-            <span className="font-mono text-[11px]">
+            <span className="font-mono text-xs">
               Track geometry unavailable
             </span>
           </div>
@@ -386,7 +386,7 @@ export function GeoJsonCircuitPreview({
       </div>
 
       {/* Bottom Micro-Caption */}
-      <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.05] bg-surface-sunken/80 px-3 py-1.5 text-[11px] font-mono text-zinc-500">
+      <div className="relative z-10 flex items-center justify-between gap-2 border-t border-white/[0.05] bg-surface-sunken/80 px-3 py-1.5 text-xs font-mono text-zinc-500">
         <span className="inline-flex items-center gap-1.5">
           {projectedGeo ? (
             <>

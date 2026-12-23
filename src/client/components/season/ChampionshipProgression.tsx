@@ -27,6 +27,13 @@ import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { cn } from "@/lib/utils";
 import {
+  describeDelta,
+  rankSnapshot,
+  standingsDelta,
+  type RankedRow,
+  type StandingDelta,
+} from "@/lib/standings-delta";
+import {
   buildConstructorAssetMap,
   buildDriverAssetMaps,
   escapeHtml,
@@ -68,6 +75,56 @@ interface DriverStandingTableRow extends DriverStandingRound {
 
 interface ConstructorStandingTableRow extends ConstructorStandingRound {
   gapToLeader: number;
+}
+
+/** Places moved versus the previous round. Arrow + number + hidden sentence, so colour is never the only cue. */
+function PlaceChange({ delta }: { delta: StandingDelta | undefined }) {
+  if (!delta) return null;
+  const { places } = delta;
+  const tone =
+    places === null ? "text-sky-300" : places > 0 ? "text-emerald-400" : places < 0 ? "text-red-400" : "text-zinc-500";
+  return (
+    <span className={cn("font-mono text-xs font-semibold tabular-nums", tone)} title={describeDelta(delta)}>
+      <span aria-hidden="true">
+        {places === null ? "NEW" : places > 0 ? `▲${places}` : places < 0 ? `▼${-places}` : "–"}
+      </span>
+      <span className="sr-only">{describeDelta(delta)}</span>
+    </span>
+  );
+}
+
+function PointsGained({ delta }: { delta: StandingDelta | undefined }) {
+  if (!delta) return null;
+  const { pointsGained } = delta;
+  return (
+    <span
+      className={cn(
+        "font-mono text-xs tabular-nums",
+        pointsGained > 0 ? "font-semibold text-zinc-200" : "text-zinc-600",
+      )}
+    >
+      {pointsGained > 0 ? `+${formatPoints(pointsGained)}` : "0"}
+      <span className="sr-only"> points in the last round</span>
+    </span>
+  );
+}
+
+/** Movement versus the round before `rounds[idx]`; empty when there is none (round 1). */
+function roundDelta<T extends RankedRow>(
+  snapshots: ReadonlyMap<number, Map<string, T>>,
+  rounds: readonly number[],
+  idx: number,
+): { prevRound: number | null; delta: Map<string, StandingDelta> } {
+  const round = rounds[idx];
+  const prevRound = rounds[idx - 1];
+  if (round == null || prevRound == null) return { prevRound: null, delta: new Map() };
+  return {
+    prevRound,
+    delta: standingsDelta(
+      rankSnapshot(snapshots.get(round), round),
+      rankSnapshot(snapshots.get(prevRound), prevRound),
+    ),
+  };
 }
 
 function LineStyleBadge({ lineType, color }: { lineType: LineDashKind; color: string }) {
@@ -147,7 +204,7 @@ function ChartControlHeader({
         <div
           role="group"
           aria-label="Championship visualization mode"
-          className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px]"
+          className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs"
         >
           <button
             type="button"
@@ -180,7 +237,7 @@ function ChartControlHeader({
         </div>
 
         {activeRound != null && (
-          <div className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-[11px] tabular-nums text-zinc-200">
+          <div className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-xs tabular-nums text-zinc-200">
             <span
               className={cn(
                 "h-1.5 w-1.5 shrink-0 rounded-full",
@@ -232,7 +289,7 @@ function ChartControlHeader({
                 disabled={!canPlay}
                 aria-label={isPlaying ? "Pause season playback" : "Play season playback"}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-xs font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
                   isPlaying
                     ? "border border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25"
                     : "bg-brand text-white hover:bg-[#ff1e17] shadow-[0_0_12px_rgba(225,6,0,0.28)]",
@@ -257,7 +314,7 @@ function ChartControlHeader({
                 disabled={!isMidSeason && !isPlaying}
                 title="Reset to final round"
                 aria-label="Reset to final round"
-                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-[11px] font-medium text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.07] hover:text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
+                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.07] hover:text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span className="hidden sm:inline">Reset</span>
@@ -270,7 +327,7 @@ function ChartControlHeader({
                 title={`Playback speed: ${speed === "2x" ? "2× (320ms/round)" : "1× (650ms/round)"}`}
                 aria-label={`Toggle playback speed, currently ${speed}`}
                 className={cn(
-                  "inline-flex min-w-[36px] items-center justify-center rounded-md border px-2 py-1 font-mono text-[11px] font-semibold tabular-nums transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
+                  "inline-flex min-w-[36px] items-center justify-center rounded-md border px-2 py-1 font-mono text-xs font-semibold tabular-nums transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
                   speed === "2x"
                     ? "border-amber-400/35 bg-amber-400/12 text-amber-300 hover:bg-amber-400/20"
                     : "border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:border-white/20 hover:text-white",
@@ -280,13 +337,13 @@ function ChartControlHeader({
               </button>
             </div>
 
-            <span className="font-mono text-[11px] tabular-nums text-zinc-500 sm:hidden">
+            <span className="font-mono text-xs tabular-nums text-zinc-500 sm:hidden">
               {activeIdx + 1}/{rounds.length}
             </span>
           </div>
 
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-500">
+            <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-500">
               R{String(firstRound).padStart(2, "0")}
             </span>
             <input
@@ -311,7 +368,7 @@ function ChartControlHeader({
                 background: `linear-gradient(to right, #e10600 0%, #e10600 ${progressPct}%, rgba(255,255,255,0.09) ${progressPct}%, rgba(255,255,255,0.09) 100%)`,
               }}
             />
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-400">
+            <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-400">
               R{String(lastRound).padStart(2, "0")}
             </span>
           </div>
@@ -1721,6 +1778,20 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
     return () => cancelAnimationFrame(frame);
   }, [isPlaying, viewMode, reducedMotion, effectiveIdx, activeMaxIdx, activeRounds, stepMs, trajectoryOption, nextPoints]);
 
+  const driverMove = useMemo(
+    () => roundDelta(driverSnapshotByRound, driverRounds, driverEffectiveIdx),
+    [driverSnapshotByRound, driverRounds, driverEffectiveIdx],
+  );
+  const constructorMove = useMemo(
+    () => roundDelta(constructorSnapshotByRound, constructorRounds, constructorEffectiveIdx),
+    [constructorSnapshotByRound, constructorRounds, constructorEffectiveIdx],
+  );
+  const moveNote = (prevRound: number | null) => {
+    if (prevRound == null) return null;
+    const gp = raceByRound.get(prevRound);
+    return `vs after Round ${prevRound}${gp ? ` (${formatShortGpName(gp.shortName)})` : ""}`;
+  };
+
   const driverTableData = useMemo<DriverStandingTableRow[]>(() => {
     let sourceRows: DriverStandingRound[];
     if (!driverIsMidSeason || activeDriverRound == null) {
@@ -1794,7 +1865,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         cell: ({ row }) => (
           <span
             className={cn(
-              "font-mono text-[11px] font-semibold tabular-nums",
+              "font-mono text-xs font-semibold tabular-nums",
               row.original.position === 1
                 ? "text-amber-300"
                 : row.original.position === 2
@@ -1843,7 +1914,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                     <LineStyleBadge lineType={row.original.lineType} color={color} />
                     <ArrowUpRight className="h-2.5 w-2.5 shrink-0 text-zinc-500 opacity-0 transition-opacity group-hover/drv:opacity-100 group-hover/drv:text-red-400" />
                   </div>
-                  <span className="max-w-[132px] truncate text-[11px] text-zinc-400 group-hover/drv:text-zinc-200 group-hover/drv:underline underline-offset-2">
+                  <span className="max-w-[132px] truncate text-xs text-zinc-400 group-hover/drv:text-zinc-200 group-hover/drv:underline underline-offset-2">
                     {row.original.driverName}
                   </span>
                 </div>
@@ -1866,6 +1937,22 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           </span>
         ),
       },
+      ...(driverMove.delta.size > 0
+        ? ([
+            {
+              id: "move",
+              header: () => <span title="Places moved versus the previous round">±</span>,
+              enableSorting: false,
+              cell: ({ row }) => <PlaceChange delta={driverMove.delta.get(row.original.driverId)} />,
+            },
+            {
+              id: "gained",
+              header: () => <span title="Points scored in the last round">+Pts</span>,
+              enableSorting: false,
+              cell: ({ row }) => <PointsGained delta={driverMove.delta.get(row.original.driverId)} />,
+            },
+          ] satisfies ColumnDef<DriverStandingTableRow, unknown>[])
+        : []),
       {
         accessorKey: "points",
         header: () => <span className="block w-full text-right">Pts</span>,
@@ -1875,9 +1962,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               {formatPoints(row.original.points)}
             </span>
             {row.original.position === 1 || row.original.gapToLeader === 0 ? (
-              <span className="text-[11px] font-semibold text-emerald-400">LDR</span>
+              <span className="text-xs font-semibold text-emerald-400">LDR</span>
             ) : (
-              <span className="text-[11px] text-zinc-500">
+              <span className="text-xs text-zinc-500">
                 -{formatPoints(row.original.gapToLeader)}
               </span>
             )}
@@ -1885,7 +1972,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ),
       },
     ],
-    [driverAssets, season.year],
+    [driverAssets, season.year, driverMove],
   );
 
   // 4 Breathing Columns for Constructors: #, Team (Bar + Name + Tiny Car), W, Pts/Gap
@@ -1897,7 +1984,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         cell: ({ row }) => (
           <span
             className={cn(
-              "font-mono text-[11px] font-semibold tabular-nums",
+              "font-mono text-xs font-semibold tabular-nums",
               row.original.position === 1
                 ? "text-amber-300"
                 : row.original.position === 2
@@ -1961,6 +2048,26 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           </span>
         ),
       },
+      ...(constructorMove.delta.size > 0
+        ? ([
+            {
+              id: "move",
+              header: () => <span title="Places moved versus the previous round">±</span>,
+              enableSorting: false,
+              cell: ({ row }) => (
+                <PlaceChange delta={constructorMove.delta.get(row.original.constructorId)} />
+              ),
+            },
+            {
+              id: "gained",
+              header: () => <span title="Points scored in the last round">+Pts</span>,
+              enableSorting: false,
+              cell: ({ row }) => (
+                <PointsGained delta={constructorMove.delta.get(row.original.constructorId)} />
+              ),
+            },
+          ] satisfies ColumnDef<ConstructorStandingTableRow, unknown>[])
+        : []),
       {
         accessorKey: "points",
         header: () => <span className="block w-full text-right">Pts</span>,
@@ -1970,9 +2077,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               {formatPoints(row.original.points)}
             </span>
             {row.original.position === 1 || row.original.gapToLeader === 0 ? (
-              <span className="text-[11px] font-semibold text-emerald-400">LDR</span>
+              <span className="text-xs font-semibold text-emerald-400">LDR</span>
             ) : (
-              <span className="text-[11px] text-zinc-500">
+              <span className="text-xs text-zinc-500">
                 -{formatPoints(row.original.gapToLeader)}
               </span>
             )}
@@ -1980,7 +2087,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ),
       },
     ],
-    [constructorAssets, season.year],
+    [constructorAssets, season.year, constructorMove],
   );
 
   const driverChartHeight =
@@ -2029,7 +2136,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               <div className="inline-flex items-center gap-1">
                 <Link
                   to={`/drivers/${pinnedDriverId}`}
-                  className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/12 px-2 py-1 font-mono text-[11px] font-medium text-red-200 transition hover:border-red-500/50 hover:bg-red-500/20 hover:text-white"
+                  className="inline-flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/12 px-2 py-1 font-mono text-xs font-medium text-red-200 transition hover:border-red-500/50 hover:bg-red-500/20 hover:text-white"
                 >
                   {focusedDriverMeta.driverCode} Profile
                   <ArrowUpRight className="h-3 w-3" />
@@ -2040,7 +2147,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                     setPinnedDriverId(null);
                     setHoveredDriverId(null);
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2 py-1 font-mono text-[11px] font-medium text-zinc-200 transition hover:bg-white/[0.1] cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2 py-1 font-mono text-xs font-medium text-zinc-200 transition hover:bg-white/[0.1] cursor-pointer"
                 >
                   Unpin
                   <X className="h-3 w-3 text-zinc-400" />
@@ -2054,7 +2161,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   setPinnedConstructorId(null);
                   setHoveredConstructorId(null);
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2 py-1 font-mono text-[11px] font-medium text-zinc-200 transition hover:bg-white/[0.1] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2 py-1 font-mono text-xs font-medium text-zinc-200 transition hover:bg-white/[0.1] cursor-pointer"
               >
                 Pinned: {formatAxisTeamName(focusedConstructorMeta.teamName)}
                 <X className="h-3 w-3 text-zinc-400" />
@@ -2062,7 +2169,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             )}
 
             {activeTab === "drivers" && (
-              <div className="hidden items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-[11px] sm:inline-flex">
+              <div className="hidden items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-xs sm:inline-flex">
                 <button
                   type="button"
                   onClick={() => setShowAllDrivers(false)}
@@ -2143,11 +2250,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             <div className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 xl:col-span-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold text-zinc-300">
+                  <span className="text-xs font-semibold text-zinc-300">
                     WDC Standings
                   </span>
                   {driverIsMidSeason && activeDriverRound != null && (
-                    <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-red-300">
+                    <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-red-300">
                       As of R{String(activeDriverRound).padStart(2, "0")}
                     </span>
                   )}
@@ -2156,16 +2263,21 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="font-mono text-[11px] font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
+                    className="font-mono text-xs font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
                   >
                     Jump to Final
                   </button>
                 ) : (
-                  <span className="hidden font-mono text-[11px] text-zinc-500 sm:inline">
+                  <span className="hidden font-mono text-xs text-zinc-500 sm:inline">
                     Hover to preview, click to pin
                   </span>
                 )}
               </div>
+              {moveNote(driverMove.prevRound) && (
+                <p className="border-b border-white/[0.06] px-3.5 py-1.5 font-mono text-xs text-zinc-400">
+                  {moveNote(driverMove.prevRound)}
+                </p>
+              )}
               <DataTable
                 data={driverTableData}
                 columns={driverColumns}
@@ -2244,11 +2356,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             <div className="flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95 xl:col-span-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-semibold text-zinc-300">
+                  <span className="text-xs font-semibold text-zinc-300">
                     WCC Standings
                   </span>
                   {constructorIsMidSeason && activeConstructorRound != null && (
-                    <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-red-300">
+                    <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-red-300">
                       As of R{String(activeConstructorRound).padStart(2, "0")}
                     </span>
                   )}
@@ -2257,16 +2369,21 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="font-mono text-[11px] font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
+                    className="font-mono text-xs font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
                   >
                     Jump to Final
                   </button>
                 ) : (
-                  <span className="hidden font-mono text-[11px] text-zinc-500 sm:inline">
+                  <span className="hidden font-mono text-xs text-zinc-500 sm:inline">
                     Hover to preview, click to pin
                   </span>
                 )}
               </div>
+              {moveNote(constructorMove.prevRound) && (
+                <p className="border-b border-white/[0.06] px-3.5 py-1.5 font-mono text-xs text-zinc-400">
+                  {moveNote(constructorMove.prevRound)}
+                </p>
+              )}
               <DataTable
                 data={constructorTableData}
                 columns={constructorColumns}

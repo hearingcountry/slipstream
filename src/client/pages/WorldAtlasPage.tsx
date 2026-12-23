@@ -58,7 +58,7 @@ function AtlasKpiTile({
         }}
       />
       <div className="relative flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold text-zinc-400">
+        <span className="text-xs font-semibold text-zinc-400">
           {label}
         </span>
         <span className="text-zinc-500">{icon}</span>
@@ -335,7 +335,7 @@ export function WorldAtlasPage() {
       {/* Editorial Top Header */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-cyan-400">
+          <div className="flex items-center gap-2 text-xs font-semibold text-cyan-400">
             <Globe2 className="h-3.5 w-3.5" />
             <span>Where the season is raced</span>
           </div>
@@ -355,17 +355,17 @@ export function WorldAtlasPage() {
               variant="primary"
               role="status"
               aria-live="polite"
-              className="font-mono text-[11px]"
+              className="font-mono text-xs"
             >
               <Loader2 className="h-3 w-3 animate-spin" />
               Syncing {year}…
             </Badge>
           )}
-          <Badge variant="mono" className="text-[11px] max-sm:hidden">
+          <Badge variant="mono" className="text-xs max-sm:hidden">
             {atlas.totalRounds} circuits
           </Badge>
           {kpiStats.sprintCount > 0 && (
-            <Badge variant="warning" className="font-mono text-[11px] max-sm:hidden">
+            <Badge variant="warning" className="font-mono text-xs max-sm:hidden">
               {kpiStats.sprintCount} Sprint
             </Badge>
           )}
@@ -384,7 +384,7 @@ export function WorldAtlasPage() {
               <span className="font-semibold text-red-100">
                 Failed to load {year} World Circuit Atlas:
               </span>{" "}
-              <span className="font-mono text-[11px] text-red-200/90">{error}</span>
+              <span className="font-mono text-xs text-red-200/90">{error}</span>
             </div>
           </div>
           <Button
@@ -425,11 +425,11 @@ export function WorldAtlasPage() {
                   willChange
                 />
               </span>
-              <span className="font-mono text-[11px] font-semibold tabular-nums text-zinc-400">
+              <span className="font-mono text-xs font-semibold tabular-nums text-zinc-400">
                 {kpiStats.completedCount}/{atlas.totalRounds} run
               </span>
             </div>
-            <p className="mt-1.5 text-[11px] text-zinc-400">
+            <p className="mt-1.5 text-xs text-zinc-400">
               {kpiStats.sprintCount > 0
                 ? `${kpiStats.sprintCount} Sprint weekends on the ${atlas.seasonYear} calendar`
                 : `Full ${atlas.seasonYear} FIA championship calendar`}
@@ -455,7 +455,7 @@ export function WorldAtlasPage() {
                 />
               </span>
             </div>
-            <p className="mt-1.5 font-mono text-[11px] tabular-nums text-zinc-400">
+            <p className="mt-1.5 font-mono text-xs tabular-nums text-zinc-400">
               {atlas.legs.length} legs · ≈{" "}
               <span className="text-sky-300">{kpiStats.earthOrbits.toFixed(2)}×</span>{" "}
               Earth equator
@@ -484,14 +484,14 @@ export function WorldAtlasPage() {
                   <button
                     type="button"
                     onClick={() => handleSelectRound(kpiStats.longestLeg!.toRound)}
-                    className="inline-flex items-center gap-0.5 rounded bg-purple-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-purple-300 transition hover:bg-purple-500/25 hover:text-white cursor-pointer"
+                    className="inline-flex items-center gap-0.5 rounded bg-purple-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-purple-300 transition hover:bg-purple-500/25 hover:text-white cursor-pointer"
                   >
                     R{String(kpiStats.longestLeg.fromRound).padStart(2, "0")}→R
                     {String(kpiStats.longestLeg.toRound).padStart(2, "0")}
                     <ArrowUpRight className="h-2.5 w-2.5" />
                   </button>
                 </div>
-                <p className="mt-1.5 truncate text-[11px] text-zinc-300">
+                <p className="mt-1.5 truncate text-xs text-zinc-300">
                   {formatShortGpLabel(kpiStats.longestLeg.fromName)} →{" "}
                   {formatShortGpLabel(kpiStats.longestLeg.toName)}
                 </p>
@@ -530,7 +530,7 @@ export function WorldAtlasPage() {
                 />
               </span>
             </div>
-            <p className="mt-1.5 font-mono text-[11px] tabular-nums text-zinc-400">
+            <p className="mt-1.5 font-mono text-xs tabular-nums text-zinc-400">
               {kpiStats.rotationCount > 0
                 ? `${kpiStats.rotationCount} on rotation · ${kpiStats.trackedContracts} contracts tracked`
                 : `${kpiStats.trackedContracts} of ${atlas.totalRounds} circuits with a current contract`}
@@ -586,9 +586,9 @@ export function WorldAtlasPage() {
       </div>
 
       {/* Atlas Upstream Open-Data Attribution Bar */}
-      <footer className="rounded-xl border border-white/[0.07] bg-surface-sunken/85 px-4 py-3 text-[11px] text-zinc-500">
+      <footer className="rounded-xl border border-white/[0.07] bg-surface-sunken/85 px-4 py-3 text-xs text-zinc-500">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] text-zinc-400">
+          <span className="text-xs text-zinc-400">
             Atlas Geospatial &amp; Contract Sources
           </span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

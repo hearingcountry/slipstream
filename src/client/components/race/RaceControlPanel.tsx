@@ -10,6 +10,7 @@ import {
   type DriverMeta,
   type ParsedRcmRow,
 } from "./race-utils";
+import { ReplayLapLink } from "./ReplayLapLink";
 
 interface RaceControlPanelProps {
   rcm: TiRcmRaw | null;
@@ -18,7 +19,12 @@ interface RaceControlPanelProps {
   loading?: boolean;
 }
 
-type RcmFilter = "ALL" | "FLAGS" | "SC" | "STEWARDS" | "TRACK_LIMITS";
+type RcmFilter = "IMPORTANT" | "ALL" | "FLAGS" | "SC" | "STEWARDS" | "TRACK_LIMITS";
+
+// Blue flags and "clear in sector" notices are about half of a season's feed.
+const IMPORTANT_BADGES: ReadonlyArray<ParsedRcmRow["badgeType"]> = [
+  "SC/VSC", "PENALTY", "INVESTIGATION", "RED", "YELLOW", "DOUBLE YELLOW", "CHEQUERED",
+];
 
 const BADGE_STYLE: Record<ParsedRcmRow["badgeType"], string> = {
   RED: "border-red-500/45 bg-red-500/20 text-red-200",
@@ -41,7 +47,7 @@ export function RaceControlPanel({
   loading = false,
 }: RaceControlPanelProps) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<RcmFilter>("ALL");
+  const [filter, setFilter] = useState<RcmFilter>("IMPORTANT");
 
   const rows = useMemo(() => parseRcmMessages(rcm), [rcm]);
 
@@ -57,7 +63,9 @@ export function RaceControlPanel({
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((r) => {
-      if (filter === "FLAGS") {
+      if (filter === "IMPORTANT") {
+        if (!IMPORTANT_BADGES.includes(r.badgeType)) return false;
+      } else if (filter === "FLAGS") {
         if (
           !["RED", "DOUBLE YELLOW", "YELLOW", "CHEQUERED", "CLEAR", "BLUE"].includes(
             r.badgeType,
@@ -87,11 +95,13 @@ export function RaceControlPanel({
   }, [rows, filter, query, numToDriver]);
 
   const counts = useMemo(() => {
+    let important = 0;
     let flags = 0;
     let sc = 0;
     let stewards = 0;
     let trackLimits = 0;
     for (const r of rows) {
+      if (IMPORTANT_BADGES.includes(r.badgeType)) important += 1;
       if (
         ["RED", "DOUBLE YELLOW", "YELLOW", "CHEQUERED", "CLEAR", "BLUE"].includes(
           r.badgeType,
@@ -103,10 +113,11 @@ export function RaceControlPanel({
       if (r.badgeType === "PENALTY" || r.badgeType === "INVESTIGATION") stewards += 1;
       if (r.badgeType === "TRACK LIMITS") trackLimits += 1;
     }
-    return { all: rows.length, flags, sc, stewards, trackLimits };
+    return { important, all: rows.length, flags, sc, stewards, trackLimits };
   }, [rows]);
 
   const filterButtons: Array<{ id: RcmFilter; label: string; count: number }> = [
+    { id: "IMPORTANT", label: "Important", count: counts.important },
     { id: "ALL", label: "All", count: counts.all },
     { id: "FLAGS", label: "Flags", count: counts.flags },
     { id: "SC", label: "SC / VSC", count: counts.sc },
@@ -122,7 +133,7 @@ export function RaceControlPanel({
             <RadioTower className="h-4 w-4 text-amber-400" />
             <CardTitle>FIA Race Control Feed</CardTitle>
             {rows.length > 0 && (
-              <Badge variant="mono" className="text-[11px]">
+              <Badge variant="mono" className="text-xs">
                 {filtered.length}/{rows.length} Messages
               </Badge>
             )}
@@ -164,14 +175,14 @@ export function RaceControlPanel({
                 type="button"
                 onClick={() => setFilter(btn.id)}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition cursor-pointer",
+                  "inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition cursor-pointer",
                   filter === btn.id
                     ? "border-white/25 bg-surface-elevated text-white"
                     : "border-white/[0.07] bg-surface-sunken text-zinc-400 hover:text-zinc-200",
                 )}
               >
                 <span>{btn.label}</span>
-                <span className="font-mono text-[11px] text-zinc-500">{btn.count}</span>
+                <span className="font-mono text-xs text-zinc-500">{btn.count}</span>
               </button>
             ))}
           </div>
@@ -190,7 +201,9 @@ export function RaceControlPanel({
             <p className="text-xs text-zinc-400">
               {rows.length === 0
                 ? `No Race Control messages recorded for ${activeSession}.`
-                : "No Race Control messages match your filter."}
+                : filter === "IMPORTANT" && !query.trim()
+                  ? "No important messages in this session. Choose All to see every notice."
+                  : "No Race Control messages match your filter."}
             </p>
           </div>
         ) : (
@@ -208,21 +221,24 @@ export function RaceControlPanel({
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span
                         className={cn(
-                          "inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-bold",
+                          "inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-bold",
                           BADGE_STYLE[row.badgeType],
                         )}
                       >
                         {row.badgeType}
                       </span>
-                      {row.lap != null && (
-                        <Badge variant="mono" className="py-0 text-[11px]">
-                          {row.lap === 0 ? "Pre-Race" : `Lap ${row.lap}`}
-                        </Badge>
-                      )}
+                      {row.lap != null &&
+                        (row.lap >= 1 ? (
+                          <ReplayLapLink lap={row.lap} />
+                        ) : (
+                          <Badge variant="mono" className="py-0 text-xs">
+                            Pre-Race
+                          </Badge>
+                        ))}
                       {row.sector != null && (
                         <Badge
                           variant="outline"
-                          className="py-0 font-mono text-[11px] text-zinc-400"
+                          className="py-0 font-mono text-xs text-zinc-400"
                         >
                           Sector {row.sector}
                         </Badge>
@@ -230,14 +246,14 @@ export function RaceControlPanel({
                       {row.driverNumber && (
                         <Badge
                           variant="outline"
-                          className="py-0 font-mono text-[11px] text-zinc-300"
+                          className="py-0 font-mono text-xs text-zinc-300"
                         >
                           Car #{row.driverNumber}
                           {matchedDrv ? ` · ${matchedDrv.code}` : ""}
                         </Badge>
                       )}
                     </div>
-                    <span className="font-mono text-[11px] tabular-nums text-zinc-500">
+                    <span className="font-mono text-xs tabular-nums text-zinc-500">
                       {formatUtcTimeShort(row.time)}
                     </span>
                   </div>

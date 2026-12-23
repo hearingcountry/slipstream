@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import {
   Activity,
   Calendar,
-  Flag,
   Gauge,
   GitCompareArrows,
   Trophy,
@@ -81,7 +80,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
           </p>
         </div>
 
-        <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-[11px]">
+        <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-xs">
           <button
             type="button"
             onClick={() => setFilter("all")}
@@ -144,6 +143,12 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                 ? driverAssets.byCode.get(race.winnerDriverCode.toUpperCase())
                 : undefined);
 
+            // Coverage is only worth a line when a finished race lacks a dataset; unknown (null) is not a gap.
+            const hasGap =
+              hasWinner &&
+              [race.tiRaceData?.lapTiming, race.tiRaceData?.telemetry, race.tiRaceData?.teamRadio, race.hasPitStops].some(
+                (v) => v === false,
+              );
             const circuitTypeLabel = formatCircuitType(race.circuitType);
             const circuitMetaParts = [
               race.turns != null ? `${race.turns}T` : null,
@@ -194,7 +199,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                     ) : (
                       <div className="relative z-10 flex flex-col items-center gap-1 text-zinc-600">
                         <Gauge className="h-5 w-5" />
-                        <span className="text-[11px]">{shortCode}</span>
+                        <span className="text-xs">{shortCode}</span>
                       </div>
                     )}
                   </div>
@@ -204,23 +209,23 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                     {/* Meta Row: Round + Date + Sprint/CircuitType */}
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-zinc-200">
+                        <span className="rounded bg-white/[0.07] px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums text-zinc-200">
                           R{String(race.round).padStart(2, "0")}
                         </span>
-                        <span className="font-mono text-[11px] tabular-nums text-zinc-400">
+                        <span className="font-mono text-xs tabular-nums text-zinc-400">
                           {formatDateShort(race.date)}
                         </span>
                       </div>
 
                       <div className="flex items-center gap-1">
                         {race.hasSprint && (
-                          <Badge variant="warning" className="px-1.5 py-0 text-[11px]">
+                          <Badge variant="warning" className="px-1.5 py-0 text-xs">
                             <Zap className="h-2.5 w-2.5" />
                             Sprint
                           </Badge>
                         )}
                         {circuitTypeLabel && (
-                          <span className="rounded bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] text-zinc-500">
+                          <span className="rounded bg-white/[0.04] px-1.5 py-0.5 font-mono text-xs text-zinc-500">
                             {circuitTypeLabel}
                           </span>
                         )}
@@ -230,12 +235,19 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                     {/* GP Name + Circuit / Turns / Length */}
                     <div className="min-w-0">
                       <h3 className="truncate font-display text-sm font-bold leading-snug tracking-tight text-white">
-                        {race.shortName}
+                        {/* Stretched link: the pseudo-element makes the whole card one target; driver links sit above it. */}
+                        <Link
+                          to={`/${year}/race/${race.round}`}
+                          onClick={() => setRound(race.round)}
+                          className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-white/70"
+                        >
+                          {race.shortName}
+                        </Link>
                       </h3>
-                      <p className="mt-0.5 truncate text-[11px] text-zinc-400">
+                      <p className="mt-0.5 truncate text-xs text-zinc-400">
                         {race.circuitName}
                         {circuitMetaParts.length > 0 && (
-                          <span className="ml-1.5 font-mono text-[11px] text-zinc-500">
+                          <span className="ml-1.5 font-mono text-xs text-zinc-500">
                             · {circuitMetaParts.join(" · ")}
                           </span>
                         )}
@@ -249,7 +261,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                           <Link
                             to={`/drivers/${race.winnerDriverId}`}
                             title={`Open ${race.winnerDriverName ?? race.winnerDriverCode} Career Dossier`}
-                            className="group/win inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 transition hover:brightness-125"
+                            className="group/win relative z-10 inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 transition hover:brightness-125"
                             style={{
                               borderColor: hexToRgba(winnerColor, 0.38),
                               backgroundColor: hexToRgba(winnerColor, 0.13),
@@ -266,11 +278,11 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                               size="xs"
                             />
                             <Trophy className="h-2.5 w-2.5 shrink-0 text-amber-400" />
-                            <span className="font-mono text-[11px] font-bold text-white group-hover/win:underline underline-offset-2">
+                            <span className="font-mono text-xs font-bold text-white group-hover/win:underline underline-offset-2">
                               {race.winnerDriverCode ?? "—"}
                             </span>
                             {race.winnerDriverName && (
-                              <span className="truncate text-[11px] text-zinc-300 group-hover/win:text-white">
+                              <span className="truncate text-xs text-zinc-300 group-hover/win:text-white">
                                 {getSurname(race.winnerDriverName)}
                               </span>
                             )}
@@ -294,31 +306,41 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                               size="xs"
                             />
                             <Trophy className="h-2.5 w-2.5 shrink-0 text-amber-400" />
-                            <span className="font-mono text-[11px] font-bold text-white">
+                            <span className="font-mono text-xs font-bold text-white">
                               {race.winnerDriverCode ?? "—"}
                             </span>
                             {race.winnerDriverName && (
-                              <span className="truncate text-[11px] text-zinc-300">
+                              <span className="truncate text-xs text-zinc-300">
                                 {getSurname(race.winnerDriverName)}
                               </span>
                             )}
                           </div>
                         )
                       ) : (
-                        <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] text-zinc-500">
+                        <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-xs text-zinc-500">
                           Scheduled
                         </span>
+                      )}
+                      {hasWinner && (
+                        <Link
+                          to={`/${year}/race/${race.round}/telemetry`}
+                          onClick={() => setRound(race.round)}
+                          className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
+                        >
+                          <Activity className="h-3 w-3 text-red-400" />
+                          Telemetry
+                        </Link>
                       )}
                     </div>
 
                     {/* Compact Pole / FL / Overtakes Mini-Row */}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] tabular-nums text-zinc-400">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums text-zinc-400">
                       <span>
                         <span className="text-zinc-500">POLE </span>
                         {race.poleDriverId && race.poleDriverCode ? (
                           <Link
                             to={`/drivers/${race.poleDriverId}`}
-                            className="font-bold text-zinc-200 underline-offset-2 transition hover:text-white hover:underline"
+                            className="relative z-10 inline-flex min-h-6 items-center font-bold text-zinc-200 underline-offset-2 transition hover:text-white hover:underline"
                           >
                             {race.poleDriverCode}
                           </Link>
@@ -333,7 +355,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                         {race.fastestLapDriverId && race.fastestLapDriverCode ? (
                           <Link
                             to={`/drivers/${race.fastestLapDriverId}`}
-                            className="font-bold text-purple-300 underline-offset-2 transition hover:text-purple-200 hover:underline"
+                            className="relative z-10 inline-flex min-h-6 items-center font-bold text-purple-300 underline-offset-2 transition hover:text-purple-200 hover:underline"
                           >
                             {race.fastestLapDriverCode}
                           </Link>
@@ -353,29 +375,11 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                   </div>
                 </div>
 
-                <div className="px-2.5 pb-2.5 sm:px-3">
-                  <RaceDataCoverage race={race} compact />
-                </div>
-
-                {/* Full-Width Card Footer Strip */}
-                <div className="flex items-center gap-1.5 border-t border-white/[0.06] bg-surface-sunken/60 px-2.5 py-2 sm:gap-2 sm:px-3">
-                  <Link
-                    to={`/${year}/race/${race.round}`}
-                    onClick={() => setRound(race.round)}
-                    className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-white/[0.05] px-2 py-1.5 text-[11px] font-medium text-zinc-200 transition hover:bg-white/[0.11] hover:text-white sm:px-2.5"
-                  >
-                    <Flag className="h-3 w-3 shrink-0 text-red-400" />
-                    Race Weekend
-                  </Link>
-                  <Link
-                    to={`/${year}/race/${race.round}/telemetry`}
-                    onClick={() => setRound(race.round)}
-                    className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md bg-red-500/12 px-2 py-1.5 text-[11px] font-medium text-red-200 transition hover:bg-red-500/22 hover:text-white sm:px-2.5"
-                  >
-                    <Activity className="h-3 w-3 shrink-0 text-red-400" />
-                    Telemetry Lab
-                  </Link>
-                </div>
+                {hasGap && (
+                  <div className="px-2.5 pb-2.5 sm:px-3">
+                    <RaceDataCoverage race={race} compact />
+                  </div>
+                )}
               </article>
             );
           })}

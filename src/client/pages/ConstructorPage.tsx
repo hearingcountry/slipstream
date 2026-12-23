@@ -166,7 +166,7 @@ export default function ConstructorPage() {
       </div>
       {teams.length === 0 && <p className="text-muted-foreground">No constructors available for this season.</p>}
       {teams.length > 0 && visible.length === 0 && <p className="text-muted-foreground">No constructors match your search.</p>}
-      {year === 2026 && <p className="text-[11px] text-zinc-400">Team photos from Wikimedia Commons, cropped. Credits are on each team page and in <a className="underline" href="https://github.com/hearingcountry/slipstream/blob/main/NOTICE.md" target="_blank" rel="noreferrer">NOTICE.md</a>.</p>}
+      {year === 2026 && <p className="text-xs text-zinc-400">Team photos from Wikimedia Commons, cropped. Credits are on each team page and in <a className="underline" href="https://github.com/hearingcountry/slipstream/blob/main/NOTICE.md" target="_blank" rel="noreferrer">NOTICE.md</a>.</p>}
     </>}
     {!loading && !error && constructorId && !team && !standing && <p className="text-muted-foreground">This constructor has no data for {year}. Choose another season.</p>}
     {!loading && !error && constructorId && (team || standing) && <>

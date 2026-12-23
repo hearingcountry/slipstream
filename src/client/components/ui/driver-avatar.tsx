@@ -36,7 +36,7 @@ const SIZE_CLASSES: Record<NonNullable<DriverAvatarProps["size"]>, string> = {
   // glyph without overflowing its circle.
   xs: "h-5 w-5 text-[7px]",
   sm: "h-6 w-6 text-[8px]",
-  md: "h-8 w-8 text-[10px]",
+  md: "h-8 w-8 text-xs",
   lg: "h-11 w-11 text-xs",
   xl: "h-16 w-16 text-sm",
 };

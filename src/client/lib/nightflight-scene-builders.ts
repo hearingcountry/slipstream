@@ -1,12 +1,6 @@
 import * as THREE from "three";
-import {
-  SECTOR_NEON_HEX,
-  type BuiltCircuit3D,
-  type NightFlightAtmosphere,
-  type NightFlightLayers,
-  type SplineFrame3D,
-  type StraightZone3D,
-} from "./nightflight-types";
+import type { BuiltCircuit3D, NightFlightLayers, SplineFrame3D, StraightZone3D } from "./nightflight-types";
+import type { Scenery } from "./nightflight-scenery";
 
 // ============================================================================
 // Public Return Interfaces
@@ -14,92 +8,26 @@ import {
 
 export interface BuiltTrackMeshes {
   group: THREE.Group;
-  updateUniforms: (elapsedSec: number, atmosphere: NightFlightAtmosphere) => void;
+  updateUniforms: (elapsedSec: number) => void;
   setLayers: (layers: NightFlightLayers) => void;
   dispose: () => void;
 }
 
-export interface BuiltNightEnvironment {
-  group: THREE.Group;
-  architectureGroup: THREE.Group;
-  applyAtmosphere: (atmosphere: NightFlightAtmosphere) => void;
-  update: (elapsedSec: number) => void;
-  dispose: () => void;
-}
-
 // ============================================================================
-// Atmosphere Palettes (THREE.Color converts sRGB hex -> Linear working space)
+// Shared constants (THREE.Color converts sRGB hex -> Linear working space)
 // ============================================================================
 
-const WORLD_UP = new THREE.Vector3(0, 1, 0);
-const C = (hex: string) => new THREE.Color(hex);
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize();
-
-const SECTOR_COLORS: Record<1 | 2 | 3, THREE.Color> = {
-  1: C(SECTOR_NEON_HEX[1]),
-  2: C(SECTOR_NEON_HEX[2]),
-  3: C(SECTOR_NEON_HEX[3]),
-};
-
-const TRACK_PALETTES = {
-  midnight: {
-    apron: C("#0c0f15"), apronStripe: C("#182030"), apronOuter: C("#07090e"),
-    asphalt: C("#212734"), groove: C("#141821"), lineWhite: C("#d4d8e2"),
-    kerbRed: C("#dc2626"), kerbWhite: C("#f1f5f9"),
-    sunDir: V(240, 460, 200), sunColor: C("#dde8fc"), skyFill: C("#6b82ab"), gndFill: C("#101520"),
-    wetSheen: 0.24, barrierHex: 0x222833, skirtHex: 0x0a0d13, gantryHex: 0x171c25, ledGain: 1.08,
-  },
-  dusk: {
-    apron: C("#14171f"), apronStripe: C("#282430"), apronOuter: C("#0b0b12"),
-    asphalt: C("#262933"), groove: C("#171921"), lineWhite: C("#dcd8d2"),
-    kerbRed: C("#dc2626"), kerbWhite: C("#f1f5f9"),
-    sunDir: V(360, 220, 260), sunColor: C("#ffc994"), skyFill: C("#735e86"), gndFill: C("#1c1722"),
-    wetSheen: 0.2, barrierHex: 0x2a2e38, skirtHex: 0x11121a, gantryHex: 0x1d202b, ledGain: 1.04,
-  },
-  daylight: {
-    apron: C("#242a35"), apronStripe: C("#364050"), apronOuter: C("#2f3744"),
-    asphalt: C("#191e27"), groove: C("#11151c"), lineWhite: C("#dce1ea"),
-    kerbRed: C("#dc2626"), kerbWhite: C("#eef2f6"),
-    sunDir: V(260, 520, 220), sunColor: C("#fff5e6"), skyFill: C("#95bce3"), gndFill: C("#2a323e"),
-    wetSheen: 0.09, barrierHex: 0x485261, skirtHex: 0x1e2530, gantryHex: 0x252d38, ledGain: 0.96,
-  },
-} satisfies Record<NightFlightAtmosphere, Record<string, THREE.Color | THREE.Vector3 | number>>;
-
-const ENV_PALETTES = {
-  midnight: {
-    floorCenter: C("#12151c"), floorMid: C("#080a0f"), floorEdge: C("#030407"), floorHaze: C("#070b14"),
-    ringColor: C("#94a3b8"), ringOpacity: 0.025, gridOpacity: 0.015,
-    skyZenith: C("#02040a"), skyMid: C("#050914"), skyHorizon: C("#0a101d"), skyBelow: C("#030407"),
-    sunDir: V(240, 460, 200), sunGlow: C("#1e293b"), sunStrength: 0.0, starStrength: 0.78,
-    standHex: 0x1a1f29, canopyEmissive: 0xfde68a, canopyInt: 0.92,
-    mastHex: 0x222834, lampHex: 0xfff7e6, lampEmissive: 0xfff3d6, lampInt: 1.0, gantryHex: 0x181d27,
-  },
-  dusk: {
-    floorCenter: C("#1a171c"), floorMid: C("#0d0c12"), floorEdge: C("#050509"), floorHaze: C("#1b131d"),
-    ringColor: C("#e0b27c"), ringOpacity: 0.025, gridOpacity: 0.015,
-    skyZenith: C("#0a1228"), skyMid: C("#331d38"), skyHorizon: C("#b85d38"), skyBelow: C("#050509"),
-    sunDir: V(360, 58, 260), sunGlow: C("#f59e56"), sunStrength: 0.62, starStrength: 0.32,
-    standHex: 0x23242f, canopyEmissive: 0xfed7aa, canopyInt: 0.88,
-    mastHex: 0x292b36, lampHex: 0xffe8c8, lampEmissive: 0xffdeb0, lampInt: 1.0, gantryHex: 0x1e202b,
-  },
-  daylight: {
-    floorCenter: C("#252c36"), floorMid: C("#1d242e"), floorEdge: C("#171d26"), floorHaze: C("#6892bc"),
-    ringColor: C("#cbd5e1"), ringOpacity: 0.022, gridOpacity: 0.015,
-    skyZenith: C("#2252a3"), skyMid: C("#5689ce"), skyHorizon: C("#8db8e2"), skyBelow: C("#171d26"),
-    sunDir: V(260, 340, 220), sunGlow: C("#fff6e3"), sunStrength: 0.42, starStrength: 0.0,
-    standHex: 0x363e4c, canopyEmissive: 0xdbeafe, canopyInt: 0.14,
-    mastHex: 0x4b5563, lampHex: 0x94a3b8, lampEmissive: 0x000000, lampInt: 0.0, gantryHex: 0x2a323f,
-  },
-} satisfies Record<NightFlightAtmosphere, Record<string, THREE.Color | THREE.Vector3 | number>>;
+export const WORLD_UP = new THREE.Vector3(0, 1, 0);
+export const C = (hex: string) => new THREE.Color(hex);
 
 // ============================================================================
 // Shared Math, Procedural Textures, Geometry Extruders & Disposal Helpers
 // ============================================================================
 
 const wrap01 = (u: number): number => ((u % 1) + 1) % 1;
-const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
+export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
-const GLSL_NOISE = /* glsl */ `
+export const GLSL_NOISE = /* glsl */ `
 float hash21(vec2 p) {
   p = fract(p * vec2(234.34, 435.345));
   p += dot(p, p + 34.23);
@@ -115,7 +43,7 @@ float fbm2(vec2 p) {
 }
 `;
 
-function computeCircuitMetrics(circuit: BuiltCircuit3D) {
+export function computeCircuitMetrics(circuit: BuiltCircuit3D) {
   const cx = (circuit.bounds.minX + circuit.bounds.maxX) * 0.5;
   const cz = (circuit.bounds.minZ + circuit.bounds.maxZ) * 0.5;
   let minY = Number.POSITIVE_INFINITY;
@@ -123,7 +51,7 @@ function computeCircuitMetrics(circuit: BuiltCircuit3D) {
   return { cx, cz, minY: Number.isFinite(minY) ? minY : 0, radius: Math.max(120, circuit.bounds.radius || 320) };
 }
 
-function sampleFrame(frames: SplineFrame3D[], progress: number): SplineFrame3D {
+export function sampleFrame(frames: SplineFrame3D[], progress: number): SplineFrame3D {
   const n = frames.length, fIdx = wrap01(progress) * n;
   const i0 = Math.floor(fIdx) % n, i1 = (i0 + 1) % n, t = fIdx - Math.floor(fIdx);
   const a = frames[i0], b = frames[i1];
@@ -140,41 +68,174 @@ function sampleFrame(frames: SplineFrame3D[], progress: number): SplineFrame3D {
     curvature: a.curvature + (b.curvature - a.curvature) * t,
     speedHintKph: a.speedHintKph + (b.speedHintKph - a.speedHintKph) * t,
     isStraightZone: t < 0.5 ? a.isStraightZone : b.isStraightZone,
+    ...(a.bank || b.bank ? { bank: (a.bank ?? 0) + ((b.bank ?? 0) - (a.bank ?? 0)) * t } : {}),
   };
 }
 
-function computeSmoothSectorColors(frames: SplineFrame3D[]): THREE.Color[] {
-  const n = frames.length;
-  return frames.map((_, i) => {
-    const a = SECTOR_COLORS[frames[(i - 1 + n) % n].sector];
-    const b = SECTOR_COLORS[frames[i].sector];
-    const c = SECTOR_COLORS[frames[(i + 1) % n].sector];
-    return new THREE.Color(a.r * 0.18 + b.r * 0.64 + c.r * 0.18, a.g * 0.18 + b.g * 0.64 + c.g * 0.18, a.b * 0.18 + b.b * 0.64 + c.b * 0.18);
-  });
+/** 12 m frames look faceted up close: Catmull-Rom them into `k` times as many for the visible meshes. */
+export function densifyCircuit(circuit: BuiltCircuit3D, k: number): BuiltCircuit3D {
+  const src = circuit.frames, n = src.length, frames: SplineFrame3D[] = [];
+  for (let i = 0; i < n * k; i++) {
+    const f = sampleFrame(src, i / (n * k)), i1 = Math.floor(i / k), t = (i % k) / k;
+    const q = [-1, 0, 1, 2].map((d) => src[(i1 + d + n) % n].pos);
+    const at = (a: number) => 0.5 * (2 * q[1][a] + (q[2][a] - q[0][a]) * t
+      + (2 * q[0][a] - 5 * q[1][a] + 4 * q[2][a] - q[3][a]) * t * t + (3 * (q[1][a] - q[2][a]) + q[3][a] - q[0][a]) * t * t * t);
+    // The last sample sits between the final frame and the lap end, not back at 0 m
+    const sMeters = i1 === n - 1 ? src[i1].sMeters + (circuit.totalLengthM - src[i1].sMeters) * t : f.sMeters;
+    frames.push({ ...f, pos: [at(0), at(1), at(2)], sMeters });
+  }
+  const m = frames.length;
+  for (let i = 0; i < m; i++) {
+    const a = frames[(i - 1 + m) % m].pos, b = frames[(i + 1) % m].pos;
+    const tan = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+    const right = new THREE.Vector3().crossVectors(tan, WORLD_UP).normalize();
+    const up = new THREE.Vector3().crossVectors(right, tan).normalize();
+    frames[i].tangent = [tan.x, tan.y, tan.z]; frames[i].right = [right.x, right.y, right.z]; frames[i].up = [up.x, up.y, up.z];
+  }
+  return { ...circuit, frames };
 }
 
-function computeSafeSideOffsets(frames: SplineFrame3D[], hw: number, extra: number, minExtra: number) {
-  const n = frames.length, rawL = new Float32Array(n), rawR = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const k = frames[i].curvature;
-    rawL[i] = k > 0.018 ? clamp(0.84 / k, hw + minExtra, hw + extra) : hw + extra;
-    rawR[i] = k < -0.018 ? clamp(0.84 / -k, hw + minExtra, hw + extra) : hw + extra;
+export interface TracksideSide {
+  wall: Float32Array; // barrier distance from the centreline, metres
+  edge: Float32Array; // where the paved/grass verge hands over to the terrain
+  gap: Uint8Array; // 1 = no room for a barrier here (pit entry, crossover, back-to-back track)
+  runoff: Float32Array; // 0..1 outside of a corner
+  kerb: Float32Array; // 0..1
+  pit: Float32Array; // 1 where the pit lane runs alongside
+}
+
+/** Drops the lit stretches of a lap-long flag array that are shorter than `min` samples: a few metres of wall on their own read as litter. */
+export function dropShortRuns(on: Uint8Array, min: number): Uint8Array {
+  const n = on.length, start = on.indexOf(0), out = on.slice();
+  if (start < 0) return out;
+  for (let i = 1, run = 0; i <= n; i++) {
+    const k = (start + i) % n;
+    if (on[k]) { run++; continue; }
+    if (run < min) for (let d = 1; d <= run; d++) out[(k - d + n) % n] = 0;
+    run = 0;
   }
-  const left = new Float32Array(n), right = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    for (let d = -2; d <= 2; d++) {
-      const idx = (i + d + n) % n, w = d === 0 ? 0.36 : Math.abs(d) === 1 ? 0.22 : 0.1;
-      left[i] += rawL[idx] * w;
-      right[i] += rawR[idx] * w;
+  return out;
+}
+
+/** Per-side verge layout: wide run-off outside corners, squeezed wherever another piece of track or the pit lane is close. */
+export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [left: TracksideSide, right: TracksideSide] {
+  const { frames, trackHalfWidthM: hw, totalLengthM: len, pitLanePoints: pit } = circuit, n = frames.length, step = len / n;
+  const smooth = (src: Float32Array, rad: number, pick?: "min" | "max") => {
+    const out = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let acc = pick === "min" ? Infinity : pick === "max" ? -Infinity : 0;
+      for (let d = -rad; d <= rad; d++) {
+        const v = src[(i + d + n) % n];
+        acc = pick === "min" ? Math.min(acc, v) : pick === "max" ? Math.max(acc, v) : acc + v;
+      }
+      out[i] = pick ? acc : acc / (rad * 2 + 1);
     }
-  }
-  return { left, right };
+    return out;
+  };
+  const build = (side: -1 | 1): TracksideSide => {
+    const outward = new Float32Array(n), inward = new Float32Array(n);
+    frames.forEach((f, i) => {
+      outward[i] = clamp((f.curvature * side) / 0.011, 0, 1);
+      inward[i] = clamp((-f.curvature * side - 0.0035) / 0.002, 0, 1);
+    });
+    // Run-off starts before the apex and carries on ~140 m past the exit
+    const runoff = new Float32Array(n);
+    const ahead = Math.round(50 / step), behind = Math.round(140 / step);
+    for (let i = 0; i < n; i++) {
+      for (let d = -behind; d <= ahead; d++) {
+        const fade = d < 0 ? 1 + d / behind : 1 - d / ahead;
+        runoff[i] = Math.max(runoff[i], outward[(i + d + n) % n] * Math.min(1, fade * 1.7));
+      }
+    }
+    const wall = new Float32Array(n), edge = new Float32Array(n), pitNear = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const f = frames[i], bend = -f.curvature * side;
+      let trackLim = bend > 0.01 ? Math.max(hw + 0.6, 0.84 / bend) : 60, pitLim = 60;
+      for (let j = 0; j < n; j += 2) {
+        const arc = Math.abs(i - j) * step;
+        if (Math.min(arc, len - arc) < 45) continue;
+        const dx = frames[j].pos[0] - f.pos[0], dz = frames[j].pos[2] - f.pos[2];
+        if (Math.abs(dx * f.tangent[0] + dz * f.tangent[2]) > 9) continue;
+        const lat = side * (dx * f.right[0] + dz * f.right[2]);
+        if (lat > -hw) trackLim = Math.min(trackLim, lat / 2);
+      }
+      for (const p of pit) {
+        const dx = p[0] - f.pos[0], dz = p[2] - f.pos[2];
+        if (Math.abs(dx * f.tangent[0] + dz * f.tangent[2]) > 9) continue;
+        const lat = side * (dx * f.right[0] + dz * f.right[2]);
+        if (lat > 0 && lat < 45) { pitLim = Math.min(pitLim, lat - 3.3); pitNear[i] = Math.max(pitNear[i], lat); }
+      }
+      const want = street ? hw + 1.7 + runoff[i] * 5 : hw + 8.5 + runoff[i] * 15;
+      wall[i] = Math.min(want, trackLim, pitLim);
+      edge[i] = Math.min(trackLim, Math.max(wall[i] + 1.4, pitNear[i] > 0 ? pitNear[i] + 26 : 0));
+    }
+    const w = smooth(smooth(wall, 3, "min"), 3), gap = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (w[i] < hw + 0.95) { gap[i] = 1; w[i] = Math.max(w[i], hw + 0.2); }
+    dropShortRuns(gap.map((g) => 1 - g), 18 / step).forEach((v, i) => { gap[i] = 1 - v; });
+    const e = smooth(smooth(edge, 2, "min"), 2);
+    for (let i = 0; i < n; i++) e[i] = Math.max(e[i], hw + 0.3);
+    return {
+      wall: w, edge: e, gap, runoff: smooth(runoff, 3),
+      kerb: smooth(smooth(inward.map((v, i) => Math.max(v, runoff[i] > 0.8 ? 1 : 0)), 2, "max"), 2),
+      pit: smooth(pitNear.map((v) => (v > 0 ? 1 : 0)), 3),
+    };
+  };
+  return [build(-1), build(1)];
+}
+
+// Ground colours are world-space so the verge ribbon and the terrain mesh meet without a seam.
+export const GLSL_GROUND = /* glsl */ `
+uniform sampler2D tGround, tAsphalt, tGravel;
+uniform vec3 uGroundA, uGroundB, uGravelCol, uKerbB;
+vec3 groundAlbedo(vec2 p, float dist, out float bump) {
+  float near = texture2D(tGround, p / 3.1).r, far = texture2D(tGround, p.yx / 19.0 + 0.37).r;
+  float d = mix(near * 0.65 + far * 0.35, far, smoothstep(30.0, 260.0, dist));
+  float m = fbm2(p * 0.016) * 0.6 + fbm2(p * 0.12 + 7.0) * 0.4;
+  bump = near * 0.05 * (1.0 - smoothstep(20.0, 90.0, dist));
+  return mix(uGroundA, uGroundB, smoothstep(0.3, 0.7, m)) * (0.45 + 1.1 * d);
+}
+`;
+
+export type SurfaceUniforms = Record<string, THREE.IUniform>;
+
+/** MeshStandardMaterial with a procedural albedo (`vec3 col`), `rough` and `bump`, so it keeps lights, fog and shadows. */
+export function surfaceMaterial(key: string, uniforms: SurfaceUniforms, attrs: string[], glsl: string, floats: string[] = [], params: THREE.MeshStandardMaterialParameters = {}) {
+  const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...params });
+  const vary = attrs.map((a) => `varying float v_${a};`).join("\n");
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>\n${attrs.map((a) => `attribute float ${a};`).join("\n")}\n${vary}\nvarying vec3 vWPos;`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${attrs.map((a) => `v_${a} = ${a};`).join("\n")}\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>\n${vary}\nvarying vec3 vWPos;\n${floats.map((f) => `uniform float ${f};`).join("\n")}\n${GLSL_NOISE}\n${GLSL_GROUND}`)
+      .replace("#include <color_fragment>", `
+        vec3 col = vec3(0.5); float rough = 0.95, bump = 0.0; float dist = length(cameraPosition - vWPos);
+        ${glsl}
+        diffuseColor.rgb = col;`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;")
+      .replace("#include <normal_fragment_maps>", `
+        vec3 bpx = dFdx(-vViewPosition), bpy = dFdy(-vViewPosition);
+        vec3 bR1 = cross(bpy, normal), bR2 = cross(normal, bpx);
+        float bDet = dot(bpx, bR1) * faceDirection;
+        normal = normalize(abs(bDet) * normal - sign(bDet) * (dFdx(bump) * bR1 + dFdy(bump) * bR2));`);
+  };
+  mat.customProgramCacheKey = () => key;
+  return mat;
+}
+
+/** Height of a banked cross-section at `lat` metres to the right: linear across the track, back to level over `fall` m beside it. */
+export function bankRise(bank: number | undefined, lat: number, hw: number, fall: number): number {
+  if (!bank) return 0;
+  const out = Math.max(0, Math.abs(lat) - hw);
+  return Math.tan(bank) * Math.max(-hw, Math.min(hw, lat)) * (fall > 0 ? Math.max(0, 1 - out / fall) : 1);
 }
 
 function extrudeClosedRibbon(
   circuit: BuiltCircuit3D,
   yOffset: number,
   getSpan: (fi: number) => [number, number],
+  fall = 0,
 ): THREE.BufferGeometry {
   const { frames, totalLengthM } = circuit, n = frames.length, cols = n + 1;
   const pos = new Float32Array(cols * 6), norm = new Float32Array(cols * 6), uv = new Float32Array(cols * 4);
@@ -183,10 +244,12 @@ function extrudeClosedRibbon(
   for (let i = 0; i <= n; i++) {
     const fi = i % n, f = frames[fi], [latL, latR] = getSpan(fi), arcM = i === n ? totalLengthM : f.sMeters;
     const vL = i * 2, vR = vL + 1;
+    const rL = bankRise(f.bank, latL, circuit.trackHalfWidthM, fall), rR = bankRise(f.bank, latR, circuit.trackHalfWidthM, fall), tilt = f.bank ? Math.tan(f.bank) : 0, nl = 1 / Math.hypot(1, tilt);
     for (let k = 0; k < 3; k++) {
-      pos[vL * 3 + k] = f.pos[k] + f.right[k] * latL + f.up[k] * yOffset;
-      pos[vR * 3 + k] = f.pos[k] + f.right[k] * latR + f.up[k] * yOffset;
-      norm[vL * 3 + k] = f.up[k]; norm[vR * 3 + k] = f.up[k];
+      pos[vL * 3 + k] = f.pos[k] + f.right[k] * latL + f.up[k] * (yOffset + rL);
+      pos[vR * 3 + k] = f.pos[k] + f.right[k] * latR + f.up[k] * (yOffset + rR);
+      const nk = (f.up[k] - f.right[k] * tilt) * nl; // the higher edge leans the surface away from it
+      norm[vL * 3 + k] = nk; norm[vR * 3 + k] = nk;
     }
     uv[vL * 2] = i / n; uv[vL * 2 + 1] = 0; uv[vR * 2] = i / n; uv[vR * 2 + 1] = 1;
     aLat[vL] = latL; aLat[vR] = latR; aCurv[vL] = f.curvature; aCurv[vR] = f.curvature;
@@ -205,36 +268,33 @@ function extrudeClosedRibbon(
 }
 
 /** Outward-facing CCW dual-side wall/strip/embankment extruder. */
-function extrudeDualWallProfile(
+export function extrudeDualWallProfile(
   circuit: BuiltCircuit3D,
   offsets: { left: Float32Array; right: Float32Array },
   profilePts: Array<[number, number, number]>,
-  opts: { sectorColors?: THREE.Color[]; uvScaleM?: number; anchorFloorY?: number } = {},
+  opts: { uvScaleM?: number; mask?: (fi: number, side: 0 | 1) => boolean } = {},
 ): THREE.BufferGeometry {
   const { frames, totalLengthM } = circuit, n = frames.length, cols = n + 1;
   const pLen = profilePts.length, stride = pLen * 2;
   const pos = new Float32Array(cols * stride * 3), uv = new Float32Array(cols * stride * 2);
   const aArc = new Float32Array(cols * stride);
-  const aCol = opts.sectorColors ? new Float32Array(cols * stride * 3) : null;
   const idx: number[] = [];
 
   for (let i = 0; i <= n; i++) {
     const fi = i % n, f = frames[fi], arcM = i === n ? totalLengthM : f.sMeters;
-    const uVal = opts.uvScaleM ? arcM / opts.uvScaleM : i / n, col = opts.sectorColors?.[fi];
-    for (let side = 0; side < 2; side++) {
+    const uVal = opts.uvScaleM ? arcM / opts.uvScaleM : i / n;
+    for (const side of [0, 1] as const) {
       const sign = side === 0 ? -1 : 1, baseOff = side === 0 ? offsets.left[fi] : offsets.right[fi];
       const vBase = i * stride + side * pLen;
       for (let p = 0; p < pLen; p++) {
         const [dOut, h, vCoord] = profilePts[p], lat = sign * (baseOff + dOut), vIdx = vBase + p;
-        const py = opts.anchorFloorY != null && p === pLen - 1
-          ? Math.min(f.pos[1] + h, opts.anchorFloorY) : f.pos[1] + f.right[1] * lat + f.up[1] * h;
-        pos[vIdx * 3] = f.pos[0] + f.right[0] * lat + f.up[0] * h;
-        pos[vIdx * 3 + 1] = py;
-        pos[vIdx * 3 + 2] = f.pos[2] + f.right[2] * lat + f.up[2] * h;
-        uv[vIdx * 2] = uVal; uv[vIdx * 2 + 1] = vCoord; aArc[vIdx] = arcM;
-        if (aCol && col) aCol.set([col.r, col.g, col.b], vIdx * 3);
+        const rise = h + bankRise(f.bank, lat, circuit.trackHalfWidthM, 6); // on banked corners the verge ribbon rises with the road, so walls and kerbs must too
+        pos[vIdx * 3] = f.pos[0] + f.right[0] * lat + f.up[0] * rise;
+        pos[vIdx * 3 + 1] = f.pos[1] + f.right[1] * lat + f.up[1] * rise;
+        pos[vIdx * 3 + 2] = f.pos[2] + f.right[2] * lat + f.up[2] * rise;
+        uv[vIdx * 2] = side === 0 ? uVal : -uVal; uv[vIdx * 2 + 1] = vCoord; aArc[vIdx] = arcM;
       }
-      if (i < n) {
+      if (i < n && (!opts.mask || (opts.mask(fi, side) && opts.mask((fi + 1) % n, side)))) {
         for (let seg = 0; seg < pLen - 1; seg++) {
           const a = vBase + seg, b = a + 1, c = a + stride, d = b + stride;
           // Verified outward CCW: left side uses (a,c,d,a,d,b); right side uses (a,b,d,a,d,c)
@@ -248,13 +308,12 @@ function extrudeDualWallProfile(
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   geo.setAttribute("aArcMeters", new THREE.BufferAttribute(aArc, 1));
-  if (aCol) geo.setAttribute("aSectorColor", new THREE.BufferAttribute(aCol, 3));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
 }
 
-function mergeGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export function mergeGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const list = parts.map((g) => (g.index ? g.toNonIndexed() : g));
   let total = 0;
   for (const g of list) total += g.attributes.position.count;
@@ -276,13 +335,13 @@ function mergeGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return merged;
 }
 
-function makeBox(w: number, h: number, d: number, x = 0, y = 0, z = 0, rx = 0): THREE.BufferGeometry {
+export function makeBox(w: number, h: number, d: number, x = 0, y = 0, z = 0, rx = 0): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(w, h, d);
   if (rx !== 0) g.rotateX(rx);
   return g.translate(x, y, z);
 }
 
-function makeCanvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, repeat = false): THREE.CanvasTexture | null {
+export function makeCanvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void, repeat = false): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
@@ -292,11 +351,11 @@ function makeCanvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   if (repeat) tex.wrapS = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   return tex;
 }
 
-function createDisposer(root: THREE.Object3D, extraTextures: THREE.Texture[]): () => void {
+export function createDisposer(root: THREE.Object3D, extraTextures: THREE.Texture[]): () => void {
   const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>(), texs = new Set<THREE.Texture>(extraTextures);
   root.traverse((o) => {
     if (o instanceof THREE.Mesh || o instanceof THREE.Line || o instanceof THREE.Points) {
@@ -315,237 +374,260 @@ function createDisposer(root: THREE.Object3D, extraTextures: THREE.Texture[]): (
 }
 
 // ============================================================================
-// 1. Track Meshes Builder (Studio-Grade PBR Motorsport Circuit)
+// Track Meshes Builder
 // ============================================================================
 
-export function buildTrackMeshes(circuit: BuiltCircuit3D): BuiltTrackMeshes {
+const detailTex = (name: string, cache: THREE.Texture[]) => {
+  const tex = new THREE.TextureLoader().load(`/textures/${name}.webp`);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 8;
+  cache.push(tex);
+  return tex;
+};
+
+export function groundUniforms(sc: Scenery, textures: THREE.Texture[]): SurfaceUniforms {
+  const asphalt = detailTex("asphalt", textures), gravel = detailTex("gravel", textures);
+  const ground = sc.ground === "grass" ? detailTex("grass", textures) : sc.ground === "desert" ? gravel : asphalt;
+  return {
+    tGround: { value: ground }, tAsphalt: { value: asphalt }, tGravel: { value: gravel },
+    uGroundA: { value: C(sc.groundA) }, uGroundB: { value: C(sc.groundB) }, uGravelCol: { value: C("#b7a184") },
+  };
+}
+
+export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTrackMeshes {
   const group = new THREE.Group();
   group.name = "SlipstreamTrackGroup";
   if (circuit.frames.length < 3) {
     return { group, updateUniforms: () => {}, setLayers: () => {}, dispose: () => {} };
   }
 
-  const { frames, trackHalfWidthM: hw } = circuit;
+  const fine = densifyCircuit(circuit, 3), hw = fine.trackHalfWidthM, frames = fine.frames, n = frames.length;
+  const sides = computeTrackside(fine, sc.street);
   const metrics = computeCircuitMetrics(circuit);
-  const sectorColors = computeSmoothSectorColors(frames);
-  const apronOff = computeSafeSideOffsets(frames, hw, 11.0, 2.2);
-  const wallOff = computeSafeSideOffsets(frames, hw, 4.5, 1.4);
-  const extraTextures: THREE.Texture[] = [];
-  const p0 = TRACK_PALETTES.midnight;
-
-  const uTime = { value: 0 }, uSunDir = { value: p0.sunDir.clone() };
-  const uSunColor = { value: p0.sunColor.clone() }, uSkyFill = { value: p0.skyFill.clone() }, uGndFill = { value: p0.gndFill.clone() };
-
-  // A. Run-Off Tarmac & Gravel Apron Skirt + Architectural Embankment
-  const apronUniforms = {
-    uSunDir, uSunColor, uSkyFill, uGndFill,
-    uApron: { value: p0.apron.clone() }, uStripe: { value: p0.apronStripe.clone() },
-    uOuter: { value: p0.apronOuter.clone() }, uTrackHalfW: { value: hw },
+  const extraTextures: THREE.Texture[] = [], uTime = { value: 0 };
+  const uniforms: SurfaceUniforms = {
+    ...groundUniforms(sc, extraTextures), uHalf: { value: hw },
+    uStreet: { value: sc.street ? 1 : 0 }, uMow: { value: sc.ground === "grass" ? 1 : 0 },
+    uKerbB: { value: sc.kerb ? C(sc.kerb) : new THREE.Color(0.72, 0.72, 0.72) },
   };
-  const apronMesh = new THREE.Mesh(
-    extrudeClosedRibbon(circuit, -0.04, (fi) => [-apronOff.left[fi], apronOff.right[fi]]),
-    new THREE.ShaderMaterial({
-      uniforms: apronUniforms,
-      vertexShader: /* glsl */ `
-        attribute float aLatMeters, aCurvature, aArcMeters;
-        varying float vLat, vCurv, vArc, vEdge; varying vec3 vNormalW;
-        void main() {
-          vLat = aLatMeters; vCurv = aCurvature; vArc = aArcMeters; vEdge = abs(uv.y * 2.0 - 1.0);
-          vNormalW = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        precision highp float;
-        uniform vec3 uSunDir, uSunColor, uSkyFill, uGndFill, uApron, uStripe, uOuter;
-        uniform float uTrackHalfW;
-        varying float vLat, vCurv, vArc, vEdge; varying vec3 vNormalW;
-        ${GLSL_NOISE}
-        void main() {
-          vec2 coord = vec2(vArc, vLat);
-          float dEdge = max(0.0, abs(vLat) - uTrackHalfW);
-          float grain = mix(0.88, 1.14, vnoise(coord * 2.3) * 0.55 + fbm2(coord * 0.16) * 0.45);
-          vec3 albedo = mix(uApron, uOuter, smoothstep(5.0, 9.8, dEdge) * 0.85) * grain;
 
-          // Subtle diagonal FIA run-off striping near corners (outside of bend)
-          float corner = smoothstep(0.0040, 0.0072, abs(vCurv));
-          float outside = mix(step(0.0, -vLat), step(0.0, vLat), step(0.0, vCurv));
-          float zone = smoothstep(0.4, 1.2, dEdge) * (1.0 - smoothstep(6.2, 8.8, dEdge));
-          float diag = vArc * 0.24 + abs(vLat) * 0.34;
-          float fw = max(fwidth(diag), 0.02);
-          float stripe = smoothstep(0.48 - fw, 0.48 + fw, fract(diag)) * (1.0 - smoothstep(0.76 - fw, 0.76 + fw, fract(diag)));
-          albedo = mix(albedo, uStripe, stripe * corner * outside * zone * 0.68);
-          albedo *= (1.0 - exp(-pow((dEdge - 4.5) * 0.9, 2.0)) * 0.28) * mix(1.0, 0.76, smoothstep(0.88, 1.0, vEdge));
+  // A. Verge: kerbs, run-off tarmac, gravel traps and mown grass, one ribbon per side
+  const vergeMat = surfaceMaterial("verge", uniforms, ["aLatMeters", "aArcMeters", "aRunoff", "aKerb", "aPit"], /* glsl */ `
+    float e = abs(v_aLatMeters) - uHalf, fw = max(fwidth(e), 0.01);
+    vec2 p = vWPos.xz;
+    col = groundAlbedo(p, dist, bump);
+    float mow = smoothstep(-0.12, 0.12, sin(v_aArcMeters * 0.42)) * 2.0 - 1.0;
+    col *= 1.0 + mow * 0.07 * uMow;
 
-          vec3 N = normalize(vNormalW);
-          float ndl = max(dot(N, normalize(uSunDir)), 0.0);
-          vec3 light = mix(uGndFill, uSkyFill, N.y * 0.5 + 0.5) * 0.48 + uSunColor * (0.36 + 0.64 * ndl);
-          gl_FragColor = vec4(albedo * light, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-      polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2,
-    }),
+    float asph = texture2D(tAsphalt, p / 2.7).r;
+    vec3 tarmac = vec3(0.105, 0.108, 0.115) * (0.6 + 0.8 * asph) * mix(0.86, 1.12, fbm2(p * 0.09));
+    float wob = (fbm2(p * 0.22) - 0.5) * 1.6;
+    float isTarmac = max(uStreet, 1.0 - smoothstep(0.5, 0.75 + fw, e + wob * 0.12));
+    float runTarmac = smoothstep(0.22, 0.34, v_aRunoff) * (1.0 - smoothstep(6.0 - fw, 6.2 + fw, e));
+    isTarmac = max(isTarmac, max(runTarmac, smoothstep(0.4, 0.6, v_aPit) * smoothstep(5.0, 5.6, e)));
+    col = mix(col, tarmac, isTarmac);
+    bump = mix(bump, asph * 0.006, isTarmac);
+
+    float grav = (1.0 - uStreet) * smoothstep(0.34, 0.42, v_aRunoff) * smoothstep(6.1 - fw, 6.3 + fw, e + wob * 0.15) * (1.0 - smoothstep(0.3, 0.6, v_aPit));
+    float gt = texture2D(tGravel, p / 2.2).r;
+    col = mix(col, uGravelCol * (0.45 + 1.1 * mix(gt, texture2D(tGravel, p / 13.0).r, smoothstep(25.0, 160.0, dist))), grav);
+    bump = mix(bump, gt * 0.05 * (1.0 - smoothstep(20.0, 90.0, dist)), grav);
+
+    // Kerb: 1.25 m red/white sawtooth, astroturf strip behind it
+    float kerbOn = smoothstep(0.45, 0.5, v_aKerb);
+    float turf = kerbOn * smoothstep(1.2, 1.25 + fw, e) * (1.0 - smoothstep(2.5, 2.55 + fw, e)) * (1.0 - uStreet);
+    col = mix(col, vec3(0.03, 0.17, 0.06) * (0.6 + 0.8 * asph), turf);
+    float kerb = kerbOn * (1.0 - smoothstep(1.22 - fw, 1.22 + fw, e));
+    float ph = fract(v_aArcMeters / 2.6), kw = clamp(fwidth(v_aArcMeters / 2.6), 0.005, 0.5);
+    float red = smoothstep(0.0, kw, ph) * (1.0 - smoothstep(0.5 - kw, 0.5, ph));
+    vec3 kerbCol = mix(uKerbB, vec3(0.56, 0.018, 0.02), mix(red, 0.5, smoothstep(0.35, 0.5, kw)));
+    col = mix(col, kerbCol * (0.8 + 0.4 * asph), kerb);
+    bump = mix(bump, abs(fract(v_aArcMeters / 0.65) - 0.5) * 0.05 * (1.0 - smoothstep(20.0, 60.0, dist)), kerb);
+    rough = mix(0.97, 0.7, kerb);
+  `, ["uHalf", "uStreet", "uMow"], { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  sides.forEach((s, k) => {
+    const geo = extrudeClosedRibbon(fine, -0.02, (fi) => (k === 0 ? [-s.edge[fi], -hw + 0.05] : [hw - 0.05, s.edge[fi]]), 6);
+    for (const [name, src] of [["aRunoff", s.runoff], ["aKerb", s.kerb], ["aPit", s.pit]] as const) {
+      const a = new Float32Array((n + 1) * 2);
+      for (let i = 0; i <= n; i++) a[i * 2] = a[i * 2 + 1] = src[i % n];
+      geo.setAttribute(name, new THREE.BufferAttribute(a, 1));
+    }
+    const mesh = new THREE.Mesh(geo, vergeMat);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  });
+
+  // Raised kerbs on the inside of corners: a 5 cm wedge with the same red/white sawtooth (the verge paints it flat beneath)
+  const kerbRun = ([0, 1] as const).map((side) => dropShortRuns(Uint8Array.from(sides[side].kerb, (v) => +(v > 0.5)), 16 / (fine.totalLengthM / n)));
+  const flatHw = new Float32Array(n).fill(hw);
+  const kerbMesh = new THREE.Mesh(
+    extrudeDualWallProfile(fine, { left: flatHw, right: flatHw }, [[-0.02, 0.01, 0], [0.14, 0.048, 0.2], [1.08, 0.056, 0.8], [1.25, 0.01, 1]], { uvScaleM: 4, mask: (fi, side) => kerbRun[side][fi] === 1 }),
+    surfaceMaterial("kerb", uniforms, ["aArcMeters"], /* glsl */ `
+      float ph = fract(v_aArcMeters / 2.6), kw = clamp(fwidth(v_aArcMeters / 2.6), 0.005, 0.5);
+      float red = smoothstep(0.0, kw, ph) * (1.0 - smoothstep(0.5 - kw, 0.5, ph));
+      float asph = texture2D(tAsphalt, vWPos.xz / 2.7).r;
+      col = mix(uKerbB, vec3(0.56, 0.018, 0.02), mix(red, 0.5, smoothstep(0.35, 0.5, kw))) * (0.72 + 0.4 * asph) * mix(0.82, 1.0, fbm2(vWPos.xz * 0.4));
+      rough = 0.72;
+    `, [], { side: THREE.DoubleSide }),
   );
-  apronMesh.name = "RunOffApron";
-  const skirtMat = new THREE.MeshStandardMaterial({ color: p0.skirtHex, roughness: 0.92, metalness: 0.08, side: THREE.DoubleSide });
-  const skirtMesh = new THREE.Mesh(
-    extrudeDualWallProfile(circuit, apronOff, [[0.0, -0.04, 0], [1.2, -0.35, 1]], { anchorFloorY: metrics.minY - 0.18 }),
-    skirtMat,
-  );
-  skirtMesh.name = "ApronEmbankmentSkirt";
-  group.add(apronMesh, skirtMesh);
+  kerbMesh.receiveShadow = true;
+  group.add(kerbMesh);
 
-  // B. Realistic Textured Asphalt Surface (NO White Centerline, Crisp FIA Kerbs & Edge Lines)
-  const asphaltUniforms = {
-    uSunDir, uSunColor, uSkyFill, uGndFill,
-    uAsphalt: { value: p0.asphalt.clone() }, uGroove: { value: p0.groove.clone() },
-    uLineWhite: { value: p0.lineWhite.clone() }, uKerbRed: { value: p0.kerbRed.clone() },
-    uKerbWhite: { value: p0.kerbWhite.clone() }, uWetSheen: { value: p0.wetSheen }, uTrackHalfW: { value: hw },
-  };
+  // Bank from the verge down into the terrain
+  const bank = new THREE.Mesh(
+    extrudeDualWallProfile(fine, { left: sides[0].edge, right: sides[1].edge }, [[0, -0.02, 0], [2.6, -1.3, 1]]),
+    surfaceMaterial("bank", uniforms, [], "col = groundAlbedo(vWPos.xz, dist, bump);", [], { side: THREE.DoubleSide }),
+  );
+  bank.receiveShadow = true;
+  group.add(bank);
+
+  // B. Racing surface: aggregate, rubbered line, repairs and skid marks, white track limits
+  const asphaltGeo = extrudeClosedRibbon(fine, 0, () => [-hw, hw]);
+  // Heavy braking zones from the lap's speed: where it sheds 25 to 60+ km/h over the next ~40 m
+  const brakeAt = Float32Array.from(frames, (f, i) => {
+    const ahead = Math.max(2, Math.round(40 / (fine.totalLengthM / n)));
+    return clamp((f.speedHintKph - frames[(i + ahead) % n].speedHintKph - 25) / 35, 0, 1);
+  });
+  const brakeSmooth = Float32Array.from(brakeAt, (_, i) => { let a = 0; for (let d = -3; d <= 3; d++) a += brakeAt[(i + d + n) % n]; return a / 7; });
+  const aBrake = new Float32Array((n + 1) * 2);
+  for (let i = 0; i <= n; i++) aBrake[i * 2] = aBrake[i * 2 + 1] = brakeSmooth[i % n];
+  asphaltGeo.setAttribute("aBrake", new THREE.BufferAttribute(aBrake, 1));
   const asphaltMesh = new THREE.Mesh(
-    extrudeClosedRibbon(circuit, 0.0, () => [-hw, hw]),
-    new THREE.ShaderMaterial({
-      uniforms: asphaltUniforms,
-      vertexShader: /* glsl */ `
-        attribute float aLatMeters, aCurvature, aArcMeters;
-        varying float vLat, vCurv, vArc; varying vec3 vWorldPos, vNormalW;
-        void main() {
-          vLat = aLatMeters; vCurv = aCurvature; vArc = aArcMeters;
-          vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz;
-          vNormalW = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        precision highp float;
-        uniform vec3 uSunDir, uSunColor, uSkyFill, uGndFill, uAsphalt, uGroove, uLineWhite, uKerbRed, uKerbWhite;
-        uniform float uWetSheen, uTrackHalfW;
-        varying float vLat, vCurv, vArc; varying vec3 vWorldPos, vNormalW;
-        ${GLSL_NOISE}
-        void main() {
-          vec3 N = normalize(vNormalW), V = normalize(cameraPosition - vWorldPos), L = normalize(uSunDir);
-          float camDist = length(cameraPosition - vWorldPos);
-          vec2 rc = vec2(vArc, vLat);
-          float macro = fbm2(rc * 0.14);
-          float grain = mix(0.86, 1.15, vnoise(rc * 5.2) * 0.45 + vnoise(rc * 1.45 + vec2(4.7, 9.2)) * 0.35 + macro * 0.2);
+    asphaltGeo,
+    surfaceMaterial("asphalt", uniforms, ["aLatMeters", "aArcMeters", "aCurvature", "aBrake"], /* glsl */ `
+      vec2 rc = vec2(v_aArcMeters, v_aLatMeters);
+      float a1 = texture2D(tAsphalt, rc / 2.3).r, a2 = texture2D(tAsphalt, rc.yx / 11.0 + 0.21).r;
+      float grain = mix(a1 * 0.6 + a2 * 0.4, a2 * 0.5 + 0.25, smoothstep(20.0, 160.0, dist));
+      float macro = fbm2(rc * vec2(0.02, 0.35));
+      float gd = v_aLatMeters - clamp(-v_aCurvature * 200.0, -uHalf * 0.55, uHalf * 0.55);
+      float tyres = exp(-pow((abs(gd) - 0.85) / 0.5, 2.0));
+      float rubber = clamp(exp(-pow(gd / 2.7, 2.0)) * 0.5 + tyres * 0.5 * (0.7 + 0.3 * macro), 0.0, 1.0);
+      col = mix(vec3(0.118, 0.12, 0.125), vec3(0.042, 0.043, 0.047), rubber * 0.72) * (0.62 + 0.76 * grain) * mix(0.88, 1.12, macro);
 
-          // Darker rubbered-in racing line groove (dual tire tracks subtly hugging apexes)
-          float gd = vLat - clamp(-vCurv * 135.0, -uTrackHalfW * 0.34, uTrackHalfW * 0.34);
-          float rubber = clamp(exp(-pow(gd / (uTrackHalfW * 0.44), 2.0)) * 0.55 + exp(-pow((abs(gd) - 0.92) / 0.52, 2.0)) * 0.45, 0.0, 1.0);
-          vec3 albedo = mix(uAsphalt, uGroove, rubber * 0.62) * grain;
+      // Years of repairs: resurfaced lengths, sealed joints between them and rubber from locked wheels
+      float bay = floor(v_aArcMeters / 47.0), inBay = v_aArcMeters - bay * 47.0, h1 = hash21(vec2(bay, 3.1)), h2 = hash21(vec2(bay, 8.7));
+      float fa = max(fwidth(v_aArcMeters), 0.01), fl = max(fwidth(v_aLatMeters), 0.01);
+      col *= mix(0.9, 1.08, h1);
+      float joint = (1.0 - smoothstep(0.03, 0.06 + fa, inBay)) * step(0.4, h2) * 0.06 / (0.06 + fa);
+      float pw = uHalf * (0.35 + 0.4 * h2), pl = 9.0 + 24.0 * h1, pc = (h1 - 0.5) * uHalf;
+      vec2 pd = vec2(abs(inBay - 24.0) - pl * 0.5, abs(v_aLatMeters - pc) - pw * 0.5);
+      float patchOn = step(0.62, hash21(vec2(bay, 5.3)));
+      float inPatch = patchOn * (1.0 - smoothstep(-fa, fa, pd.x)) * (1.0 - smoothstep(-fl, fl, pd.y));
+      float rim = patchOn * (1.0 - smoothstep(0.03, 0.05 + max(fa, fl), abs(max(pd.x, pd.y)))) * 0.05 / (0.05 + max(fa, fl));
+      col *= 1.0 - 0.15 * inPatch;
+      col *= 1.0 - max(0.5 * joint, 0.26 * rim);
+      float skidAt = (h2 - 0.5) * uHalf * 0.9 + (inBay - 20.0) * (h1 - 0.5) * 0.03;
+      float skid = step(0.45, hash21(vec2(bay, 1.9))) * smoothstep(3.0, 14.0, inBay) * (1.0 - smoothstep(22.0, 40.0, inBay))
+        * (1.0 - smoothstep(0.1, 0.17 + fl, abs(abs(v_aLatMeters - skidAt) - 0.8))) * 0.16 / (0.16 + fl);
+      col *= 1.0 - 0.38 * skid * (0.6 + 0.4 * a2);
+      bump = a1 * 0.008 * (1.0 - smoothstep(10.0, 50.0, dist));
+      rough = mix(0.93, 0.68, rubber);
 
-          // Crisp 0.18m painted FIA track-limit lines (zero white centerline)
-          float fwLat = max(fwidth(vLat), 0.015), linePos = uTrackHalfW - 0.42;
-          float lineHalfW = max(0.09, clamp(camDist * 0.00055, 0.09, 0.26));
-          float edgeLines = max(
-            1.0 - smoothstep(lineHalfW - fwLat, lineHalfW + fwLat, abs(vLat + linePos)),
-            1.0 - smoothstep(lineHalfW - fwLat, lineHalfW + fwLat, abs(vLat - linePos))
-          );
-          albedo = mix(albedo, uLineWhite, edgeLines * 0.88);
+      // Dusty, paler tarmac off the racing line; loose rubber marbles in a band near each edge; braking zones follow
+      float off = smoothstep(2.5, 6.0, abs(gd)) * (1.0 - rubber);
+      col = mix(col, col * 1.0 + vec3(0.03, 0.028, 0.024), off * 0.8);
+      // Heavy braking: locked wheels and hot brakes polish the racing line and leave it darker
+      float bz = smoothstep(0.25, 0.8, v_aBrake) * exp(-pow(gd / 3.2, 2.0));
+      col *= 1.0 - 0.32 * bz * (0.7 + 0.3 * macro);
+      rough = mix(rough, 0.58, bz * 0.6);
+      float marble = smoothstep(uHalf - 3.2, uHalf - 1.6, abs(v_aLatMeters)) * (1.0 - smoothstep(uHalf - 0.6, uHalf - 0.3, abs(v_aLatMeters)));
+      float speck = smoothstep(0.72, 0.9, a1) * (1.0 - smoothstep(25.0, 90.0, dist));
+      col = mix(col, vec3(0.05, 0.05, 0.055), marble * (0.35 + 0.4 * macro) * (0.4 + speck));
+      // Longitudinal paving seam between the laid lanes (fades with distance so it cannot shimmer)
+      float lane = abs(fract((v_aLatMeters + uHalf) / 4.4 + 0.5) - 0.5) * 4.4;
+      col *= 1.0 - 0.1 * (1.0 - smoothstep(0.02, 0.05 + fl, lane)) * (1.0 - smoothstep(30.0, 120.0, dist)) * step(0.5, h1 + 0.2);
 
-          // Crisp alternating red/white FIA apex kerbs wherever |curvature| > 0.0045
-          float absK = abs(vCurv), kerbOn = smoothstep(0.0042, 0.0056, absK), kerbMask = 0.0;
-          if (kerbOn > 0.01) {
-            float isLeft = step(0.0, vCurv), kerbW = max(0.88, clamp(camDist * 0.0014, 0.88, 1.5));
-            float bL = 1.0 - smoothstep(kerbW - fwLat, kerbW + fwLat, vLat + uTrackHalfW);
-            float bR = 1.0 - smoothstep(kerbW - fwLat, kerbW + fwLat, uTrackHalfW - vLat);
-            kerbMask = max(mix(bR, bL, isLeft), mix(bL, bR, isLeft) * smoothstep(0.0068, 0.0115, absK) * 0.85) * kerbOn;
-            float phase = fract(vArc / 2.7), fwA = clamp(fwidth(vArc / 2.7), 0.01, 0.24);
-            vec3 kCol = mix(uKerbWhite, uKerbRed, smoothstep(0.5 - fwA, 0.5 + fwA, phase)) * (0.93 + 0.07 * sin(phase * 6.2831853));
-            albedo = mix(albedo, kCol, kerbMask * 0.96);
-          }
-
-          // Crisp directional lighting + restrained wet-asphalt sheen (zero blinding glare)
-          float ndl = max(dot(N, L), 0.0), ndv = clamp(dot(N, V), 0.0, 1.0), ndh = max(dot(N, normalize(L + V)), 0.0);
-          float sheen = smoothstep(0.32, 0.72, macro) * (1.0 - kerbMask * 0.72);
-          float spec = pow(ndh, mix(26.0, 58.0, rubber * 0.5 + sheen * 0.5)) * mix(0.10, 0.24, sheen);
-          float fresnel = pow(1.0 - ndv, 4.0) * uWetSheen * mix(0.4, 1.0, sheen);
-          vec3 light = mix(uGndFill, uSkyFill, N.y * 0.5 + 0.5) * 0.45 + uSunColor * (0.35 + 0.66 * ndl);
-          vec3 col = min(albedo * light, vec3(0.90)) + uSunColor * spec * 0.42 + uSkyFill * fresnel * 0.48;
-
-          gl_FragColor = vec4(col, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-      side: THREE.FrontSide,
-    }),
+      float fw = max(fwidth(v_aLatMeters), 0.01), lw = max(0.09, min(dist * 0.0005, 0.24));
+      float line = 1.0 - smoothstep(lw - fw * 0.5, lw + fw, abs(abs(v_aLatMeters) - (uHalf - 0.22)));
+      float worn = 0.62 + 0.38 * smoothstep(0.25, 0.75, fbm2(rc * vec2(0.5, 3.0) + 11.0)); // paint scuffed by tyres
+      col = mix(col, vec3(0.74) * (0.75 + 0.5 * a1), line * 0.92 * worn);
+    `, ["uHalf"]),
   );
   asphaltMesh.name = "AsphaltSurface";
   asphaltMesh.receiveShadow = true;
   group.add(asphaltMesh);
 
-  // C. Low Matte Safety Walls (1.15m) + Razor-Thin Sector LED Strip (0.22m, restrained 1.08)
-  const barrierTex = makeCanvasTex(256, 64, (ctx) => {
-    ctx.fillStyle = "#c8ced8"; ctx.fillRect(0, 0, 256, 64);
-    ctx.fillStyle = "#9da5b4"; ctx.fillRect(0, 14, 256, 6); ctx.fillRect(0, 38, 256, 7);
-    ctx.fillStyle = "#e2e6ee"; ctx.fillRect(0, 11, 256, 3); ctx.fillRect(0, 35, 256, 3);
-    ctx.fillStyle = "#7a8394"; ctx.fillRect(0, 0, 3, 64); ctx.fillRect(128, 0, 2, 64);
+  // C. Barriers: concrete on most street circuits, Armco elsewhere; catch fence, tyre walls and hoardings on top
+  const wallOff = { left: sides[0].wall, right: sides[1].wall };
+  const open = (fi: number, side: 0 | 1) => sides[side].gap[fi] === 0;
+  const addWall = (
+    profile: Array<[number, number, number]>, uvScaleM: number, mask: (fi: number, side: 0 | 1) => boolean,
+    params: THREE.MeshStandardMaterialParameters, tex: THREE.Texture | null, shadow = true,
+  ) => {
+    if (tex) extraTextures.push(tex);
+    const runs = ([0, 1] as const).map((side) => dropShortRuns(Uint8Array.from(frames, (_, fi) => +mask(fi, side)), 18 / (fine.totalLengthM / n)));
+    const mesh = new THREE.Mesh(
+      extrudeDualWallProfile(fine, wallOff, profile, { uvScaleM, mask: (fi, side) => runs[side][fi] === 1 }),
+      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, flatShading: true, side: THREE.DoubleSide, ...params }),
+    );
+    mesh.castShadow = shadow;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+
+  const wallH = sc.street ? 1.05 : 0.95;
+  if (sc.street && !sc.armco) {
+    addWall([[0, -0.1, 0], [0.12, 0.3, 0.3], [0.2, wallH, 1], [0.5, wallH, 1], [0.6, -0.1, 0]], 4, open, {}, makeCanvasTex(256, 64, (ctx) => {
+      ctx.fillStyle = "#c9c6bf"; ctx.fillRect(0, 0, 256, 64);
+      for (let i = 0; i < 260; i++) { ctx.fillStyle = `rgba(${i % 2 ? "70,66,60" : "240,238,232"},.07)`; ctx.fillRect(Math.random() * 256, Math.random() * 64, 3 + Math.random() * 26, 1 + Math.random() * 5); }
+      ctx.fillStyle = "rgba(60,58,54,.55)"; ctx.fillRect(0, 0, 3, 64);
+      ctx.fillStyle = "rgba(40,38,36,.25)"; ctx.fillRect(0, 52, 256, 12);
+    }, true));
+  } else {
+    addWall([[0, 0.12, 0], [0, wallH, 1]], 4, open, { metalness: 0.55, roughness: 0.45 }, makeCanvasTex(256, 64, (ctx) => {
+      const g = ctx.createLinearGradient(0, 0, 0, 64);
+      for (let b = 0; b < 3; b++) {
+        g.addColorStop(b / 3, "#7d858d"); g.addColorStop(b / 3 + 0.08, "#eef1f4"); g.addColorStop(b / 3 + 0.17, "#8b939b");
+        g.addColorStop(b / 3 + 0.25, "#dfe4e8"); g.addColorStop(b / 3 + 0.325, "#4d545b");
+      }
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 64);
+      ctx.fillStyle = "rgba(50,56,62,.7)"; ctx.fillRect(0, 0, 4, 64); ctx.fillRect(128, 0, 3, 64);
+    }, true));
+  }
+
+  const fenceTex = makeCanvasTex(256, 256, (ctx) => {
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.strokeStyle = "rgba(120,128,136,.55)"; ctx.lineWidth = 1.4;
+    for (let i = -256; i < 512; i += 14) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 256, 256); ctx.moveTo(i + 256, 0); ctx.lineTo(i, 256); ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(150,157,164,.9)"; for (let y = 4; y < 256; y += 50) ctx.fillRect(0, y, 256, 2.5);
+    ctx.fillStyle = "#6d757d"; ctx.fillRect(0, 0, 7, 256);
   }, true);
-  if (barrierTex) extraTextures.push(barrierTex);
-  const barrierMat = new THREE.MeshStandardMaterial({ color: p0.barrierHex, map: barrierTex ?? undefined, roughness: 0.78, metalness: 0.26 });
-  const barrierMesh = new THREE.Mesh(
-    extrudeDualWallProfile(circuit, wallOff, [[-0.22, -0.04, 0], [-0.22, 1.11, 1], [0.22, 1.11, 1], [0.22, -0.04, 0]], { uvScaleM: 6.0 }),
-    barrierMat,
-  );
-  barrierMesh.name = "TracksideSafetyWalls";
+  const fence = addWall([[0.3, wallH - 0.1, 0], [0.3, 3.7, 0.86], [-0.15, 4.3, 1]], 4, open, { transparent: true, depthWrite: false, metalness: 0.3 }, fenceTex, false);
+  fence.renderOrder = 2;
 
-  const uLedGain = { value: p0.ledGain };
-  const sectorLedMesh = new THREE.Mesh(
-    extrudeDualWallProfile(circuit, wallOff, [[-0.19, 1.11, 0.2], [-0.19, 1.33, 1], [0.19, 1.33, 1], [0.19, 1.11, 0.2]], { sectorColors }),
-    new THREE.ShaderMaterial({
-      uniforms: { uTime, uLedGain },
-      vertexShader: /* glsl */ `
-        attribute vec3 aSectorColor; attribute float aArcMeters;
-        varying vec3 vCol; varying float vArc, vTop;
-        void main() { vCol = aSectorColor; vArc = aArcMeters; vTop = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-      `,
-      fragmentShader: /* glsl */ `
-        precision highp float; uniform float uTime, uLedGain; varying vec3 vCol; varying float vArc, vTop;
-        void main() {
-          gl_FragColor = vec4(vCol * uLedGain * mix(0.88, 1.04, vTop) * (0.96 + 0.04 * sin(vArc * 0.03 - uTime * 1.3)), 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-    }),
-  );
-  sectorLedMesh.name = "SectorLedStrip";
-  group.add(barrierMesh, sectorLedMesh);
+  const tyreMask = (fi: number, side: 0 | 1) => open(fi, side) && sides[side].runoff[fi] > (sc.street ? 0.97 : 0.8);
+  addWall([[-1.15, -0.1, 0], [-1.15, 1.0, 1], [-0.12, 1.0, 1], [-0.12, -0.1, 0]], 3.2, tyreMask, {}, makeCanvasTex(256, 96, (ctx) => {
+    ctx.fillStyle = "#17181a"; ctx.fillRect(0, 0, 256, 96);
+    for (let x = 0; x < 256; x += 32) {
+      for (let y = 0; y < 96; y += 16) {
+        ctx.fillStyle = "#26282b"; ctx.beginPath(); ctx.ellipse(x + 16, y + 8, 15, 6.5, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = "#3a3d41"; ctx.fillRect(x + 5, y + 4, 22, 1.5);
+      }
+    }
+    // Conveyor belt that holds the stacks together
+    ctx.fillStyle = "#b9bcbd"; ctx.fillRect(0, 34, 256, 26); ctx.fillStyle = "rgba(20,22,24,.5)"; ctx.fillRect(0, 34, 3, 26); ctx.fillRect(0, 57, 256, 3);
+  }, true));
 
-  // D-G. Start/Finish Assembly + Toggleable Pit Lane, Straight Mode Zones & Speed Racing Line
-  const gantryMat = new THREE.MeshStandardMaterial({ color: p0.gantryHex, roughness: 0.55, metalness: 0.52 });
+  // Hoardings in 48 m blocks along the faster parts
+  const boardMask = (fi: number, side: 0 | 1) => open(fi, side) && !tyreMask(fi, side) && sides[side].pit[fi] < 0.1
+    && Math.floor(frames[fi].sMeters / 48 + side * 2) % (sc.street ? 2 : 3) === 0;
+  addWall([[-0.08, 0.08, 0], [-0.08, 1.12, 1]], 40, boardMask, { roughness: 0.55 }, makeHoardingTex());
+
+  // D. Start/finish, pit lane and the toggleable data layers
+  const gantryMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.5, metalness: 0.35 });
   const pitLaneGroup = buildPitLaneLayer(circuit);
   const straightZonesGroup = buildStraightZonesLayer(circuit, uTime);
-  const racingLineMesh = buildRacingLineMesh(circuit, uTime);
+  const racingLineMesh = buildRacingLineMesh(fine, uTime);
   racingLineMesh.visible = false;
-  group.add(
-    buildStartFinishAssembly(circuit, gantryMat, metrics.minY - 0.25, extraTextures),
-    pitLaneGroup, straightZonesGroup, racingLineMesh,
-  );
+  group.add(buildStartFinishAssembly(circuit, gantryMat, metrics.minY - 0.25, extraTextures), pitLaneGroup, straightZonesGroup, racingLineMesh);
 
   const disposeAll = createDisposer(group, extraTextures);
-  let activeAtmo: NightFlightAtmosphere | null = null;
-
   return {
     group,
-    updateUniforms: (elapsedSec, atmosphere) => {
-      uTime.value = elapsedSec;
-      if (atmosphere !== activeAtmo) {
-        activeAtmo = atmosphere;
-        const pal = TRACK_PALETTES[atmosphere];
-        uSunDir.value.copy(pal.sunDir); uSunColor.value.copy(pal.sunColor);
-        uSkyFill.value.copy(pal.skyFill); uGndFill.value.copy(pal.gndFill);
-        apronUniforms.uApron.value.copy(pal.apron); apronUniforms.uStripe.value.copy(pal.apronStripe); apronUniforms.uOuter.value.copy(pal.apronOuter);
-        asphaltUniforms.uAsphalt.value.copy(pal.asphalt); asphaltUniforms.uGroove.value.copy(pal.groove);
-        asphaltUniforms.uLineWhite.value.copy(pal.lineWhite); asphaltUniforms.uKerbRed.value.copy(pal.kerbRed);
-        asphaltUniforms.uKerbWhite.value.copy(pal.kerbWhite); asphaltUniforms.uWetSheen.value = pal.wetSheen;
-        barrierMat.color.setHex(pal.barrierHex); skirtMat.color.setHex(pal.skirtHex);
-        gantryMat.color.setHex(pal.gantryHex); uLedGain.value = pal.ledGain;
-      }
-    },
+    updateUniforms: (elapsedSec) => { uTime.value = elapsedSec; },
     setLayers: (layers) => {
       pitLaneGroup.visible = layers.pitLane;
       straightZonesGroup.visible = layers.straightModeZones;
@@ -553,6 +635,22 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D): BuiltTrackMeshes {
     },
     dispose: disposeAll,
   };
+}
+
+/** Eight 5 m boards. Our own names only: no real sponsor marks. */
+export function makeHoardingTex(): THREE.CanvasTexture | null {
+  return makeCanvasTex(4096, 128, (ctx) => {
+    const boards: Array<[string, string, string]> = [
+      ["SLIPSTREAM", "#e10600", "#fff"], ["TELEMETRY LAB", "#f4f5f6", "#101214"], ["NIGHT FLIGHT", "#0b1e4a", "#fff"], ["SLIPSTREAM", "#f4f5f6", "#e10600"],
+      ["PIT WALL", "#00665e", "#fff"], ["WORLD ATLAS", "#ffc906", "#101214"], ["SLIPSTREAM", "#101214", "#fff"], ["ERA COMPARE", "#e9eef4", "#0b1e4a"],
+    ];
+    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "italic 800 74px 'Chakra Petch', Arial, sans-serif";
+    boards.forEach(([text, bg, fg], i) => {
+      ctx.fillStyle = bg; ctx.fillRect(i * 512, 0, 512, 128);
+      ctx.fillStyle = fg; ctx.fillText(text, i * 512 + 256, 68, 460);
+      ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(i * 512, 0, 3, 128);
+    });
+  }, true);
 }
 
 // ============================================================================
@@ -568,8 +666,9 @@ function buildStartFinishAssembly(
   const sf = new THREE.Group();
   sf.name = "StartFinishAssembly";
   const f0 = circuit.frames[0], hw = circuit.trackHalfWidthM;
+  // frame.right is the driver's right (tangent x up), so a proper rotation needs its negative as +X
   const basis = new THREE.Matrix4().makeBasis(
-    new THREE.Vector3(...f0.right), new THREE.Vector3(...f0.up), new THREE.Vector3(...f0.tangent),
+    new THREE.Vector3(...f0.right).negate(), new THREE.Vector3(...f0.up), new THREE.Vector3(...f0.tangent),
   );
 
   const checkerTex = makeCanvasTex(256, 64, (ctx) => {
@@ -598,7 +697,7 @@ function buildStartFinishAssembly(
     const fs = sampleFrame(circuit.frames, wrap01(1.0 - (11.0 + slot * 4.4) / totalLen));
     const lat = (slot % 2 === 0 ? -1 : 1) * Math.min(2.75, hw * 0.42);
     const sr = new THREE.Vector3(...fs.right), su = new THREE.Vector3(...fs.up), fwd = new THREE.Vector3(...fs.tangent);
-    const m = new THREE.Matrix4().makeBasis(sr, su, fwd).setPosition(
+    const m = new THREE.Matrix4().makeBasis(sr.clone().negate(), su, fwd).setPosition(
       fs.pos[0] + sr.x * lat + su.x * 0.022, fs.pos[1] + sr.y * lat + su.y * 0.022, fs.pos[2] + sr.z * lat + su.z * 0.022,
     );
     for (const part of [makeBox(2.25, 0.012, 0.14, 0, 0, 1.6), makeBox(0.14, 0.012, 2.1, -1.055, 0, 0.56), makeBox(0.14, 0.012, 2.1, 1.055, 0, 0.56)]) {
@@ -620,7 +719,7 @@ function buildStartFinishAssembly(
       makeBox(spanHalf * 2 + 1.2, beamH, 1.65, 0, clearH + beamH * 0.5, 0),
       makeBox(spanHalf * 1.45, 0.42, 2.05, 0, clearH + beamH + 0.21, 0),
     ]), gantryMat),
-    new THREE.Mesh(makeBox(spanHalf * 2 + 0.6, 0.14, 1.72, 0, clearH + 0.08, 0), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.7 })),
+    new THREE.Mesh(makeBox(spanHalf * 2 + 0.6, 0.14, 1.72, 0, clearH + 0.08, 0), new THREE.MeshStandardMaterial({ color: 0xe10600, roughness: 0.5, metalness: 0.2 })),
   );
 
   const housings: THREE.BufferGeometry[] = [], lamps: THREE.BufferGeometry[] = [];
@@ -633,10 +732,24 @@ function buildStartFinishAssembly(
     new THREE.Mesh(mergeGeometries(housings), new THREE.MeshStandardMaterial({ color: 0x0f131a, roughness: 0.6, metalness: 0.3 })),
     new THREE.Mesh(mergeGeometries(lamps), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.15, roughness: 0.3 })),
   );
+  const signTex = makeCanvasTex(1024, 96, (ctx) => {
+    ctx.fillStyle = "#e10600"; ctx.fillRect(0, 0, 1024, 96);
+    ctx.fillStyle = "#fff"; ctx.font = "italic 800 64px 'Chakra Petch', Arial, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("SLIPSTREAM", 256, 52); ctx.fillText("START / FINISH", 768, 52);
+  });
+  if (signTex) extraTextures.push(signTex);
+  const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.6 });
+  for (const back of [true, false]) {
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(spanHalf * 1.8, beamH * 0.92), signMat);
+    sign.position.set(0, clearH + beamH * 0.5, back ? -0.84 : 0.84);
+    if (back) sign.rotation.y = Math.PI;
+    gantry.add(sign);
+  }
+  gantry.traverse((o) => { o.castShadow = true; });
   const flatFwd = new THREE.Vector3(f0.tangent[0], 0, f0.tangent[2]).normalize();
-  const flatRight = new THREE.Vector3().crossVectors(flatFwd, WORLD_UP).normalize();
+  const flatLeft = new THREE.Vector3().crossVectors(WORLD_UP, flatFwd).normalize();
   gantry.position.set(f0.pos[0], f0.pos[1], f0.pos[2]);
-  gantry.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flatRight, WORLD_UP, flatFwd));
+  gantry.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flatLeft, WORLD_UP, flatFwd));
   sf.add(gantry);
   return sf;
 }
@@ -644,7 +757,11 @@ function buildStartFinishAssembly(
 function buildPitLaneLayer(circuit: BuiltCircuit3D): THREE.Group {
   const pit = new THREE.Group();
   pit.name = "PitLaneLayer";
-  const pts = circuit.pitLanePoints;
+  const pts = [...circuit.pitLanePoints], reach = circuit.trackHalfWidthM + 2.5;
+  // Both ends stop at the track edge instead of lying across the racing surface
+  const onTrack = (p: [number, number, number]) => circuit.frames.some((f) => Math.abs((p[0] - f.pos[0]) * f.right[0] + (p[2] - f.pos[2]) * f.right[2]) < reach && Math.hypot(p[0] - f.pos[0], p[2] - f.pos[2]) < reach + 8);
+  while (pts.length > 3 && onTrack(pts[0])) pts.shift();
+  while (pts.length > 3 && onTrack(pts[pts.length - 1])) pts.pop();
   if (pts.length < 3) return pit;
 
   const n = pts.length, halfW = 2.7, railW = 0.16;
@@ -679,9 +796,10 @@ function buildPitLaneLayer(circuit: BuiltCircuit3D): THREE.Group {
   railGeo.setIndex(railIdx);
   railGeo.computeVertexNormals();
   pit.add(
-    new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ color: 0x1a1e2a, roughness: 0.85, metalness: 0.08, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
-    new THREE.Mesh(railGeo, new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0xa855f7, emissiveIntensity: 0.95, roughness: 0.35, side: THREE.DoubleSide })),
+    new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ color: 0x4c4f54, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
+    new THREE.Mesh(railGeo, new THREE.MeshStandardMaterial({ color: 0xe8eaec, roughness: 0.8, side: THREE.DoubleSide })),
   );
+  pit.children.forEach((m) => { m.receiveShadow = true; });
   return pit;
 }
 
@@ -786,312 +904,4 @@ function buildRacingLineMesh(circuit: BuiltCircuit3D, uTime: { value: number }):
   mesh.name = "SpeedRacingLine";
   mesh.renderOrder = 4;
   return mesh;
-}
-
-// ============================================================================
-// 2. Boxlane Studio Stage Floor, Clip-Free Sky Dome & Architectural Props
-// ============================================================================
-
-export function buildNightEnvironment(circuit: BuiltCircuit3D): BuiltNightEnvironment {
-  const group = new THREE.Group();
-  group.name = "SlipstreamStudioEnvironment";
-  const metrics = computeCircuitMetrics(circuit), p0 = ENV_PALETTES.midnight, uTime = { value: 0 };
-
-  // A. Boxlane-Style Architectural Studio Stage Floor (Seamless Horizon Dissolve)
-  const floorRadius = Math.max(4500, metrics.radius * 5.5);
-  const floorUniforms = {
-    uCenter: { value: new THREE.Vector2(metrics.cx, metrics.cz) },
-    uCircuitRadius: { value: metrics.radius }, uFloorRadius: { value: floorRadius },
-    uColorCenter: { value: p0.floorCenter.clone() }, uColorMid: { value: p0.floorMid.clone() },
-    uColorEdge: { value: p0.floorEdge.clone() }, uColorHaze: { value: p0.floorHaze.clone() },
-    uRingColor: { value: p0.ringColor.clone() },
-    uRingOpacity: { value: p0.ringOpacity }, uGridOpacity: { value: p0.gridOpacity },
-  };
-  const floorMesh = new THREE.Mesh(
-    new THREE.CircleGeometry(floorRadius, 96).rotateX(-Math.PI / 2),
-    new THREE.ShaderMaterial({
-      uniforms: floorUniforms,
-      vertexShader: /* glsl */ `
-        varying vec3 vWorldPos;
-        void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }
-      `,
-      fragmentShader: /* glsl */ `
-        precision highp float;
-        uniform vec2 uCenter; uniform float uCircuitRadius, uFloorRadius, uRingOpacity, uGridOpacity;
-        uniform vec3 uColorCenter, uColorMid, uColorEdge, uColorHaze, uRingColor;
-        varying vec3 vWorldPos;
-        ${GLSL_NOISE}
-        void main() {
-          vec2 rel = vWorldPos.xz - uCenter;
-          float dist = length(rel);
-          vec3 col = mix(uColorCenter, uColorMid, smoothstep(uCircuitRadius * 0.35, uCircuitRadius * 1.45, dist));
-          col = mix(col, uColorEdge, smoothstep(uCircuitRadius * 1.35, uFloorRadius * 0.65, dist));
-          col = mix(col, uColorHaze, smoothstep(uFloorRadius * 0.62, uFloorRadius * 0.98, dist));
-          col = max(col + vec3((hash21(floor(vWorldPos.xz * 0.5)) - 0.5) * 0.002), vec3(0.0));
-
-          // Whisper-subtle concentric telemetry rings (2.5%) & fine architectural grid (1.5%)
-          float ringStep = max(100.0, floor(uCircuitRadius * 0.28 / 25.0) * 25.0);
-          float rCoord = dist / ringStep, rFw = max(fwidth(rCoord), 0.004);
-          float ring = 1.0 - smoothstep(rFw * 0.6, rFw * 1.75, abs(fract(rCoord + 0.5) - 0.5));
-          float rFade = smoothstep(25.0, 80.0, dist) * (1.0 - smoothstep(uCircuitRadius * 1.5, uCircuitRadius * 2.8, dist));
-
-          vec2 gCoord = rel / 40.0, gFw = max(fwidth(gCoord), vec2(0.004));
-          vec2 gLine = vec2(1.0) - smoothstep(gFw * 0.55, gFw * 1.6, abs(fract(gCoord + vec2(0.5)) - vec2(0.5)));
-          float gFade = 1.0 - smoothstep(uCircuitRadius * 0.9, uCircuitRadius * 1.9, dist);
-
-          col = mix(col, uRingColor, max(gLine.x, gLine.y) * gFade * uGridOpacity);
-          col = mix(col, uRingColor, ring * rFade * uRingOpacity);
-          gl_FragColor = vec4(col, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-      depthWrite: true, fog: false,
-    }),
-  );
-  floorMesh.name = "StudioStageFloor";
-  floorMesh.position.set(metrics.cx, metrics.minY - 0.15, metrics.cz);
-  group.add(floorMesh);
-
-  // B. Clip-Free Atmospheric Sky Dome (BackSide, depthWrite: false, fog: false)
-  const skyRadius = Math.max(9000, metrics.radius * 9);
-  const skyUniforms = {
-    uTime,
-    uZenith: { value: p0.skyZenith.clone() }, uMid: { value: p0.skyMid.clone() },
-    uHorizon: { value: p0.skyHorizon.clone() }, uBelow: { value: p0.skyBelow.clone() },
-    uSunDir: { value: p0.sunDir.clone() }, uSunGlow: { value: p0.sunGlow.clone() },
-    uSunStrength: { value: p0.sunStrength }, uStarStrength: { value: p0.starStrength },
-  };
-  const skyMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(skyRadius, 48, 32),
-    new THREE.ShaderMaterial({
-      uniforms: skyUniforms,
-      vertexShader: /* glsl */ `
-        varying vec3 vDir;
-        void main() {
-          vDir = normalize(position);
-          vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * (vDir * 100.0), 1.0);
-          gl_Position = vec4(clip.xy, clip.w * 0.99998, clip.w);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        precision highp float;
-        uniform float uTime, uSunStrength, uStarStrength;
-        uniform vec3 uZenith, uMid, uHorizon, uBelow, uSunDir, uSunGlow;
-        varying vec3 vDir;
-        ${GLSL_NOISE}
-        void main() {
-          vec3 dir = normalize(vDir); float elev = dir.y;
-          vec3 col = elev >= 0.0
-            ? mix(mix(uHorizon, uMid, smoothstep(0.0, 0.24, elev)), uZenith, smoothstep(0.18, 0.85, elev))
-            : mix(uHorizon, uBelow, smoothstep(0.0, -0.14, elev));
-
-          if (uSunStrength > 0.005) {
-            float sd = max(dot(dir, normalize(uSunDir)), 0.0);
-            float glow = pow(sd, 5.0) * 0.35 + pow(sd, 42.0) * 0.65 + smoothstep(0.9988, 0.9997, sd) * 0.85;
-            col += uSunGlow * glow * uSunStrength * smoothstep(-0.04, 0.06, elev);
-          }
-          if (uStarStrength > 0.01 && elev > 0.04) {
-            vec2 suv = vec2(atan(dir.z, dir.x) * 46.0, asin(clamp(elev, -1.0, 1.0)) * 92.0);
-            vec2 cell = floor(suv), f = fract(suv) - vec2(0.5);
-            float rnd = hash21(cell);
-            if (rnd > 0.978) {
-              vec2 j = vec2(hash21(cell + vec2(17.3, 5.1)), hash21(cell + vec2(43.1, 19.7))) - vec2(0.5);
-              float pin = smoothstep(0.13, 0.015, length(f - j * 0.48));
-              float tw = 0.78 + 0.22 * sin(uTime * (1.2 + rnd * 2.4) + rnd * 60.0);
-              vec3 tint = mix(vec3(0.75, 0.84, 1.0), vec3(1.0, 0.95, 0.88), fract(rnd * 91.7));
-              col += tint * pin * tw * smoothstep(0.04, 0.28, elev) * uStarStrength * 0.65;
-            }
-          }
-          gl_FragColor = vec4(col, 1.0);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-      side: THREE.BackSide, depthWrite: false, fog: false,
-    }),
-  );
-  skyMesh.name = "AtmosphericSkyDome";
-  skyMesh.frustumCulled = false;
-  skyMesh.renderOrder = -100;
-  group.add(skyMesh);
-
-  // C. Clean Architectural Diorama Props (InstancedMesh, Zero Track Clipping)
-  const standMat = new THREE.MeshStandardMaterial({ color: p0.standHex, roughness: 0.82, metalness: 0.16 });
-  const canopyMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: p0.canopyEmissive, emissiveIntensity: p0.canopyInt, roughness: 0.35 });
-  const mastMat = new THREE.MeshStandardMaterial({ color: p0.mastHex, roughness: 0.56, metalness: 0.54 });
-  const lampMat = new THREE.MeshStandardMaterial({ color: p0.lampHex, emissive: p0.lampEmissive, emissiveIntensity: p0.lampInt, roughness: 0.28 });
-  const gantryMat = new THREE.MeshStandardMaterial({ color: p0.gantryHex, roughness: 0.55, metalness: 0.5 });
-
-  const architectureGroup = buildArchitecturalProps(circuit, metrics.minY - 0.25, { standMat, canopyMat, mastMat, lampMat, gantryMat });
-  group.add(architectureGroup);
-
-  const disposeAll = createDisposer(group, []);
-  return {
-    group,
-    architectureGroup,
-    applyAtmosphere: (atmosphere) => {
-      const pal = ENV_PALETTES[atmosphere];
-      floorUniforms.uColorCenter.value.copy(pal.floorCenter); floorUniforms.uColorMid.value.copy(pal.floorMid);
-      floorUniforms.uColorEdge.value.copy(pal.floorEdge); floorUniforms.uColorHaze.value.copy(pal.floorHaze);
-      floorUniforms.uRingColor.value.copy(pal.ringColor);
-      floorUniforms.uRingOpacity.value = pal.ringOpacity; floorUniforms.uGridOpacity.value = pal.gridOpacity;
-
-      skyUniforms.uZenith.value.copy(pal.skyZenith); skyUniforms.uMid.value.copy(pal.skyMid);
-      skyUniforms.uHorizon.value.copy(pal.skyHorizon); skyUniforms.uBelow.value.copy(pal.skyBelow);
-      skyUniforms.uSunDir.value.copy(pal.sunDir); skyUniforms.uSunGlow.value.copy(pal.sunGlow);
-      skyUniforms.uSunStrength.value = pal.sunStrength; skyUniforms.uStarStrength.value = pal.starStrength;
-
-      standMat.color.setHex(pal.standHex); canopyMat.emissive.setHex(pal.canopyEmissive); canopyMat.emissiveIntensity = pal.canopyInt;
-      mastMat.color.setHex(pal.mastHex); lampMat.color.setHex(pal.lampHex);
-      lampMat.emissive.setHex(pal.lampEmissive); lampMat.emissiveIntensity = pal.lampInt;
-      gantryMat.color.setHex(pal.gantryHex);
-    },
-    update: (elapsedSec) => { uTime.value = elapsedSec; },
-    dispose: disposeAll,
-  };
-}
-
-// ============================================================================
-// Architectural Diorama Props (Grandstands, Floodlights, Timing Gantries)
-// ============================================================================
-
-function isClearOfCircuit(x: number, z: number, minDist: number, frames: SplineFrame3D[], pitPts: Array<[number, number, number]>): boolean {
-  const minSq = minDist * minDist, pitSq = Math.pow(Math.max(8, minDist * 0.55), 2);
-  for (let i = 0; i < frames.length; i++) {
-    const dx = frames[i].pos[0] - x, dz = frames[i].pos[2] - z;
-    if (dx * dx + dz * dz < minSq) return false;
-  }
-  for (let i = 0; i < pitPts.length; i++) {
-    const dx = pitPts[i][0] - x, dz = pitPts[i][2] - z;
-    if (dx * dx + dz * dz < pitSq) return false;
-  }
-  return true;
-}
-
-function buildArchitecturalProps(
-  circuit: BuiltCircuit3D,
-  floorY: number,
-  mats: {
-    standMat: THREE.MeshStandardMaterial; canopyMat: THREE.MeshStandardMaterial;
-    mastMat: THREE.MeshStandardMaterial; lampMat: THREE.MeshStandardMaterial;
-    gantryMat: THREE.MeshStandardMaterial;
-  },
-): THREE.Group {
-  const arch = new THREE.Group();
-  arch.name = "CircuitArchitectureProps";
-  const { frames, trackHalfWidthM: hw, pitLanePoints: pit } = circuit, n = frames.length;
-  if (n < 12) return arch;
-
-  const dummy = new THREE.Object3D();
-
-  // 1. Stepped Matte Grandstands with Thin Warm-Lit Canopies (>= hw + 18m from ALL spline frames)
-  const standW = 34.0, standD = 12.0, standClear = hw + 18.0, standOff = standClear + standD * 0.52;
-  const standMats: THREE.Matrix4[] = [], standXZ: Array<[number, number]> = [];
-  const standStep = Math.max(10, Math.floor(n / 26));
-
-  for (let i = 6; i < n - 4 && standMats.length < 16; i += standStep) {
-    const f = frames[i];
-    const fwd = new THREE.Vector3(f.tangent[0], 0, f.tangent[2]).normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, WORLD_UP).normalize();
-    for (const side of f.curvature >= 0 ? [1, -1] : [-1, 1]) {
-      const cx = f.pos[0] + right.x * side * standOff, cz = f.pos[2] + right.z * side * standOff;
-      if (standXZ.some(([px, pz]) => (px - cx) ** 2 + (pz - cz) ** 2 < 46 * 46)) continue;
-      const pts: Array<[number, number]> = [
-        [cx, cz],
-        [cx - fwd.x * 17 - right.x * side * 5.8, cz - fwd.z * 17 - right.z * side * 5.8],
-        [cx + fwd.x * 17 - right.x * side * 5.8, cz + fwd.z * 17 - right.z * side * 5.8],
-        [cx - fwd.x * 17 + right.x * side * 5.8, cz - fwd.z * 17 + right.z * side * 5.8],
-        [cx + fwd.x * 17 + right.x * side * 5.8, cz + fwd.z * 17 + right.z * side * 5.8],
-      ];
-      if (!pts.every(([px, pz]) => isClearOfCircuit(px, pz, standClear, frames, pit))) continue;
-
-      const face = right.clone().multiplyScalar(-side);
-      const along = new THREE.Vector3().crossVectors(WORLD_UP, face).normalize();
-      dummy.position.set(cx, f.pos[1] - 0.1, cz);
-      dummy.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, WORLD_UP, face));
-      dummy.updateMatrix();
-      standMats.push(dummy.matrix.clone());
-      standXZ.push([cx, cz]);
-      break;
-    }
-  }
-
-  if (standMats.length > 0) {
-    const bodyGeo = mergeGeometries([
-      makeBox(standW, 6.0, standD, 0, -3.0, 0),
-      makeBox(standW, 1.6, 2.8, 0, 0.8, 4.2), makeBox(standW, 3.0, 2.8, 0, 1.5, 1.5),
-      makeBox(standW, 4.6, 2.8, 0, 2.3, -1.2), makeBox(standW, 6.4, 2.8, 0, 3.2, -3.9),
-      makeBox(standW, 9.5, 1.1, 0, 4.75, -5.5),
-      makeBox(standW + 0.8, 0.46, standD + 0.8, 0, 9.65, 0.1, -0.06),
-    ]);
-    const canopyGeo = makeBox(standW + 0.6, 0.22, 0.32, 0, 9.82, standD * 0.5 + 0.25);
-    const bodyInst = new THREE.InstancedMesh(bodyGeo, mats.standMat, standMats.length);
-    const canopyInst = new THREE.InstancedMesh(canopyGeo, mats.canopyMat, standMats.length);
-    standMats.forEach((m, idx) => { bodyInst.setMatrixAt(idx, m); canopyInst.setMatrixAt(idx, m); });
-    bodyInst.instanceMatrix.needsUpdate = true; canopyInst.instanceMatrix.needsUpdate = true;
-    arch.add(bodyInst, canopyInst);
-  }
-
-  // 2. Sleek Stadium Floodlight Masts (restrained LED heads, zero bloom flares)
-  const mastMats: THREE.Matrix4[] = [], mastStep = Math.max(8, Math.floor(n / 34));
-  for (let i = 2; i < n && mastMats.length < 34; i += mastStep) {
-    const f = frames[i];
-    const fwd = new THREE.Vector3(f.tangent[0], 0, f.tangent[2]).normalize();
-    const right = new THREE.Vector3().crossVectors(fwd, WORLD_UP).normalize();
-    const side = Math.floor(i / mastStep) % 2 === 0 ? 1 : -1;
-    const cx = f.pos[0] + right.x * side * (hw + 14.5), cz = f.pos[2] + right.z * side * (hw + 14.5);
-    if (!isClearOfCircuit(cx, cz, hw + 13.0, frames, pit)) continue;
-
-    const face = right.clone().multiplyScalar(-side);
-    const along = new THREE.Vector3().crossVectors(WORLD_UP, face).normalize();
-    dummy.position.set(cx, f.pos[1] - 0.1, cz);
-    dummy.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(along, WORLD_UP, face));
-    dummy.updateMatrix();
-    mastMats.push(dummy.matrix.clone());
-  }
-
-  if (mastMats.length > 0) {
-    const poleGeo = mergeGeometries([
-      makeBox(0.55, 6.0, 0.55, 0, -3.0, 0), makeBox(0.42, 19.2, 0.42, 0, 9.6, 0),
-      makeBox(0.36, 0.36, 3.2, 0, 19.2, 1.45, -0.12),
-      makeBox(3.4, 0.62, 0.42, 0, 19.25, 2.95, 0.52),
-    ]);
-    const lampGeo = makeBox(3.1, 0.44, 0.12, 0, 19.13, 3.16, 0.52);
-    const poleInst = new THREE.InstancedMesh(poleGeo, mats.mastMat, mastMats.length);
-    const lampInst = new THREE.InstancedMesh(lampGeo, mats.lampMat, mastMats.length);
-    mastMats.forEach((m, idx) => { poleInst.setMatrixAt(idx, m); lampInst.setMatrixAt(idx, m); });
-    poleInst.instanceMatrix.needsUpdate = true; lampInst.instanceMatrix.needsUpdate = true;
-    arch.add(poleInst, lampInst);
-  }
-
-  // 3. 2-3 Clean Overhead Sponsor / Timing Gantry Bridges (9.8m >= 9.5m clearance)
-  const spanHalf = hw + 5.3, clearH = 9.8, beamH = 1.25, chosen: number[] = [];
-  for (let i = Math.floor(n * 0.12); i < Math.floor(n * 0.9) && chosen.length < 3; i += 6) {
-    const f = frames[i];
-    if (Math.abs(f.curvature) > 0.0024 || chosen.some((p) => Math.abs(p - f.progress) < 0.22)) continue;
-    chosen.push(f.progress);
-
-    const flatFwd = new THREE.Vector3(f.tangent[0], 0, f.tangent[2]).normalize();
-    const flatRight = new THREE.Vector3().crossVectors(flatFwd, WORLD_UP).normalize();
-    const legDrop = Math.max(0.5, f.pos[1] - floorY), legH = clearH + beamH + legDrop, legY = (clearH + beamH - legDrop) * 0.5;
-
-    const bridge = new THREE.Group();
-    const accent = SECTOR_COLORS[f.sector];
-    bridge.add(
-      new THREE.Mesh(mergeGeometries([
-        makeBox(0.78, legH, 1.05, -spanHalf, legY, 0), makeBox(0.78, legH, 1.05, spanHalf, legY, 0),
-        makeBox(spanHalf * 2 + 0.9, beamH, 1.2, 0, clearH + beamH * 0.5, 0),
-      ]), mats.gantryMat),
-      new THREE.Mesh(
-        makeBox(spanHalf * 1.85, 0.14, 1.26, 0, clearH + 0.14, 0),
-        new THREE.MeshStandardMaterial({ color: accent, emissive: accent, emissiveIntensity: 0.92, roughness: 0.35 }),
-      ),
-    );
-    bridge.position.set(f.pos[0], f.pos[1], f.pos[2]);
-    bridge.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flatRight, WORLD_UP, flatFwd));
-    arch.add(bridge);
-  }
-
-  return arch;
 }

@@ -34,7 +34,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
   if (rawText === "DSQ" || rawText === "EX" || rawText === "EXC") {
     return {
       label: "DSQ",
-      className: "bg-fuchsia-500/16 text-fuchsia-300 font-semibold text-[11px]",
+      className: "bg-fuchsia-500/16 text-fuchsia-300 font-semibold text-xs",
       statusLabel: "Disqualified (DSQ)",
     };
   }
@@ -42,7 +42,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
   if (rawText === "DNS" || rawText === "DNQ" || rawText === "WD" || rawText === "DNP") {
     return {
       label: rawText,
-      className: "bg-zinc-500/12 text-zinc-400 font-medium text-[11px]",
+      className: "bg-zinc-500/12 text-zinc-400 font-medium text-xs",
       statusLabel: rawText === "DNS" ? "Did Not Start (DNS)" : rawText,
     };
   }
@@ -108,7 +108,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
   const dnfLabel = rawText === "R" ? "RET" : rawText || "DNF";
   return {
     label: dnfLabel.slice(0, 3),
-    className: "bg-red-500/14 text-red-400/95 font-semibold text-[11px]",
+    className: "bg-red-500/14 text-red-400/95 font-semibold text-xs",
     statusLabel: dnfLabel === "NC" ? "Not Classified (NC)" : "Retired (DNF)",
   };
 }
@@ -137,7 +137,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
       {/* Sticky Left Driver Column with subtle edge shadow */}
       <td className="sticky left-0 z-10 border-r border-white/[0.07] bg-surface-raised px-2 sm:px-3 py-1.5 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.75)] transition-colors group-hover/row:bg-surface-raised">
         <div className="flex min-w-[80px] sm:min-w-[152px] items-center gap-1.5 sm:gap-2">
-          <span className="w-4 shrink-0 text-right font-mono text-[11px] tabular-nums text-zinc-500">
+          <span className="w-4 shrink-0 text-right font-mono text-xs tabular-nums text-zinc-500">
             {driver.finalPosition}
           </span>
           <Link
@@ -159,7 +159,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
             <span className="font-mono text-xs font-bold text-zinc-100 transition-colors group-hover/drv:text-red-300">
               {driver.driverCode}
             </span>
-            <span className="hidden max-w-[82px] truncate text-[11px] text-zinc-400 underline-offset-2 group-hover/drv:text-zinc-200 group-hover/drv:underline sm:inline">
+            <span className="hidden max-w-[82px] truncate text-xs text-zinc-400 underline-offset-2 group-hover/drv:text-zinc-200 group-hover/drv:underline sm:inline">
               {getSurname(driver.driverName)}
             </span>
           </Link>
@@ -172,7 +172,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
         if (!cell) {
           return (
             <td key={race.round} className="px-0.5 py-1 text-center">
-              <div className="mx-auto flex h-6.5 w-8 items-center justify-center rounded-[5px] font-mono text-[11px] text-zinc-700/75">
+              <div className="mx-auto flex h-6.5 w-8 items-center justify-center rounded-[5px] font-mono text-xs text-zinc-700/75">
                 ·
               </div>
             </td>
@@ -194,18 +194,18 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
                     <span className="font-semibold text-zinc-100">
                       R{String(race.round).padStart(2, "0")} · {formatShortGpName(race.shortName)}
                     </span>
-                    <span className="font-mono text-[11px] font-bold text-zinc-300">
+                    <span className="font-mono text-xs font-bold text-zinc-300">
                       {driver.driverCode}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-3 text-[11px]">
+                  <div className="flex items-center justify-between gap-3 text-xs">
                     <span className="text-zinc-400">Result</span>
                     <span className="font-mono font-semibold text-white">
                       {styled.statusLabel}
                     </span>
                   </div>
                   {cell.gridPosition != null && (
-                    <div className="flex items-center justify-between gap-3 text-[11px]">
+                    <div className="flex items-center justify-between gap-3 text-xs">
                       <span className="text-zinc-400">Grid → Finish</span>
                       <span className="font-mono tabular-nums text-zinc-200">
                         P{cell.gridPosition} →{" "}
@@ -227,24 +227,24 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
                       </span>
                     </div>
                   )}
-                  <div className="flex items-center justify-between gap-3 text-[11px]">
+                  <div className="flex items-center justify-between gap-3 text-xs">
                     <span className="text-zinc-400">Points</span>
                     <span className="font-mono font-semibold tabular-nums text-emerald-300">
                       +{formatPoints(cell.points)} pts
                     </span>
                   </div>
                   {cell.fastestLap && (
-                    <div className="flex items-center gap-1.5 pt-0.5 text-[11px] font-semibold text-purple-300">
+                    <div className="flex items-center gap-1.5 pt-0.5 text-xs font-semibold text-purple-300">
                       <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
                       Fastest Lap of the Race
                     </div>
                   )}
                   {cell.reasonRetired && (
-                    <div className="border-t border-white/10 pt-1 text-[11px] text-red-300">
+                    <div className="border-t border-white/10 pt-1 text-xs text-red-300">
                       Reason: {cell.reasonRetired}
                     </div>
                   )}
-                  <div className="border-t border-white/10 pt-1 text-[11px] text-zinc-500">
+                  <div className="border-t border-white/10 pt-1 text-xs text-zinc-500">
                     Click tile to open Race Weekend
                   </div>
                 </div>
@@ -255,7 +255,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
                 onClick={() => onCellClick(race.round)}
                 aria-label={`${driver.driverCode} R${race.round} ${race.shortName}: ${styled.statusLabel}`}
                 className={cn(
-                  "relative mx-auto flex h-6.5 w-8 cursor-pointer items-center justify-center rounded-[5px] font-mono text-[11px] tabular-nums transition-all hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40",
+                  "relative mx-auto flex h-6.5 w-8 cursor-pointer items-center justify-center rounded-[5px] font-mono text-xs tabular-nums transition-all hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40",
                   styled.className,
                 )}
               >
@@ -336,7 +336,7 @@ export function SeasonResultsMatrix({
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Quick Filter Pills: Top 12 | All Grid */}
           {sortedDrivers.length > 12 && (
-            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-[11px]">
+            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-raised p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setGridFilter("top12")}
@@ -405,7 +405,7 @@ export function SeasonResultsMatrix({
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="border-b border-white/[0.07] bg-surface-sunken">
-                  <th className="sticky left-0 z-20 border-r border-white/[0.07] bg-surface-sunken px-2 sm:px-3 py-2 text-left text-[11px] font-semibold text-zinc-400 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.75)]">
+                  <th className="sticky left-0 z-20 border-r border-white/[0.07] bg-surface-sunken px-2 sm:px-3 py-2 text-left text-xs font-semibold text-zinc-400 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.75)]">
                     Driver
                   </th>
                   {sortedRaces.map((race) => {
@@ -418,18 +418,18 @@ export function SeasonResultsMatrix({
                           title={`Open R${race.round} ${race.shortName}`}
                           className="group/hdr mx-auto flex w-9 cursor-pointer flex-col items-center justify-center rounded-md py-1 transition hover:bg-white/[0.08]"
                         >
-                          <span className="inline-flex items-center gap-0.5 font-mono text-[11px] text-zinc-500 group-hover/hdr:text-red-400">
+                          <span className="inline-flex items-center gap-0.5 font-mono text-xs text-zinc-500 group-hover/hdr:text-red-400">
                             R{race.round}
                             <ArrowUpRight className="h-2.5 w-2.5 opacity-0 transition-opacity group-hover/hdr:opacity-100" />
                           </span>
-                          <span className="font-mono text-[11px] font-semibold text-zinc-300 group-hover/hdr:text-white">
+                          <span className="font-mono text-xs font-semibold text-zinc-300 group-hover/hdr:text-white">
                             {code}
                           </span>
                         </button>
                       </th>
                     );
                   })}
-                  <th className="sticky right-0 z-20 border-l border-white/[0.07] bg-surface-sunken px-2 sm:px-3 py-2 text-right text-[11px] font-semibold text-zinc-400 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.75)]">
+                  <th className="sticky right-0 z-20 border-l border-white/[0.07] bg-surface-sunken px-2 sm:px-3 py-2 text-right text-xs font-semibold text-zinc-400 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.75)]">
                     Pts
                   </th>
                 </tr>

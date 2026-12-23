@@ -1,17 +1,25 @@
+import { useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router";
 import {
   Activity,
   Building2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Flag,
   GitCompareArrows,
   Globe2,
   PanelLeft,
+  Route,
   Trophy,
   Users,
   type AppIconComponent,
 } from "@/components/ui/icons";
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import { cn } from "@/lib/utils";
+import { parseDriverFocus } from "@/hooks/useDriverFocus";
+import { DEFAULT_RACE_VIEW, RACE_VIEWS, parseRaceView } from "@/lib/race-views";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { RaceSummary } from "@shared/types";
 
 interface SidebarProps {
@@ -57,6 +65,77 @@ function NavItem({
   );
 }
 
+const stepClass = "grid size-8 shrink-0 place-items-center rounded-md transition-colors";
+
+/** Round stepper: previous and next Grand Prix of the season, on the same view. */
+function RoundStepper({ races, round, hrefFor }: { races: RaceSummary[]; round: number; hrefFor: (r: RaceSummary) => string }) {
+  const sorted = [...races].sort((a, b) => a.round - b.round);
+  const i = sorted.findIndex((r) => r.round === round);
+  if (i < 0) return null;
+  const step = (target: RaceSummary | undefined, label: string, Icon: AppIconComponent) =>
+    target ? (
+      <Link to={hrefFor(target)} aria-label={`${label}: ${target.shortName}`} className={cn(stepClass, "text-zinc-300 hover:bg-white/[0.07] hover:text-white")}>
+        <Icon aria-hidden="true" className="size-4" />
+      </Link>
+    ) : (
+      <span aria-disabled="true" aria-label={label} className={cn(stepClass, "text-zinc-600")}>
+        <Icon aria-hidden="true" className="size-4" />
+      </span>
+    );
+  return (
+    <div className="flex items-center justify-between gap-1">
+      {step(sorted[i - 1], "Previous round", ChevronLeft)}
+      <p className="min-w-0 truncate text-xs font-medium text-zinc-200" aria-live="polite">
+        R{round} · {sorted[i].shortName.replace(/ Grand Prix$/i, "")}
+      </p>
+      {step(sorted[i + 1], "Next round", ChevronRight)}
+    </div>
+  );
+}
+
+/** A section of the nav list that folds, remembers it, and opens by itself when it holds the current page. */
+function NavGroup({ id, label, active, children }: { id: string; label: string; active: boolean; children: ReactNode }) {
+  const key = `slipstream:nav:${id}`;
+  const [folded, setFolded] = useState(() => {
+    try { return window.localStorage.getItem(key) === "0"; } catch { return false; }
+  });
+  const [wasActive, setWasActive] = useState(active);
+  if (active !== wasActive) {
+    setWasActive(active);
+    if (active) setFolded(false);
+  }
+  const toggle = () => {
+    setFolded(!folded);
+    try { window.localStorage.setItem(key, folded ? "1" : "0"); } catch { /* storage unavailable */ }
+  };
+  return (
+    <div className="pt-3">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={!folded}
+        aria-controls={`nav-${id}`}
+        className="flex min-h-8 w-full items-center justify-between rounded-md px-2.5 text-xs font-medium text-zinc-400 transition-colors hover:text-white"
+      >
+        {label}
+        <ChevronDown aria-hidden="true" className={cn("size-3.5 transition-transform duration-200", folded && "-rotate-90")} />
+      </button>
+      {/* The grid-rows trick animates to the content's own height */}
+      <div
+        id={`nav-${id}`}
+        className={cn(
+          "grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+          folded ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
+        )}
+      >
+        <div className="min-h-0 overflow-hidden" inert={folded}>
+          <div className="space-y-1 pt-1">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Sidebar({
   year,
   round,
@@ -65,10 +144,12 @@ export function Sidebar({
   races,
 }: SidebarProps) {
   const location = useLocation();
+  const selectedSession = useSlipstreamStore((s) => s.selectedSession);
   const path = location.pathname.replace(/\/+$/, "") || "/";
 
   const isTelemetry = path.includes("/telemetry");
-  const isRace = path.includes("/race/") && !isTelemetry;
+  const is3d = path.endsWith("/3d") || path === "/night-flight";
+  const isRace = path.includes("/race/") && !isTelemetry && !is3d;
   const isSeason = path === `/${year}` || /^\/\d{4}$/.test(path);
   const isConstructors = path.startsWith("/constructors");
   const isCompare = path.startsWith("/compare");
@@ -80,6 +161,61 @@ export function Sidebar({
     .sort((a, b) => b.round - a.round)[0];
 
   const raceBase = `/${year}/race/${round}`;
+  const query = new URLSearchParams(location.search);
+  const session = query.get("session") ?? selectedSession;
+  const activeView = parseRaceView(query.get("tab"));
+  // The shared driver focus rides along when switching views.
+  const drivers = parseDriverFocus(query.get("drivers")).join(",");
+  const driversParam = drivers ? `&drivers=${drivers}` : "";
+  // The stepper keeps the page the reader is on: its view and session on the race page, the route suffix elsewhere.
+  const suffix = isTelemetry ? "/telemetry" : is3d ? "/3d" : "";
+  const stepSearch = isRace ? location.search : is3d ? "" : `?session=${encodeURIComponent(session)}`;
+  const raceItems = (
+    <>
+      {!collapsed && races.length > 0 && (
+        <RoundStepper races={races} round={round} hrefFor={(r) => `/${year}/race/${r.round}${suffix}${stepSearch}`} />
+      )}
+      <NavItem to={`${raceBase}?session=Race`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
+      {!collapsed && isRace && (
+        <ul aria-label="Race weekend views" className="ml-4 space-y-0.5 border-l border-white/[0.08] pl-2">
+          {RACE_VIEWS.map(({ id, label, icon: Icon, color }) => {
+            const active = id === activeView;
+            return (
+              <li key={id}>
+                <Link
+                  to={`${raceBase}?session=${encodeURIComponent(session)}${id === DEFAULT_RACE_VIEW ? "" : `&tab=${id}`}${driversParam}`}
+                  aria-current={active ? "page" : undefined}
+                  className={cn("flex min-h-8 items-center gap-2 rounded-md px-2 text-[13px] transition-colors", active ? itemActive : itemIdle)}
+                >
+                  <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", active && color)} />
+                  <span className="truncate">{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <NavItem to={`${raceBase}/telemetry?session=Race`} label="Telemetry lab" icon={Activity} active={isTelemetry} collapsed={collapsed} />
+      <NavItem to={`${raceBase}/3d`} label="3D circuit" icon={Route} active={is3d} collapsed={collapsed} />
+    </>
+  );
+  const exploreItems = (
+    <>
+      <NavItem to={`/constructors?year=${year}`} label="Constructors" icon={Building2} active={isConstructors} collapsed={collapsed} />
+      <NavItem to="/compare" label="Era compare" icon={GitCompareArrows} active={isCompare} collapsed={collapsed} />
+      <NavItem to={`/atlas?year=${year}`} label="World atlas" icon={Globe2} active={isAtlas} collapsed={collapsed} />
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
+        title={collapsed ? "Find a driver" : undefined}
+        aria-label={collapsed ? "Find a driver" : undefined}
+        className={cn(itemBase, collapsed && "justify-center px-0", isDriver ? itemActive : itemIdle)}
+      >
+        <Users aria-hidden="true" className="size-4 shrink-0" />
+        {!collapsed && <span className="truncate">Find a driver</span>}
+      </button>
+    </>
+  );
 
   return (
     <aside
@@ -108,29 +244,18 @@ export function Sidebar({
 
       <nav aria-label="Main navigation" className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-2">
         <NavItem to={`/${year}`} label="Season" icon={Trophy} active={isSeason} collapsed={collapsed} end />
-        <NavItem to={`${raceBase}?session=Race`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
-        <NavItem
-          to={`${raceBase}/telemetry?session=Race`}
-          label="Telemetry lab"
-          icon={Activity}
-          active={isTelemetry}
-          collapsed={collapsed}
-        />
-
-        <div className="my-3 border-t border-border" />
-        <NavItem to={`/constructors?year=${year}`} label="Constructors" icon={Building2} active={isConstructors} collapsed={collapsed} />
-        <NavItem to="/compare" label="Era compare" icon={GitCompareArrows} active={isCompare} collapsed={collapsed} />
-        <NavItem to={`/atlas?year=${year}`} label="World atlas" icon={Globe2} active={isAtlas} collapsed={collapsed} />
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
-          title={collapsed ? "Find a driver" : undefined}
-          aria-label={collapsed ? "Find a driver" : undefined}
-          className={cn(itemBase, collapsed && "justify-center px-0", isDriver ? itemActive : itemIdle)}
-        >
-          <Users aria-hidden="true" className="size-4 shrink-0" />
-          {!collapsed && <span className="truncate">Find a driver</span>}
-        </button>
+        {collapsed ? (
+          <>
+            {raceItems}
+            <div className="my-3 border-t border-border" />
+            {exploreItems}
+          </>
+        ) : (
+          <>
+            <NavGroup id="race" label="Race" active={isRace || isTelemetry || is3d}>{raceItems}</NavGroup>
+            <NavGroup id="explore" label="Explore" active={isConstructors || isCompare || isAtlas || isDriver}>{exploreItems}</NavGroup>
+          </>
+        )}
       </nav>
 
       {!collapsed && latest && (

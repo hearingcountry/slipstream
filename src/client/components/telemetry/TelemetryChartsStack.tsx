@@ -36,6 +36,8 @@ export interface TelemetryChartsStackProps {
   showCornerNumbers: boolean;
   showDirtyAirChannel?: boolean;
   showElevationCheck: boolean;
+  /** Story mode: only the speed and delta lanes. */
+  compact?: boolean;
 }
 
 interface CornerTick {
@@ -72,6 +74,7 @@ export function TelemetryChartsStack({
   showCornerNumbers,
   showDirtyAirChannel = false,
   showElevationCheck,
+  compact = false,
 }: TelemetryChartsStackProps) {
   const [showRpmOverlay, setShowRpmOverlay] = useState(true);
   const [isZoomed, setIsZoomed] = useState(false);
@@ -245,11 +248,12 @@ export function TelemetryChartsStack({
 
   // Dynamic single-canvas height: 600px (610px on mobile for taller 28px touch slider); +88px per optional channel
   const canvasHeight = useMemo(() => {
+    if (compact) return isMobile ? 360 : 350;
     let h = isMobile ? 610 : 600;
     if (renderDirtyAirGrid) h += 88;
     if (renderElevationGrid) h += 88;
     return h;
-  }, [isMobile, renderDirtyAirGrid, renderElevationGrid]);
+  }, [isMobile, renderDirtyAirGrid, renderElevationGrid, compact]);
 
   // Reset stored zoom when switching circuit / session distance scale
   const circuitKey = `${sessionName ?? ""}:${Math.round(maxDistance)}`;
@@ -413,10 +417,12 @@ export function TelemetryChartsStack({
       pushGrid("elevation", "ELEVATION QA (m)", 76);
     }
 
-    const lastGridIdx = specs.length - 1;
-    const allXAxisIndices = specs.map((_, i) => i);
+    // Compact keeps the first two lanes (speed, delta); later lanes are built then dropped below.
+    const shown = compact ? specs.slice(0, 2) : specs;
+    const lastGridIdx = shown.length - 1;
+    const allXAxisIndices = shown.map((_, i) => i);
 
-    const grids = specs.map((g) => ({
+    const grids = shown.map((g) => ({
       left: gridLeft,
       right: gridRight,
       top: g.top,
@@ -424,7 +430,7 @@ export function TelemetryChartsStack({
       containLabel: false,
     }));
 
-    const xAxes = specs.map((_, idx) => ({
+    const xAxes = shown.map((_, idx) => ({
       type: "value" as const,
       gridIndex: idx,
       min: 0,
@@ -1004,7 +1010,7 @@ export function TelemetryChartsStack({
     }
 
     // Channel watermark titles anchored top-left inside each grid
-    const graphic = specs.map((g) => ({
+    const graphic = shown.map((g) => ({
       type: "text",
       left: gridLeft + 6,
       top: g.top + 3,
@@ -1023,7 +1029,7 @@ export function TelemetryChartsStack({
       graphic,
       grid: grids,
       xAxis: xAxes,
-      yAxis: yAxes,
+      yAxis: compact ? yAxes.slice(0, 2) : yAxes,
       axisPointer: {
         link: [{ xAxisIndex: "all" }],
         lineStyle: {
@@ -1085,7 +1091,7 @@ export function TelemetryChartsStack({
           },
         },
       ],
-      series,
+      series: compact ? series.filter((x) => (x.xAxisIndex as number) < 2) : series,
     };
   }, [
     aligned,
@@ -1103,6 +1109,7 @@ export function TelemetryChartsStack({
     isMobile,
     gridLeft,
     gridRight,
+    compact,
   ]);
 
   const hasChartData = Boolean(aligned && drivers.length > 0);
@@ -1405,7 +1412,7 @@ export function TelemetryChartsStack({
             {drivers.map((drv) => (
               <span
                 key={`cockpit-pill-${drv.slotId}-${drv.lapNumber}`}
-                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-[11px]"
+                className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-xs"
               >
                 <span
                   className={cn(
@@ -1421,7 +1428,7 @@ export function TelemetryChartsStack({
                 <strong className="text-zinc-100">{drv.displayCode}</strong>
                 <span className="text-zinc-500">L{drv.lapNumber}</span>
                 {drv.isReference && (
-                  <span className="rounded bg-white/10 px-1 text-[11px] font-bold text-zinc-300">
+                  <span className="rounded bg-white/10 px-1 text-xs font-bold text-zinc-300">
                     REF
                   </span>
                 )}
@@ -1432,7 +1439,7 @@ export function TelemetryChartsStack({
           {showElevationCheck && elevationQa && (
             <Badge
               variant={elevationQa.isAligned ? "success" : "warning"}
-              className="px-1.5 py-0 font-mono text-[11px]"
+              className="px-1.5 py-0 font-mono text-xs"
             >
               {elevationQa.isAligned
                 ? `Elev ✓ Δ${elevationQa.meanAbsDiff.toFixed(1)}m`
@@ -1447,7 +1454,7 @@ export function TelemetryChartsStack({
               type="button"
               onClick={() => setShowRpmOverlay((prev) => !prev)}
               className={cn(
-                "h-6 rounded border px-2 font-mono text-[11px] font-medium transition cursor-pointer",
+                "h-6 rounded border px-2 font-mono text-xs font-medium transition cursor-pointer",
                 showRpmOverlay
                   ? "border-amber-500/35 bg-amber-500/12 text-amber-300"
                   : "border-white/10 bg-white/[0.03] text-zinc-500 hover:text-zinc-300",
@@ -1463,7 +1470,7 @@ export function TelemetryChartsStack({
             size="sm"
             onClick={handleResetZoom}
             className={cn(
-              "h-6 px-2 font-mono text-[11px]",
+              "h-6 px-2 font-mono text-xs",
               isZoomed ? "border-red-500/40 text-red-200" : "text-zinc-400 hover:text-zinc-100",
             )}
             title="Reset distance zoom"
@@ -1476,7 +1483,7 @@ export function TelemetryChartsStack({
             variant="ghost"
             size="sm"
             onClick={handleExportPng}
-            className="h-6 px-2 font-mono text-[11px] text-zinc-400 hover:text-zinc-100"
+            className="h-6 px-2 font-mono text-xs text-zinc-400 hover:text-zinc-100"
             title="Export full telemetry cockpit sheet as high-DPI PNG"
           >
             <Download className="h-3 w-3" />
@@ -1490,10 +1497,10 @@ export function TelemetryChartsStack({
         {/* Idle Baseline Row (visible when hoverDistance === null) */}
         <div
           ref={idleRowRef}
-          className="flex flex-col justify-center gap-1.5 font-mono text-[11px] tabular-nums md:h-full md:flex-row md:items-center md:justify-between md:gap-2 md:overflow-x-auto"
+          className="flex flex-col justify-center gap-1.5 font-mono text-xs tabular-nums md:h-full md:flex-row md:items-center md:justify-between md:gap-2 md:overflow-x-auto"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 md:justify-start">
-            <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[11px] font-semibold text-zinc-400">
+            <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-xs font-semibold text-zinc-400">
               LAP BASELINE
             </span>
           </div>
@@ -1508,7 +1515,7 @@ export function TelemetryChartsStack({
               return (
                 <div
                   key={`idle-${drv.slotId}-${drv.lapNumber}`}
-                  className="flex w-full shrink-0 items-center justify-between gap-1.5 text-[11px] md:w-auto md:justify-start"
+                  className="flex w-full shrink-0 items-center justify-between gap-1.5 text-xs md:w-auto md:justify-start"
                 >
                   <div className="flex min-w-0 items-center gap-1.5">
                     <span
@@ -1536,7 +1543,7 @@ export function TelemetryChartsStack({
                     <span className="hidden text-zinc-500 md:inline">·</span>
                     <span className="text-zinc-300">
                       {Math.round(drv.stats.maxSpeedKph)}
-                      <span className="ml-0.5 text-[11px] text-zinc-500">km/h</span>
+                      <span className="ml-0.5 text-xs text-zinc-500">km/h</span>
                     </span>
                   </div>
                 </div>
@@ -1549,10 +1556,10 @@ export function TelemetryChartsStack({
         <div
           ref={liveRowRef}
           style={{ display: "none" }}
-          className="flex flex-col justify-center gap-1 font-mono text-[11px] tabular-nums md:h-full md:flex-row md:items-center md:justify-between md:gap-2 md:overflow-x-auto"
+          className="flex flex-col justify-center gap-1 font-mono text-xs tabular-nums md:h-full md:flex-row md:items-center md:justify-between md:gap-2 md:overflow-x-auto"
         >
           <div className="flex shrink-0 items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-zinc-500">
+            <span className="text-xs font-semibold text-zinc-500">
               DIST
             </span>
             <span ref={liveDistRef} className="min-w-[50px] font-bold text-white">
@@ -1561,7 +1568,7 @@ export function TelemetryChartsStack({
             <span
               ref={liveCornerRef}
               style={{ display: "none" }}
-              className="items-center rounded border border-red-500/40 bg-red-500/15 px-1.5 py-0 text-[11px] font-bold text-red-300"
+              className="items-center rounded border border-red-500/40 bg-red-500/15 px-1.5 py-0 text-xs font-bold text-red-300"
             />
           </div>
 
@@ -1576,7 +1583,7 @@ export function TelemetryChartsStack({
               return (
                 <div
                   key={`live-${drv.slotId}-${drv.lapNumber}`}
-                  className="flex w-full shrink-0 items-center justify-between gap-1 text-[11px] md:w-auto md:justify-start md:gap-1.5"
+                  className="flex w-full shrink-0 items-center justify-between gap-1 text-xs md:w-auto md:justify-start md:gap-1.5"
                 >
                   <div className="flex items-center gap-1.5">
                     <span
@@ -1590,7 +1597,7 @@ export function TelemetryChartsStack({
                     >
                       —
                     </span>
-                    <span className="hidden text-[11px] text-zinc-500 sm:inline">km/h</span>
+                    <span className="hidden text-xs text-zinc-500 sm:inline">km/h</span>
                     <span
                       ref={(el) => setDriverReadoutRef(drv.slotId, "delta", el)}
                       className="min-w-[44px] text-right font-semibold"
@@ -1599,37 +1606,40 @@ export function TelemetryChartsStack({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1 md:gap-1.5">
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "gear", el)}
-                      className="rounded bg-white/[0.06] px-1 py-0 text-[11px] text-zinc-200"
-                    >
-                      G—
-                    </span>
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "throttle", el)}
-                      className="min-w-[26px] text-right text-emerald-300"
-                    >
-                      0%
-                    </span>
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "brake", el)}
-                      className="rounded px-1 py-0 text-[11px] font-bold"
-                    >
-                      BRK
-                    </span>
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "drs", el)}
-                      className="rounded px-1 py-0 text-[11px] font-bold"
-                    >
-                      {aeroBadgeText}
-                    </span>
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "gap", el)}
-                      style={{ display: "none" }}
-                      className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0 text-[11px] font-semibold"
-                    />
-                  </div>
+                  {/* Story mode shows only the speed and delta lanes, so only those readouts. */}
+                  {!compact && (
+                    <div className="flex items-center gap-1 md:gap-1.5">
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "gear", el)}
+                        className="rounded bg-white/[0.06] px-1 py-0 text-xs text-zinc-200"
+                      >
+                        G—
+                      </span>
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "throttle", el)}
+                        className="min-w-[26px] text-right text-emerald-300"
+                      >
+                        0%
+                      </span>
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "brake", el)}
+                        className="rounded px-1 py-0 text-xs font-bold"
+                      >
+                        BRK
+                      </span>
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "drs", el)}
+                        className="rounded px-1 py-0 text-xs font-bold"
+                      >
+                        {aeroBadgeText}
+                      </span>
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "gap", el)}
+                        style={{ display: "none" }}
+                        className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0 text-xs font-semibold"
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -1648,7 +1658,7 @@ export function TelemetryChartsStack({
 
       {/* Subtle notice if an optional channel was toggled ON but absent in this lap's payload */}
       {((showDirtyAirChannel && !hasDirtyAirData) || (showElevationCheck && !hasElevationData)) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-surface-sunken px-3 py-1.5 text-[11px] text-zinc-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-surface-sunken px-3 py-1.5 text-xs text-zinc-500">
           {showDirtyAirChannel && !hasDirtyAirData && (
             <span>Dirty Air: No car within 250m (or channel omitted) on selected laps.</span>
           )}

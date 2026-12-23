@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import {
+  cleanTempSeries,
   extractWeatherSummary,
   formatSessionClock,
   isRaceLikeSession,
@@ -68,14 +69,16 @@ export function WeatherChart({
       rain: number;
     }> = [];
 
+    const trackTemps = cleanTempSeries(weather.wTT);
+    const airTemps = cleanTempSeries(weather.wAT);
     for (let i = 0; i < n; i++) {
       const t = toNum(weather.wT[i]);
       if (t == null) continue;
       allRows.push({
         timeLabel: formatSessionClock(t),
         timeSec: t,
-        trackTemp: toNum(weather.wTT?.[i]),
-        airTemp: toNum(weather.wAT?.[i]),
+        trackTemp: trackTemps[i] ?? null,
+        airTemp: airTemps[i] ?? null,
         humidity: toNum(weather.wH?.[i]),
         windSpeed: toNum(weather.wWS?.[i]),
         windDir: toNum(weather.wWD?.[i]),
@@ -314,46 +317,46 @@ export function WeatherChart({
         {/* Weather KPI Strip */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
-            <div className="text-[11px] text-zinc-500">
+            <div className="text-xs text-zinc-500">
               Track Temp
             </div>
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-orange-300">
               {summary.avgTrackTemp != null ? `${summary.avgTrackTemp.toFixed(1)}°C` : "—"}
             </div>
             {summary.minTrackTemp != null && summary.maxTrackTemp != null && (
-              <div className="font-mono text-[11px] text-zinc-500">
+              <div className="font-mono text-xs text-zinc-500">
                 {summary.minTrackTemp.toFixed(1)}–{summary.maxTrackTemp.toFixed(1)}°C
               </div>
             )}
           </div>
           <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
-            <div className="text-[11px] text-zinc-500">
+            <div className="text-xs text-zinc-500">
               Air Temp
             </div>
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-sky-300">
               {summary.avgAirTemp != null ? `${summary.avgAirTemp.toFixed(1)}°C` : "—"}
             </div>
-            <div className="font-mono text-[11px] text-zinc-500">Average</div>
+            <div className="font-mono text-xs text-zinc-500">Average</div>
           </div>
           <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
-            <div className="flex items-center gap-1 text-[11px] text-zinc-500">
+            <div className="flex items-center gap-1 text-xs text-zinc-500">
               <Droplets className="h-3 w-3 text-cyan-400" />
               Humidity
             </div>
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-zinc-100">
               {summary.avgHumidity != null ? `${Math.round(summary.avgHumidity)}%` : "—"}
             </div>
-            <div className="font-mono text-[11px] text-zinc-500">Relative</div>
+            <div className="font-mono text-xs text-zinc-500">Relative</div>
           </div>
           <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
-            <div className="flex items-center gap-1 text-[11px] text-zinc-500">
+            <div className="flex items-center gap-1 text-xs text-zinc-500">
               <Wind className="h-3 w-3 text-zinc-400" />
               Peak Wind
             </div>
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-zinc-100">
               {summary.maxWindSpeed != null ? `${summary.maxWindSpeed.toFixed(1)} m/s` : "—"}
             </div>
-            <div className="font-mono text-[11px] text-zinc-500">Strongest gust</div>
+            <div className="font-mono text-xs text-zinc-500">Strongest gust</div>
           </div>
         </div>
 

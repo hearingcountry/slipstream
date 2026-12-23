@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { createStore } from "zustand";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -21,14 +22,13 @@ import type {
 import { api } from "@/lib/api";
 import {
   buildNightFlightData,
-  findNextCorner,
   type NightFlightDriverPayloadInput,
 } from "@/lib/nightflight-track";
+import { lightFor } from "@/lib/nightflight-light";
 import {
   DEFAULT_NIGHT_FLIGHT_LAYERS,
   SECTOR_NEON_HEX,
   type BuiltCircuit3D,
-  type MiniMapCarDot,
   type NightFlightAtmosphere,
   type NightFlightAudioMode,
   type NightFlightCameraMode,
@@ -36,6 +36,7 @@ import {
   type NightFlightEngineHandle,
   type NightFlightFrameSnapshot,
   type NightFlightLayers,
+  type NightFlightLineup,
   type NightFlightMode,
 } from "@/lib/nightflight-types";
 import {
@@ -47,7 +48,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { NightFlightCanvas } from "@/components/nightflight/NightFlightCanvas";
-import { NightFlightHud } from "@/components/nightflight/NightFlightHud";
+import { NightFlightHud, type SnapshotStore } from "@/components/nightflight/NightFlightHud";
 
 // ============================================================================
 // Constants & Pure Helpers
@@ -59,6 +60,7 @@ interface DriverTelemetryCandidate {
   rank: number;
   driverId: string | null;
   driverCode: string;
+  driverNumber: string | null;
   driverName: string;
   teamName: string;
   teamColor: string;
@@ -77,9 +79,9 @@ interface ToastState {
 }
 
 const CAMERA_CYCLE_ORDER: ReadonlyArray<Exclude<NightFlightCameraMode, "orbit">> = [
+  "chase",
   "tcam",
   "cockpit",
-  "chase",
   "heli",
 ];
 
@@ -100,7 +102,6 @@ const STAGE_ORDER: Record<LoadStage, number> = {
   ready: 3,
 };
 
-const DEFAULT_VISIBLE_RIVALS_COUNT = 5;
 const MAX_TOP_DRIVERS = 10;
 
 function parseModeParam(raw: string | null): NightFlightMode {
@@ -112,7 +113,7 @@ function parseModeParam(raw: string | null): NightFlightMode {
 }
 
 function defaultCameraForMode(mode: NightFlightMode): NightFlightCameraMode {
-  return mode === "onboard" ? "tcam" : "orbit";
+  return mode === "onboard" ? "chase" : "orbit";
 }
 
 function pickBestTelemetrySession(tiSessions: string[] | null | undefined): string {
@@ -175,6 +176,12 @@ function findMatchingLapForQualiRow(
   }
 
   return group.fastestLap && group.fastestLap.lapNumber > 0 ? group.fastestLap : null;
+}
+
+/** Race number as the API gives it; null when missing, never a made-up value. */
+function numberText(v: number | string | null | undefined): string | null {
+  const s = v == null ? "" : String(v).trim();
+  return s === "" ? null : s;
 }
 
 function extractTop10Candidates(
@@ -242,6 +249,7 @@ function extractTop10Candidates(
     rawCandidates.push({
       driverId: qRow.driverId || entrant?.driverId || null,
       driverCode: code,
+      driverNumber: numberText(qRow.driverNumber ?? entrant?.driverNumber ?? group.driverNumber),
       driverName: qRow.driverName || entrant?.fullName || group.fullName || code,
       teamName,
       teamColor,
@@ -273,6 +281,7 @@ function extractTop10Candidates(
     rawCandidates.push({
       driverId: entrant?.driverId ?? null,
       driverCode: code,
+      driverNumber: numberText(entrant?.driverNumber ?? group.driverNumber),
       driverName: entrant?.fullName || group.fullName || code,
       teamName,
       teamColor,
@@ -295,68 +304,15 @@ function extractTop10Candidates(
   }));
 }
 
-function createInitialSnapshot(
-  circuit: BuiltCircuit3D,
-  driverLaps: NightFlightDriverLap[],
-  activeDriverCode: string,
-  visibleRivalCodes: Set<string>,
-  mode: NightFlightMode,
-): NightFlightFrameSnapshot {
-  const primary =
-    driverLaps.find((d) => d.driverCode === activeDriverCode) ?? driverLaps[0] ?? null;
-  const firstSample = primary?.samples[0] ?? null;
-  const firstFrame = circuit.frames[0] ?? null;
+const EMPTY_SNAPSHOT: NightFlightFrameSnapshot = {
+  mode: "track", lapTimeSec: 0, totalLapSec: 90, progress: 0, speedKph: 0, throttle: 0, brake: 0, gear: 0, rpm: 0,
+  drsActive: false, sector: 1, s1TimeSec: null, s2TimeSec: null, nextCorner: null, carDots: [], rival: null,
+};
 
-  const carDots: MiniMapCarDot[] = driverLaps
-    .filter(
-      (d) =>
-        d.driverCode === (primary?.driverCode ?? activeDriverCode) ||
-        visibleRivalCodes.has(d.driverCode),
-    )
-    .map((d) => {
-      const s = d.samples[0];
-      return {
-        driverCode: d.driverCode,
-        teamColor: d.teamColor,
-        progress: s?.progress ?? 0,
-        x: s?.x ?? firstFrame?.pos[0] ?? 0,
-        z: s?.z ?? firstFrame?.pos[2] ?? 0,
-        speedKph: s?.speed ?? firstFrame?.speedHintKph ?? 0,
-        isPrimary: d.driverCode === (primary?.driverCode ?? activeDriverCode),
-      };
-    });
-
-  return {
-    mode,
-    lapTimeSec: 0,
-    totalLapSec: primary?.lapTimeSec ?? 85,
-    progress: firstSample?.progress ?? 0,
-    speedKph: firstSample?.speed ?? 0,
-    throttle: firstSample?.throttle ?? 0,
-    brake: firstSample?.brake ?? 0,
-    gear: firstSample?.gear ?? 1,
-    rpm: firstSample?.rpm ?? 4200,
-    drsActive: firstSample?.drs ?? false,
-    sector: 1,
-    s1TimeSec: null,
-    s2TimeSec: null,
-    nextCorner: findNextCorner(circuit, firstSample?.progress ?? 0),
-    carDots,
-  };
-}
-
-function formatRaceDateBroadcast(isoDate: string | null | undefined): string {
-  if (!isoDate) return "";
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  if (Number.isNaN(d.getTime())) return isoDate.toUpperCase();
-  return d
-    .toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      timeZone: "UTC",
-    })
-    .toUpperCase();
+/** The driver one place ahead on the grid; for pole, whoever came second. */
+function neighbourOf(laps: NightFlightDriverLap[], code: string): NightFlightDriverLap | null {
+  const i = laps.findIndex((l) => l.driverCode === code);
+  return laps[i > 0 ? i - 1 : 1] ?? null;
 }
 
 function formatCircuitLocation(race: RaceSummary | undefined): string {
@@ -440,25 +396,29 @@ export function NightFlight3DPage() {
   );
   const prevUrlModeRef = useRef<string | null>(urlModeParam);
 
-  const [atmosphere, setAtmosphere] = useState<NightFlightAtmosphere>("midnight");
   const [audioMode, setAudioMode] = useState<NightFlightAudioMode>("off");
   const [layers, setLayers] = useState<NightFlightLayers>(() => ({
     ...DEFAULT_NIGHT_FLIGHT_LAYERS,
   }));
-  const [isPaused, setIsPaused] = useState(false);
+  // Opens paused: the lap starts only when the rider presses play
+  const [isPaused, setIsPaused] = useState(true);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [seasonYears, setSeasonYears] = useState<number[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Telemetry & Circuit data state
   const [seasonRaces, setSeasonRaces] = useState<RaceSummary[]>([]);
   const [raceDetail, setRaceDetail] = useState<RaceDetailResponse | null>(null);
+  // The race's own light; the circuit decides it, so the viewer cannot pick another.
+  const atmosphere = lightFor(raceDetail?.race.circuitId ?? "");
   const [sessionName, setSessionName] = useState<string>("Qualifying");
   const [circuit, setCircuit] = useState<BuiltCircuit3D | null>(null);
   const [driverLaps, setDriverLaps] = useState<NightFlightDriverLap[]>([]);
   const [activeDriverCode, setActiveDriverCode] = useState<string>("");
-  const [visibleRivalCodes, setVisibleRivalCodes] = useState<Set<string>>(() => new Set());
-  const [snapshot, setSnapshot] = useState<NightFlightFrameSnapshot | null>(null);
+  const [lineup, setLineup] = useState<NightFlightLineup>("solo");
+  const [rivalCode, setRivalCode] = useState("");
+  const [snapshotStore] = useState<SnapshotStore>(() => createStore(() => EMPTY_SNAPSHOT));
 
   // Loading, background hydration, error & toast state
   const [loadStage, setLoadStage] = useState<LoadStage>("geometry");
@@ -475,8 +435,6 @@ export function NightFlight3DPage() {
 
   const stoppingRecordRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
-  const manuallyHiddenRivalsRef = useRef<Set<string>>(new Set());
-  const manuallyShownRivalsRef = useRef<Set<string>>(new Set());
 
   const showToast = useCallback((message: string, tone: ToastState["tone"] = "success") => {
     setToast({ message, tone });
@@ -541,17 +499,14 @@ export function NightFlight3DPage() {
   useEffect(() => {
     let cancelled = false;
 
-    manuallyHiddenRivalsRef.current = new Set();
-    manuallyShownRivalsRef.current = new Set();
     setError(null);
     setLoadStage("geometry");
     setHydratingRivals(false);
     setCircuit(null);
     setDriverLaps([]);
     setActiveDriverCode("");
-    setVisibleRivalCodes(new Set());
-    setSnapshot(null);
-    setIsPaused(false);
+    snapshotStore.setState(EMPTY_SNAPSHOT);
+    setIsPaused(true);
     setIsRecording(false);
 
     async function loadNightFlightRound() {
@@ -649,23 +604,9 @@ export function NightFlight3DPage() {
         });
 
         const initialActiveCode = stage1.driverLaps[0]?.driverCode ?? polePayload.driverCode;
-        const initialVisible = new Set<string>(
-          stage1.driverLaps.slice(0, DEFAULT_VISIBLE_RIVALS_COUNT).map((d) => d.driverCode),
-        );
-
         setCircuit(stage1.circuit);
         setDriverLaps(stage1.driverLaps);
         setActiveDriverCode(initialActiveCode);
-        setVisibleRivalCodes(initialVisible);
-        setSnapshot(
-          createInitialSnapshot(
-            stage1.circuit,
-            stage1.driverLaps,
-            initialActiveCode,
-            initialVisible,
-            modeRef.current,
-          ),
-        );
         setLoadStage("ready");
 
         // Stage 2: Seamlessly hydrate P2-P10 in parallel without rebuilding circuit or resetting camera
@@ -707,19 +648,6 @@ export function NightFlight3DPage() {
             if (cancelled) return;
 
             setDriverLaps(stage2.driverLaps);
-            setVisibleRivalCodes(() => {
-              const next = new Set<string>();
-              const topDefaults = stage2.driverLaps.slice(0, DEFAULT_VISIBLE_RIVALS_COUNT);
-              for (const drv of topDefaults) {
-                if (!manuallyHiddenRivalsRef.current.has(drv.driverCode)) {
-                  next.add(drv.driverCode);
-                }
-              }
-              for (const shownCode of manuallyShownRivalsRef.current) {
-                next.add(shownCode);
-              }
-              return next;
-            });
           }
 
           setHydratingRivals(false);
@@ -765,23 +693,9 @@ export function NightFlight3DPage() {
       if (cancelled) return;
 
       const primaryCode = built.driverLaps[0]?.driverCode ?? "";
-      const initialVisible = new Set<string>(
-        built.driverLaps.slice(0, DEFAULT_VISIBLE_RIVALS_COUNT).map((d) => d.driverCode),
-      );
-
       setCircuit(built.circuit);
       setDriverLaps(built.driverLaps);
       setActiveDriverCode(primaryCode);
-      setVisibleRivalCodes(initialVisible);
-      setSnapshot(
-        createInitialSnapshot(
-          built.circuit,
-          built.driverLaps,
-          primaryCode,
-          initialVisible,
-          modeRef.current,
-        ),
-      );
       setLoadStage("ready");
     }
 
@@ -795,41 +709,20 @@ export function NightFlight3DPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeYear, activeRound, reloadNonce]);
+  }, [activeYear, activeRound, reloadNonce, snapshotStore]);
 
   // ==========================================================================
   // Navigation & Control Handlers
   // ==========================================================================
 
-  const totalRounds = useMemo(() => {
-    if (seasonRaces.length > 0) return seasonRaces.length;
-    if (raceDetail?.season.totalRounds && raceDetail.season.totalRounds > 0) {
-      return raceDetail.season.totalRounds;
-    }
-    return Math.max(activeRound, 24);
-  }, [seasonRaces.length, raceDetail?.season.totalRounds, activeRound]);
-
-  const { prevRoundTarget, nextRoundTarget } = useMemo(() => {
+  const prevRoundTarget = useMemo(() => {
     if (seasonRaces.length > 0) {
       const idx = seasonRaces.findIndex((r) => r.round === activeRound);
-      if (idx !== -1) {
-        return {
-          prevRoundTarget: idx > 0 ? seasonRaces[idx - 1].round : null,
-          nextRoundTarget: idx < seasonRaces.length - 1 ? seasonRaces[idx + 1].round : null,
-        };
-      }
-      const prev = seasonRaces.filter((r) => r.round < activeRound).pop() ?? null;
-      const next = seasonRaces.find((r) => r.round > activeRound) ?? null;
-      return {
-        prevRoundTarget: prev?.round ?? null,
-        nextRoundTarget: next?.round ?? null,
-      };
+      if (idx !== -1) return idx > 0 ? seasonRaces[idx - 1].round : null;
+      return seasonRaces.filter((r) => r.round < activeRound).pop()?.round ?? null;
     }
-    return {
-      prevRoundTarget: activeRound > 1 ? activeRound - 1 : null,
-      nextRoundTarget: activeRound < totalRounds ? activeRound + 1 : null,
-    };
-  }, [seasonRaces, activeRound, totalRounds]);
+    return activeRound > 1 ? activeRound - 1 : null;
+  }, [seasonRaces, activeRound]);
 
   const navigateToRound = useCallback(
     (targetRound: number) => {
@@ -839,17 +732,36 @@ export function NightFlight3DPage() {
     [activeYear, navigate],
   );
 
+  useEffect(() => {
+    let cancelled = false;
+    api.getSeasons().then(({ seasons }) => {
+      if (!cancelled) setSeasonYears(seasons.map((s) => s.year));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  // Switching season keeps the same round number when the other season has it, else opens its first round
+  const handleSelectYear = useCallback(
+    async (year: number) => {
+      try {
+        const { races } = await api.getSeasonRaces(year, false);
+        const rounds = races.map((r) => r.round).sort((a, b) => a - b);
+        if (rounds.length === 0) return;
+        const target = rounds.includes(activeRound) ? activeRound : rounds[0];
+        const modeSuffix = modeRef.current !== "track" ? `?mode=${modeRef.current}` : "";
+        navigate(`/${year}/race/${target}/3d${modeSuffix}`);
+      } catch {
+        // Keep the current season when the other one cannot be loaded
+      }
+    },
+    [activeRound, navigate],
+  );
+
   const handlePrevRound = useCallback(() => {
     if (prevRoundTarget != null) {
       navigateToRound(prevRoundTarget);
     }
   }, [prevRoundTarget, navigateToRound]);
-
-  const handleNextRound = useCallback(() => {
-    if (nextRoundTarget != null) {
-      navigateToRound(nextRoundTarget);
-    }
-  }, [nextRoundTarget, navigateToRound]);
 
   const handleModeChange = useCallback(
     (nextMode: NightFlightMode, targetCam?: NightFlightCameraMode) => {
@@ -893,6 +805,15 @@ export function NightFlight3DPage() {
     [driverLaps.length, handleModeChange],
   );
 
+  // Test hook for playbook-3d/tools/shot.mjs: seek, read the lap length and switch the camera from a script.
+  useEffect(() => {
+    (window as unknown as { __scene3d: unknown }).__scene3d = {
+      seek: (sec: number) => engineRef.current?.seekToTime(sec),
+      getDuration: () => snapshotStore.getState().totalLapSec,
+      setCamera: (name: NightFlightCameraMode) => handleCameraModeChange(name),
+    };
+  });
+
   const handleExit = useCallback(() => {
     if (modeRef.current !== "track") {
       handleModeChange("track");
@@ -901,25 +822,36 @@ export function NightFlight3DPage() {
     navigate(`/${activeYear}/race/${activeRound}`);
   }, [activeYear, activeRound, handleModeChange, navigate]);
 
-  const handleSelectDriver = useCallback((code: string) => {
-    setActiveDriverCode(code);
-  }, []);
+  const activeDriver = driverLaps.find((d) => d.driverCode === activeDriverCode) ?? driverLaps[0] ?? null;
+  const rival = useMemo(() => {
+    if (lineup !== "battle" || !activeDriver) return null;
+    const picked = driverLaps.find((d) => d.driverCode === rivalCode);
+    return picked && picked !== activeDriver ? picked : neighbourOf(driverLaps, activeDriver.driverCode);
+  }, [lineup, activeDriver, driverLaps, rivalCode]);
+  const visibleRivalCodes = useMemo(
+    () => new Set(lineup === "all" ? driverLaps.map((d) => d.driverCode) : rival ? [rival.driverCode] : []),
+    [lineup, driverLaps, rival],
+  );
 
-  const handleToggleRivalCode = useCallback((code: string) => {
-    setVisibleRivalCodes((prev) => {
-      const next = new Set(prev);
-      if (next.has(code)) {
-        next.delete(code);
-        manuallyHiddenRivalsRef.current.add(code);
-        manuallyShownRivalsRef.current.delete(code);
-      } else {
-        next.add(code);
-        manuallyShownRivalsRef.current.add(code);
-        manuallyHiddenRivalsRef.current.delete(code);
-      }
-      return next;
-    });
-  }, []);
+  // Choosing the opponent as the driver swaps the two
+  const handleSelectDriver = useCallback((code: string) => {
+    if (rival && code === rival.driverCode && activeDriver) setRivalCode(activeDriver.driverCode);
+    setActiveDriverCode(code);
+    if (modeRef.current === "track") handleModeChange("onboard", "chase");
+  }, [rival, activeDriver, handleModeChange]);
+
+  const handleLineupChange = useCallback((next: NightFlightLineup) => {
+    setLineup(next);
+    // Cars are specks from the overview, so a battle starts from behind them
+    if (next === "battle" && modeRef.current === "track") handleModeChange("onboard", "chase");
+  }, [handleModeChange]);
+
+  const handleSelectRival = useCallback((code: string) => {
+    setRivalCode(code);
+    handleLineupChange("battle");
+  }, [handleLineupChange]);
+
+  const handleSnapshot = useCallback((next: NightFlightFrameSnapshot) => snapshotStore.setState(next), [snapshotStore]);
 
   const handleToggleLayer = useCallback((key: keyof NightFlightLayers) => {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -1042,6 +974,8 @@ export function NightFlight3DPage() {
 
       // Space: pause/resume playback
       if (event.code === "Space" || key === " ") {
+        // Someone tabbing through the controls uses Space to press them
+        if (event.target instanceof HTMLElement && event.target.closest("button:focus-visible")) return;
         event.preventDefault();
         setIsPaused((prev) => !prev);
         return;
@@ -1058,7 +992,7 @@ export function NightFlight3DPage() {
 
       if (event.repeat) return;
 
-      // C: cycle onboard camera presets (tcam -> cockpit -> chase -> heli)
+      // C: cycle onboard camera presets (chase -> tcam -> cockpit -> heli)
       if (lower === "c") {
         if (mode === "onboard") {
           event.preventDefault();
@@ -1070,7 +1004,7 @@ export function NightFlight3DPage() {
           });
         } else if (driverLaps.length > 0) {
           event.preventDefault();
-          handleModeChange("onboard", "tcam");
+          handleModeChange("onboard", "chase");
         }
         return;
       }
@@ -1096,10 +1030,10 @@ export function NightFlight3DPage() {
         return;
       }
 
-      // M: toggle Audio ("off" <-> "engine")
+      // M: toggle Audio ("off" <-> "v6")
       if (lower === "m") {
         event.preventDefault();
-        setAudioMode((prev) => (prev === "off" ? "engine" : "off"));
+        setAudioMode((prev) => (prev === "off" ? "v6" : "off"));
       }
     };
 
@@ -1111,25 +1045,22 @@ export function NightFlight3DPage() {
   // Derived HUD Labels
   // ==========================================================================
 
-  const raceName =
-    raceDetail?.race.shortName ||
-    raceDetail?.race.officialName ||
-    `Round ${activeRound}`;
-  const raceDateLabel = formatRaceDateBroadcast(raceDetail?.race.date);
+  const roundOptions = useMemo(
+    () => seasonRaces.map((r) => ({
+      value: String(r.round),
+      label: `R${r.round} · ${r.shortName.replace(/ Grand Prix$/i, " GP")}`,
+      sublabel: formatCircuitLocation(r),
+      keywords: `${r.officialName ?? ""} ${r.countryId ?? ""}`,
+      dotColor: r.winnerTeamColor ?? undefined,
+    })),
+    [seasonRaces],
+  );
+  const yearOptions = useMemo(
+    () => [...new Set([activeYear, ...seasonYears])].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) })),
+    [seasonYears, activeYear],
+  );
   const circuitLocation = formatCircuitLocation(raceDetail?.race);
 
-  const fallbackSnapshot = useMemo<NightFlightFrameSnapshot | null>(() => {
-    if (!circuit) return null;
-    return createInitialSnapshot(
-      circuit,
-      driverLaps,
-      activeDriverCode,
-      visibleRivalCodes,
-      mode,
-    );
-  }, [circuit, driverLaps, activeDriverCode, visibleRivalCodes, mode]);
-
-  const effectiveSnapshot = snapshot ?? fallbackSnapshot;
   const activeStageIndex = STAGE_ORDER[loadStage];
   const latestAvailableRound =
     seasonRaces.length > 0 ? seasonRaces[seasonRaces.length - 1].round : null;
@@ -1141,7 +1072,7 @@ export function NightFlight3DPage() {
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-50 h-dvh w-screen overflow-hidden bg-surface-sunken text-white select-none"
+      className="@container fixed inset-0 z-50 overflow-hidden bg-surface-sunken text-white select-none lg:left-[var(--sidebar-w)]"
     >
       {/* 1. Telemetry Loading State */}
       {!error && (loadStage !== "ready" || !circuit) && (
@@ -1379,9 +1310,10 @@ export function NightFlight3DPage() {
       )}
 
       {/* 3. Live WebGL 3D Canvas + Original Slipstream Pit-Wall Studio HUD */}
-      {circuit && effectiveSnapshot && (
+      {circuit && (
         <>
           <NightFlightCanvas
+            circuitId={raceDetail?.race.circuitId ?? ""}
             circuit={circuit}
             driverLaps={driverLaps}
             activeDriverCode={activeDriverCode}
@@ -1394,31 +1326,32 @@ export function NightFlight3DPage() {
             layers={layers}
             isPaused={isPaused}
             playbackSpeed={playbackSpeed}
-            onSnapshot={setSnapshot}
+            battleRivalCode={rival?.driverCode ?? null}
+            onSnapshot={handleSnapshot}
             onRecordingStateChange={setIsRecording}
             engineRef={engineRef}
           />
 
           <NightFlightHud
             year={activeYear}
+            yearOptions={yearOptions}
+            onSelectYear={handleSelectYear}
             round={activeRound}
-            totalRounds={totalRounds}
-            raceName={raceName}
-            raceDateLabel={raceDateLabel}
-            circuitLocation={circuitLocation}
+            roundOptions={roundOptions}
+            onSelectRound={navigateToRound}
             sessionName={sessionName}
             circuit={circuit}
             driverLaps={driverLaps}
-            activeDriverCode={activeDriverCode}
+            activeDriver={activeDriver}
             onSelectDriver={handleSelectDriver}
-            visibleRivalCodes={visibleRivalCodes}
-            onToggleRivalCode={handleToggleRivalCode}
+            lineup={lineup}
+            onLineupChange={handleLineupChange}
+            rival={rival}
+            onSelectRival={handleSelectRival}
             mode={mode}
-            onModeChange={handleModeChange}
             cameraMode={cameraMode}
             onCameraModeChange={handleCameraModeChange}
             atmosphere={atmosphere}
-            onAtmosphereChange={setAtmosphere}
             audioMode={audioMode}
             onAudioModeChange={setAudioMode}
             layers={layers}
@@ -1429,11 +1362,9 @@ export function NightFlight3DPage() {
             onPlaybackSpeedChange={setPlaybackSpeed}
             isRecording={isRecording}
             onToggleRecording={handleToggleRecording}
-            snapshot={effectiveSnapshot}
+            snapshotStore={snapshotStore}
             onPrevRound={handlePrevRound}
-            onNextRound={handleNextRound}
             canPrevRound={prevRoundTarget != null}
-            canNextRound={nextRoundTarget != null}
             onTopView={handleTopView}
             onResetView={handleResetView}
             onSeekProgress={handleSeekProgress}
@@ -1441,21 +1372,14 @@ export function NightFlight3DPage() {
             onToggleFullscreen={handleToggleFullscreen}
             isFullscreen={isFullscreen}
             onExit={handleExit}
+            rootRef={rootRef}
           />
-
-          {/* Subtle non-blocking background rival hydration pill (positioned cleanly below Zone A) */}
-          {hydratingRivals && (
-            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-sky-400/25 bg-surface-sunken/88 px-3 py-1 text-[11px] font-bold text-sky-200/90 backdrop-blur-xl sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse shadow-[0_0_8px_#38bdf8]" />
-              <span>Hydrating Top 10 Rivals</span>
-            </div>
-          )}
 
           {/* Subtle Circuit Diorama notice when an un-run/legacy race has no car telemetry yet */}
           {!hydratingRivals && driverLaps.length === 0 && (
-            <div className="pointer-events-none fixed top-[60px] left-1/2 z-30 hidden -translate-x-1/2 items-center gap-2 rounded-md border border-amber-400/30 bg-surface-sunken/88 px-3.5 py-1 text-[11px] font-bold text-amber-200/90 backdrop-blur-xl md:inline-flex">
+            <div className="pointer-events-none absolute top-[124px] left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-lg border border-amber-400/30 bg-surface-sunken/92 px-3 py-1.5 text-xs font-medium text-amber-200 @5xl:top-[76px]">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
-              <span>Circuit Overview · No Session Telemetry Yet</span>
+              <span>Circuit only: no lap telemetry for this round yet</span>
             </div>
           )}
         </>
@@ -1467,7 +1391,7 @@ export function NightFlight3DPage() {
           role="status"
           aria-live="polite"
           className={cn(
-            "pointer-events-none fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg border px-4 py-2 font-display text-xs font-bold backdrop-blur-2xl shadow-[0_14px_40px_rgba(0,0,0,0.78)] transition-all",
+            "pointer-events-none absolute bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-lg border px-4 py-2 font-display text-xs font-bold shadow-[0_14px_40px_rgba(0,0,0,0.78)] transition-all",
             toast.tone === "success"
               ? "border-emerald-400/45 bg-[#06110e]/92 text-emerald-200"
               : "border-white/20 bg-surface-sunken/92 text-zinc-100",

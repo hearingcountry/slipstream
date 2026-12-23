@@ -5,6 +5,7 @@ import {
   AlertOctagon,
   ArrowDown,
   ArrowUp,
+  Crosshair,
   Minus,
   Sparkles,
   Trophy,
@@ -22,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useDriverFocus } from "@/hooks/useDriverFocus";
 import { cn, formatDelta, formatLapTime, formatMillisLap } from "@/lib/utils";
 import type { DriverMeta, ParsedLap } from "./race-utils";
 import { QualiSectorShootout } from "./QualiSectorShootout";
@@ -78,6 +80,28 @@ function getInitialSubTab(
   return "race";
 }
 
+/** Adds or removes a driver from the ?drivers= focus shared by the race tabs. */
+function FocusToggle({ code, focused, onToggle }: { code: string; focused: boolean; onToggle: (code: string) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(code)}
+      aria-pressed={focused}
+      aria-label={`${focused ? "Remove" : "Add"} ${code} ${focused ? "from" : "to"} the driver focus`}
+      title={focused ? `Stop following ${code}` : `Follow ${code} on every tab`}
+      className={cn(
+        "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition",
+        focused
+          ? "border-red-400/50 bg-red-500/15 text-red-300"
+          : // Quiet until the driver cell is hovered or focused; touch screens have no hover, so always shown there.
+            "border-white/[0.08] text-zinc-500 opacity-0 hover:border-white/25 hover:text-zinc-200 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 pointer-coarse:opacity-100",
+      )}
+    >
+      <Crosshair aria-hidden="true" className="size-3.5" />
+    </button>
+  );
+}
+
 function MiniSectorStrip({
   ms1,
   ms2,
@@ -92,7 +116,7 @@ function MiniSectorStrip({
   lapNum: number | null;
 }) {
   if (miniSectors.length === 0) {
-    return <span className="font-mono text-[11px] text-zinc-600">—</span>;
+    return <span className="font-mono text-xs text-zinc-600">—</span>;
   }
 
   const groups =
@@ -148,6 +172,9 @@ export function ClassificationPanel({
     sprintResults.length > 0,
     sprintQualifyingResults.length > 0,
   );
+  const { focus, toggleFocus } = useDriverFocus();
+  const focusRowClass = (row: { driverCode: string }) =>
+    focus.includes(row.driverCode.toUpperCase()) ? "bg-red-500/[0.08]" : "";
   const [subTab, setSubTab] = useState<ClassificationTab>(defaultTab);
   const [qualiSegFilter, setQualiSegFilter] = useState<string>("ALL");
 
@@ -381,7 +408,8 @@ export function ClassificationPanel({
           const ent = entrantByCode.get(code);
           const color = getConstructorColor(r.constructorId, r.teamColor);
           return (
-            <div className="flex items-center gap-2">
+            <div className="group/cell flex items-center gap-2">
+              <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />
               <Link
                 to={`/drivers/${r.driverId}`}
                 title={`Open ${r.driverName} Career Dossier`}
@@ -407,7 +435,7 @@ export function ClassificationPanel({
               {r.fastestLap && (
                 <Badge
                   variant="outline"
-                  className="border-purple-500/40 bg-purple-500/15 py-0 text-[11px] text-purple-300"
+                  className="border-purple-500/40 bg-purple-500/15 py-0 text-xs text-purple-300"
                 >
                   <Zap className="h-2.5 w-2.5" />
                   FL
@@ -449,7 +477,7 @@ export function ClassificationPanel({
               {isPl ? (
                 <span
                   title="Pit Lane Start"
-                  className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0 font-mono text-[11px] font-bold text-amber-300"
+                  className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0 font-mono text-xs font-bold text-amber-300"
                 >
                   PL
                 </span>
@@ -465,7 +493,7 @@ export function ClassificationPanel({
               {penalty > 0 && (
                 <span
                   title={`${penalty}-place grid penalty`}
-                  className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0 font-mono text-[11px] font-bold tabular-nums text-rose-300"
+                  className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0 font-mono text-xs font-bold tabular-nums text-rose-300"
                 >
                   −{penalty}
                 </span>
@@ -520,7 +548,7 @@ export function ClassificationPanel({
           const r = row.original;
           if (r.reasonRetired) {
             return (
-              <span className="font-mono text-[11px] text-red-300">{r.reasonRetired}</span>
+              <span className="font-mono text-xs text-red-300">{r.reasonRetired}</span>
             );
           }
           if (r.positionNumber === 1) {
@@ -592,7 +620,7 @@ export function ClassificationPanel({
     });
 
     return cols;
-  }, [driverMap, entrantByCode, year, hasAnyMiniSectors, driverTelemetryMap]);
+  }, [driverMap, entrantByCode, year, hasAnyMiniSectors, driverTelemetryMap, focus, toggleFocus]);
 
   const qualiColumns = useMemo<ColumnDef<QualifyingResultRow, unknown>[]>(() => {
     const cols: ColumnDef<QualifyingResultRow, unknown>[] = [
@@ -623,7 +651,8 @@ export function ClassificationPanel({
           const ent = entrantByCode.get(code);
           const color = getConstructorColor(r.constructorId, r.teamColor);
           return (
-            <div className="flex items-center gap-2">
+            <div className="group/cell flex items-center gap-2">
+              <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />
               <Link
                 to={`/drivers/${r.driverId}`}
                 title={`Open ${r.driverName} Career Dossier`}
@@ -649,7 +678,7 @@ export function ClassificationPanel({
               {r.positionNumber === 1 && (
                 <Badge
                   variant="outline"
-                  className="border-purple-500/40 bg-purple-500/15 py-0 text-[11px] text-purple-300"
+                  className="border-purple-500/40 bg-purple-500/15 py-0 text-xs text-purple-300"
                 >
                   POLE
                 </Badge>
@@ -772,14 +801,14 @@ export function ClassificationPanel({
               {left >= 0.001 ? (
                 <span
                   title={`Theoretical best S1+S2+S3 was ${left.toFixed(3)}s faster than actual best lap`}
-                  className={cn("text-[11px] font-semibold", deltaColor)}
+                  className={cn("text-xs font-semibold", deltaColor)}
                 >
                   −{left.toFixed(3)}s
                 </span>
               ) : (
                 <span
                   title="Driver stitched all 3 personal best sectors on a single lap!"
-                  className="text-[11px] font-semibold text-emerald-400"
+                  className="text-xs font-semibold text-emerald-400"
                 >
                   0.000s
                 </span>
@@ -834,6 +863,8 @@ export function ClassificationPanel({
     hasAnyIdealLap,
     hasAnyMiniSectors,
     driverTelemetryMap,
+    focus,
+    toggleFocus,
   ]);
 
   const sortedDotd = useMemo(
@@ -854,7 +885,7 @@ export function ClassificationPanel({
               {hasAnyMiniSectors && (
                 <Badge
                   variant="outline"
-                  className="border-purple-500/35 bg-purple-500/10 font-mono text-[11px] text-purple-300"
+                  className="border-purple-500/35 bg-purple-500/10 font-mono text-xs text-purple-300"
                 >
                   Best lap in 24 segments
                 </Badge>
@@ -867,7 +898,7 @@ export function ClassificationPanel({
 
           {/* Mini-Sector Legend when active */}
           {hasAnyMiniSectors && (
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-zinc-400">
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-1.5 rounded-[1px] bg-[#A855F7]" />
                 Best
@@ -898,7 +929,7 @@ export function ClassificationPanel({
                 <TabsTrigger value="race" disabled={raceResults.length === 0}>
                   Race
                   {raceResults.length > 0 && (
-                    <span className="font-mono text-[11px] text-zinc-500">
+                    <span className="font-mono text-xs text-zinc-500">
                       {raceResults.length}
                     </span>
                   )}
@@ -906,7 +937,7 @@ export function ClassificationPanel({
                 <TabsTrigger value="qualifying" disabled={qualifyingResults.length === 0}>
                   Qualifying
                   {qualifyingResults.length > 0 && (
-                    <span className="font-mono text-[11px] text-zinc-500">
+                    <span className="font-mono text-xs text-zinc-500">
                       {qualifyingResults.length}
                     </span>
                   )}
@@ -914,7 +945,7 @@ export function ClassificationPanel({
                 {sprintResults.length > 0 && (
                   <TabsTrigger value="sprint">
                     Sprint
-                    <span className="font-mono text-[11px] text-zinc-500">
+                    <span className="font-mono text-xs text-zinc-500">
                       {sprintResults.length}
                     </span>
                   </TabsTrigger>
@@ -922,7 +953,7 @@ export function ClassificationPanel({
                 {sprintQualifyingResults.length > 0 && (
                   <TabsTrigger value="sprintQuali">
                     Sprint Qualifying
-                    <span className="font-mono text-[11px] text-zinc-500">
+                    <span className="font-mono text-xs text-zinc-500">
                       {sprintQualifyingResults.length}
                     </span>
                   </TabsTrigger>
@@ -931,7 +962,7 @@ export function ClassificationPanel({
 
               {/* Wave 2: Q1 / Q2 / Q3 Segment Filter Pills */}
               {availableQualiSegments.length > 0 && (
-                <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px] font-mono">
+                <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs font-mono">
                   <button
                     type="button"
                     onClick={() => setQualiSegFilter("ALL")}
@@ -968,6 +999,7 @@ export function ClassificationPanel({
                 data={raceResults}
                 columns={raceColumns}
                 compact
+                getRowClassName={focusRowClass}
                 initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
                 emptyMessage="Official Race classification not yet available."
               />
@@ -990,6 +1022,7 @@ export function ClassificationPanel({
                 data={qualifyingResults}
                 columns={qualiColumns}
                 compact
+                getRowClassName={focusRowClass}
                 initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
                 emptyMessage="Official Qualifying classification not yet available."
               />
@@ -1001,6 +1034,7 @@ export function ClassificationPanel({
                   data={sprintResults}
                   columns={raceColumns}
                   compact
+                  getRowClassName={focusRowClass}
                   initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
                   emptyMessage="Sprint classification unavailable."
                 />
@@ -1025,6 +1059,7 @@ export function ClassificationPanel({
                   data={sprintQualifyingResults}
                   columns={qualiColumns}
                   compact
+                  getRowClassName={focusRowClass}
                   initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
                   emptyMessage="Sprint Qualifying classification unavailable."
                 />
@@ -1043,7 +1078,7 @@ export function ClassificationPanel({
                   </span>
                   <Badge
                     variant="outline"
-                    className="border-sky-500/35 bg-sky-500/15 py-0 font-mono text-[11px] text-sky-200"
+                    className="border-sky-500/35 bg-sky-500/15 py-0 font-mono text-xs text-sky-200"
                   >
                     {trackLimitsTally.totalDeleted} Deleted
                   </Badge>
@@ -1051,13 +1086,13 @@ export function ClassificationPanel({
 
                 {trackLimitsTally.turns.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-zinc-500">
+                    <span className="text-xs text-zinc-500">
                       Hotspot Turns:
                     </span>
                     {trackLimitsTally.turns.slice(0, 6).map((t) => (
                       <span
                         key={t.turn}
-                        className="inline-flex items-center gap-1 rounded border border-white/10 bg-surface-sunken px-1.5 py-0.5 font-mono text-[11px] text-zinc-300"
+                        className="inline-flex items-center gap-1 rounded border border-white/10 bg-surface-sunken px-1.5 py-0.5 font-mono text-xs text-zinc-300"
                       >
                         <span className="text-sky-300 font-semibold">T{t.turn}</span>
                         <span className="text-zinc-500">·</span>
@@ -1074,7 +1109,7 @@ export function ClassificationPanel({
                   const resolvedId = meta?.driverId ?? entrantByCode.get(d.code)?.driverId ?? null;
                   const isStrikeWarn = d.count >= 3;
                   const badgeClass = cn(
-                    "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 py-0.5 font-mono text-[11px] transition sm:min-h-0 sm:px-2",
+                    "inline-flex min-h-9 items-center gap-1.5 rounded-md border px-2.5 py-0.5 font-mono text-xs transition sm:min-h-0 sm:px-2",
                     isStrikeWarn
                       ? "border-rose-500/40 bg-rose-500/15 text-rose-200 hover:border-rose-400/60"
                       : "border-white/[0.08] bg-surface-raised text-zinc-200 hover:border-white/25",
@@ -1151,7 +1186,7 @@ export function ClassificationPanel({
                     <div className="flex min-w-0 items-center gap-2">
                       <span
                         className={cn(
-                          "w-5 shrink-0 font-mono text-[11px] tabular-nums",
+                          "w-5 shrink-0 font-mono text-xs tabular-nums",
                           row.position === 1
                             ? "font-bold text-amber-300"
                             : "text-zinc-500",

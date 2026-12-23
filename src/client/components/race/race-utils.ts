@@ -347,7 +347,10 @@ export interface WeatherSummary {
   avgAirTemp: number | null;
   avgHumidity: number | null;
   maxWindSpeed: number | null;
+  /** True when at least RAIN_SHARE_MIN of the active samples report rain. */
   hasRain: boolean;
+  /** Share (0..1) of active samples that report rain. */
+  rainShare: number;
 }
 
 // ============================================================
@@ -835,7 +838,8 @@ export function extractTrackStatusBands(
         const meta = makeBandMeta(openStatus);
         bands.push({
           startLap,
-          endLap: totalLaps,
+          // Last lap with data, not totalLaps: laps after the feed ends have no data to claim.
+          endLap: leaderLapEnd[leaderLapEnd.length - 1].lap,
           status: openStatus,
           ...meta,
         });
@@ -1658,6 +1662,17 @@ export function parseRadioClips(
 // Weather Summary Extractor
 // ============================================================
 
+/** One stray rain sample is sensor noise; call a session wet only from this share of samples. */
+export const RAIN_SHARE_MIN = 0.05;
+
+/** The sensor reports a lone 0 in some sessions; a sample <= 0 is missing when the series median is > 10 °C. */
+export function cleanTempSeries(arr: unknown[] | undefined): Array<number | null> {
+  const vals = (arr ?? []).map(toNum);
+  const sorted = vals.filter((v): v is number => v !== null).sort((a, b) => a - b);
+  const median = sorted.length ? (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2 : 0;
+  return median > 10 ? vals.map((v) => (v !== null && v <= 0 ? null : v)) : vals;
+}
+
 export function extractWeatherSummary(
   weather: TiWeather | null,
   minSessionTimeSec?: number | null,
@@ -1671,6 +1686,7 @@ export function extractWeatherSummary(
       avgHumidity: null,
       maxWindSpeed: null,
       hasRain: false,
+      rainShare: 0,
     };
   }
 
@@ -1699,11 +1715,13 @@ export function extractWeatherSummary(
     return out;
   };
 
-  const trackTemps = pickNums(weather.wTT);
-  const airTemps = pickNums(weather.wAT);
+  const trackTemps = pickNums(cleanTempSeries(weather.wTT));
+  const airTemps = pickNums(cleanTempSeries(weather.wAT));
   const humidities = pickNums(weather.wH);
   const winds = pickNums(weather.wWS);
-  const hasRain = activeIndices.some((idx) => toBool(weather.wR?.[idx]));
+  const rainShare = activeIndices.length
+    ? activeIndices.filter((idx) => toBool(weather.wR?.[idx])).length / activeIndices.length
+    : 0;
 
   const avg = (a: number[]) =>
     a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
@@ -1715,7 +1733,8 @@ export function extractWeatherSummary(
     avgAirTemp: avg(airTemps),
     avgHumidity: avg(humidities),
     maxWindSpeed: winds.length ? Math.max(...winds) : null,
-    hasRain,
+    hasRain: rainShare >= RAIN_SHARE_MIN,
+    rainShare,
   };
 }
 

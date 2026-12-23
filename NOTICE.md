@@ -10,12 +10,32 @@ own terms. Redistributing a build or database snapshot means following them.
 | Lap timing, telemetry, weather, race control, radio, imagery | [TracingInsights](https://github.com/TracingInsights/2026) | Apache 2.0 |
 | DHL pit-stop timings | [TracingInsights PitStops](https://github.com/TracingInsights-Archive/PitStops) | MIT |
 | Team-radio transcripts | [MikCil/f1-team-radio](https://huggingface.co/datasets/MikCil/f1-team-radio) | CC BY 4.0 |
-| 3D car models (feature disabled) in `public/models/` | CarlosCG31 on Sketchfab: [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908), [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1) | CC BY 4.0 |
+| 3D car models in `public/models/` | CarlosCG31 on Sketchfab: [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908), [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1) | CC BY 4.0 |
+| 3D skies, trees and ground textures in `public/textures/` | [Poly Haven](https://polyhaven.com) | CC0 |
+| Engine sound measurements in `src/client/lib/nightflight-engine-synth.ts` | see [Engine sounds](#engine-sounds) | CC0, CC BY-SA 3.0 |
 | Circuit boundaries, world map | [f1-circuits](https://github.com/bacinger/f1-circuits), [world-atlas](https://github.com/topojson/world-atlas) | see upstream |
 
 Formula 1, F1, FIA, team names, driver names and logos are trademarks of their
 respective owners. Slipstream is unofficial and not affiliated with or endorsed
 by Formula 1, the FIA or any team.
+
+## Engine sounds
+
+The engine sound is synthesised in the browser; no recording is shipped. The overtone levels of each engine were measured from these trackside recordings.
+
+- V6 hybrid: "[Monza track side.wav](https://freesound.org/s/410894/)" by wandererscapes, CC0.
+- V8: "[F-1raceCar-IdleAndRaceStartDemo.wav](https://freesound.org/s/181187/)" by Ears68, CC0.
+- V10: "[Red Bull-Cosworth RB1 (2005).ogg](https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg)" by Edvvc, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
+
+## 3D skies and textures
+
+`public/textures/` holds resized, recoloured copies of Poly Haven assets, all CC0: "Kloofendal 48d Partly Cloudy (Pure Sky)", "Belfast Sunset (Pure Sky)", "Leafy Grass", "Asphalt Track" and "Gravel Floor".
+
+`trees.webp`, `leaves.webp` and the leaf positions in `src/client/lib/nightflight-tree-data.ts` are pictures and measurements taken from Poly Haven tree models, all CC0: [Fir Tree 01](https://polyhaven.com/a/fir_tree_01), [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium), [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree), [Tree Small 02](https://polyhaven.com/a/tree_small_02) and [Island Tree 01](https://polyhaven.com/a/island_tree_01).
+
+## 3D landmarks
+
+Building and shoreline positions around the Marina Bay circuit were checked against [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, ODbL. The models are our own.
 
 ## Team photos
 

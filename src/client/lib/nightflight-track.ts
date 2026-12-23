@@ -23,6 +23,7 @@ export interface NightFlightDriverPayloadInput {
   rank: number;
   driverId: string | null;
   driverCode: string;
+  driverNumber: string | null;
   driverName: string;
   teamName: string;
   teamColor: string;
@@ -112,10 +113,14 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
+function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * (p1 - p2) + p3 - p0) * t * t * t);
+}
+
 function extractSurname(fullName: string, fallbackCode: string): string {
   const cleaned = fullName.trim();
   if (!cleaned) return fallbackCode;
-  const parts = cleaned.split(/\s+/);
+  const parts = cleaned.replace(/\s+Jr\.?$/i, "").split(/\s+/);
   return parts[parts.length - 1] || fallbackCode;
 }
 
@@ -521,6 +526,32 @@ function isProgressInZone(progress: number, zone: StraightZone3D): boolean {
 // Core Circuit & Driver Telemetry Builder
 // ============================================================================
 
+/** Steeply banked corners: [corner number, banking in degrees]. The telemetry has no roll, so the real values are listed here. */
+const BANKED_CORNERS: Record<string, Array<[number, number]>> = {
+  zandvoort: [[3, 18], [14, 18]], // Hugenholtzbocht and the final Arie Luyendyk bend
+  "mexico-city": [[17, 10]], // Peralta, the banked last corner into the Foro Sol stadium (about 10 deg, approximate)
+  monza: [[11, 4]], // Curva Parabolica, slight banking (approximate)
+};
+
+/** Rolls the frames of each listed corner toward the inside, along the stretch where the lap actually curves. */
+function applyBanking(frames: SplineFrame3D[], corners: CircuitCorner3D[], circuitId: string): void {
+  const list = BANKED_CORNERS[circuitId];
+  if (!list) return;
+  const n = frames.length, w = new Float32Array(n);
+  for (const [num, deg] of list) {
+    const c = corners.find((k) => k.number === num && !k.letter) ?? corners.find((k) => k.number === num);
+    if (!c) continue;
+    const mid = Math.round(wrap01(c.progress) * n) % n, dir = Math.sign(frames[mid].curvature) || 1;
+    const on = (i: number) => frames[(i + n) % n].curvature * dir > 0.0025;
+    let a = mid, b = mid;
+    while (a > mid - 45 && on(a - 1)) a--;
+    while (b < mid + 45 && on(b + 1)) b++;
+    for (let i = a; i <= b; i++) w[(i + n) % n] += dir * deg * (Math.PI / 180);
+  }
+  const bank = smoothCyclicGaussian(Array.from(w), 5, 2.5);
+  frames.forEach((f, i) => { if (Math.abs(bank[i]) > 1e-3) f.bank = bank[i]; });
+}
+
 export function buildNightFlightData(args: BuildNightFlightDataArgs): {
   circuit: BuiltCircuit3D;
   driverLaps: NightFlightDriverLap[];
@@ -582,10 +613,10 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
   const cy = 0.5 * (minRawY + maxRawY);
   const rawZSpan = hasElevation ? maxRawZ - minRawZ : 0;
   const minZ = hasElevation && rawZSpan > 1 ? minRawZ : 0;
-  const zScale =
-    hasElevation && rawZSpan > 1
-      ? Math.min(0.14, (55 / Math.max(1, rawZSpan * DECIMETER_TO_METER)) * 0.1)
-      : 0;
+  // True height wherever the circuit has any; only nearly flat ones (under ~30 m: Zandvoort, Monza) are lifted, up to 1.4x, so their slopes still read.
+  // Nothing on the calendar climbs more than about 105 m, so a taller span is a bad reading.
+  const spanM = Math.max(1, rawZSpan * DECIMETER_TO_METER);
+  const zScale = hasElevation && rawZSpan > 1 ? DECIMETER_TO_METER * Math.min(clamp(30 / spanM, 1, 1.4), 130 / spanM) : 0;
 
   // Transform raw path into Three.js right-handed Y-up meters
   const transformedRaw: THREE.Vector3[] = rawPath.map(
@@ -656,7 +687,9 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
 
   const smoothX = smoothCyclicGaussian(rawXArr, 1, 0.75);
   const smoothZ = smoothCyclicGaussian(rawZArr, 1, 0.75);
-  const smoothY = zScale > 0 ? smoothCyclicGaussian(rawYArr, Z_SMOOTH_RADIUS, 2.5) : rawYArr;
+  // The GPS height has single-sample spikes: a 5-frame cyclic median drops them (wider crests and dips survive), then the Gaussian rounds the slope
+  const despiked = rawYArr.map((_, i) => [-2, -1, 0, 1, 2].map((k) => rawYArr[(i + k + SPLINE_FRAME_COUNT) % SPLINE_FRAME_COUNT]).sort((a, b) => a - b)[2]);
+  const smoothY = zScale > 0 ? smoothCyclicGaussian(despiked, Z_SMOOTH_RADIUS, 2.5) : rawYArr;
 
   // Normalize smoothed elevation floor cleanly to y >= 0
   let minSmoothY = Number.POSITIVE_INFINITY;
@@ -798,6 +831,12 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
     driverLaps.find((l) => l.samples.length >= 20) ??
     (driverLaps.length > 0 ? driverLaps[0] : null);
 
+  if (primaryLap) {
+    for (const lap of driverLaps) {
+      if (lap !== primaryLap) lap.samples = pinToSectors(lap, primaryLap, frames, totalLengthM);
+    }
+  }
+
   // 5. Map speedHintKph & maxSpeedKph from pole telemetry (or curvature physics fallback)
   let maxSpeedKph = 0;
   if (primaryLap && primaryLap.samples.length >= 16) {
@@ -862,6 +901,8 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
     primaryLap,
     origin,
   );
+
+  applyBanking(frames, corners, raceDetail.race.circuitId);
 
   // 8. Build Pit Lane 3D coordinates (pitLanePoints)
   const pitLanePoints = buildPitLanePoints(frames, cornersRaw, origin, boundsRadius);
@@ -933,6 +974,7 @@ function buildDriverLap(
       rank: input.rank,
       driverId: input.driverId,
       driverCode: input.driverCode,
+      driverNumber: input.driverNumber,
       driverName: input.driverName,
       surname,
       teamName: input.teamName,
@@ -945,6 +987,7 @@ function buildDriverLap(
       s3Sec: input.s3Sec,
       compound: input.compound,
       samples: [],
+      gearRatios: [],
     };
   }
 
@@ -1024,8 +1067,8 @@ function buildDriverLap(
     let y3d = frameY;
     if (hasValidElevation && origin.zScale > 0) {
       const rawY3d = Math.max(0, (zSmoothed[i] - origin.minZ) * origin.zScale - yFloorShift);
-      // Keep car tires smoothly planted on the smoothed asphalt when on track
-      y3d = proj.dist < 32 ? lerp(frameY, rawY3d, 0.15) : rawY3d;
+      // On track the car stays on the smoothed asphalt: leaking the noisy GPS height made it bob
+      y3d = proj.dist < 32 ? frameY : rawY3d;
     }
 
     const speed = clamp(toFinite(tel.speed?.[i]) ?? 0, 0, 400);
@@ -1056,6 +1099,7 @@ function buildDriverLap(
       rank: input.rank,
       driverId: input.driverId,
       driverCode: input.driverCode,
+      driverNumber: input.driverNumber,
       driverName: input.driverName,
       surname,
       teamName: input.teamName,
@@ -1068,6 +1112,7 @@ function buildDriverLap(
       s3Sec: input.s3Sec,
       compound: input.compound,
       samples: [],
+      gearRatios: [],
     };
   }
 
@@ -1105,13 +1150,16 @@ function buildDriverLap(
       gear: r.gear,
       rpm: r.rpm,
       drs: r.drs,
+      lateralM: 0,
     });
   }
 
+  const gearRatios = measureGearRatios(samples);
   return {
     rank: input.rank,
     driverId: input.driverId,
     driverCode: input.driverCode,
+    driverNumber: input.driverNumber,
     driverName: input.driverName,
     surname,
     teamName: input.teamName,
@@ -1123,8 +1171,138 @@ function buildDriverLap(
     s2Sec: input.s2Sec,
     s3Sec: input.s3Sec,
     compound: input.compound,
-    samples,
+    samples: alignGears(smoothLapMotion(samples, frames, totalLengthM, targetLapTime), gearRatios),
+    gearRatios,
   };
+}
+
+/** Rpm arrives a few times a second and out of step with the gear; the ratio between rpm and speed is fixed per gear. */
+export function measureGearRatios(samples: Array<Pick<TelemetrySample3D, "gear" | "rpm" | "speed">>): number[] {
+  return Array.from({ length: 9 }, (_, gear) => {
+    const ratios = samples.filter((s) => gear > 0 && s.gear === gear && s.speed > 40 && s.rpm > 0).map((s) => s.rpm / s.speed);
+    return ratios.length < 3 ? 0 : ratios.sort((a, b) => a - b)[ratios.length >> 1];
+  });
+}
+
+/** The gear channel lags by up to a second under heavy braking (8th at 200 km/h); step it to where the revs make sense. */
+export function alignGears(samples: TelemetrySample3D[], gearRatios: number[]): TelemetrySample3D[] {
+  const revs = (gear: number, speed: number) => (gearRatios[gear] ?? 0) * speed;
+  return samples.map((s) => {
+    let { gear } = s;
+    if (revs(gear, s.speed) === 0) return s;
+    while (revs(gear, s.speed) < 7800 && revs(gear - 1, s.speed) > 0 && revs(gear - 1, s.speed) < 12200) gear--;
+    while (revs(gear, s.speed) > 12800 && revs(gear + 1, s.speed) > 8500) gear++;
+    return gear === s.gear ? s : { ...s, gear };
+  });
+}
+
+/** Engine speed that changes in the same instant as the gear shown on screen. */
+export function crankRpm(gearRatios: number[], s: Pick<TelemetrySample3D, "gear" | "rpm" | "speed">): number {
+  return (gearRatios[s.gear] ?? 0) * s.speed || s.rpm;
+}
+
+const MOTION_STEP_SEC = 0.1;
+
+/**
+ * GPS positions and their timestamps drift apart by up to a second, so replaying them as they are makes the car
+ * lurch. Drive the car by its own speed trace instead and let the positions correct only the slow error.
+ * A lap starts and ends on the line by definition, which also makes the gap at the flag match the lap times.
+ */
+export function smoothLapMotion(
+  samples: TelemetrySample3D[],
+  frames: SplineFrame3D[],
+  totalLengthM: number,
+  lapTimeSec: number,
+): TelemetrySample3D[] {
+  if (samples.length < 4 || frames.length < 4) return samples;
+
+  const measured: number[] = [signedWrapDelta(0, samples[0].progress) * totalLengthM];
+  const lateral = samples.map((s, i) => {
+    if (i > 0) {
+      measured.push(measured[i - 1] + signedWrapDelta(samples[i - 1].progress, s.progress) * totalLengthM);
+    }
+    const f = frameAt(frames, totalLengthM, s.progress);
+    return (s.x - f.pos[0]) * f.right[0] + (s.z - f.pos[2]) * f.right[2];
+  });
+
+  const count = Math.max(4, Math.round(lapTimeSec / MOTION_STEP_SEC));
+  const step = lapTimeSec / count;
+  const rows: TelemetrySample3D[] = [], gps: number[] = [], lat: number[] = [], driven: number[] = [0];
+  for (let i = 0, k = 0; i <= count; i++) {
+    const t = i * step;
+    while (k < samples.length - 2 && samples[k + 1].timeSec <= t) k++;
+    const a = samples[k], b = samples[k + 1];
+    const w = clamp((t - a.timeSec) / Math.max(1e-6, b.timeSec - a.timeSec), 0, 1);
+    const near = w < 0.5 ? a : b;
+    rows.push({
+      ...near, timeSec: t, speed: lerp(a.speed, b.speed, w), throttle: lerp(a.throttle, b.throttle, w),
+      brake: lerp(a.brake, b.brake, w), rpm: lerp(a.rpm, b.rpm, w),
+    });
+    gps.push(lerp(measured[k], measured[k + 1], w));
+    lat.push(lerp(lateral[k], lateral[k + 1], w));
+    if (i > 0) driven.push(driven[i - 1] + ((rows[i - 1].speed + rows[i].speed) / 7.2) * step);
+  }
+
+  const scale = driven[count] > 1 ? totalLengthM / driven[count] : 1;
+  const drift = smoothLinearGaussian(gps.map((g, i) => g - driven[i] * scale), 90, 35);
+  const smoothLat = smoothLinearGaussian(lat, 12, 4);
+  const maxLat = TRACK_HALF_WIDTH_M - 1.2;
+  let prev = 0;
+  return rows.map((row, i) => {
+    const fromEnd = clamp(Math.min(i, count - i) / 40, 0, 1);
+    prev = i === count ? totalLengthM : Math.max(prev, driven[i] * scale + drift[i] * fromEnd);
+    return placeOnTrack({ ...row, lateralM: clamp(smoothLat[i], -maxLat, maxLat) }, prev, frames, totalLengthM);
+  });
+}
+
+function placeOnTrack(
+  sample: TelemetrySample3D, distanceM: number, frames: SplineFrame3D[], totalLengthM: number,
+): TelemetrySample3D {
+  const progress = wrap01(distanceM / totalLengthM), f = frameAt(frames, totalLengthM, progress);
+  return {
+    ...sample, progress,
+    x: f.pos[0] + f.right[0] * sample.lateralM, y: f.pos[1], z: f.pos[2] + f.right[2] * sample.lateralM,
+  };
+}
+
+/** Nudges a lap by a few metres so it crosses the sector lines at its official times; live gaps are then right at S1 and S2. */
+export function pinToSectors(
+  lap: NightFlightDriverLap, reference: NightFlightDriverLap, frames: SplineFrame3D[], totalLengthM: number,
+): TelemetrySample3D[] {
+  if (lap.s1Sec == null || lap.s2Sec == null || reference.s1Sec == null || reference.s2Sec == null) return lap.samples;
+  const at = [0, lap.s1Sec, lap.s1Sec + lap.s2Sec, lap.lapTimeSec];
+  const refAt = [reference.s1Sec, reference.s1Sec + reference.s2Sec];
+  const shift = [0, ...refAt.map((t, i) =>
+    signedWrapDelta(lookupLapProgressAtTime(lap.samples, at[i + 1]), lookupLapProgressAtTime(reference.samples, t)) * totalLengthM), 0];
+  // Sector times that disagree with the trace by this much are wrong, not noisy
+  if (!(at[1] > 0 && at[1] < at[2] && at[2] < at[3]) || shift.some((d) => Math.abs(d) > 120)) return lap.samples;
+  return lap.samples.map((s, i) => {
+    if (i === 0 || i === lap.samples.length - 1) return s;
+    const k = s.timeSec < at[1] ? 0 : s.timeSec < at[2] ? 1 : 2;
+    const ease = (1 - Math.cos((Math.PI * (s.timeSec - at[k])) / (at[k + 1] - at[k]))) / 2;
+    return placeOnTrack(s, clamp(s.progress * totalLengthM + lerp(shift[k], shift[k + 1], ease), 0, totalLengthM - 0.01), frames, totalLengthM);
+  });
+}
+
+/** Lap time at which a driver reaches `progress`; the difference between two drivers is the live gap. */
+export function lapTimeAtProgress(lap: NightFlightDriverLap, progress: number): number {
+  const s = lap.samples, u = wrap01(progress);
+  if (s.length < 2) return u * lap.lapTimeSec;
+  let lo = 0, hi = s.length - 1; // The last sample is the finish line, stored as progress 0
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (s[mid].progress <= u) lo = mid; else hi = mid;
+  }
+  const end = hi === s.length - 1 ? 1 : s[hi].progress, span = end - s[lo].progress;
+  return lerp(s[lo].timeSec, s[hi].timeSec, span > 1e-9 ? clamp((u - s[lo].progress) / span, 0, 1) : 0);
+}
+
+/** Seconds `rival` is behind `lead` at evenly spaced points around the lap; negative means the rival is ahead. */
+export function battleDelta(lead: NightFlightDriverLap, rival: NightFlightDriverLap, points = 120): number[] {
+  return Array.from({ length: points + 1 }, (_, i) =>
+    i === points
+      ? rival.lapTimeSec - lead.lapTimeSec
+      : lapTimeAtProgress(rival, i / points) - lapTimeAtProgress(lead, i / points));
 }
 
 // ============================================================================
@@ -1718,7 +1896,10 @@ function computeLongestStraight(
  * Samples an interpolated `SplineFrame3D` at any normalized progress `0..1` in O(log N).
  */
 export function sampleFrameAtProgress(circuit: BuiltCircuit3D, progress: number): SplineFrame3D {
-  const frames = circuit.frames;
+  return frameAt(circuit.frames, circuit.totalLengthM, progress);
+}
+
+function frameAt(frames: SplineFrame3D[], totalLengthM: number, progress: number): SplineFrame3D {
   const n = frames.length;
   if (n === 0) {
     return {
@@ -1762,10 +1943,9 @@ export function sampleFrameAtProgress(circuit: BuiltCircuit3D, progress: number)
   const segSpan = forwardWrapDelta(f0.progress, f1.progress);
   const alpha = segSpan > 1e-7 ? clamp(forwardWrapDelta(f0.progress, u) / segSpan, 0, 1) : 0;
 
-  // Interpolate position
-  const px = lerp(f0.pos[0], f1.pos[0], alpha);
-  const py = lerp(f0.pos[1], f1.pos[1], alpha);
-  const pz = lerp(f0.pos[2], f1.pos[2], alpha);
+  // Same Catmull-Rom curve the tarmac mesh is built from; straight chords would make the car twitch at every frame
+  const before = frames[(i0 - 1 + n) % n].pos, after = frames[(i1 + 1) % n].pos;
+  const [px, py, pz] = ([0, 1, 2] as const).map((a) => catmullRom(before[a], f0.pos[a], f1.pos[a], after[a], alpha));
 
   // Interpolate & re-orthonormalize basis vectors
   let tx = lerp(f0.tangent[0], f1.tangent[0], alpha);
@@ -1790,6 +1970,15 @@ export function sampleFrameAtProgress(circuit: BuiltCircuit3D, progress: number)
     rz = f0.right[2];
   }
 
+  // Banked corners: roll right and up about the tangent
+  const bank = lerp(f0.bank ?? 0, f1.bank ?? 0, alpha);
+  if (bank) {
+    // up first (right x tangent for the flat right), then both turn by the bank angle
+    const fux = ry * tz - rz * ty, fuy = rz * tx - rx * tz, fuz = rx * ty - ry * tx, c = Math.cos(bank), s = Math.sin(bank);
+    const nrx = rx * c + fux * s, nry = ry * c + fuy * s, nrz = rz * c + fuz * s;
+    rx = nrx; ry = nry; rz = nrz;
+  }
+
   // up = cross(right, tangent)
   let ux = ry * tz - rz * ty;
   let uy = rz * tx - rx * tz;
@@ -1800,7 +1989,7 @@ export function sampleFrameAtProgress(circuit: BuiltCircuit3D, progress: number)
   uz /= uLen;
 
   const nearest = alpha < 0.5 ? f0 : f1;
-  const s1Meters = i1 === 0 ? circuit.totalLengthM : f1.sMeters;
+  const s1Meters = i1 === 0 ? totalLengthM : f1.sMeters;
 
   return {
     progress: u,
@@ -1809,6 +1998,7 @@ export function sampleFrameAtProgress(circuit: BuiltCircuit3D, progress: number)
     tangent: [tx, ty, tz],
     right: [rx, ry, rz],
     up: [ux, uy, uz],
+    ...(bank ? { bank } : {}),
     sector: nearest.sector,
     curvature: lerp(f0.curvature, f1.curvature, alpha),
     speedHintKph: lerp(f0.speedHintKph, f1.speedHintKph, alpha),
@@ -1841,6 +2031,7 @@ export function sampleDriverAtTime(
       gear: 6,
       rpm: 11200,
       drs: false,
+      lateralM: 0,
       tangent: f.tangent,
       right: f.right,
       up: f.up,
@@ -1904,16 +2095,22 @@ export function sampleDriverAtTime(
   const dt = Math.max(1e-6, s1.timeSec - s0.timeSec);
   const alpha = clamp((t - s0.timeSec) / dt, 0, 1);
 
-  const progress = wrap01(s0.progress + signedWrapDelta(s0.progress, s1.progress) * alpha);
+  // Samples are evenly spaced in time, so a cubic through four of them keeps speed changes free of steps
+  const ahead = signedWrapDelta(s0.progress, s1.progress);
+  const before = lo > 0 ? -signedWrapDelta(samples[lo - 1].progress, s0.progress) : -ahead;
+  const after = hi < n - 1 ? ahead + signedWrapDelta(s1.progress, samples[hi + 1].progress) : ahead * 2;
+  const progress = wrap01(s0.progress + catmullRom(before, 0, ahead, after, alpha));
   const frame = sampleFrameAtProgress(circuit, progress);
+  const lateralM = lerp(s0.lateralM, s1.lateralM, alpha);
   const nearestSample = alpha < 0.5 ? s0 : s1;
 
   return {
     timeSec: t,
     progress,
-    x: lerp(s0.x, s1.x, alpha),
-    y: lerp(s0.y, s1.y, alpha),
-    z: lerp(s0.z, s1.z, alpha),
+    x: frame.pos[0] + frame.right[0] * lateralM,
+    y: frame.pos[1] + frame.right[1] * lateralM,
+    z: frame.pos[2] + frame.right[2] * lateralM,
+    lateralM,
     speed: lerp(s0.speed, s1.speed, alpha),
     throttle: lerp(s0.throttle, s1.throttle, alpha),
     brake: lerp(s0.brake, s1.brake, alpha),

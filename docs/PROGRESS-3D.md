@@ -1,0 +1,128 @@
+# Kemajuan: halaman 3D circuit
+
+Terakhir diperbarui: 22 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
+
+## Status
+
+| | |
+|---|---|
+| Branch / PR | `feat/3d-realistic`, [PR #10](https://github.com/hearingcountry/slipstream/pull/10), belum di-merge |
+| Versi live | `bea5c4c8`, sama dengan commit `6dd3ce7` |
+| Kembali ke versi lama | `npx wrangler rollback 2169c12b-c0c3-44c5-ba7a-dcf16ed10e7d` |
+
+## Belum selesai
+
+Urut dari yang paling penting.
+
+- [ ] **Merge PR #10.** Selama belum, deploy dari `main` akan mengembalikan versi lama.
+- [ ] **Detail 20 sirkuit lain di musim 2026.** Sekarang memakai pemandangan umum. Satu berkas `nightflight-venue-<nama>.ts` per sirkuit, contohnya Spa, Monaco, dan Singapura. Kerjakan tiga sekaligus.
+- [x] **Raidillon di Spa**: tampilan Circuit kini mulai dari kamera rendah di belakang T2 menghadap tanjakan (`orbit` di tabel `nightflight-scenery.ts`, dicek 23 Desember, dev server). Biara La Source, perkemahan, halte Bus Stop, bendera di puncak, dan blok busa di Pouhon/Blanchimont ditambahkan tetapi belum dilihat dari dekat.
+- [x] **Penonton Monaco**: tribun dipadatkan (satu figur tiap 8 px), penonton di balkon Casino, payung dan tiang bendera di quay Rascasse, yacht diberi tenda, bendera buritan, dan tender (dicek 23 Desember; balkon Casino belum terlihat dari dekat).
+- [ ] **Dinding bunga Monaco**: daun dan bunga bulat kini tajam dari dekat (shader), tetapi belum dilihat dari kamera dekat.
+- [ ] **Tepi trotoar Singapura** agak bergelombang dari atas. Topengnya 1,3 m per piksel. (Tidak disentuh.) Langit kota kini lebih berwarna: pita LED di puncak menara di atas 110 m, plus kolam renang tak berbatas di skypark hotel (kolam belum terlihat dari dekat).
+- [ ] **Mobil** masih polos: belum ada nomor atau grafis buatan sendiri.
+
+## Belum diuji
+
+- [ ] Suara dengan telinga. Baru diukur: tidak ada pemotongan sinyal, dan hening saat mati atau jeda. V8 dan V10 diturunkan nadanya dan diberi bodi bass setelah dinilai melengking; belum didengar.
+- [ ] HP fisik. Baru simulasi ukuran layar di Chrome.
+- [ ] Layar penuh.
+- [ ] Semua ronde musim 2022–2025. Baru enam ronde yang dibuka.
+
+## Sudah selesai
+
+- [x] Rute 3D aktif lagi, navlist kembali, combobox sirkuit, tata letak HP
+- [x] Gerak mobil halus mengikuti kecepatan telemetri
+- [x] Default 1 mobil, mode Battle dan Top 10 dengan mobil bayangan
+- [x] Suara mesin V6, V8, V10 disintesis langsung (`03b55be`)
+- [x] Spa, Monaco, Singapura versi detail (`e0743b0`, `f8fb93b`, `d3d56f9`)
+- [x] Putaran perbaikan setelah kritik: trek, mobil, cahaya malam, kamera battle (`6dd3ce7` dan commit sebelumnya)
+- [x] Deploy dan uji situs live
+- [x] Malam Lusail dan Las Vegas: `moon` 0.14 di `nightflight-scenery.ts` (sebelumnya tidak diisi sehingga cahaya bulan penuh)
+
+## Performa
+
+Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026.
+
+| Sirkuit | FPS |
+|---|---|
+| Qatar | 120 |
+| Singapura | 115 |
+| Monaco | 96 |
+| Austin | 96 |
+| Austria | 85 |
+| Kanada | 80 |
+| Spa | 73 (95 diukur ulang 23 Desember, dev server) |
+| Monza | 63 (91 diukur ulang 23 Desember, dev server) |
+
+## Keputusan
+
+- WebGL2, shader, dan AudioWorklet. WebGPU dan WASM tidak dipakai karena belum ada kebutuhan yang terukur.
+- GP Bahrain 2026 memang digelar di Sepang, Malaysia. Datanya benar.
+- Tanpa logo tim atau sponsor asli.
+- Bangunan sekitar trek adalah gambaran gaya, bukan hasil survei.
+
+## Menjaga mesin 2 vCPU tidak overload
+
+- Perintah berat (typecheck, build, screenshot) dibungkus `scripts/heavy.sh`: satu job per slot, prioritas CPU rendah. Contoh: `scripts/heavy.sh pnpm typecheck`. Naikkan `HEAVY_SLOTS` hanya jika mesin sudah punya lebih banyak core.
+- Satu Vite dev server di port 5173 cukup. Jangan menyalakan server tambahan per agen.
+- Maksimal dua agen paralel. Screenshot dijalankan berurutan lewat `~/.cache/shot.lock`.
+- Rekomendasi hardware: 8 vCPU dan 16 GB RAM untuk pola kerja ini.
+
+## Yang masih terbuka
+
+- Melbourne (branch `t3/enhance-circuit-signatures`, 23 Desember 2026): danau mengisi tengah lap, dibentuk dari lintasan nyata (garis telemetri lama memotong trek), dengan pohon di tepi, jalan setapak tepi danau, dermaga dan gudang perahu. Dicek di Circuit, Top, Heli dan Chase; 94 fps di 1440x810 (dev server, AMD Radeon). Belum dicek: dermaga dari dekat, bingkai berurutan, kritik art director. Sirkuit lain pada daftar prioritas belum dikerjakan.
+- Dicek ulang 23 Desember 2026 (tampilan Circuit dan Chase): Yas Marina, Melbourne, Mexico City, dan Spielberg sudah wajar. Baku dikeringkan (tanah beige, pohon 1100→450); bercak hijau dari atas masih ada.
+- Deploy ke Cloudflare belum jalan: login OAuth dari browser ini ditolak ("unsupported browser").
+- Silverstone (23 Desember, dev server, dicek dengan screenshot Circuit/Heli/Chase): Wing di sisi pit (dua bilah atap aerofoil), tribun pit straight, tribun Maggotts/Becketts/Chapel/Abbey/Club, empat hangar Hangar Straight, menara kontrol RAF, tiga lapangan tenda. FPS dan klip kedipan belum diukur.
+- Spielberg (23 Desember, dev server, screenshot Circuit/Chase/Heli): patung banteng baja di lereng luar T3, gereja desa dengan kubah bawang di tepi mangkuk, rumah dan lumbung Styria beratap pelana, tribun merah-putih-oranye, rumput lebih hijau. Banteng hanya terlihat sebagian dari Chase (tertutup tribun T3); FPS dan klip belum diukur.
+- Hungaroring (23 Desember, dev server, screenshot Circuit/Chase): mangkuk bukit lebih tinggi, rumput kering keemasan dengan hutan hanya berupa sabuk (sebelumnya hutan rapat), tribun utama 320 m, tribun tikungan 4/8/12, bendera tiga warna di sepanjang start, desa beratap genting dengan gereja, gulungan jerami. Desa, bendera dan jerami belum terlihat jelas di screenshot; FPS dan klip belum diukur.
+- Catalunya (23 Desember, dev server, screenshot Circuit/Chase/Heli): tanah kering ochre dengan pinus berpetak (sebelumnya hutan rapat), punggung bukit Serralada, hall pit 430 m dengan pita teal dan atap menjorok, tribun utama dua tingkat, tribun T1/T10/T13/T14, gantri sponsor di garis start (nama rekaan). Gantri belum terlihat di screenshot mana pun; FPS dan klip belum diukur.
+- Putaran perbaikan setelah kritik (23 Desember, dev server, 1280x720, AMD Radeon bawaan): Silverstone lebih rata dan hutan lebih jarang, hangar lebih gelap, Hungaroring bukit 30% lebih rendah, banteng Spielberg 3,8x dengan alas tinggi. FPS: Silverstone 111, Spielberg 105, Hungaroring 82, Catalunya 98 (satu pengukuran Silverstone sempat 63 saat GPU dipakai agen lain). Klip Silverstone lima bingkai berurutan tidak berkedip; klip tiga sirkuit lain belum dilihat. Belum didengar/diuji di build produksi.
+
+## Tinggi lintasan dan trackside (23 Desember 2026, cabang improve-circuit-elevation-realism)
+
+- Tinggi jalan memang dari GPS telemetri dan skalanya benar (Spa 102 m, Spielberg 63 m, Interlagos 43 m, Suzuka 40 m). Perbaikan: median 5 bingkai membuang lonjakan GPS, pengangkatan hanya untuk lintasan di bawah 30 m (maks 1,4x), mobil mengikuti jalan yang sudah dihaluskan.
+- Kemiringan tikungan (`BANKED_CORNERS`): Zandvoort T3/T14 18 derajat, Mexico T17 sekitar 10, Monza T11 sekitar 4 (dua terakhir perkiraan).
+- Kerb menonjol 5 cm, zona pengereman gelap dari kecepatan lap, pagar dan kerb ikut kemiringan.
+- Zandvoort: bukit pasir bergaris sempit dengan dinding lebih tinggi di sisi laut, rumpun marram dan semak rendah.
+- Suzuka, Interlagos, Austin, Montreal, Monza (branch `t3/enhance-circuit-signatures`, 23 Desember 2026, dicek di Circuit, Heli dan Chase pada bingkai tunggal): Suzuka dan Austin dulu memasang tribun/pit di "lurusan terpanjang" (lurusan belakang) bukan lurusan start; sekarang mengikuti lurusan yang memuat garis start, dan titik tengah zona yang melewati garis dihitung benar. Suzuka: kincir ria di belakang tribun utama, gedung pit berjeda. Interlagos: tanah naik 80–130 m di sekeliling sirkuit (efek mangkuk, tipis dari kamera Circuit). Austin: semak dan juniper lebih rapat dan besar. Montreal: Biosphere kubah geodesik (sebelumnya bola putih), papan "Bienvenue au Québec" menempel di tembok (sebelumnya mencuat ke atas trek). Monza: sisa banking beton di belakang Curva Grande dan Parabolica (halus dari atas). Belum terukur andal: FPS Suzuka 40–89 saat mesin dipakai banyak agen sekaligus, tanpa baseline sebelum perubahan. Kritik art director (sekali putaran) menyebut tekstur tanah Austin berpiksel, Monza tanpa penanda yang jelas dari atas, dan latar kota Melbourne/Interlagos masih tipis.
+
+## Signature detail per sirkuit (cabang t3/enhance-circuit-signatures-2)
+
+- Yas Marina (23 Des 2026): hotel dengan podium dan menara bertingkat, marina dengan dermaga dan kapal pesiar (`nightflight-boats.ts`), kincir ria, atap cangkang merah tiga cuping dengan menara peluncur dan loop roller coaster. Dicek: orbit, chase, 76 fps rata-rata (p95 24,9 ms) di 1440x810, dev server. Terowongan pit exit belum dibuat. Data pit lane kosong untuk musim ini, jadi atap dan paddock dipasang pada garis start/finish.
+- Miami (23 Des 2026): stadion oval dengan tribun tiga warna, lapangan, menara lampu (sebelumnya tidak muncul karena tidak ada tempat yang cocok; sekarang dicari di sepanjang lintasan lurus terpanjang); marina palsu di dalam tikungan 8 dengan dermaga, kapal, dan paviliun; tribun di tikungan 11 dan 13. Dicek: orbit saja; chase dan FPS belum diukur.
+- Mexico City (23 Des 2026): laguna di infield (dicari dari lintasan, dasar dikeruk di `shape`), tribun besar di tikungan 17 (Peralta), 16 dan 1, menara lampu stadion di sepanjang Foro Sol, hutan lebih jarang, lebih banyak rumah. Dicek: orbit dan chase satu posisi; Peralta tidak miring (builder lintasan bukan milik saya); tribun 17 belum terlihat dari dekat; FPS belum diukur.
+- Shanghai (23 Des 2026): menara kontrol di atas gedung pit, tribun bergelombang dengan lentera merah mengelilingi bagian luar tikungan 1-2 (siput). Danau, jembatan, dan paviliun sudah ada sebelumnya. Dicek: orbit dan heli dekat lap 3 persen; tribun siput dilihat dari jauh saja, atap lengkungnya belum dinilai dari dekat; FPS belum diukur.
+- Sepang (23 Des 2026): satu tribun panjang (220 m) di bawah kanopi kembar berbentuk kelopak dengan menara di tengah, deretan palem hias di sepanjang lintasan lurus. Dicek: orbit dan chase; dari bawah, kanopi tampak gelap; FPS diukur bersama Miami (lihat di bawah).
+- Putaran penyempurnaan setelah kritik (23 Des 2026): hotel Yas lebih tinggi (64 dan 82 m) dan menara generik dikurangi (`city` 90 ke 28), hutan Mexico City dan Miami lebih jarang, gudang Shanghai 70 ke 32 dan garis tribun lebih lembut, daun palem Sepang lebih penuh. FPS dev server 1440x810: Miami 97, Sepang 63 (kanvas turun ke 953x648), Shanghai 69 (953x648), Mexico City 61, Yas 76; p95 sekitar 25 ms, belum dibandingkan dengan sebelum perubahan, dan build produksi belum diuji.
+
+## Tanda tanda tangan sirkuit: Las Vegas, Jeddah, Lusail, Baku, Madring (23 Desember 2026)
+
+Branch `t3/enhance-circuit-signatures-3`. FPS diukur di dev server (bukan build produksi), 1440×810, GPU bawaan AMD Radeon, kamera Circuit: Las Vegas 94, Jeddah 70 (p95 33 ms), Lusail 86, Baku 66 (p95 33 ms), Madring 104. Screenshot dilihat untuk tiga kamera tiap sirkuit; klip bingkai berurutan hanya untuk Las Vegas (kamera Chase, ukuran berkas bingkai berubah mulus, tidak ada kedipan).
+
+- [x] **Las Vegas**: kubah LED ala Sphere di dalam loop (dari tikungan 8; planet, mata, gelombang neon bergantian 12 dtk), piramida kaca dengan sinar ke langit, dua menara emas, menara jarum, bianglala, danau air mancur dengan semprotan beranimasi dan lampu warna, papan neon vertikal di fasad hotel. Tanah gurun, bukan rumput.
+- [x] **Jeddah** (berkas baru, ronde 5 musim 2025; Jeddah tidak ada di kalender 2026): garis pantai mengikuti sisi barat lap, promenade Corniche dengan palem dan lampu, pancuran setinggi 300 m dan masjid paviliun di atas tiang di laut (dari tikungan 20 dan 16), garis langit menara dengan satu menara runcing, blok pit dan paddock di lintasan lurus start.
+- [x] **Lusail**: tiang lampu tiap 80 m (dulu 260 m) dengan kolam cahaya di tanah, tribun utama bertutup dengan sisi bawah atap menyala, blok paddock di belakang garasi, stadion dan menara dipindah dari 3,3 km ke sekitar radius+900 supaya masuk kamera Circuit.
+- [x] **Baku**: blok bangunan limestone sedang di sekitar tembok (dulu kosong), blok ala Government House dengan barisan tiang dan kubah dekat tikungan 1-2, alun-alun air mancur di dekat tikungan 5, tiang bendera di ujung lintasan lurus pantai, tanah kering tanpa bercak rumput.
+- [x] **Madring**: gugusan empat menara dan dua menara miring di cakrawala, ditempatkan dari pusat dan radius lap. Aula IFEMA dan tikungan Monumental sudah ada sebelumnya.
+- Belum diperiksa: build produksi, klip bingkai selain Las Vegas, tiang bendera dan blok Government House di Baku (kamera tidak mengarah ke sana), menara kembar Madring (hampir tak terlihat berkat kabut), suara, HP.
+
+## Suzuka dan Monza di bawah 60 fps (23 Desember 2026, build produksi, 1440x810, AMD Radeon bawaan)
+
+Cabang `t3/d51fb1ed`. Belum selesai: Suzuka 55 dan Monza 51-54 fps, p99 33-42 ms (kanvas Monza kadang tetap turun ke 953x648). Yang terukur:
+- Bukan jumlah objek: hanya 35-43 draw call dan 160-190 ribu segitiga di kedua sirkuit. Kincir Suzuka, sisa banking Monza dan hutan bersama bukan penyebab utama.
+- Menyembunyikan mesh terrain (shader rumput/hutan di `nightflight-scenery.ts`) menaikkan Monza dari 45 ke 97 fps; bagian di luar `groundAlbedo` (blok rumput, lantai hutan, kolam) memakan sekitar 6 ms. Membatasi noise halus untuk jarak jauh, melewati fetch tekstur beach/paved dan fetch `near` di atas 260 m tidak mengubah fps (41 menjadi 42), jadi tidak disimpan.
+- MSAA 4x pada target setengah-float memakan sekitar 7 ms di 1192x810 (4x: 50 fps, 2x: 59, tanpa: 68). Karena itu penurunan kualitas otomatis kini mulai dari 2x MSAA sebelum memperkecil kanvas.
+- Pengukuran berfluktuasi ±6 fps antar putaran; agen lain memakai GPU yang sama sesekali.
+
+## Suzuka dan Monza: rincian biaya GPU (23 Desember 2026, cabang di worktree t3-9e2997ef, build produksi, 1440x810, AMD Radeon 680M)
+
+Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (hook debug lokal, tidak di-commit). Penting: layar menyegel ke 60 Hz, jadi fps rata-rata 53-55 berarti campuran bingkai 16,7 dan 33 ms; yang perlu dilihat adalah waktu GPU per bingkai.
+- Monza, waktu GPU per bingkai: Circuit (orbit) 17-19 ms, Heli 10-12, Chase 12-14. Di Circuit, melewati batas 16,7 ms terus-menerus.
+- Rincian di Circuit (Monza): pohon jauh (kartu impostor, 324 blok, sekitar 80 ribu instance per bingkai, ~213 draw call, bukan 43) sekitar 10 ms; terrain sekitar 5 ms (derau di shader, bukan fetch tekstur: mengganti semua fetch dengan konstanta tidak mengubah apa-apa); sisanya sekitar 3 ms. Di Chase pohon jauh sekitar 6,5 ms, dari itu sekitar 4 ms hanya karena melempar bayangan (kartu impostor 2048 px peta bayangan); terrain hanya 0,5 ms.
+- Isi biaya pohon jauh di Circuit: pencahayaan PBR per piksel sekitar 4,8 ms (satu lookup IBL irradiance + satu lookup IBL radiance yang dikalikan nol), fetch atlas sekitar 1,2 ms, sisanya (~5 ms) adalah fill/ROP kartu beralpha-to-coverage di target MSAA 4x half-float, walau fragmen dibuat sepele. Tanpa MSAA, Chase turun dari 12,7 ke 4,8 ms.
+- Peta bayangan seluruh sirkuit dirender ulang tiap 40 bingkai di Circuit dan menambah sekitar 6 ms pada satu bingkai itu, sehingga p99 selalu 33 ms. Sekarang tiap 120 bingkai dari jauh.
+- Yang sudah masuk (hasil piksel sama): pohon melewati fetch atlas kedua ketika bobotnya nol dan lookup langit pantul yang dikalikan nol; terrain melewati derau bobot-nol; bayangan 120 bingkai. Selisih diukur A/B dalam satu halaman: sekitar 1,3 ms di Circuit Monza, 0,3 ms di Chase.
+- Dicoba dan dibuang: target render `R11F_G11F_B10F` (setengah byte per sampel) menghasilkan layar hitam di build ini.
+- Belum diselesaikan: target 60 fps dengan p99 di bawah 20 ms di Monza. Sisa ide: LOD kartu pohon di Circuit (lebih sedikit instance jauh), pencahayaan per vertex untuk kartu, bake derau terrain, pohon tanpa menerima bayangan (mengubah tampilan).

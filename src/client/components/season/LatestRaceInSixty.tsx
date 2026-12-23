@@ -22,8 +22,9 @@ interface PodiumEntry {
 /**
  * "Latest race in 60 seconds": a beginner entry point. Every sentence is built
  * from numbers already present on the season overview, so nothing is invented.
+ * `compact` renders only the one-row link that phones show above the standings; the full card is sm+ only.
  */
-export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewResponse }) {
+export function LatestRaceInSixty({ overview, compact = false }: { overview: SeasonOverviewResponse; compact?: boolean }) {
   const { season, races, resultsMatrix, driverStandingsFinal, kpis } = overview;
   const completed = races.filter((race) => race.winnerDriverId != null);
   const race = completed.at(-1);
@@ -46,6 +47,19 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
 
   const winner = podium[0];
   const gpName = formatShortGpName(race.shortName);
+  if (compact) {
+    return (
+      <Link
+        to={`/${season.year}/race/${race.round}?session=Race`}
+        className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 text-sm text-zinc-400 sm:hidden"
+      >
+        <span className="min-w-0 truncate">
+          Latest race · <span className="font-semibold text-white">R{race.round} {gpName}</span>
+        </span>
+        <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+      </Link>
+    );
+  }
   const poleName = race.poleDriverCode
     ? resultsMatrix.find((driver) => driver.driverCode === race.poleDriverCode)?.driverName ?? race.poleDriverCode
     : null;
@@ -63,7 +77,7 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
     );
   }
   if (poleName && poleName !== winnerName) sentences.push(`${poleName} took pole position.`);
-  else if (poleName && poleName === winnerName) sentences.push("They also took pole, so it was a lights-to-flag weekend.");
+  else if (poleName && poleName === winnerName) sentences.push("They also took pole position.");
   if (flName) sentences.push(`${flName} set the fastest lap${race.fastestLapTime ? ` (${race.fastestLapTime})` : ""}.`);
 
   const stats: Array<{ label: string; value: string }> = [];
@@ -79,10 +93,10 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
   const medal = ["bg-amber-400", "bg-slate-300", "bg-orange-400"];
 
   return (
-    <section aria-labelledby="latest-60-title" className="overflow-hidden rounded-2xl border border-border bg-card">
+    <section aria-labelledby="latest-60-title" className="hidden overflow-hidden rounded-2xl border border-border bg-card sm:block">
       <Link
         to={`/${season.year}/race/${race.round}?session=Race`}
-        className={cn("relative isolate flex flex-col justify-end p-4 sm:p-6", photo && "min-h-52 sm:min-h-72")}
+        className={cn("relative isolate flex flex-col justify-end p-4 sm:p-6", photo && "min-h-40 sm:min-h-52")}
       >
         {photo && (
           <>
@@ -146,7 +160,7 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
           className={cn(buttonVariants({ variant: "default" }), "min-h-11 gap-2")}
         >
           <Activity aria-hidden="true" className="size-4" />
-          See how the race was won
+          Compare the fastest laps
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>

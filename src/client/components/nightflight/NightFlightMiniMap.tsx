@@ -1,4 +1,4 @@
-import { memo, useId, useMemo } from "react";
+import { memo, useMemo } from "react";
 import {
   SECTOR_NEON_HEX,
   type BuiltCircuit3D,
@@ -174,12 +174,10 @@ function buildMiniMapGeometry(circuit: BuiltCircuit3D): MiniMapGeometry | null {
 
 interface StaticTrackLayerProps {
   geometry: MiniMapGeometry;
-  glowFilterId: string;
 }
 
 const StaticTrackLayer = memo(function StaticTrackLayer({
   geometry,
-  glowFilterId,
 }: StaticTrackLayerProps) {
   const { startMarker } = geometry;
 
@@ -217,24 +215,6 @@ const StaticTrackLayer = memo(function StaticTrackLayer({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-
-      {/* Sector Soft Glow */}
-      <g filter={`url(#${glowFilterId})`} opacity={0.58}>
-        {([1, 2, 3] as const).map(
-          (sec) =>
-            geometry.sectorPaths[sec] && (
-              <path
-                key={`glow-${sec}`}
-                d={geometry.sectorPaths[sec]}
-                fill="none"
-                stroke={SECTOR_NEON_HEX[sec]}
-                strokeWidth={3.4}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            ),
-        )}
-      </g>
 
       {/* Crisp Sector Strokes */}
       {([1, 2, 3] as const).map(
@@ -282,9 +262,6 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
   activeSector,
   className,
 }: NightFlightMiniMapProps) {
-  const uid = useId();
-  const glowFilterId = `sp-mm-glow-${uid.replace(/:/g, "")}`;
-
   const geometry = useMemo(() => buildMiniMapGeometry(circuit), [circuit]);
 
   // Render rivals first, primary driver on top
@@ -301,7 +278,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
   return (
     <div
       className={cn(
-        "relative w-[224px] overflow-hidden rounded-lg border border-white/[0.1] border-t-2 border-t-[#e10600] bg-surface-sunken/88 backdrop-blur-xl shadow-[0_14px_36px_rgba(0,0,0,0.72)]",
+        "relative w-[224px] overflow-hidden rounded-xl border border-white/10 bg-surface-sunken/92 shadow-[0_10px_28px_rgba(0,0,0,0.45)]",
         className,
       )}
     >
@@ -316,7 +293,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
             }}
           />
           <span className="font-display text-[11px] font-bold text-zinc-200">
-            SECTOR MAP
+            Track map
           </span>
         </div>
 
@@ -346,19 +323,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
           className="block h-[116px] w-full overflow-visible"
           aria-label="Slipstream 2D sector track map"
         >
-          <defs>
-            <filter
-              id={glowFilterId}
-              x="-30%"
-              y="-30%"
-              width="160%"
-              height="160%"
-            >
-              <feGaussianBlur stdDeviation="2.2" result="blur" />
-            </filter>
-          </defs>
-
-          <StaticTrackLayer geometry={geometry} glowFilterId={glowFilterId} />
+          <StaticTrackLayer geometry={geometry} />
 
           {/* Live Telemetry Car Dots */}
           <g>
@@ -416,10 +381,10 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
       </div>
 
       {/* Compact Footer Metric Strip */}
-      <div className="flex items-center justify-between border-t border-white/[0.06] bg-white/[0.015] px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.12em] text-zinc-500">
-        <span className="tabular-nums">{circuit.corners.length} TURNS</span>
+      <div className="flex items-center justify-between border-t border-white/[0.06] bg-white/[0.015] px-2.5 py-0.5 text-[11px] font-medium text-zinc-500">
+        <span className="tabular-nums">{circuit.corners.length} turns</span>
         <span className="tabular-nums text-zinc-400">
-          {(circuit.totalLengthM / 1000).toFixed(3)} KM
+          {(circuit.totalLengthM / 1000).toFixed(3)} km
         </span>
       </div>
     </div>

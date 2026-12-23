@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { EChartsOption } from "@/lib/echarts";
@@ -12,6 +12,7 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { cn } from "@/lib/utils";
 import { computeMedian, type DriverMeta } from "./race-utils";
+import { ReplayLapLink } from "./ReplayLapLink";
 
 interface PitStopsPanelProps {
   pitStopsDhl: DhlPitStopRow[];
@@ -22,6 +23,31 @@ interface PitStopsPanelProps {
 
 type PitMetricView = "dhl" | "fia";
 
+// The chart above already shows the 10 fastest, so the table starts short.
+const COLLAPSED_ROWS = 5;
+
+function ShowAllToggle({
+  total,
+  expanded,
+  onToggle,
+}: {
+  total: number;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  if (total <= COLLAPSED_ROWS) return null;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={expanded}
+      className="mt-2 cursor-pointer text-xs font-medium text-zinc-300 underline-offset-2 hover:text-white hover:underline"
+    >
+      {expanded ? "Show fewer stops" : `Show all ${total} stops`}
+    </button>
+  );
+}
+
 export function PitStopsPanel({
   pitStopsDhl,
   pitStopsFia,
@@ -29,6 +55,10 @@ export function PitStopsPanel({
   year,
 }: PitStopsPanelProps) {
   const [selectedView, setSelectedView] = useState<PitMetricView>("dhl");
+  const [showAll, setShowAll] = useState(false);
+
+  // New race, new data: collapse the table again.
+  useEffect(() => setShowAll(false), [pitStopsDhl, pitStopsFia]);
 
   const activeView: PitMetricView =
     selectedView === "dhl" && pitStopsDhl.length === 0 && pitStopsFia.length > 0
@@ -292,9 +322,12 @@ export function PitStopsPanel({
       {
         accessorKey: "lap",
         header: "Lap",
-        cell: ({ row }) => (
-          <span className="font-mono tabular-nums text-zinc-400">L{row.original.lap}</span>
-        ),
+        cell: ({ row }) =>
+          row.original.lap >= 1 ? (
+            <ReplayLapLink lap={row.original.lap}>L{row.original.lap}</ReplayLapLink>
+          ) : (
+            <span className="font-mono tabular-nums text-zinc-400">L{row.original.lap}</span>
+          ),
       },
       {
         accessorKey: "durationSec",
@@ -310,7 +343,7 @@ export function PitStopsPanel({
         header: "DHL Pts",
         cell: ({ row }) =>
           row.original.dhlPoints > 0 ? (
-            <Badge variant="warning" className="py-0 font-mono text-[11px]">
+            <Badge variant="warning" className="py-0 font-mono text-xs">
               +{row.original.dhlPoints}
             </Badge>
           ) : (
@@ -380,9 +413,12 @@ export function PitStopsPanel({
       {
         accessorKey: "lap",
         header: "Lap",
-        cell: ({ row }) => (
-          <span className="font-mono tabular-nums text-zinc-400">L{row.original.lap}</span>
-        ),
+        cell: ({ row }) =>
+          row.original.lap >= 1 ? (
+            <ReplayLapLink lap={row.original.lap}>L{row.original.lap}</ReplayLapLink>
+          ) : (
+            <span className="font-mono tabular-nums text-zinc-400">L{row.original.lap}</span>
+          ),
       },
       {
         accessorKey: "pitLaneTimeSec",
@@ -412,20 +448,20 @@ export function PitStopsPanel({
             <Wrench className="h-4 w-4 text-amber-400" />
             <CardTitle>Pit Stop Execution</CardTitle>
             {fastestDhl && (
-              <Badge variant="warning" className="font-mono text-[11px]">
+              <Badge variant="warning" className="font-mono text-xs">
                 <Award className="h-3 w-3" />
                 DHL: {fastestDhl.driverCode ?? fastestDhl.driverSurname}{" "}
                 {fastestDhl.durationSec.toFixed(2)}s
               </Badge>
             )}
             {fastestFia?.pitLaneTimeSec != null && (
-              <Badge variant="mono" className="text-[11px]">
+              <Badge variant="mono" className="text-xs">
                 <Clock className="h-3 w-3 text-emerald-400" />
                 FIA: {fastestFia.driverCode} {fastestFia.pitLaneTimeSec.toFixed(2)}s
               </Badge>
             )}
             {medianFia != null && (
-              <Badge variant="outline" className="font-mono text-[11px] text-zinc-400">
+              <Badge variant="outline" className="font-mono text-xs text-zinc-400">
                 Median Lane: {medianFia.toFixed(2)}s
               </Badge>
             )}
@@ -450,7 +486,7 @@ export function PitStopsPanel({
               )}
             >
               <span>DHL Stationary</span>
-              <span className="font-mono text-[11px] text-zinc-500">
+              <span className="font-mono text-xs text-zinc-500">
                 {pitStopsDhl.length}
               </span>
             </button>
@@ -466,7 +502,7 @@ export function PitStopsPanel({
               )}
             >
               <span>FIA Pit-Lane</span>
-              <span className="font-mono text-[11px] text-zinc-500">
+              <span className="font-mono text-xs text-zinc-500">
                 {pitStopsFia.length}
               </span>
             </button>
@@ -486,21 +522,24 @@ export function PitStopsPanel({
                 <span className="text-xs font-semibold text-amber-300">
                   Top 10 Fastest Stationary Stops (DHL)
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500">
+                <span className="font-mono text-xs text-zinc-500">
                   Wheels-Off Execution
                 </span>
               </div>
               <EChartBox option={dhlBarOption} height={245} exportName="pitstops-dhl" />
             </div>
 
+            <div>
             <DataTable
-              data={sortedDhl}
+              data={showAll ? sortedDhl : sortedDhl.slice(0, COLLAPSED_ROWS)}
               columns={dhlColumns}
               compact
               maxHeight="420px"
               initialSorting={[{ id: "durationSec", desc: false }]}
               emptyMessage="No DHL stationary pit stop timings available."
             />
+            <ShowAllToggle total={sortedDhl.length} expanded={showAll} onToggle={() => setShowAll((v) => !v)} />
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
@@ -509,21 +548,24 @@ export function PitStopsPanel({
                 <span className="text-xs font-semibold text-zinc-200">
                   Top 10 Fastest Pit-Lane Transits (FIA)
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500">
+                <span className="font-mono text-xs text-zinc-500">
                   Pit Entry → Pit Exit
                 </span>
               </div>
               <EChartBox option={fiaBarOption} height={245} exportName="pitstops-fia" />
             </div>
 
+            <div>
             <DataTable
-              data={sortedFia}
+              data={showAll ? sortedFia : sortedFia.slice(0, COLLAPSED_ROWS)}
               columns={fiaColumns}
               compact
               maxHeight="420px"
               initialSorting={[{ id: "pitLaneTimeSec", desc: false }]}
               emptyMessage="No FIA pit-lane stop logs available."
             />
+            <ShowAllToggle total={sortedFia.length} expanded={showAll} onToggle={() => setShowAll((v) => !v)} />
+            </div>
           </div>
         )}
       </CardContent>

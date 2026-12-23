@@ -24,6 +24,7 @@ import { PhotoCredit } from "@/components/ui/photo-credit";
 import { getCircuitPhoto } from "@/lib/photos";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { cn, formatDateShort } from "@/lib/utils";
+import { formatCircuitTypeLabel } from "@/components/atlas/atlas-utils";
 import { RaceDataCoverage } from "./RaceDataCoverage";
 import {
   sortSessionsChronologically,
@@ -42,6 +43,20 @@ interface RaceHeroHeaderProps {
   sessionOvertakesCount: number | null;
   driverMap: Map<string, DriverMeta>;
   pirelliAllocation?: PirelliAllocationInfo | null;
+}
+
+// DB values arrive as "anti_clockwise" / "united-arab-emirates".
+function formatDirection(raw: string): string {
+  const text = raw.trim().toLowerCase().replace(/[\s_]+/g, "-");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function formatCountry(raw: string): string {
+  const words = raw.trim().toLowerCase().split(/[\s_-]+/).filter(Boolean);
+  if (words.length === 1 && words[0].length <= 3) return words[0].toUpperCase();
+  return words
+    .map((w, i) => (i > 0 && ["of", "and", "the"].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
 }
 
 export function RaceHeroHeader({
@@ -89,7 +104,7 @@ export function RaceHeroHeader({
     : undefined;
 
   const displayLaps = race.laps ?? race.scheduledLaps;
-  const locationText = [race.circuitName, race.placeName, race.countryId?.toUpperCase()]
+  const locationText = [race.circuitName, race.placeName, race.countryId ? formatCountry(race.countryId) : null]
     .filter(Boolean)
     .join(" · ");
 
@@ -104,7 +119,7 @@ export function RaceHeroHeader({
     <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-surface-raised/95 shadow-[0_1px_0_rgba(255,255,255,0.04)_inset]">
       {/* Subtle racing telemetry header glow */}
       <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent"
+        className="pointer-events-none absolute inset-x-0 top-0 z-10 h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent"
         aria-hidden="true"
       />
       <div
@@ -113,18 +128,20 @@ export function RaceHeroHeader({
       />
 
       {photo && (
-        <div className="relative h-44 sm:h-64">
+        <>
           <img src={photo.small} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="100vw" alt="" decoding="async"
-            className="size-full object-cover object-[50%_70%]" />
-          <span className="absolute inset-x-0 top-0 -bottom-px bg-linear-to-t from-surface-raised from-5% via-surface-raised/30 to-transparent" />
-        </div>
+            className="pointer-events-none absolute inset-0 size-full object-cover object-[50%_65%]" />
+          {/* Left-heavy scrim keeps the text legible; phones get an even one. */}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-surface-raised/75 sm:bg-linear-to-r sm:from-surface-raised sm:from-25% sm:via-surface-raised/80 sm:to-surface-raised/35" />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-linear-to-t from-surface-raised to-transparent" />
+        </>
       )}
 
-      <div className={cn("relative flex flex-col gap-3.5 p-3.5 sm:p-5", photo && "-mt-14 sm:-mt-20")}>
+      <div className="relative flex flex-col gap-3 p-3.5 sm:gap-2.5 sm:px-5 sm:py-4">
         {/* Top Main Row */}
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           {/* Left: Compact Event Header + Unified Metadata & Weather Strip */}
-          <div className="min-w-0 flex-1 space-y-2.5">
+          <div className="min-w-0 flex-1 space-y-2">
             {/* Eyebrow: one quiet line instead of a row of chips */}
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-400">
               <span className="font-semibold text-red-300">
@@ -145,7 +162,7 @@ export function RaceHeroHeader({
 
             {/* Title + Circuit Location */}
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-              <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-5xl" title={race.officialName ?? undefined}>
+              <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-4xl" title={race.officialName ?? undefined}>
                 {race.shortName}
               </h1>
               <p className="inline-flex items-center gap-1 text-xs text-zinc-400">
@@ -167,10 +184,10 @@ export function RaceHeroHeader({
                   <span key="turns"><b className="font-semibold tabular-nums text-zinc-100">{race.turns}</b> turns</span>
                 ),
                 race.circuitType && (
-                  <span key="type" className="capitalize">{race.circuitType.toLowerCase()} circuit</span>
+                  <span key="type">{formatCircuitTypeLabel(race.circuitType)} circuit</span>
                 ),
                 race.direction && (
-                  <span key="dir" className="capitalize">{race.direction.toLowerCase()}</span>
+                  <span key="dir">{formatDirection(race.direction)}</span>
                 ),
                 overtakesDisplay != null && (
                   <span key="ot"><b className="font-semibold tabular-nums text-emerald-300">{overtakesDisplay.count}</b> {overtakesDisplay.label.toLowerCase()}</span>
@@ -309,12 +326,12 @@ export function RaceHeroHeader({
           </div>
         </div>
 
-        <div className="hidden sm:block"><RaceDataCoverage race={race} /></div>
+        <div className="max-sm:hidden empty:hidden"><RaceDataCoverage race={race} /></div>
 
         {/* Session Switcher Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
           <div className="flex items-center gap-1.5 max-sm:w-full max-sm:overflow-x-auto sm:flex-wrap">
-            <span className="mr-1 hidden sm:inline text-[11px] font-semibold text-zinc-500">
+            <span className="mr-1 hidden sm:inline text-xs font-semibold text-zinc-500">
               Session
             </span>
             {orderedSessions.map((sessionName) => {
@@ -355,14 +372,15 @@ export function RaceHeroHeader({
             })}
           </div>
 
+          {photo && <PhotoCredit photo={photo} className="max-sm:w-full sm:ml-auto" />}
+
           {sessionLoading && (
-            <div className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+            <div className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
               <Loader2 className="h-3 w-3 animate-spin text-red-400" />
               <span>Syncing {activeSession}…</span>
             </div>
           )}
         </div>
-        {photo && <PhotoCredit photo={photo} />}
       </div>
     </section>
   );

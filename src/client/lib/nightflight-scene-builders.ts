@@ -288,9 +288,10 @@ export function extrudeDualWallProfile(
       const vBase = i * stride + side * pLen;
       for (let p = 0; p < pLen; p++) {
         const [dOut, h, vCoord] = profilePts[p], lat = sign * (baseOff + dOut), vIdx = vBase + p;
-        pos[vIdx * 3] = f.pos[0] + f.right[0] * lat + f.up[0] * h;
-        pos[vIdx * 3 + 1] = f.pos[1] + f.right[1] * lat + f.up[1] * h;
-        pos[vIdx * 3 + 2] = f.pos[2] + f.right[2] * lat + f.up[2] * h;
+        const rise = h + bankRise(f.bank, lat, circuit.trackHalfWidthM, 6); // on banked corners the verge ribbon rises with the road, so walls and kerbs must too
+        pos[vIdx * 3] = f.pos[0] + f.right[0] * lat + f.up[0] * rise;
+        pos[vIdx * 3 + 1] = f.pos[1] + f.right[1] * lat + f.up[1] * rise;
+        pos[vIdx * 3 + 2] = f.pos[2] + f.right[2] * lat + f.up[2] * rise;
         uv[vIdx * 2] = side === 0 ? uVal : -uVal; uv[vIdx * 2 + 1] = vCoord; aArc[vIdx] = arcM;
       }
       if (i < n && (!opts.mask || (opts.mask(fi, side) && opts.mask((fi + 1) % n, side)))) {
@@ -456,6 +457,22 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
     group.add(mesh);
   });
 
+  // Raised kerbs on the inside of corners: a 5 cm wedge with the same red/white sawtooth (the verge paints it flat beneath)
+  const kerbRun = ([0, 1] as const).map((side) => dropShortRuns(Uint8Array.from(sides[side].kerb, (v) => +(v > 0.5)), 16 / (fine.totalLengthM / n)));
+  const flatHw = new Float32Array(n).fill(hw);
+  const kerbMesh = new THREE.Mesh(
+    extrudeDualWallProfile(fine, { left: flatHw, right: flatHw }, [[-0.02, 0.01, 0], [0.14, 0.048, 0.2], [1.08, 0.056, 0.8], [1.25, 0.01, 1]], { uvScaleM: 4, mask: (fi, side) => kerbRun[side][fi] === 1 }),
+    surfaceMaterial("kerb", uniforms, ["aArcMeters"], /* glsl */ `
+      float ph = fract(v_aArcMeters / 2.6), kw = clamp(fwidth(v_aArcMeters / 2.6), 0.005, 0.5);
+      float red = smoothstep(0.0, kw, ph) * (1.0 - smoothstep(0.5 - kw, 0.5, ph));
+      float asph = texture2D(tAsphalt, vWPos.xz / 2.7).r;
+      col = mix(uKerbB, vec3(0.56, 0.018, 0.02), mix(red, 0.5, smoothstep(0.35, 0.5, kw))) * (0.72 + 0.4 * asph) * mix(0.82, 1.0, fbm2(vWPos.xz * 0.4));
+      rough = 0.72;
+    `, [], { side: THREE.DoubleSide }),
+  );
+  kerbMesh.receiveShadow = true;
+  group.add(kerbMesh);
+
   // Bank from the verge down into the terrain
   const bank = new THREE.Mesh(
     extrudeDualWallProfile(fine, { left: sides[0].edge, right: sides[1].edge }, [[0, -0.02, 0], [2.6, -1.3, 1]]),
@@ -465,9 +482,19 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   group.add(bank);
 
   // B. Racing surface: aggregate, rubbered line, repairs and skid marks, white track limits
+  const asphaltGeo = extrudeClosedRibbon(fine, 0, () => [-hw, hw]);
+  // Heavy braking zones from the lap's speed: where it sheds 25 to 60+ km/h over the next ~40 m
+  const brakeAt = Float32Array.from(frames, (f, i) => {
+    const ahead = Math.max(2, Math.round(40 / (fine.totalLengthM / n)));
+    return clamp((f.speedHintKph - frames[(i + ahead) % n].speedHintKph - 25) / 35, 0, 1);
+  });
+  const brakeSmooth = Float32Array.from(brakeAt, (_, i) => { let a = 0; for (let d = -3; d <= 3; d++) a += brakeAt[(i + d + n) % n]; return a / 7; });
+  const aBrake = new Float32Array((n + 1) * 2);
+  for (let i = 0; i <= n; i++) aBrake[i * 2] = aBrake[i * 2 + 1] = brakeSmooth[i % n];
+  asphaltGeo.setAttribute("aBrake", new THREE.BufferAttribute(aBrake, 1));
   const asphaltMesh = new THREE.Mesh(
-    extrudeClosedRibbon(fine, 0, () => [-hw, hw]),
-    surfaceMaterial("asphalt", uniforms, ["aLatMeters", "aArcMeters", "aCurvature"], /* glsl */ `
+    asphaltGeo,
+    surfaceMaterial("asphalt", uniforms, ["aLatMeters", "aArcMeters", "aCurvature", "aBrake"], /* glsl */ `
       vec2 rc = vec2(v_aArcMeters, v_aLatMeters);
       float a1 = texture2D(tAsphalt, rc / 2.3).r, a2 = texture2D(tAsphalt, rc.yx / 11.0 + 0.21).r;
       float grain = mix(a1 * 0.6 + a2 * 0.4, a2 * 0.5 + 0.25, smoothstep(20.0, 160.0, dist));
@@ -496,9 +523,13 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
       bump = a1 * 0.008 * (1.0 - smoothstep(10.0, 50.0, dist));
       rough = mix(0.93, 0.68, rubber);
 
-      // Dusty, paler tarmac off the racing line; loose rubber marbles in a band near each edge; polished dark braking zones are skipped here
+      // Dusty, paler tarmac off the racing line; loose rubber marbles in a band near each edge; braking zones follow
       float off = smoothstep(2.5, 6.0, abs(gd)) * (1.0 - rubber);
       col = mix(col, col * 1.0 + vec3(0.03, 0.028, 0.024), off * 0.8);
+      // Heavy braking: locked wheels and hot brakes polish the racing line and leave it darker
+      float bz = smoothstep(0.25, 0.8, v_aBrake) * exp(-pow(gd / 3.2, 2.0));
+      col *= 1.0 - 0.32 * bz * (0.7 + 0.3 * macro);
+      rough = mix(rough, 0.58, bz * 0.6);
       float marble = smoothstep(uHalf - 3.2, uHalf - 1.6, abs(v_aLatMeters)) * (1.0 - smoothstep(uHalf - 0.6, uHalf - 0.3, abs(v_aLatMeters)));
       float speck = smoothstep(0.72, 0.9, a1) * (1.0 - smoothstep(25.0, 90.0, dist));
       col = mix(col, vec3(0.05, 0.05, 0.055), marble * (0.35 + 0.4 * macro) * (0.4 + speck));

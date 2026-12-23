@@ -63,7 +63,7 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
     );
   }
   if (poleName && poleName !== winnerName) sentences.push(`${poleName} took pole position.`);
-  else if (poleName && poleName === winnerName) sentences.push("They also took pole, so it was a lights-to-flag weekend.");
+  else if (poleName && poleName === winnerName) sentences.push("They also took pole position.");
   if (flName) sentences.push(`${flName} set the fastest lap${race.fastestLapTime ? ` (${race.fastestLapTime})` : ""}.`);
 
   const stats: Array<{ label: string; value: string }> = [];
@@ -146,7 +146,7 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
           className={cn(buttonVariants({ variant: "default" }), "min-h-11 gap-2")}
         >
           <Activity aria-hidden="true" className="size-4" />
-          See how the race was won
+          Compare the fastest laps
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>

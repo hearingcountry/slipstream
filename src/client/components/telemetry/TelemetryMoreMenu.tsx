@@ -29,7 +29,8 @@ export function TelemetryMoreMenu({ children }: { children: ReactNode }) {
   }, [open]);
 
   return (
-    <div ref={wrapRef} className="relative">
+    // shortcut: the panel anchors to the nearest positioned ancestor, which must be the command bar (position: relative); move to a portal if the menu is placed elsewhere
+    <div ref={wrapRef}>
       <Button
         ref={buttonRef}
         variant="secondary"

@@ -1703,7 +1703,7 @@ export function TelemetryLabPage() {
   return (
     <div className="space-y-3">
       {/* 1. Single Compact Command Bar — GP Badge + Inline Session Pills + Cross-Era Badge + Weather + Toggle Pills + Copy Link */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-surface-raised/95 px-3 py-2">
+      <div className="relative flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-surface-raised/95 px-3 py-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 min-w-0">
             <Badge variant="primary" className="px-1.5 py-0 font-mono text-xs">

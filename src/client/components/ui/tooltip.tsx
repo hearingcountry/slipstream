@@ -22,7 +22,7 @@ export function SimpleTooltip({
         <BaseTooltip.Positioner sideOffset={6} collisionPadding={8} className="z-50">
           <BaseTooltip.Popup
             className={cn(
-              "max-w-[min(320px,calc(100vw-16px))] origin-[var(--transform-origin)] rounded-md border border-white/12 bg-surface-raised px-2.5 py-1.5 text-[11px] text-zinc-200 shadow-xl motion-safe:transition-[scale,opacity] duration-125 ease-[var(--interaction-ease-out)] data-[instant]:duration-0 motion-safe:data-[starting-style]:scale-97 data-[starting-style]:opacity-0 motion-safe:data-[ending-style]:scale-97 data-[ending-style]:opacity-0",
+              "max-w-[min(320px,calc(100vw-16px))] origin-[var(--transform-origin)] rounded-md border border-white/12 bg-surface-raised px-2.5 py-1.5 text-xs text-zinc-200 shadow-xl motion-safe:transition-[scale,opacity] duration-125 ease-[var(--interaction-ease-out)] data-[instant]:duration-0 motion-safe:data-[starting-style]:scale-97 data-[starting-style]:opacity-0 motion-safe:data-[ending-style]:scale-97 data-[ending-style]:opacity-0",
               className,
             )}
           >

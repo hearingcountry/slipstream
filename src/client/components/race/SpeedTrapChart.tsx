@@ -291,7 +291,7 @@ export function SpeedTrapChart({
             {topSpeed != null && sortedRows[0] && (
               <Badge
                 variant="mono"
-                className="border-emerald-500/25 bg-emerald-500/10 text-[11px] text-emerald-300"
+                className="border-emerald-500/25 bg-emerald-500/10 text-xs text-emerald-300"
               >
                 Top: {sortedRows[0].code} · {topSpeed} km/h
               </Badge>
@@ -313,7 +313,7 @@ export function SpeedTrapChart({
                 disabled={!avail}
                 onClick={() => setSelectedMetric(metric)}
                 className={cn(
-                  "rounded-md px-2 py-1 text-[11px] font-mono font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-30",
+                  "rounded-md px-2 py-1 text-xs font-mono font-medium transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-30",
                   active
                     ? "bg-surface-elevated text-white ring-1 ring-white/10"
                     : "text-zinc-400 hover:text-zinc-200",

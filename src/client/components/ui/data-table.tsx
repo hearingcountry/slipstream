@@ -73,7 +73,7 @@ export function DataTable<TData>({
       }
     >
       <table className="w-full border-collapse text-left text-xs">
-        <thead className="sticky top-0 z-10 bg-surface-sunken text-[11px] font-semibold text-zinc-400 shadow-[0_1px_0_rgba(255,255,255,0.07)]">
+        <thead className="sticky top-0 z-10 bg-surface-sunken text-xs font-semibold text-zinc-400 shadow-[0_1px_0_rgba(255,255,255,0.07)]">
           {table.getHeaderGroups().map((hg) => (
             <tr key={hg.id}>
               {hg.headers.map((header) => {

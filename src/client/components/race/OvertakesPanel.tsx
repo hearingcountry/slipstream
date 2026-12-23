@@ -408,7 +408,7 @@ export function OvertakesPanel({
                   <span className="text-xs font-semibold text-zinc-200">
                     Passes per Lap {excludeLap1 ? "(Laps 2–N Racing Only)" : "(All Laps)"}
                   </span>
-                  <span className="font-mono text-[11px] text-zinc-500">
+                  <span className="font-mono text-xs text-zinc-500">
                     {activeStats.events.length} total
                   </span>
                 </div>
@@ -434,7 +434,7 @@ export function OvertakesPanel({
                       <Flame className="h-3.5 w-3.5 text-orange-400" />
                       Overtake Hotspot Map
                     </span>
-                    <span className="font-mono text-[11px] text-zinc-400">
+                    <span className="font-mono text-xs text-zinc-400">
                       {hoveredHotspot
                         ? `${hoveredHotspot.count} passes (${hoveredHotspot.sharePct.toFixed(0)}%)`
                         : hotspotMap.topZone
@@ -539,7 +539,7 @@ export function OvertakesPanel({
                     </svg>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-white/[0.06] pt-2 text-[11px] text-zinc-500">
+                  <div className="flex items-center justify-between border-t border-white/[0.06] pt-2 text-xs text-zinc-500">
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3 w-3 text-zinc-500" />
                       {hotspotMap.pins.length} active passing zones

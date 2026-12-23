@@ -522,7 +522,7 @@ export function PitStopsPanel({
                 <span className="text-xs font-semibold text-amber-300">
                   Top 10 Fastest Stationary Stops (DHL)
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500">
+                <span className="font-mono text-xs text-zinc-500">
                   Wheels-Off Execution
                 </span>
               </div>
@@ -548,7 +548,7 @@ export function PitStopsPanel({
                 <span className="text-xs font-semibold text-zinc-200">
                   Top 10 Fastest Pit-Lane Transits (FIA)
                 </span>
-                <span className="font-mono text-[11px] text-zinc-500">
+                <span className="font-mono text-xs text-zinc-500">
                   Pit Entry → Pit Exit
                 </span>
               </div>

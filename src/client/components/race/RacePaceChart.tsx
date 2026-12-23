@@ -1071,7 +1071,7 @@ export function RacePaceChart({
                   label="Fuel-Corrected"
                 />
                 {!isRaceLike ? (
-                  <span className="rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-[11px] text-zinc-500">
+                  <span className="rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-zinc-500">
                     Race / Sprint only
                   </span>
                 ) : (
@@ -1108,10 +1108,10 @@ export function RacePaceChart({
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="mono" className="text-[11px]">
+              <Badge variant="mono" className="text-xs">
                 {processedLaps.length} Laps
               </Badge>
-              <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px]">
+              <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setSelectedRaceDrivers(orderedDrivers.slice(0, 3))}
@@ -1132,7 +1132,7 @@ export function RacePaceChart({
 
           {/* Driver Filter Pills (up to 6 drivers) */}
           <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2.5">
-            <span className="mr-1 text-[11px] text-zinc-500">
+            <span className="mr-1 text-xs text-zinc-500">
               Drivers ({effectiveSelected.length}/{MAX_COMPARE_DRIVERS}):
             </span>
             {orderedDrivers.filter((code) => showAllDrivers || effectiveSelected.includes(code)).map((code) => {
@@ -1145,7 +1145,7 @@ export function RacePaceChart({
                   type="button"
                   onClick={() => handleToggleDriver(code)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium transition cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium transition cursor-pointer",
                     active
                       ? "border-white/25 bg-surface-elevated text-white shadow-sm"
                       : "border-white/[0.07] bg-surface-sunken text-zinc-500 hover:border-white/15 hover:text-zinc-200",
@@ -1201,10 +1201,10 @@ export function RacePaceChart({
                   return (
                     <span
                       key={comp}
-                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 text-[11px] text-zinc-300"
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 text-xs text-zinc-300"
                     >
                       <span
-                        className="inline-flex h-3 w-3 items-center justify-center rounded-full font-mono text-[11px] font-bold"
+                        className="inline-flex h-3 w-3 items-center justify-center rounded-full font-mono text-xs font-bold"
                         style={{ backgroundColor: palette.bg, color: palette.text }}
                       >
                         {palette.short}
@@ -1220,7 +1220,7 @@ export function RacePaceChart({
               type="button"
               onClick={() => setShowLapDots((v) => !v)}
               className={cn(
-                "rounded-md border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer",
+                "rounded-md border px-2.5 py-1 text-xs font-medium transition cursor-pointer",
                 showLapDots
                   ? "border-white/20 bg-surface-elevated text-zinc-100"
                   : "border-white/[0.08] bg-surface-sunken text-zinc-400 hover:text-zinc-200",
@@ -1229,7 +1229,7 @@ export function RacePaceChart({
               Show Lap Dots
             </button>
 
-            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-[11px]">
+            <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setBoxplotScope("all")}
@@ -1351,7 +1351,7 @@ export function RacePaceChart({
                 return (
                   <span
                     key={code}
-                    className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-zinc-200"
+                    className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-zinc-200"
                   >
                     <span
                       className="inline-block w-4"
@@ -1365,7 +1365,7 @@ export function RacePaceChart({
                     />
                     <span>{code}</span>
                     {isRef && (
-                      <span className="text-[11px] font-normal text-zinc-400">(Ref)</span>
+                      <span className="text-xs font-normal text-zinc-400">(Ref)</span>
                     )}
                   </span>
                 );
@@ -1386,7 +1386,7 @@ export function RacePaceChart({
                         {pitLossNormal != null && (
                           <Badge
                             variant="outline"
-                            className="border-emerald-500/35 bg-emerald-500/10 py-0 font-mono text-[11px] text-emerald-300"
+                            className="border-emerald-500/35 bg-emerald-500/10 py-0 font-mono text-xs text-emerald-300"
                           >
                             <Wrench className="h-2.5 w-2.5" />
                             Green −{pitLossNormal.toFixed(1)}s
@@ -1395,7 +1395,7 @@ export function RacePaceChart({
                         {pitLossSc != null && (
                           <Badge
                             variant="outline"
-                            className="border-amber-500/35 bg-amber-500/10 py-0 font-mono text-[11px] text-amber-300"
+                            className="border-amber-500/35 bg-amber-500/10 py-0 font-mono text-xs text-amber-300"
                           >
                             SC −{pitLossSc.toFixed(1)}s
                           </Badge>
@@ -1403,7 +1403,7 @@ export function RacePaceChart({
                         {pitLossVsc != null && (
                           <Badge
                             variant="outline"
-                            className="border-yellow-500/30 bg-yellow-500/10 py-0 font-mono text-[11px] text-yellow-200"
+                            className="border-yellow-500/30 bg-yellow-500/10 py-0 font-mono text-xs text-yellow-200"
                           >
                             VSC −{pitLossVsc.toFixed(1)}s
                           </Badge>
@@ -1441,7 +1441,7 @@ export function RacePaceChart({
 
               {degradationChips.length > 0 && (
                 <div className="space-y-1.5 border-t border-white/[0.06] pt-3">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-500">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
                     <Gauge className="h-3 w-3" />
                     Primary Stint Degradation Slope ({effectiveFuelCorrected ? "Fuel-Adjusted" : "Raw"}, regressed vs Lap #)
                   </div>
@@ -1457,7 +1457,7 @@ export function RacePaceChart({
                       return (
                         <div
                           key={chip.code}
-                          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-[11px] font-mono"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-1 text-xs font-mono"
                         >
                           <span
                             className="h-2 w-2 rounded-full"
@@ -1465,7 +1465,7 @@ export function RacePaceChart({
                           />
                           <span className="font-semibold text-zinc-100">{chip.code}</span>
                           <span
-                            className="rounded px-1 text-[11px] font-bold"
+                            className="rounded px-1 text-xs font-bold"
                             style={{ backgroundColor: palette.bg, color: palette.text }}
                           >
                             {palette.short}
@@ -1474,7 +1474,7 @@ export function RacePaceChart({
                             {chip.slope >= 0 ? "+" : ""}
                             {chip.slope.toFixed(3)}s/L
                           </span>
-                          <span className="text-[11px] text-zinc-500">({chip.stintLaps}L)</span>
+                          <span className="text-xs text-zinc-500">({chip.stintLaps}L)</span>
                         </div>
                       );
                     })}

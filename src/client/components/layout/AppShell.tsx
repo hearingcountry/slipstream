@@ -298,7 +298,7 @@ export function AppShell({ children }: AppShellProps) {
         </main>
 
         <footer className="mt-8 border-t border-white/[0.07] bg-background py-4">
-          <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-3 text-[11px] text-zinc-500 sm:px-5">
+          <div className="mx-auto flex max-w-[1520px] flex-wrap items-center justify-between gap-3 px-3 text-xs text-zinc-500 sm:px-5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 font-display font-semibold text-zinc-300">
                 <SlipstreamMark className="size-3.5 text-red-500" title="Slipstream" />

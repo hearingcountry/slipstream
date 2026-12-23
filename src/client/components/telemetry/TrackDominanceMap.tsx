@@ -1515,13 +1515,13 @@ export function TrackDominanceMap({
 
         <div className="flex shrink-0 items-center gap-1.5">
           {geometry && geometry.straightModeZones.length > 0 && showStraightModeZones && (
-            <Badge className="border-cyan-400/35 bg-cyan-500/12 px-1.5 py-0 text-[11px] text-cyan-300">
+            <Badge className="border-cyan-400/35 bg-cyan-500/12 px-1.5 py-0 text-xs text-cyan-300">
               <Wind className="h-2.5 w-2.5" />
               {geometry.straightModeZones.length} SM
             </Badge>
           )}
           {aligned && (
-            <Badge variant="mono" className="px-1.5 py-0 text-[11px]">
+            <Badge variant="mono" className="px-1.5 py-0 text-xs">
               {(aligned.maxDistance / 1000).toFixed(2)} km
             </Badge>
           )}
@@ -1539,7 +1539,7 @@ export function TrackDominanceMap({
                 type="button"
                 onClick={() => setTrackColorMode(tab.id)}
                 className={cn(
-                  "data-touch-target min-h-6 min-w-6 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer",
+                  "data-touch-target min-h-6 min-w-6 rounded px-2 py-0.5 font-mono text-xs font-semibold transition cursor-pointer",
                   active
                     ? "bg-brand text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-100",
@@ -1552,7 +1552,7 @@ export function TrackDominanceMap({
         </div>
 
         {trackColorMode !== "dominance" && refDriver && (
-          <span className="font-mono text-[11px] text-zinc-500 truncate">
+          <span className="font-mono text-xs text-zinc-500 truncate">
             {refDriver.displayCode} trace
           </span>
         )}
@@ -1601,7 +1601,7 @@ export function TrackDominanceMap({
 
           {/* Subtle S/F + Pit badge */}
           {geometry && (
-            <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-1 text-[11px] text-zinc-500">
+            <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-1 text-xs text-zinc-500">
               <span className="inline-flex items-center gap-1 rounded border border-white/[0.06] bg-surface-sunken/85 px-1.5 py-0.5">
                 <Flag className="h-2.5 w-2.5 text-red-400" />
                 S/F
@@ -1624,7 +1624,7 @@ export function TrackDominanceMap({
                   type="button"
                   onClick={() => setIsPlaying((p) => !p)}
                   className={cn(
-                    "data-touch-target inline-flex h-6 items-center gap-1 rounded-md border px-2 font-mono text-[11px] font-semibold transition cursor-pointer",
+                    "data-touch-target inline-flex h-6 items-center gap-1 rounded-md border px-2 font-mono text-xs font-semibold transition cursor-pointer",
                     isPlaying
                       ? "border-red-500/50 bg-brand text-white"
                       : "border-white/12 bg-surface-raised text-zinc-200 hover:border-white/25",
@@ -1643,7 +1643,7 @@ export function TrackDominanceMap({
                       type="button"
                       onClick={() => setReplaySpeed(spd)}
                       className={cn(
-                        "data-touch-target min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer",
+                        "data-touch-target min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-xs font-semibold transition cursor-pointer",
                         replaySpeed === spd
                           ? "bg-white/14 text-white"
                           : "text-zinc-500 hover:text-zinc-300",
@@ -1666,7 +1666,7 @@ export function TrackDominanceMap({
                     type="button"
                     onClick={() => setTelemetrySyncMode(mode)}
                     className={cn(
-                      "data-touch-target min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer",
+                      "data-touch-target min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-xs font-semibold transition cursor-pointer",
                       telemetrySyncMode === mode
                         ? mode === "time"
                           ? "bg-emerald-500/25 text-emerald-300"
@@ -1704,7 +1704,7 @@ export function TrackDominanceMap({
               </div>
               <span
                 ref={replayTimerLabelRef}
-                className="shrink-0 font-mono text-[11px] text-zinc-400 tabular-nums"
+                className="shrink-0 font-mono text-xs text-zinc-400 tabular-nums"
               >
                 0:00.0 / {formatReplayClock(lapDurationSec)}
               </span>
@@ -1716,7 +1716,7 @@ export function TrackDominanceMap({
         <div className="border-t border-white/[0.07] bg-surface-raised px-3 py-2.5 space-y-2">
           {trackColorMode === "speed" ? (
             <div className="space-y-1">
-              <div className="flex items-center justify-between font-mono text-[11px] text-zinc-400">
+              <div className="flex items-center justify-between font-mono text-xs text-zinc-400">
                 <span>VELOCITY HEATMAP</span>
                 <span>85 → 330+ km/h</span>
               </div>
@@ -1729,7 +1729,7 @@ export function TrackDominanceMap({
               />
             </div>
           ) : trackColorMode === "gear" ? (
-            <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-xs">
               {[1, 2, 3, 4, 5, 6, 7, 8].map((g) => (
                 <span
                   key={`g-leg-${g}`}
@@ -1744,7 +1744,7 @@ export function TrackDominanceMap({
               ))}
             </div>
           ) : trackColorMode === "pedals" ? (
-            <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+            <div className="flex items-center justify-between gap-2 font-mono text-xs">
               <span className="inline-flex items-center gap-1.5 text-red-300">
                 <span className="h-2 w-2 rounded-full bg-red-500" />
                 Braking
@@ -1760,7 +1760,7 @@ export function TrackDominanceMap({
             </div>
           ) : dominance && dominance.driverSummaries.length > 0 ? (
             <>
-              <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400">
+              <div className="flex items-center justify-between text-xs font-semibold text-zinc-400">
                 <span>Mini-Sector Dominance</span>
                 <span className="font-mono text-zinc-500 tabular-nums">
                   {dominance.miniSectorCount} sectors
@@ -1785,7 +1785,7 @@ export function TrackDominanceMap({
                   {dominance.driverSummaries.map((sum) => (
                     <div
                       key={`legend-${sum.slotId}`}
-                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-[11px] tabular-nums"
+                      className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-xs tabular-nums"
                     >
                       <span
                         className="h-2 w-2 rounded-full"
@@ -1801,7 +1801,7 @@ export function TrackDominanceMap({
                 </div>
 
                 {pitLossNormal != null && (
-                  <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                  <span className="font-mono text-xs text-zinc-500 tabular-nums">
                     Pit {pitLossNormal.toFixed(1)}s
                     {pitLossVsc != null ? ` · VSC ${pitLossVsc.toFixed(1)}s` : ""}
                     {pitLossSc != null ? ` · SC ${pitLossSc.toFixed(1)}s` : ""}

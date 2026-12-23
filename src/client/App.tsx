@@ -60,7 +60,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
               <AlertTriangle className="h-5 w-5" />
             </div>
             <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold text-red-400">
+              <p className="text-xs font-semibold text-red-400">
                 Dashboard recovery
               </p>
               <h2 className="font-display text-lg font-semibold text-white">

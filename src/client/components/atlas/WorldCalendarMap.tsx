@@ -676,7 +676,7 @@ export function WorldCalendarMap({
               type="button"
               onClick={() => onColorModeChange("contract")}
               className={cn(
-                "rounded-md px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer",
+                "rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer",
                 colorMode === "contract"
                   ? "bg-white/[0.11] text-white shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200",
@@ -688,7 +688,7 @@ export function WorldCalendarMap({
               type="button"
               onClick={() => onColorModeChange("winner")}
               className={cn(
-                "rounded-md px-2.5 py-1 text-[11px] font-medium transition-all cursor-pointer",
+                "rounded-md px-2.5 py-1 text-xs font-medium transition-all cursor-pointer",
                 colorMode === "winner"
                   ? "bg-white/[0.11] text-white shadow-sm"
                   : "text-zinc-400 hover:text-zinc-200",
@@ -705,7 +705,7 @@ export function WorldCalendarMap({
               checked={showFlightArcs}
               onCheckedChange={setShowFlightArcs}
               label="Flight Arcs"
-              className="text-[11px]"
+              className="text-xs"
             />
           </div>
         </div>
@@ -743,7 +743,7 @@ export function WorldCalendarMap({
               <p className="text-xs font-medium text-red-300">
                 Unable to render world atlas geometry
               </p>
-              <p className="font-mono text-[11px] text-zinc-500">{mapError}</p>
+              <p className="font-mono text-xs text-zinc-500">{mapError}</p>
             </div>
           )}
 
@@ -792,7 +792,7 @@ export function WorldCalendarMap({
 
           {/* Bottom-Left Floating Color Legend Overlay */}
           <div className="pointer-events-none absolute bottom-3 left-3 z-20 max-w-[calc(100%-24px)]">
-            <div className="pointer-events-auto inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-white/10 bg-surface-sunken/88 px-3 py-2 text-[11px] backdrop-blur-md shadow-lg shadow-black/50">
+            <div className="pointer-events-auto inline-flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-white/10 bg-surface-sunken/88 px-3 py-2 text-xs backdrop-blur-md shadow-lg shadow-black/50">
               {colorMode === "contract" ? (
                 <>
                   {PRIMARY_CONTRACT_STATUSES.map((statusKey) => {
@@ -865,7 +865,7 @@ export function WorldCalendarMap({
           </div>
 
           {/* Bottom-Right Subtle Interaction Hint */}
-          <div className="pointer-events-none absolute bottom-3 right-3 z-20 hidden rounded-md border border-white/[0.07] bg-surface-sunken/80 px-2 py-1 text-[11px] text-zinc-500 backdrop-blur-sm xl:block">
+          <div className="pointer-events-none absolute bottom-3 right-3 z-20 hidden rounded-md border border-white/[0.07] bg-surface-sunken/80 px-2 py-1 text-xs text-zinc-500 backdrop-blur-sm xl:block">
             Drag to pan · Scroll to zoom · {geoCircuits.length} GPS beacons
           </div>
         </div>

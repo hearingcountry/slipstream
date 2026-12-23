@@ -578,7 +578,7 @@ export function DhlPitStopAnalytics({
         header: "Grand Prix",
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
-            <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-zinc-300">
+            <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-zinc-300">
               R{String(row.original.round).padStart(2, "0")}
             </span>
             <span className="text-xs text-zinc-300">{row.original.gpFullName}</span>
@@ -643,7 +643,7 @@ export function DhlPitStopAnalytics({
             <h2 className="font-display text-base font-bold tracking-tight text-white">
               DHL Pit Stop Lab
             </h2>
-            <Badge variant="warning" className="font-mono text-[11px]">
+            <Badge variant="warning" className="font-mono text-xs">
               <Timer className="h-3 w-3" />
               Stationary Crew Stop (~2.0s–3.5s)
             </Badge>
@@ -657,7 +657,7 @@ export function DhlPitStopAnalytics({
         </div>
 
         {gridMedianSec != null && (
-          <Badge variant="mono" className="text-[11px] tabular-nums">
+          <Badge variant="mono" className="text-xs tabular-nums">
             Grid Median: {gridMedianSec.toFixed(2)}s
           </Badge>
         )}
@@ -672,11 +672,11 @@ export function DhlPitStopAnalytics({
               <h3 className="font-display text-xs font-semibold text-zinc-100">
                 Crew Stop Distribution by Constructor
               </h3>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-xs text-zinc-500">
                 Ordered fastest to slowest median · horizontal IQR range with Median diamond & Season Best dot
               </p>
             </div>
-            <span className="font-mono text-[11px] text-zinc-500">← Faster</span>
+            <span className="font-mono text-xs text-zinc-500">← Faster</span>
           </div>
 
           {teamsByMedian.length > 0 ? (
@@ -699,11 +699,11 @@ export function DhlPitStopAnalytics({
               <h3 className="font-display text-xs font-semibold text-zinc-100">
                 DHL Fastest Pit Stop Standings
               </h3>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-xs text-zinc-500">
                 25–18–15–12–10–8–6–4–2–1 points per Grand Prix top-10 stops
               </p>
             </div>
-            <span className="font-mono text-[11px] text-amber-300/90">PTS</span>
+            <span className="font-mono text-xs text-amber-300/90">PTS</span>
           </div>
 
           {teamsByPoints.length > 0 ? (
@@ -727,11 +727,11 @@ export function DhlPitStopAnalytics({
             <h3 className="font-display text-xs font-semibold text-zinc-100">
               Top 15 Fastest Stationary Pit Stops
             </h3>
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-xs text-zinc-500">
               Click any stop to open that Grand Prix weekend · sortable across all columns
             </p>
           </div>
-          <Badge variant="mono" className="text-[11px]">
+          <Badge variant="mono" className="text-xs">
             Top {top15Stops.length} of {dhlPitStops.length} Stops
           </Badge>
         </div>

@@ -56,6 +56,8 @@ export type SnapshotStore = StoreApi<NightFlightFrameSnapshot>;
 
 export interface NightFlightHudProps {
   year: number;
+  yearOptions: ComboboxOption[];
+  onSelectYear: (year: number) => void;
   round: number;
   roundOptions: ComboboxOption[];
   onSelectRound: (round: number) => void;
@@ -693,7 +695,7 @@ const CircuitBar = memo(function CircuitBar({ circuit, isPaused, onTopView, onRe
       aria-label="Circuit facts and view"
       className={cn(PANEL, "pointer-events-auto flex w-full max-w-[860px] flex-col gap-2.5 p-3 @5xl:w-auto @5xl:flex-row @5xl:items-center @5xl:gap-5")}
     >
-      <dl className="flex justify-between gap-3 short:hidden @5xl:gap-5">
+      <dl className="hidden justify-between gap-3 @5xl:flex @5xl:gap-5">
         {stats.map(([label, value], i) => (
           <div key={label} className={cn(i === 2 && "hidden @2xl:block", i === 4 && "hidden @7xl:block")}>
             <dt className="whitespace-nowrap text-[11px] text-zinc-400">{label}</dt>
@@ -729,7 +731,7 @@ const isPhoneWidth = () => window.innerWidth < 1024;
 
 export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHudProps) {
   const {
-    year, round, roundOptions, onSelectRound, sessionName, circuit, driverLaps, activeDriver, onSelectDriver,
+    year, yearOptions, onSelectYear, round, roundOptions, onSelectRound, sessionName, circuit, driverLaps, activeDriver, onSelectDriver,
     lineup, onLineupChange, rival, onSelectRival, mode, cameraMode, onCameraModeChange, atmosphere,
     audioMode, onAudioModeChange, layers, onToggleLayer, isRecording, onToggleRecording, snapshotStore,
     onPrevRound, onNextRound, canPrevRound, canNextRound, onToggleFullscreen, isFullscreen, onExit, rootRef,
@@ -841,6 +843,15 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
           <button type="button" onClick={onPrevRound} disabled={!canPrevRound} aria-label="Previous round" className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
             <ChevronLeft className="size-4" />
           </button>
+          <Combobox
+            ariaLabel="Season"
+            value={String(year)}
+            onValueChange={(v) => onSelectYear(Number(v))}
+            options={yearOptions}
+            placeholder={String(year)}
+            container={rootRef}
+            className="w-[5.5rem] shrink-0 border-white/12 bg-white/[0.05] text-sm font-semibold @5xl:w-28"
+          />
           <Combobox
             ariaLabel="Circuit"
             value={String(round)}

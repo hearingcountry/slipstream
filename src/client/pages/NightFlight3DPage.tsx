@@ -400,8 +400,10 @@ export function NightFlight3DPage() {
   const [layers, setLayers] = useState<NightFlightLayers>(() => ({
     ...DEFAULT_NIGHT_FLIGHT_LAYERS,
   }));
-  const [isPaused, setIsPaused] = useState(false);
+  // Opens paused: the lap starts only when the rider presses play
+  const [isPaused, setIsPaused] = useState(true);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
+  const [seasonYears, setSeasonYears] = useState<number[]>([]);
   const [isRecording, setIsRecording] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
@@ -504,7 +506,7 @@ export function NightFlight3DPage() {
     setDriverLaps([]);
     setActiveDriverCode("");
     snapshotStore.setState(EMPTY_SNAPSHOT);
-    setIsPaused(false);
+    setIsPaused(true);
     setIsRecording(false);
 
     async function loadNightFlightRound() {
@@ -749,6 +751,31 @@ export function NightFlight3DPage() {
       navigate(`/${activeYear}/race/${targetRound}/3d${modeSuffix}`);
     },
     [activeYear, navigate],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    api.getSeasons().then(({ seasons }) => {
+      if (!cancelled) setSeasonYears(seasons.map((s) => s.year));
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+
+  // Switching season keeps the same round number when the other season has it, else opens its first round
+  const handleSelectYear = useCallback(
+    async (year: number) => {
+      try {
+        const { races } = await api.getSeasonRaces(year, false);
+        const rounds = races.map((r) => r.round).sort((a, b) => a - b);
+        if (rounds.length === 0) return;
+        const target = rounds.includes(activeRound) ? activeRound : rounds[0];
+        const modeSuffix = modeRef.current !== "track" ? `?mode=${modeRef.current}` : "";
+        navigate(`/${year}/race/${target}/3d${modeSuffix}`);
+      } catch {
+        // Keep the current season when the other one cannot be loaded
+      }
+    },
+    [activeRound, navigate],
   );
 
   const handlePrevRound = useCallback(() => {
@@ -1055,6 +1082,10 @@ export function NightFlight3DPage() {
     })),
     [seasonRaces],
   );
+  const yearOptions = useMemo(
+    () => [...new Set([activeYear, ...seasonYears])].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) })),
+    [seasonYears, activeYear],
+  );
   const circuitLocation = formatCircuitLocation(raceDetail?.race);
 
   const activeStageIndex = STAGE_ORDER[loadStage];
@@ -1330,6 +1361,8 @@ export function NightFlight3DPage() {
 
           <NightFlightHud
             year={activeYear}
+            yearOptions={yearOptions}
+            onSelectYear={handleSelectYear}
             round={activeRound}
             roundOptions={roundOptions}
             onSelectRound={navigateToRound}

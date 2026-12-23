@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/icons";
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import { cn } from "@/lib/utils";
+import { parseDriverFocus } from "@/hooks/useDriverFocus";
 import { DEFAULT_RACE_VIEW, RACE_VIEWS, parseRaceView } from "@/lib/race-views";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { RaceSummary } from "@shared/types";
@@ -163,6 +164,9 @@ export function Sidebar({
   const query = new URLSearchParams(location.search);
   const session = query.get("session") ?? selectedSession;
   const activeView = parseRaceView(query.get("tab"));
+  // The shared driver focus rides along when switching views.
+  const drivers = parseDriverFocus(query.get("drivers")).join(",");
+  const driversParam = drivers ? `&drivers=${drivers}` : "";
   // The stepper keeps the page the reader is on: its view and session on the race page, the route suffix elsewhere.
   const suffix = isTelemetry ? "/telemetry" : is3d ? "/3d" : "";
   const stepSearch = isRace ? location.search : is3d ? "" : `?session=${encodeURIComponent(session)}`;
@@ -179,7 +183,7 @@ export function Sidebar({
             return (
               <li key={id}>
                 <Link
-                  to={`${raceBase}?session=${encodeURIComponent(session)}${id === DEFAULT_RACE_VIEW ? "" : `&tab=${id}`}`}
+                  to={`${raceBase}?session=${encodeURIComponent(session)}${id === DEFAULT_RACE_VIEW ? "" : `&tab=${id}`}${driversParam}`}
                   aria-current={active ? "page" : undefined}
                   className={cn("flex min-h-8 items-center gap-2 rounded-md px-2 text-[13px] transition-colors", active ? itemActive : itemIdle)}
                 >

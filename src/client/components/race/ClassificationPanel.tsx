@@ -5,6 +5,7 @@ import {
   AlertOctagon,
   ArrowDown,
   ArrowUp,
+  Crosshair,
   Minus,
   Sparkles,
   Trophy,
@@ -22,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useDriverFocus } from "@/hooks/useDriverFocus";
 import { cn, formatDelta, formatLapTime, formatMillisLap } from "@/lib/utils";
 import type { DriverMeta, ParsedLap } from "./race-utils";
 import { QualiSectorShootout } from "./QualiSectorShootout";
@@ -76,6 +78,27 @@ function getInitialSubTab(
   if (hasSprint) return "sprint";
   if (hasSprintQuali) return "sprintQuali";
   return "race";
+}
+
+/** Adds or removes a driver from the ?drivers= focus shared by the race tabs. */
+function FocusToggle({ code, focused, onToggle }: { code: string; focused: boolean; onToggle: (code: string) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onToggle(code)}
+      aria-pressed={focused}
+      aria-label={`${focused ? "Remove" : "Add"} ${code} ${focused ? "from" : "to"} the driver focus`}
+      title={focused ? `Stop following ${code}` : `Follow ${code} on every tab`}
+      className={cn(
+        "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition",
+        focused
+          ? "border-red-400/50 bg-red-500/15 text-red-300"
+          : "border-white/[0.08] text-zinc-500 hover:border-white/25 hover:text-zinc-200",
+      )}
+    >
+      <Crosshair aria-hidden="true" className="size-3.5" />
+    </button>
+  );
 }
 
 function MiniSectorStrip({
@@ -148,6 +171,9 @@ export function ClassificationPanel({
     sprintResults.length > 0,
     sprintQualifyingResults.length > 0,
   );
+  const { focus, toggleFocus } = useDriverFocus();
+  const focusRowClass = (row: { driverCode: string }) =>
+    focus.includes(row.driverCode.toUpperCase()) ? "bg-red-500/[0.08]" : "";
   const [subTab, setSubTab] = useState<ClassificationTab>(defaultTab);
   const [qualiSegFilter, setQualiSegFilter] = useState<string>("ALL");
 
@@ -382,6 +408,7 @@ export function ClassificationPanel({
           const color = getConstructorColor(r.constructorId, r.teamColor);
           return (
             <div className="flex items-center gap-2">
+              <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />
               <Link
                 to={`/drivers/${r.driverId}`}
                 title={`Open ${r.driverName} Career Dossier`}
@@ -592,7 +619,7 @@ export function ClassificationPanel({
     });
 
     return cols;
-  }, [driverMap, entrantByCode, year, hasAnyMiniSectors, driverTelemetryMap]);
+  }, [driverMap, entrantByCode, year, hasAnyMiniSectors, driverTelemetryMap, focus, toggleFocus]);
 
   const qualiColumns = useMemo<ColumnDef<QualifyingResultRow, unknown>[]>(() => {
     const cols: ColumnDef<QualifyingResultRow, unknown>[] = [
@@ -624,6 +651,7 @@ export function ClassificationPanel({
           const color = getConstructorColor(r.constructorId, r.teamColor);
           return (
             <div className="flex items-center gap-2">
+              <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />
               <Link
                 to={`/drivers/${r.driverId}`}
                 title={`Open ${r.driverName} Career Dossier`}
@@ -834,6 +862,8 @@ export function ClassificationPanel({
     hasAnyIdealLap,
     hasAnyMiniSectors,
     driverTelemetryMap,
+    focus,
+    toggleFocus,
   ]);
 
   const sortedDotd = useMemo(
@@ -968,6 +998,7 @@ export function ClassificationPanel({
                 data={raceResults}
                 columns={raceColumns}
                 compact
+                getRowClassName={focusRowClass}
                 initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
                 emptyMessage="Official Race classification not yet available."
               />
@@ -990,6 +1021,7 @@ export function ClassificationPanel({
                 data={qualifyingResults}
                 columns={qualiColumns}
                 compact
+                getRowClassName={focusRowClass}
                 initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
                 emptyMessage="Official Qualifying classification not yet available."
               />
@@ -1001,6 +1033,7 @@ export function ClassificationPanel({
                   data={sprintResults}
                   columns={raceColumns}
                   compact
+                  getRowClassName={focusRowClass}
                   initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
                   emptyMessage="Sprint classification unavailable."
                 />
@@ -1025,6 +1058,7 @@ export function ClassificationPanel({
                   data={sprintQualifyingResults}
                   columns={qualiColumns}
                   compact
+                  getRowClassName={focusRowClass}
                   initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
                   emptyMessage="Sprint Qualifying classification unavailable."
                 />

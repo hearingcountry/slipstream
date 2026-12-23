@@ -73,3 +73,4 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 
 - Dicek ulang 23 Desember 2026 (tampilan Circuit dan Chase): Yas Marina, Melbourne, Mexico City, dan Spielberg sudah wajar. Baku dikeringkan (tanah beige, pohon 1100→450); bercak hijau dari atas masih ada.
 - Deploy ke Cloudflare belum jalan: login OAuth dari browser ini ditolak ("unsupported browser").
+- Silverstone (23 Desember, dev server, dicek dengan screenshot Circuit/Heli/Chase): Wing di sisi pit (dua bilah atap aerofoil), tribun pit straight, tribun Maggotts/Becketts/Chapel/Abbey/Club, empat hangar Hangar Straight, menara kontrol RAF, tiga lapangan tenda. FPS dan klip kedipan belum diukur.

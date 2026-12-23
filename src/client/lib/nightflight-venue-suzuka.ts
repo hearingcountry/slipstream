@@ -183,7 +183,8 @@ function buildSuzuka(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // The pit building sits between the lane and the wall, one 14 m garage module after another
   const hall: THREE.Matrix4[] = [];
-  if (pit.length > 2) for (const p of along(A.straight[0], A.straight[1], 14)) {
+  if (pit.length > 2) for (const [mi, p] of along(A.straight[0], A.straight[1], 14).entries()) {
+    if (mi % 7 === 6) continue; // a gap between garage blocks
     const f = frame(p);
     let q = pit[0];
     for (const c of pit) if ((c[0] - f.pos[0]) ** 2 + (c[2] - f.pos[2]) ** 2 < (q[0] - f.pos[0]) ** 2 + (q[2] - f.pos[2]) ** 2) q = c;
@@ -200,19 +201,19 @@ function buildSuzuka(kit: VenueKit): ReturnType<Venue["build"]> {
   // --- Ferris wheel of the circuit's amusement park: behind the main grandstand, its face turned to the straight ---
   if (Number.isFinite(A.straight[0] + A.straight[1])) {
     const span = (((A.straight[1] - A.straight[0]) % 1) + 1) % 1, w = spot(wrap(A.straight[0] + span * 0.62), grandSide, 90), R = 27, hub = 31;
-    const at = facing(w.x, ground(w.x, w.z).h - 0.3, w.z, w.inX, w.inZ), tube = (len: number, rz: number, x: number, y: number, z: number, mat: THREE.Material) => put(mat, new THREE.BoxGeometry(0.55, len, 0.55).rotateZ(rz).translate(x, y, z), at);
+    const at = facing(w.x, ground(w.x, w.z).h - 0.3, w.z, w.inX, w.inZ), tube = (len: number, rz: number, x: number, y: number, z: number, mat: THREE.Material) => put(mat, new THREE.BoxGeometry(1.1, len, 1.1).rotateZ(rz).translate(x, y, z), at);
     claim(w.x, w.z, R + 8);
     for (const z of [-1.6, 1.6]) {
-      put(white, new THREE.TorusGeometry(R, 0.35, 5, 44).translate(0, hub, z), at);
-      put(white, new THREE.TorusGeometry(R * 0.55, 0.2, 4, 30).translate(0, hub, z), at);
-      for (let k = 0; k < 12; k++) put(white, new THREE.BoxGeometry(0.22, R * 2, 0.22).rotateZ((k / 12) * Math.PI).translate(0, hub, z), at);
+      put(white, new THREE.TorusGeometry(R, 0.8, 6, 44).translate(0, hub, z), at);
+      put(white, new THREE.TorusGeometry(R * 0.55, 0.45, 5, 30).translate(0, hub, z), at);
+      for (let k = 0; k < 12; k++) put(white, new THREE.BoxGeometry(0.5, R * 2, 0.5).rotateZ((k / 12) * Math.PI).translate(0, hub, z), at);
       for (const sx of [-1, 1]) tube(hub * 1.04, sx * 0.3, sx * hub * 0.15, hub / 2, z * 1.4, steel);
     }
     put(steel, new THREE.CylinderGeometry(1.1, 1.1, 4.4, 10).rotateX(Math.PI / 2).translate(0, hub, 0), at);
     const cabins = [blue, std(0xc8742c), std(0xa8322f), std(0xe4e6e5)];
     for (let k = 0; k < 20; k++) {
       const a = (k / 20) * Math.PI * 2;
-      put(cabins[k % 4], new THREE.BoxGeometry(2.6, 2.3, 2.8).translate(Math.sin(a) * R, hub + Math.cos(a) * R - 1.5, 0), at);
+      put(cabins[k % 4], new THREE.BoxGeometry(4.2, 3.6, 4.4).translate(Math.sin(a) * R, hub + Math.cos(a) * R - 2.4, 0), at);
     }
   }
 

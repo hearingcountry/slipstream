@@ -65,7 +65,7 @@ function insideLoop({ xs, zs }: Loop, x: number, z: number): boolean {
 }
 /** Metres into the lake (negative: on land or outside the loop). d is the distance to the track. */
 function lakeDepth(circuit: BuiltCircuit3D, x: number, z: number, d: number): number {
-  if (d < 40 || !insideLoop(loopOf(circuit), x, z)) return -1;
+  if (d < 40 || !insideLoop(loopOf(circuit), x, z)) return -999; // land, far from any water
   return d - (60 + 110 * smooth(0.28, 0.62, fbm(x / 330 + 4, z / 330 - 2)));
 }
 
@@ -94,7 +94,7 @@ function woods(x: number, z: number, d: number, circuit: BuiltCircuit3D) {
   if (lake > -14) return { wood: 0, conifer: 0 }; // water and a strip of shore stay clear; the path runs there
   const park = insideLoop(loopOf(circuit), x, z); // lawns inside the loop, trees along the water and outside
   const edge = 1 - smooth(14, 90, -lake);
-  return { wood: (park ? 0.07 : 0.14 + 0.3 * smooth(150, 400, d)) + 0.5 * edge * (park ? 1 : 0), conifer: 0.03 };
+  return { wood: (park ? 0.12 : 0.2 + 0.35 * smooth(150, 400, d)) + 0.65 * edge * (park ? 1 : 0), conifer: 0.03 };
 }
 
 function build(kit: VenueKit): ReturnType<Venue["build"]> {

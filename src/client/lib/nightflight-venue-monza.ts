@@ -165,12 +165,12 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
   // the Parabolica, weathered and mossy. It follows the bend it lies behind, so it moves with the turn numbers.
   const banking = new THREE.MeshStandardMaterial({
     map: keep(makeCanvasTex(128, 128, (ctx) => {
-      ctx.fillStyle = "#8b8a82"; ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = "#b3b1a8"; ctx.fillRect(0, 0, 128, 128);
       for (let i = 0; i < 260; i++) { ctx.fillStyle = `rgba(${60 + rand() * 50},${70 + rand() * 50},${50 + rand() * 30},${0.07 + rand() * 0.14})`; ctx.fillRect(rand() * 128, rand() * 128, 4 + rand() * 18, 3 + rand() * 12); }
       ctx.strokeStyle = "rgba(40,40,36,0.45)"; ctx.lineWidth = 1.2;
       for (let x = 0; x < 128; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 128); ctx.stroke(); } // expansion joints
       const moss = ctx.createLinearGradient(0, 0, 0, 128);
-      moss.addColorStop(0, "rgba(58,86,40,0.7)"); moss.addColorStop(0.35, "rgba(58,86,40,0)"); moss.addColorStop(0.85, "rgba(58,86,40,0)"); moss.addColorStop(1, "rgba(58,86,40,0.5)");
+      moss.addColorStop(0, "rgba(58,86,40,0.35)"); moss.addColorStop(0.35, "rgba(58,86,40,0)"); moss.addColorStop(0.85, "rgba(58,86,40,0)"); moss.addColorStop(1, "rgba(58,86,40,0.25)");
       ctx.fillStyle = moss; ctx.fillRect(0, 0, 128, 128);
     }, true)),
     roughness: 0.95, side: THREE.DoubleSide,

@@ -28,6 +28,7 @@ import { WeatherChart } from "@/components/race/WeatherChart";
 import { OvertakesPanel } from "@/components/race/OvertakesPanel";
 import { PitStopsPanel } from "@/components/race/PitStopsPanel";
 import { ClassificationPanel } from "@/components/race/ClassificationPanel";
+import { RaceStory } from "@/components/race/RaceStory";
 import { RaceControlPanel } from "@/components/race/RaceControlPanel";
 import { TeamRadioPanel } from "@/components/race/TeamRadioPanel";
 // Heavy tab bodies (about 140 KB of source) load only when their tab is opened.
@@ -485,6 +486,7 @@ export function RaceExplorerPage() {
 
         {/* Result: classification, driver of the day, Race/Qualifying switch */}
         <TabsContent value="result">
+          <RaceStory activeSession={activeSession} raceDetail={raceDetail} parsedLaps={parsedLaps} trackStatusBands={trackStatusBands} weatherSummary={weatherSummary} />
           <ClassificationPanel
             year={year}
             round={round}

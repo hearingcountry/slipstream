@@ -19,20 +19,24 @@ export interface EngineControls {
  * Levels in dB relative to the firing note, measured from the recordings credited in NOTICE.md.
  * `parts` are the uneven-cylinder tones as [multiple of the firing note, dB].
  */
-const VOICES: Record<EngineKind, { cylinders: number; revScale: number; harmonics: number[]; parts: Array<[number, number]> }> = {
+const VOICES: Record<EngineKind, { cylinders: number; revScale: number; tilt: number; resonances: Array<[hz: number, q: number, gainDb: number]>; wander: number; harmonics: number[]; parts: Array<[number, number]> }> = {
   v6: {
-    cylinders: 6, revScale: 1, harmonics: [0, -15, -22, -29, -36, -41, -45, -50, -51, -55],
+    cylinders: 6, revScale: 1, tilt: 3.5, wander: 0, resonances: [[320, 0.8, 3], [1150, 1.1, 3], [2900, 1.2, 4]], harmonics: [0, -15, -22, -29, -36, -41, -45, -50, -51, -55],
     // 9 dB over the measurement: the half-order growl of the two banks is heard in the car, not from the fence
     parts: [[3 / 6, -19], [5 / 6, -25], [7 / 6, -17], [8 / 6, -21], [9 / 6, -20], [13 / 6, -18], [15 / 6, -23]],
   },
-  // Telemetry is from 12,000 rpm hybrids; the older engines revved to 18,000 and 19,000
+  // Telemetry is from 12,000 rpm hybrids; the older engines revved to 18,000 and 19,000. Their firing note is kept
+  // lower than a straight rev ratio gives (it screamed above 1.5 kHz), with a body of crank-order rumble under it
+  // and the pipe resonances low, so the note sits in the chest instead of the ears.
   v8: {
-    cylinders: 8, revScale: 1.5, harmonics: [0, -16, -26, -26, -29, -33, -37, -37, -39, -41],
-    parts: [[4 / 8, -21], [6 / 8, -23], [3 / 8, -34], [9 / 8, -26], [10 / 8, -29], [15 / 8, -31], [23 / 8, -33]],
+    cylinders: 8, revScale: 1.28, tilt: 1, wander: 1, resonances: [[190, 0.7, 5], [520, 0.9, 3], [1300, 1, 1]],
+    harmonics: [0, -14, -24, -25, -29, -34, -38, -40, -42, -44],
+    parts: [[1 / 8, -23], [2 / 8, -19], [3 / 8, -27], [4 / 8, -19], [6 / 8, -22], [9 / 8, -26], [10 / 8, -29], [15 / 8, -31], [23 / 8, -33]],
   },
   v10: {
-    cylinders: 10, revScale: 1.58, harmonics: [0, -11, -13, -20, -23, -29, -30, -33, -33, -32],
-    parts: [[4 / 10, -22], [8 / 10, -30], [11 / 10, -25], [14 / 10, -24], [21 / 10, -19], [24 / 10, -17], [31 / 10, -21]],
+    cylinders: 10, revScale: 1.2, tilt: 0.5, wander: 1, resonances: [[210, 0.7, 5], [600, 0.9, 3], [1500, 1, 0]],
+    harmonics: [0, -12, -17, -23, -27, -32, -35, -38, -40, -41],
+    parts: [[1 / 10, -25], [2 / 10, -20], [3 / 10, -28], [4 / 10, -20], [8 / 10, -27], [11 / 10, -25], [14 / 10, -26], [21 / 10, -24], [24 / 10, -23], [31 / 10, -25]],
   },
 };
 
@@ -110,17 +114,20 @@ export class EngineSynth {
   private hzA = 0; private hz = 0;
   private load = 0; private level = 0; private speed = 0; private brake = 0;
   private cut = 1; private cutLeft = 0; private blipLeft = 0; private silentFor = 0;
-  private firing = 0; private gainFrom = 1; private gainTo = 1;
+  private firing = 0; private gainFrom = 1; private gainTo = 1; private wob = 0;
+  // Each cylinder keeps its own strength from one cycle to the next; a perfectly even engine sounds like an organ
+  private readonly cylinderGain: number[];
   private low = 0; private band = 0; private wind = 0; private spool = 0; private whine = 0; private whistle = 0;
 
   constructor(private readonly kind: EngineKind, private readonly sampleRate: number) {
     // Trackside microphones lose the top end; the car itself is brighter under power and duller off it
-    this.power = buildTables(kind, sampleRate, 3.5);
+    this.power = buildTables(kind, sampleRate, VOICES[kind].tilt);
     this.coast = buildTables(kind, sampleRate, -1);
     const gain = Math.min(1, DRIVE_REF / Math.max(peakOf(this.power), peakOf(this.coast)));
     for (const t of [...this.power, ...this.coast]) for (let i = 0; i < t.length; i++) t[i] *= gain;
     this.hybrid = kind === "v6";
-    this.filters = [peakFilter(sampleRate, 320, 0.8, 3), peakFilter(sampleRate, 1150, 1.1, 3), peakFilter(sampleRate, 2900, 1.2, 4)];
+    this.cylinderGain = Array.from({ length: VOICES[kind].cylinders }, (_, i) => 1 + 0.07 * Math.sin(i * 2.399 + 1));
+    this.filters = VOICES[kind].resonances.map(([hz, q, gainDb]) => peakFilter(sampleRate, hz, q, gainDb));
   }
 
   set(next: EngineControls): void {
@@ -160,7 +167,9 @@ export class EngineSynth {
       if (this.blipLeft > 0) this.blipLeft--;
 
       const cycleHz = this.hz / cylinders;
-      this.phase += cycleHz / sr;
+      // Combustion is never perfectly steady: the note drifts by a few tenths of a percent
+      this.wob += 0.0004 * (Math.random() * 2 - 1 - this.wob);
+      this.phase += (cycleHz * (1 + VOICES[this.kind].wander * 0.45 * this.wob)) / sr;
       if (this.phase >= 1) this.phase -= 1;
 
       // No two combustions are equal; that small unevenness is what separates an engine from an organ
@@ -168,7 +177,7 @@ export class EngineSynth {
       if (index !== this.firing) {
         this.firing = index;
         this.gainFrom = this.gainTo;
-        this.gainTo = 1 + (Math.random() - 0.5) * (0.34 - 0.12 * this.load);
+        this.gainTo = this.cylinderGain[index] * (1 + (Math.random() - 0.5) * (0.34 - 0.12 * this.load));
       }
       const uneven = this.gainFrom + (this.gainTo - this.gainFrom) * within;
 

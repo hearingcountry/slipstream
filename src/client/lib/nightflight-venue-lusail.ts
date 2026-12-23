@@ -100,7 +100,7 @@ function buildLusail(kit: VenueKit): ReturnType<Venue["build"]> {
       const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
       lampMat.color.copy(lampOff).lerp(lampOn, night);
       bandMat.color.copy(bandOff).lerp(bandOn, night);
-      fill.intensity = 0.6 * night;
+      fill.intensity = 0.3 * night;
       towers.setNight(night);
     },
   };

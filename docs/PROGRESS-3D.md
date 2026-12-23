@@ -27,7 +27,7 @@ Urut dari yang paling penting.
 
 ## Belum diuji
 
-- [ ] Suara dengan telinga. Baru diukur: tidak ada pemotongan sinyal, dan hening saat mati atau jeda.
+- [ ] Suara dengan telinga. Baru diukur: tidak ada pemotongan sinyal, dan hening saat mati atau jeda. V8 dan V10 diturunkan nadanya dan diberi bodi bass setelah dinilai melengking; belum didengar.
 - [ ] HP fisik. Baru simulasi ukuran layar di Chrome.
 - [ ] Layar penuh.
 - [ ] Semua ronde musim 2022–2025. Baru enam ronde yang dibuka.
@@ -41,6 +41,7 @@ Urut dari yang paling penting.
 - [x] Spa, Monaco, Singapura versi detail (`e0743b0`, `f8fb93b`, `d3d56f9`)
 - [x] Putaran perbaikan setelah kritik: trek, mobil, cahaya malam, kamera battle (`6dd3ce7` dan commit sebelumnya)
 - [x] Deploy dan uji situs live
+- [x] Malam Lusail dan Las Vegas: `moon` 0.14 di `nightflight-scenery.ts` (sebelumnya tidak diisi sehingga cahaya bulan penuh)
 
 ## Performa
 
@@ -73,7 +74,5 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 
 ## Yang masih terbuka
 
-- Malam Lusail dan Las Vegas masih terlihat siang. Dimming `moon` tidak mengubah tampilan, sebabnya belum ditemukan.
-- Yas Marina senja masih terlalu terang.
-- Melbourne dan Baku masih lemah. Mexico City dan Spielberg belum dicek ulang.
+- Dicek ulang 23 Desember 2026 (tampilan Circuit dan Chase): Yas Marina, Melbourne, Mexico City, dan Spielberg sudah wajar. Baku dikeringkan (tanah beige, pohon 1100→450); bercak hijau dari atas masih ada.
 - Deploy ke Cloudflare belum jalan: login OAuth dari browser ini ditolak ("unsupported browser").

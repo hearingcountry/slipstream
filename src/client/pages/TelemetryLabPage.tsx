@@ -53,6 +53,7 @@ import { TrackDominanceMap } from "@/components/telemetry/TrackDominanceMap";
 import { HaloTelemetryHud } from "@/components/telemetry/HaloTelemetryHud";
 import { GgTractionCircle } from "@/components/telemetry/GgTractionCircle";
 import { TelemetryChartsStack } from "@/components/telemetry/TelemetryChartsStack";
+import { TelemetryMoreMenu } from "@/components/telemetry/TelemetryMoreMenu";
 import {
   CornerAnalysisTable,
   DriverTelemetryKpiCards,
@@ -1698,15 +1699,6 @@ export function TelemetryLabPage() {
       {/* 1. Single Compact Command Bar — GP Badge + Inline Session Pills + Cross-Era Badge + Weather + Toggle Pills + Copy Link */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-surface-raised/95 px-3 py-2">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <Link
-            to={`/${year}/race/${round}`}
-            className="inline-flex h-9 items-center gap-1 rounded-md border border-white/10 bg-surface-raised px-2.5 text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:text-white sm:h-7 sm:px-2"
-            title="Back to Race Weekend"
-          >
-            <ArrowLeft className="h-3 w-3" />
-            <span className="hidden sm:inline">Race</span>
-          </Link>
-
           <div className="flex items-center gap-1.5 min-w-0">
             <Badge variant="primary" className="px-1.5 py-0 font-mono text-xs">
               R{String(round).padStart(2, "0")}
@@ -1757,95 +1749,115 @@ export function TelemetryLabPage() {
           )}
         </div>
 
-        {/* Right: Weather Chip + Toggle Pills + Copy Link. Phones get these only in Pro mode. */}
-        <div className={cn("flex flex-wrap items-center gap-1.5", viewMode === "story" && "max-sm:hidden")}>
-          {weatherSummary && (
-            <div
-              className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-sunken px-2 py-0.5 font-mono text-xs text-zinc-300 xl:inline-flex tabular-nums"
-              title={`Air ${weatherSummary.air.toFixed(1)}°C · Track ${weatherSummary.track.toFixed(1)}°C`}
-            >
-              <Thermometer className="h-3 w-3 text-amber-400" />
-              <span>{weatherSummary.air.toFixed(0)}°</span>
-              <span className="text-zinc-600">/</span>
-              <span className="text-zinc-200">{weatherSummary.track.toFixed(0)}°C</span>
-              {weatherSummary.rain && (
-                <span className="rounded bg-sky-500/20 px-1 text-xs font-bold text-sky-300">
-                  WET
-                </span>
-              )}
-            </div>
-          )}
-
-          {[
-            ...(showZoneTogglePill
-              ? [
-                  {
-                    label: zoneToggleLabel,
-                    tooltip:
-                      zoneToggleLabel === "Straight mode"
-                        ? "Highlight 2026 Active-Aero Straight Mode (low-drag wing) zones on the track map and telemetry charts."
-                        : "Highlight DRS activation zones on the track map and telemetry charts.",
-                    active: showStraightModeZones,
-                    toggle: () => setShowStraightModeZones(!showStraightModeZones),
-                    activeClass: "border-white/25 bg-white/10 text-zinc-100",
-                  },
-                ]
-              : []),
-            {
-              label: "Corners",
-              tooltip:
-                "Show turn numbers (T1, T2, …) and vertical corner reference markers across the track map and speed trace.",
-              active: showCornerNumbers,
-              toggle: () => setShowCornerNumbers(!showCornerNumbers),
-              activeClass: "border-white/25 bg-white/10 text-zinc-100",
-            },
-            {
-              label: "Dirty air",
-              tooltip:
-                "Show the gap-to-car-ahead channel to spot slipstream tow and aerodynamic dirty-air turbulence.",
-              active: showDirtyAirChannel,
-              toggle: () => setShowDirtyAirChannel(!showDirtyAirChannel),
-              activeClass: "border-white/25 bg-white/10 text-zinc-100",
-            },
-            {
-              label: "Elevation",
-              tooltip:
-                "Overlay the track elevation profile (Z-axis) to inspect gradient changes and verify lap distance alignment.",
-              active: showElevationCheck,
-              toggle: () => setShowElevationCheck(!showElevationCheck),
-              activeClass: "border-white/25 bg-white/10 text-zinc-100",
-            },
-          ].map((pill) => (
-            <SimpleTooltip key={pill.label} content={pill.tooltip}>
-              <button
-                type="button"
-                aria-pressed={pill.active}
-                onClick={pill.toggle}
-                className={cn(
-                  "h-9 rounded-md border px-2.5 text-xs font-medium transition cursor-pointer sm:h-8 sm:px-3",
-                  pill.active
-                    ? pill.activeClass
-                    : "border-white/[0.07] bg-surface-raised text-zinc-400 hover:border-white/15 hover:text-zinc-200",
+        {/* Right: Weather + Corners/Straight toggles (phones see these only in Pro mode), then one More menu */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className={cn("flex flex-wrap items-center gap-1.5", viewMode === "story" && "max-sm:hidden")}>
+            {weatherSummary && (
+              <div
+                className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-sunken px-2 py-0.5 font-mono text-xs text-zinc-300 xl:inline-flex tabular-nums"
+                title={`Air ${weatherSummary.air.toFixed(1)}°C · Track ${weatherSummary.track.toFixed(1)}°C`}
+              >
+                <Thermometer className="h-3 w-3 text-amber-400" />
+                <span>{weatherSummary.air.toFixed(0)}°</span>
+                <span className="text-zinc-600">/</span>
+                <span className="text-zinc-200">{weatherSummary.track.toFixed(0)}°C</span>
+                {weatherSummary.rain && (
+                  <span className="rounded bg-sky-500/20 px-1 text-xs font-bold text-sky-300">
+                    WET
+                  </span>
                 )}
+              </div>
+            )}
+
+            {[
+              ...(showZoneTogglePill
+                ? [
+                    {
+                      label: zoneToggleLabel,
+                      tooltip:
+                        zoneToggleLabel === "Straight mode"
+                          ? "Highlight 2026 Active-Aero Straight Mode (low-drag wing) zones on the track map and telemetry charts."
+                          : "Highlight DRS activation zones on the track map and telemetry charts.",
+                      active: showStraightModeZones,
+                      toggle: () => setShowStraightModeZones(!showStraightModeZones),
+                      activeClass: "border-white/25 bg-white/10 text-zinc-100",
+                    },
+                  ]
+                : []),
+              {
+                label: "Corners",
+                tooltip:
+                  "Show turn numbers (T1, T2, …) and vertical corner reference markers across the track map and speed trace.",
+                active: showCornerNumbers,
+                toggle: () => setShowCornerNumbers(!showCornerNumbers),
+                activeClass: "border-white/25 bg-white/10 text-zinc-100",
+              },
+            ].map((pill) => (
+              <SimpleTooltip key={pill.label} content={pill.tooltip}>
+                <button
+                  type="button"
+                  aria-pressed={pill.active}
+                  onClick={pill.toggle}
+                  className={cn(
+                    "h-9 rounded-md border px-2.5 text-xs font-medium transition cursor-pointer sm:h-8 sm:px-3",
+                    pill.active
+                      ? pill.activeClass
+                      : "border-white/[0.07] bg-surface-raised text-zinc-400 hover:border-white/15 hover:text-zinc-200",
+                  )}
+                >
+                  {pill.label}
+                </button>
+              </SimpleTooltip>
+            ))}
+          </div>
+
+          <TelemetryMoreMenu>
+            <Link
+              to={`/${year}/race/${round}`}
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full justify-start")}
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Race Weekend
+            </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCopyShareLink}
+              className={cn("w-full justify-start", copiedLink && "border-emerald-500/40 text-emerald-300")}
+              title="Copy shareable telemetry URL (includes cross-era compare params)"
+            >
+              {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+              {copiedLink ? "Copied" : "Copy link"}
+            </Button>
+            {[
+              {
+                label: "Dirty air",
+                tooltip:
+                  "Show the gap-to-car-ahead channel to spot slipstream tow and aerodynamic dirty-air turbulence.",
+                active: showDirtyAirChannel,
+                toggle: () => setShowDirtyAirChannel(!showDirtyAirChannel),
+              },
+              {
+                label: "Elevation",
+                tooltip:
+                  "Overlay the track elevation profile (Z-axis) to inspect gradient changes and verify lap distance alignment.",
+                active: showElevationCheck,
+                toggle: () => setShowElevationCheck(!showElevationCheck),
+              },
+            ].map((pill) => (
+              <Button
+                key={pill.label}
+                variant="outline"
+                size="sm"
+                aria-pressed={pill.active}
+                title={pill.tooltip}
+                onClick={pill.toggle}
+                className={cn("w-full justify-start", pill.active && "border-white/25 bg-white/10 text-zinc-100")}
               >
                 {pill.label}
-              </button>
-            </SimpleTooltip>
-          ))}
-
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={handleCopyShareLink}
-            className={cn(
-              "h-9 px-2.5 font-mono text-xs sm:h-7 sm:px-2",
-              copiedLink && "border-emerald-500/40 text-emerald-300",
-            )}
-            title="Copy shareable telemetry URL (includes cross-era compare params)"
-          >
-            {copiedLink ? <Check className="h-3 w-3" /> : <Link2 className="h-3 w-3" />}
-            {copiedLink ? "Copied" : "Copy Link"}
-          </Button>
+              </Button>
+            ))}
+          </TelemetryMoreMenu>
         </div>
       </div>
 

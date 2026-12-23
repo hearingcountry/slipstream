@@ -273,10 +273,11 @@ export function SeasonOverviewPage() {
 
         {/* Tab 1: Championship Progression + Results Heatmap Matrix */}
         <TabsContent value="championship" className="space-y-8">
-          <LatestRaceInSixty overview={overview} />
+          <LatestRaceInSixty overview={overview} compact />
           <Deferred minHeight={900}>
             <ChampionshipProgression overview={overview} />
           </Deferred>
+          <LatestRaceInSixty overview={overview} />
           <Deferred minHeight={700}>
             <MobileFold label="Show every result, race by race">
             <SeasonResultsMatrix

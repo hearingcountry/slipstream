@@ -13,8 +13,8 @@ export const HERO = {
   header: "flex flex-wrap items-center justify-between gap-x-3 gap-y-1",
   title: "text-lg font-semibold tracking-tight text-white sm:text-xl",
   meta: "text-sm text-muted-foreground",
-  // Both banners keep one fixed height (side by side from lg up) so first paint never shifts.
-  grid: "grid gap-4 lg:grid-cols-2",
+  // Both banners keep one fixed height. Phones put them side by side so the tab bar stays near the first screen; sm stacks, lg goes side by side.
+  grid: "grid grid-cols-2 gap-3 sm:grid-cols-1 sm:gap-4 lg:grid-cols-2",
   banner: "group @container relative isolate flex h-[22rem] flex-col justify-end overflow-hidden rounded-2xl p-5 text-white sm:h-[24rem] sm:p-8",
   teamBanner: "group @container relative isolate flex h-[22rem] flex-col overflow-hidden rounded-2xl p-5 text-white sm:h-[24rem] sm:p-8",
   teamName: "mt-1 text-[12cqi] leading-[0.95] font-extrabold tracking-[-0.04em] uppercase sm:text-[8cqi] lg:text-[9cqi]",

@@ -171,7 +171,7 @@ function buildSpielberg(kit: VenueKit): ReturnType<Venue["build"]> {
     const sh = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
     return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }).translate(0, y, -d / 2);
   };
-  const plaster = std(0xe9e3d3, 0.9), terracotta = std(0x8a3d2b, 0.8), copper = std(0x4f8f7a, 0.5, { metalness: 0.3 }), bronze = std(0x8c2a22, 0.45, { metalness: 0.55 }), stone = std(0x8d8a82, 0.9), horn = std(0xcfc3a2, 0.5);
+  const plaster = std(0xe9e3d3, 0.9), terracotta = std(0x8a3d2b, 0.8), copper = std(0x4f8f7a, 0.5, { metalness: 0.3 }), bronze = std(0xc4271c, 0.4, { metalness: 0.5 }), stone = std(0x8d8a82, 0.9), horn = std(0xcfc3a2, 0.5);
   const houseAt: THREE.Matrix4[] = [], barnAt: THREE.Matrix4[] = [];
   for (let i = 0; i < 90 && houseAt.length < 9; i++) {
     const a = rand() * Math.PI * 2, r = radius * (0.55 + rand() * 0.9);
@@ -212,15 +212,15 @@ function buildSpielberg(kit: VenueKit): ReturnType<Venue["build"]> {
   {
     const side = outside(3), c = circuit.corners.find((k) => k.number === 3 && !k.letter);
     if (side && c) {
-      const s = spot(c.progress, side, 42), x = s.x, z = s.z, y = ground(x, z).h, at = facing(x, y - 0.5, z, s.inX, s.inZ, 2.6, 2.6, 2.6);
+      const s = spot(c.progress, side, 42), x = s.x, z = s.z, y = ground(x, z).h, at = facing(x, y - 0.5, z, s.inX, s.inZ, 3.8, 3.8, 3.8);
       claim(x, z, 14);
       const body = new THREE.SphereGeometry(1, 18, 12).scale(1.7, 1.05, 0.95).translate(0, 2.7, 0), hump = new THREE.SphereGeometry(1, 12, 10).scale(0.9, 0.75, 0.9).translate(0.9, 3.5, 0);
       const neck = new THREE.SphereGeometry(1, 12, 10).scale(0.9, 0.8, 0.75).translate(-1.5, 2.9, 0), head = new THREE.SphereGeometry(1, 12, 10).scale(0.75, 0.62, 0.55).translate(-2.3, 2.5, 0);
       const legs = mergeGeometries([[-1, 0.62], [-1, -0.62], [1, 0.62], [1, -0.62]].map(([lx, lz]) => new THREE.CylinderGeometry(0.2, 0.15, 1.7, 8).translate(lx * 1.05, 1.0, lz)));
       const horns = mergeGeometries([-1, 1].map((e) => new THREE.ConeGeometry(0.13, 1.2, 8).rotateZ(e * -1.1).rotateX(0).translate(-2.15, 3.0, e * 0.62)));
-      instance(makeBox(3.4, 1.1, 5.6, 0, 0.55, 0), stone, [at], arch);
-      instance(mergeGeometries([body, hump, neck, head, legs, new THREE.ConeGeometry(0.1, 1.5, 6).rotateZ(0.6).translate(1.9, 2.4, 0)].map((g) => g.translate(0, 1.1, 0))).rotateY(Math.PI / 2), bronze, [at], arch);
-      instance(horns.translate(0, 1.1, 0).rotateY(Math.PI / 2), horn, [at], arch);
+      instance(makeBox(3.4, 2.4, 5.6, 0, 1.2, 0), stone, [at], arch);
+      instance(mergeGeometries([body, hump, neck, head, legs, new THREE.ConeGeometry(0.1, 1.5, 6).rotateZ(0.6).translate(1.9, 2.4, 0)].map((g) => g.translate(0, 2.4, 0))).rotateY(Math.PI / 2), bronze, [at], arch);
+      instance(horns.translate(0, 2.4, 0).rotateY(Math.PI / 2), horn, [at], arch);
     }
   }
 

@@ -65,12 +65,12 @@ export const silverstone: Venue = {
   // Flat airfield: the land stays level with the road out to a couple of hundred metres, then rolls gently
   shape: (x, z, h, d, circuit) => {
     const { y } = trackside(circuit, x, z), base = y - 0.6, roll = fbm(x / 520 + 9, z / 520) - 0.5;
-    return base + (h - base) * 0.35 * smooth(120, 420, d) + smooth(160, 420, d) * roll * 8;
+    return base + (h - base) * 0.35 * smooth(120, 420, d) + smooth(160, 420, d) * roll * 3.5;
   },
   // Broken tree belts and hedgerow lines on farmland, with broadleaf; the airfield and paddock stay open
   woods: (x, z, d, circuit) => {
     const { progress: p, right } = trackside(circuit, x, z), L = layout(circuit);
-    const belt = smooth(0.52, 0.6, fbm(x / 170 + 11, z / 170 + 3)), rag = (fbm(x / 34, z / 34) - 0.5) * 22;
+    const belt = smooth(0.6, 0.68, fbm(x / 170 + 11, z / 170 + 3)), rag = (fbm(x / 34, z / 34) - 0.5) * 22;
     let wood = smooth(90, 200, d + rag) * belt;
     for (const num of [COPSE, STOWE]) {
       const c = L.corner(num);
@@ -91,7 +91,7 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
 
   const concrete = new THREE.MeshStandardMaterial({ color: 0xbdb8ab, roughness: 0.9, side: THREE.DoubleSide });
   const white = new THREE.MeshStandardMaterial({ color: 0xd6d4cc, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide });
-  const hangarMat = new THREE.MeshStandardMaterial({ color: 0x7d8a84, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide });
+  const hangarMat = new THREE.MeshStandardMaterial({ color: 0x56625d, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide });
   const glass = new THREE.MeshStandardMaterial({ color: 0x35566a, roughness: 0.12, metalness: 0.55, side: THREE.DoubleSide });
   const silver = new THREE.MeshStandardMaterial({ color: 0xc9ced1, roughness: 0.32, metalness: 0.65, side: THREE.DoubleSide });
   const seatMat = new THREE.MeshStandardMaterial({

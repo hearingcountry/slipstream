@@ -51,7 +51,7 @@ export const hungaroring: Venue = {
     const { progress: p, y } = trackside(circuit, x, z), A = anchors(circuit);
     const floor = y - 0.55;
     // The ring of hills is what makes the place: terraced slopes climb 60 to 110 m in a few hundred metres, then roll away
-    const bowl = smooth(90, 380, d) * (0.65 + fbm(x / 380 + 5, z / 380) * 0.8) * 85;
+    const bowl = smooth(90, 380, d) * (0.6 + fbm(x / 380 + 5, z / 380) * 0.8) * 58;
     const far = smooth(420, 1600, d) * fbm(x / 1100 + 5, z / 1100) * 70;
     const knoll = during(p, A.t14 - 0.02, A.t14 + 0.004, 0.006) * smooth(30, 70, d) * smooth(170, 90, d) * 12;
     return floor + bowl + far + knoll;

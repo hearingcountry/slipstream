@@ -43,7 +43,7 @@ const CITY: Scenery = { ...PARK, street: true, ground: "city", groundA: "#6f6d68
 const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   melbourne: { base: PARK, waterDeg: 40, city: 60 },
   shanghai: { base: PARK, hillsM: 15, city: 90 },
-  silverstone: { base: PARK, hillsM: 25, treeCount: 2200 },
+  silverstone: { base: PARK, hillsM: 12, treeCount: 1300 },
   hockenheimring: { base: FOREST, hillsM: 40 },
   monza: { base: PARK, treeCount: 5200, hillsM: 120 },
   imola: { base: PARK, hillsM: 140, city: 50, facade: "riviera" },

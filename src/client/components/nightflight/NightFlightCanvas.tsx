@@ -330,7 +330,9 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         renderer.shadowMap.needsUpdate = true;
       }
       // From above only the cars move and their shadows are a pixel wide: refresh that map now and then
-      if (!wide || ++shadowAge % 40 === 0) renderer.shadowMap.needsUpdate = true;
+      // The refresh draws every tree of the circuit (~6 ms): often when the camera is close enough to see a car's shadow lag, rarely (under 1% of frames, so p99 stays clean) from far away
+      const closeToCar = !!car && camera.position.distanceToSquared(vSun.set(...car.pos)) < 500 * 500;
+      if (!wide || ++shadowAge % (closeToCar ? 40 : 120) === 0) renderer.shadowMap.needsUpdate = true;
       if (wide) vSun.set(cx, cy, cz);
       else vSun.set(...car.pos).addScaledVector(vFwd.set(...car.tangent), half * 0.55);
       // Move in coarse steps so shadow edges do not crawl along with the car

@@ -84,6 +84,8 @@ function treeGeometry(shape: TreeShape, height: number, rand: () => number): { c
 
 // Foliage has no sheen at this scale; the default 4% of sky on every card turns it grey
 const MATT = ["#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.specularColor = material.specularColorBlended = vec3(0.0); material.specularF90 = 0.0;"] as const;
+// With specular at zero the reflected-sky lookup is multiplied by zero: leave it out (a second environment sample per pixel, ~1.5 ms on the far trees)
+const NO_SKY_SHINE = ["#include <lights_fragment_maps>", THREE.ShaderChunk.lights_fragment_maps.replace("vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );", "vec3 iblRadiance = vec3(0.0);")] as const;
 
 const loadTexture = (name: string, done?: () => void) => {
   const tex = new THREE.TextureLoader().load(`/textures/${name}.webp`, done);
@@ -104,7 +106,7 @@ function softLeaf(params: THREE.MeshStandardMaterialParameters, fade: string, un
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>\n${GLSL_NOISE}\nvarying float vNear;`)
       .replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "1.0"))
-      .replace("#include <alphatest_fragment>", fade).replace(...MATT);
+      .replace("#include <alphatest_fragment>", fade).replace(...MATT).replace(...NO_SKY_SHINE);
   };
   mat.customProgramCacheKey = () => key;
   return mat;
@@ -175,6 +177,9 @@ const FAR_FRAGMENT = /* glsl */ `
     return t;
   }
   vec4 farTree() {
+    // Most cards sit entirely on one of the two stored views: the blend then needs one fetch, not two (same result)
+    if (vMix <= 0.0) return farCell(vCellA, vHalf.xy);
+    if (vMix >= 1.0) return farCell(vCellB, vHalf.zw);
     vec4 a = farCell(vCellA, vHalf.xy), b = farCell(vCellB, vHalf.zw);
     float wa = a.a * (1.0 - vMix), wb = b.a * vMix, w = wa + wb;
     return vec4((a.rgb * wa + b.rgb * wb) / max(w, 1e-4), w);
@@ -225,7 +230,7 @@ export function buildForest(spots: TreeSpot[], rand: () => number, keep: (t: THR
       .replace("#include <beginnormal_vertex>", "vec3 farP = farPoint(); vec3 objectNormal = farNormal;")
       .replace("#include <begin_vertex>", "vec3 transformed = farP;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\n${FAR_FRAGMENT}`).replace(...MATT)
+      .replace("#include <common>", `#include <common>\n${FAR_FRAGMENT}`).replace(...MATT).replace(...NO_SKY_SHINE)
       .replace("#include <map_fragment>", `
         vec4 tree = farTree();
         float cover = clamp((tree.a - 0.42) / max(fwidth(tree.a), 0.02) + 0.5, 0.0, 1.0);

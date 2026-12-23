@@ -23,6 +23,7 @@ export interface NightFlightDriverPayloadInput {
   rank: number;
   driverId: string | null;
   driverCode: string;
+  driverNumber: string | null;
   driverName: string;
   teamName: string;
   teamColor: string;
@@ -943,6 +944,7 @@ function buildDriverLap(
       rank: input.rank,
       driverId: input.driverId,
       driverCode: input.driverCode,
+      driverNumber: input.driverNumber,
       driverName: input.driverName,
       surname,
       teamName: input.teamName,
@@ -1067,6 +1069,7 @@ function buildDriverLap(
       rank: input.rank,
       driverId: input.driverId,
       driverCode: input.driverCode,
+      driverNumber: input.driverNumber,
       driverName: input.driverName,
       surname,
       teamName: input.teamName,
@@ -1126,6 +1129,7 @@ function buildDriverLap(
     rank: input.rank,
     driverId: input.driverId,
     driverCode: input.driverCode,
+    driverNumber: input.driverNumber,
     driverName: input.driverName,
     surname,
     teamName: input.teamName,

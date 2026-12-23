@@ -52,10 +52,12 @@ export const spa: Venue = {
     const { progress: p, right, y } = trackside(circuit, x, z), roll = fbm(x / 420 + 7, z / 420);
     if (right > 0) {
       const flat = Math.max(during(p, 0.06, 0.142), during(p, 0.97, 1.045)) * smooth(75, 30, d); // Both pit lanes stand level with the track
-      return h + (y - 0.55 - h) * flat + smooth(60, 240, d) * (roll - 0.55) * 34;
+      const cut = during(p, 0.16, 0.2, 0.01) * smooth(16, 40, d) * 6; // Raidillon climbs out of a cutting on its inside
+      return h + (y - 0.55 - h) * flat + smooth(60, 240, d) * (roll - 0.55) * 34 + cut;
     }
     const terrace = during(p, 0.084, 0.14) * smooth(18, 52, d) * 8; // Spectator bank above the plunge
-    const hillside = during(p, 0.15, 0.2, 0.012) * (smooth(30, 48, d) * 6 + smooth(56, 96, d) * 15); // Shelf for the stand, then the hill
+    // Shelf for the stand, then the hill; from Raidillon's crest the hill rises well above the road
+    const hillside = during(p, 0.15, 0.2, 0.012) * (smooth(30, 48, d) * 6 + smooth(56, 96, d) * 15 + smooth(100, 180, d) * 16);
     return h + smooth(34, 620, d) * (26 + 78 * roll) + terrace + hillside;
   },
   woods: (x, z, d, circuit) => {

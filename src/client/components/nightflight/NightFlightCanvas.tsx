@@ -556,7 +556,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
           if (wrapped) entry.visual.resetTrail();
           if (entry.driverCode !== primaryLap.driverCode) {
             entry.driverCode = primaryLap.driverCode;
-            entry.visual.setLivery(primaryLap.teamColor, primaryLap.compound);
+            entry.visual.setLivery(primaryLap.teamColor, primaryLap.compound, primaryLap.driverNumber);
           }
           entry.lastProgress = sampled.progress;
           entry.visual.update(params);

@@ -24,6 +24,7 @@ import {
   buildNightFlightData,
   type NightFlightDriverPayloadInput,
 } from "@/lib/nightflight-track";
+import { lightFor } from "@/lib/nightflight-light";
 import {
   DEFAULT_NIGHT_FLIGHT_LAYERS,
   SECTOR_NEON_HEX,
@@ -59,6 +60,7 @@ interface DriverTelemetryCandidate {
   rank: number;
   driverId: string | null;
   driverCode: string;
+  driverNumber: string | null;
   driverName: string;
   teamName: string;
   teamColor: string;
@@ -176,6 +178,12 @@ function findMatchingLapForQualiRow(
   return group.fastestLap && group.fastestLap.lapNumber > 0 ? group.fastestLap : null;
 }
 
+/** Race number as the API gives it; null when missing, never a made-up value. */
+function numberText(v: number | string | null | undefined): string | null {
+  const s = v == null ? "" : String(v).trim();
+  return s === "" ? null : s;
+}
+
 function extractTop10Candidates(
   raceDetail: RaceDetailResponse,
   lapsBundle: SessionLapsBundleResponse | null,
@@ -241,6 +249,7 @@ function extractTop10Candidates(
     rawCandidates.push({
       driverId: qRow.driverId || entrant?.driverId || null,
       driverCode: code,
+      driverNumber: numberText(qRow.driverNumber ?? entrant?.driverNumber ?? group.driverNumber),
       driverName: qRow.driverName || entrant?.fullName || group.fullName || code,
       teamName,
       teamColor,
@@ -272,6 +281,7 @@ function extractTop10Candidates(
     rawCandidates.push({
       driverId: entrant?.driverId ?? null,
       driverCode: code,
+      driverNumber: numberText(entrant?.driverNumber ?? group.driverNumber),
       driverName: entrant?.fullName || group.fullName || code,
       teamName,
       teamColor,
@@ -386,7 +396,6 @@ export function NightFlight3DPage() {
   );
   const prevUrlModeRef = useRef<string | null>(urlModeParam);
 
-  const [atmosphere, setAtmosphere] = useState<NightFlightAtmosphere>("daylight");
   const [audioMode, setAudioMode] = useState<NightFlightAudioMode>("off");
   const [layers, setLayers] = useState<NightFlightLayers>(() => ({
     ...DEFAULT_NIGHT_FLIGHT_LAYERS,
@@ -399,6 +408,8 @@ export function NightFlight3DPage() {
   // Telemetry & Circuit data state
   const [seasonRaces, setSeasonRaces] = useState<RaceSummary[]>([]);
   const [raceDetail, setRaceDetail] = useState<RaceDetailResponse | null>(null);
+  // The race's own light; the circuit decides it, so the viewer cannot pick another.
+  const atmosphere = lightFor(raceDetail?.race.circuitId ?? "");
   const [sessionName, setSessionName] = useState<string>("Qualifying");
   const [circuit, setCircuit] = useState<BuiltCircuit3D | null>(null);
   const [driverLaps, setDriverLaps] = useState<NightFlightDriverLap[]>([]);
@@ -793,6 +804,15 @@ export function NightFlight3DPage() {
     },
     [driverLaps.length, handleModeChange],
   );
+
+  // Test hook for playbook-3d/tools/shot.mjs: seek, read the lap length and switch the camera from a script.
+  useEffect(() => {
+    (window as unknown as { __scene3d: unknown }).__scene3d = {
+      seek: (sec: number) => engineRef.current?.seekToTime(sec),
+      getDuration: () => snapshotStore.getState().totalLapSec,
+      setCamera: (name: NightFlightCameraMode) => handleCameraModeChange(name),
+    };
+  });
 
   const handleExit = useCallback(() => {
     if (modeRef.current !== "track") {
@@ -1326,7 +1346,6 @@ export function NightFlight3DPage() {
             cameraMode={cameraMode}
             onCameraModeChange={handleCameraModeChange}
             atmosphere={atmosphere}
-            onAtmosphereChange={setAtmosphere}
             audioMode={audioMode}
             onAudioModeChange={setAudioMode}
             layers={layers}

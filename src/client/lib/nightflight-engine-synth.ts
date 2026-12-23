@@ -48,6 +48,12 @@ export function engineFiringHz(kind: EngineKind, rpm: number, speedKph: number):
 const TABLE = 2048;
 const MIPS = 10;
 const TOP_CYCLE_HZ = 200;
+// Peak of the V6 tables (the reference voice). Louder engines are scaled to it so every one drives the saturator alike.
+const DRIVE_REF = 1.71;
+// Share of each mip band over which the next, lower-cut table is faded in; a hard switch steps the waveform
+const BLEND = 0.1;
+
+const peakOf = (tables: Float32Array[]) => Math.max(...tables.map((t) => t.reduce((m, v) => Math.max(m, Math.abs(v)), 0)));
 
 /** Wave cycles with fewer and fewer overtones, so high revs never fold back as harsh aliasing. */
 function buildTables(kind: EngineKind, sampleRate: number, tiltDbPerOct: number): Float32Array[] {
@@ -67,6 +73,19 @@ function buildTables(kind: EngineKind, sampleRate: number, tiltDbPerOct: number)
     }
     return table;
   });
+}
+
+/**
+ * Wavetable value at cycle rate q (in mip bands of 20 Hz) and phase. Near the top of its band a table blends into
+ * the next, lower-cut one, so the partials it drops fade out instead of stepping.
+ */
+export function readTable(tables: Float32Array[], q: number, phase: number): number {
+  const mip = clamp(Math.ceil(q) - 1, 0, MIPS - 1), up = Math.min(mip + 1, MIPS - 1);
+  const mix = clamp((q - (mip + 1) * (1 - BLEND)) / ((mip + 1) * BLEND), 0, 1);
+  const pos = phase * TABLE, p = Math.floor(pos), f = pos - p;
+  const a = tables[mip], b = tables[up];
+  const va = a[p] + (a[p + 1] - a[p]) * f, vb = b[p] + (b[p + 1] - b[p]) * f;
+  return va + (vb - va) * mix;
 }
 
 /** Peaking filter (RBJ cookbook): fixed resonances of pipe and bodywork that the note sweeps through. */
@@ -98,6 +117,8 @@ export class EngineSynth {
     // Trackside microphones lose the top end; the car itself is brighter under power and duller off it
     this.power = buildTables(kind, sampleRate, 3.5);
     this.coast = buildTables(kind, sampleRate, -1);
+    const gain = Math.min(1, DRIVE_REF / Math.max(peakOf(this.power), peakOf(this.coast)));
+    for (const t of [...this.power, ...this.coast]) for (let i = 0; i < t.length; i++) t[i] *= gain;
     this.hybrid = kind === "v6";
     this.filters = [peakFilter(sampleRate, 320, 0.8, 3), peakFilter(sampleRate, 1150, 1.1, 3), peakFilter(sampleRate, 2900, 1.2, 4)];
   }
@@ -151,9 +172,8 @@ export class EngineSynth {
       }
       const uneven = this.gainFrom + (this.gainTo - this.gainFrom) * within;
 
-      const mip = clamp(Math.ceil((cycleHz * MIPS) / TOP_CYCLE_HZ) - 1, 0, MIPS - 1), pos = this.phase * TABLE, p = Math.floor(pos), f = pos - p;
-      const pw = this.power[mip], co = this.coast[mip];
-      const strong = pw[p] + (pw[p + 1] - pw[p]) * f, soft = co[p] + (co[p + 1] - co[p]) * f;
+      const q = (cycleHz * MIPS) / TOP_CYCLE_HZ;
+      const strong = readTable(this.power, q, this.phase), soft = readTable(this.coast, q, this.phase);
       let x = (strong * this.load * 0.62 + soft * (1 - this.load) * 0.36) * uneven;
 
       // Gas rush, opening with each combustion

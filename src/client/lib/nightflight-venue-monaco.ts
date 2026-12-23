@@ -162,19 +162,23 @@ function walls(w: number, h: number, d: number): THREE.BufferGeometry {
 const pyramid = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(0.7072, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
 
 type Style = "belle" | "modern" | "tower";
-interface Model { style: Style; w: number; d: number; floors: number; tiled?: boolean; far?: boolean }
+type Roof = "hip" | "step" | "garden";
+interface Model { style: Style; w: number; d: number; floors: number; tiled?: boolean; far?: boolean; roof?: Roof }
 const MODELS: Model[] = [
   { style: "belle", w: 14, d: 12, floors: 8, tiled: true }, { style: "belle", w: 21, d: 13, floors: 8 },
   { style: "modern", w: 17.5, d: 13, floors: 11 }, { style: "modern", w: 24.5, d: 14, floors: 12 },
   { style: "belle", w: 21, d: 14, floors: 9, far: true }, { style: "belle", w: 14, d: 14, floors: 7, tiled: true, far: true }, { style: "modern", w: 28, d: 14, floors: 13, far: true },
   { style: "tower", w: 21, d: 21, floors: 27, far: true }, { style: "tower", w: 31.5, d: 17.5, floors: 20, far: true },
+  // Roof variants for the hillside: terracotta hip, a set-back penthouse, a planted roof garden
+  { style: "belle", w: 18, d: 13, floors: 7, roof: "hip", far: true }, { style: "modern", w: 21, d: 14, floors: 12, roof: "step", far: true },
+  { style: "modern", w: 16, d: 12, floors: 10, roof: "garden" }, { style: "belle", w: 15, d: 12, floors: 8, roof: "hip" },
 ];
-const NEAR = [0, 1, 1, 2, 3], FAR = [4, 4, 5, 6, 6], TOWERS = [7, 8];
+const NEAR = [0, 1, 1, 2, 3, 11, 12], FAR = [4, 4, 5, 6, 6, 9, 10, 10], TOWERS = [7, 8];
 
-function buildModel({ style, w, d, floors, tiled, far }: Model): THREE.BufferGeometry {
+function buildModel({ style, w, d, floors, tiled, far, roof }: Model): THREE.BufferGeometry {
   const h = floors * FLOOR, parts: Part[] = [[walls(w, h, d), "#ffffff"]];
   const add = (hex: string, bw: number, bh: number, bd: number, x: number, y: number, z: number) => parts.push(tag(makeBox(bw, bh, bd, x, y, z), hex));
-  if (tiled) {
+  if (tiled || roof === "hip") {
     parts.push(tag(pyramid(w + 1, 2.8, d + 1, h + 0.25), "#b96a47"));
     add("#e8dfcf", w + 0.9, 0.35, d + 0.9, 0, h + 0.1, 0);
   } else {
@@ -183,6 +187,8 @@ function buildModel({ style, w, d, floors, tiled, far }: Model): THREE.BufferGeo
     add("#e9e4da", w * 0.32, 2.7, d * 0.4, -w * 0.18, h + 1.35, -d * 0.15);
     add("#a8a8a6", 1.6, 1.1, 1.2, w * 0.2, h + 0.6, -d * 0.2); add("#b4b2ad", 1.2, 0.9, 1.6, w * 0.33, h + 0.5, d * 0.05);
     add(style === "belle" ? "#5f7347" : "#c9c2b4", w * 0.4, 0.9, 1.1, w * 0.12, h + 0.6, d * 0.36);
+    if (roof === "step") { add("#e9e4da", w * 0.6, 3.2, d * 0.6, 0, h + 1.7, d * 0.1); add("#8d8780", w * 0.64, 0.14, d * 0.64, 0, h + 3.4, d * 0.1); }
+    if (roof === "garden") { add("#5d7d3c", w * 0.72, 0.5, d * 0.4, 0, h + 0.35, d * 0.2); add("#4d6b30", w * 0.5, 0.9, d * 0.22, -w * 0.12, h + 0.8, -d * 0.2); }
   }
   if (far) return bake(parts);
   if (style === "belle") {
@@ -297,6 +303,8 @@ function yacht(len: number, decks: number): { body: THREE.BufferGeometry; glass:
       add(cabin(w, step, l, y, z, rake)); add(makeBox(w * 1.12, 0.14, l * 1.13, 0, y + step, z - l * 0.05));
       glass.push(cabin(w * 1.015, step * 0.42, l * 0.93, y + step * 0.38, z + 0.12, rake * 0.45));
     }
+    // Sun loungers on the aft deck, clear of the saloon
+    for (const s of [-1, 1]) add(makeBox(beam * 0.16, 0.22, len * 0.09, s * beam * 0.22, free * 1.01 + 0.2, -len * 0.43), "#f4f2ec");
     const top = free + decks * step;
     add(makeBox(beam * 0.5, 0.2, 0.9, 0, top + step * 0.6, -len * 0.14)); add(makeBox(0.2, step * 1.3, 0.3, 0, top + step * 0.6, -len * 0.14));
     glass.push(makeBox(beam * 0.7, len * 0.02, 0.1, 0, free * 0.55, -len * 0.502));
@@ -697,12 +705,13 @@ const build: Venue["build"] = (kit: VenueKit) => {
   const boards = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 }), people = makeCanvasTex(1024, 256, (ctx) => {
     ctx.clearRect(0, 0, 1024, 256);
     const shirts = ["#d6d4cf", "#b5362f", "#e8e4da", "#c8742c", "#33507e", "#f1efe9", "#2a2c30", "#cbb873", "#8fb0c4", "#d9c7b4"], skin = ["#e9c19c", "#cf9b72", "#a06d47", "#74492c"];
-    for (let r = 0; r < 4; r++) for (let x = 5; x < 1000; x += 25) {
+    // Packed rows: a figure every 14 px, so the stand reads as full from the track
+    for (let r = 0; r < 4; r++) for (let x = 3; x < 1010; x += 14) {
       if (rand() > 0.94) continue;
-      const px = x + rand() * 5, drop = 7 + rand() * 8, py = r * 64 + drop;
-      ctx.fillStyle = any(shirts); ctx.fillRect(px, py + 18, 20, 46 - drop);
-      ctx.fillStyle = any(skin); ctx.beginPath(); ctx.arc(px + 10, py + 10, 7, 0, 7); ctx.fill();
-      ctx.fillStyle = rand() > 0.45 ? any(shirts) : "#33251c"; ctx.beginPath(); ctx.arc(px + 10, py + 8, 7.6, Math.PI, 0); ctx.fill();
+      const px = x + rand() * 4, drop = 5 + rand() * 6, py = r * 64 + drop;
+      ctx.fillStyle = any(shirts); ctx.fillRect(px, py + 16, 16, 46 - drop);
+      ctx.fillStyle = any(skin); ctx.beginPath(); ctx.arc(px + 8, py + 9, 6, 0, 7); ctx.fill();
+      ctx.fillStyle = rand() > 0.45 ? any(shirts) : "#33251c"; ctx.beginPath(); ctx.arc(px + 8, py + 7, 6.6, Math.PI, 0); ctx.fill();
     }
   }, true);
   const boardStrip = (w: number, h: number) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * w) / 44); return g; };
@@ -772,7 +781,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
     let last: P2 = [Infinity, 0], lastW = 0, k = any(models);
     for (let u = from; u < to; u += 1 / len) {
       const m = MODELS[k], p = beside(u, side, back + m.d / 2);
-      if (Math.hypot(p.x - last[0], p.z - last[1]) < (lastW + m.w) / 2 - 0.15) continue;
+      if (Math.hypot(p.x - last[0], p.z - last[1]) < (lastW + m.w) / 2 + 1.2) continue; // A gap between neighbours, so blocks do not read as one wall
       if (!free(p.x, p.z, -p.ox, -p.oz, m.w, m.d, Math.min(back - 1.5, 2.5))) continue;
       if (onGround) p.y = ground(p.x - p.ox * 5, p.z - p.oz * 5).h + 0.3;
       const top = Math.min(ceiling(p.x, p.z, -p.ox, -p.oz, m.w, m.d + 3) - (m.tiled ? 3.5 : 1.5), topY?.(p.x + p.ox * 20, p.z + p.oz * 20) ?? Infinity);
@@ -809,7 +818,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
     let last: P2 = [Infinity, 0], lastW = 0, k = any(row < 3 ? NEAR : FAR);
     for (const [sx, sz, nx, nz] of line) {
       const m = MODELS[k], x = sx + nx * out, z = sz + nz * out;
-      if (Math.hypot(x - last[0], z - last[1]) < (lastW + m.w) / 2 + 0.05) continue;
+      if (Math.hypot(x - last[0], z - last[1]) < (lastW + m.w) / 2 + 1.5) continue;
       const lone = Math.hypot(x - kit.cx, z - kit.cz), next = () => { last = [x, z]; lastW = m.w; k = row > 1 && rand() < 0.05 ? any(TOWERS) : any(row < 3 && lone < 700 ? NEAR : FAR); };
       // Side streets, and thinner towards the edge of town
       if (rand() < 0.05 + 0.85 * smooth(240, 620, out) + 0.6 * smooth(900, 1700, lone)) { next(); continue; }
@@ -890,6 +899,9 @@ const build: Venue["build"] = (kit: VenueKit) => {
       col = mix(col, block * mix(0.3, 0.75, smoothstep(-2.8, 5.0, q.y)) * mix(0.75, 1.0, smoothstep(-2.7, -1.6, q.x)), niche);
       float vine = smoothstep(0.56, 0.7, fbm2(vec2(v_aArc * 0.11, v_aFall * 0.08)) + 0.16 - v_aFall * 0.02 + (vnoise(vec2(v_aArc, v_aFall) * 2.4) - 0.5) * 0.22);
       col = mix(col, mix(vec3(0.05, 0.1, 0.025), vec3(0.3, 0.05, 0.16), step(0.72, vnoise(vec2(v_aArc, v_aFall) * 1.3))) * (0.5 + vnoise(vec2(v_aArc, v_aFall) * 5.0)), vine);
+      // Single blossoms show up only close to the wall; from afar they average into the colour above
+      float bloom = step(0.8, vnoise(vec2(v_aArc, v_aFall) * 9.0)) * (1.0 - smoothstep(0.12, 0.3, fw));
+      col = mix(col, vec3(0.62, 0.2, 0.38), bloom * vine);
     `, [], { side: THREE.DoubleSide }), arch, false);
     mesh(mergeGeometries(walks), paving, arch, false);
     if (rails.length) mesh(mergeGeometries(rails), flat(0xf2f0ea, { side: THREE.DoubleSide }), arch, false);

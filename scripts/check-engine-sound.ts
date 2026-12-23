@@ -1,6 +1,6 @@
 // Self-check: the engine gets shriller with speed and revs, never clips or clicks, and revs change with the gear. Run: npm run check:3d
 import assert from "node:assert/strict";
-import { EngineSynth, engineFiringHz, type EngineKind } from "../src/client/lib/nightflight-engine-synth";
+import { EngineSynth, engineFiringHz, readTable, type EngineKind } from "../src/client/lib/nightflight-engine-synth";
 import { alignGears, crankRpm, measureGearRatios } from "../src/client/lib/nightflight-track";
 import type { TelemetrySample3D } from "../src/client/lib/nightflight-types";
 
@@ -34,4 +34,51 @@ assert.ok(Math.abs(crankRpm(ratios, { gear: 8, speed: 300, rpm: 0 }) - 10320) < 
 assert.equal(crankRpm(ratios, { gear: 3, speed: 150, rpm: 9000 }), 9000, "an unknown gear falls back to telemetry");
 const lagging = alignGears([{ gear: 8, speed: 205, rpm: 0 } as TelemetrySample3D], ratios)[0];
 assert.equal(lagging.gear, 7, "8th cannot still be engaged when its revs have fallen away");
+// Fixed random source from here on, so the spectrum below is exact
+const realRandom = Math.random;
+Math.random = () => 0.5;
+const CYL: Record<EngineKind, number> = { v6: 6, v8: 8, v10: 10 };
+
+// Share of energy off the crank-harmonic grid (folded partials show up here)
+function offGridDb(kind: EngineKind, rpm: number, gear: number, speedKph: number): number {
+  const N = 1 << 16, total = 2 * RATE, s = new EngineSynth(kind, RATE), block = new Float32Array(BLOCK), x = new Float64Array(total);
+  for (let i = 0; i < total; i += BLOCK) { s.set({ rpm, gear, throttle: 1, brake: 0, speedKph, playing: true }); s.render(block); x.set(block, i); }
+  const re = new Float64Array(N), im = new Float64Array(N);
+  for (let i = 0; i < N; i++) re[i] = x[total - N + i] * (0.35875 - 0.48829 * Math.cos((2 * Math.PI * i) / (N - 1)) + 0.14128 * Math.cos((4 * Math.PI * i) / (N - 1)) - 0.01168 * Math.cos((6 * Math.PI * i) / (N - 1)));
+  for (let i = 1, j = 0; i < N; i++) { let bit = N >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) [re[i], re[j]] = [re[j], re[i]]; }
+  for (let len = 2; len <= N; len <<= 1) for (let i = 0; i < N; i += len) for (let k = 0; k < len / 2; k++) {
+    const wr = Math.cos((-2 * Math.PI * k) / len), wi = Math.sin((-2 * Math.PI * k) / len), a = i + k, b = a + len / 2;
+    const vr = re[b] * wr - im[b] * wi, vi = re[b] * wi + im[b] * wr;
+    re[b] = re[a] - vr; im[b] = im[a] - vi; re[a] += vr; im[a] += vi;
+  }
+  const df = RATE / N, cycle = engineFiringHz(kind, rpm, speedKph) / CYL[kind];
+  let all = 0, off = 0;
+  for (let k = 1; k < N / 2; k++) {
+    const p = re[k] * re[k] + im[k] * im[k], f = k * df;
+    all += p;
+    if (f < 24000 && Math.abs(f - Math.round(f / cycle) * cycle) > 6 * df) off += p;
+  }
+  return 10 * Math.log10(off / all);
+}
+
+for (const kind of ["v6", "v8", "v10"] satisfies EngineKind[]) {
+  const { power, coast } = new EngineSynth(kind, RATE) as unknown as { power: Float32Array[]; coast: Float32Array[] };
+  for (const tables of [power, coast]) {
+    const peak = Math.max(...tables.map((t) => Math.max(...t.map(Math.abs))));
+    assert.ok(peak <= 1.72, `${kind}: table peak ${peak.toFixed(2)} drives the saturator harder than the V6 reference`);
+    // Each mip edge: the table set just below and just above it must read the same at equal phase
+    for (let edge = 1; edge < 10; edge++) for (let k = 0; k < 256; k++) {
+      const ph = k / 256, step = Math.abs(readTable(tables, edge * (1 - 1e-7), ph) - readTable(tables, edge * (1 + 1e-7), ph));
+      assert.ok(step < 1e-3 * peak, `${kind}: mip edge ${edge} steps by ${(step / peak).toExponential(1)} of the table peak`);
+    }
+  }
+}
+for (const kind of ["v8", "v10"] satisfies EngineKind[]) {
+  for (const [rpm, gear, speed] of [[12000, 8, 320], [13000, 8, 320], [13000, 6, 200]] as const) {
+    const off = offGridDb(kind, rpm, gear, speed);
+    assert.ok(off < -50, `${kind}: ${off.toFixed(1)} dB of energy off the harmonic grid at ${rpm} rpm (aliasing)`);
+  }
+}
+Math.random = realRandom;
+
 console.log("engine sound ok");

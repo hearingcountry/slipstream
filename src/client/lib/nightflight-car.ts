@@ -30,7 +30,7 @@ export interface F1CarVisual {
   setVisible: (v: boolean) => void;
   setShowTrail: (v: boolean) => void;
   /** Paints the car for a driver; the compound colours the tyre sidewall. */
-  setLivery: (teamColorHex: string, compound: string | null) => void;
+  setLivery: (teamColorHex: string, compound: string | null, driverNumber?: string | null) => void;
   dispose: () => void;
 }
 
@@ -89,6 +89,16 @@ function normalizeTeamColor(hex: string): THREE.Color {
     if (clean && clean.length >= 4) return new THREE.Color(clean.startsWith("#") ? clean : `#${clean}`);
   } catch { /* fallback below */ }
   return new THREE.Color("#0ea5e9");
+}
+
+/** Number plate: dark panel, light digits, a border in the livery's accent colour. Canvas is 208x256, the tail's proportions. No number, no plate. */
+function drawCarNumber(ctx: CanvasRenderingContext2D, text: string | null, trim: string): void {
+  ctx.clearRect(0, 0, 208, 256);
+  if (!text) return;
+  ctx.fillStyle = trim; ctx.fillRect(4, 4, 200, 248);
+  ctx.fillStyle = "#0b0f1a"; ctx.fillRect(16, 16, 176, 224);
+  ctx.fillStyle = "#f4f5f7"; ctx.font = "italic 900 110px 'Arial Black', Impact, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(text, 104, 128);
 }
 
 // ============================================================================
@@ -293,7 +303,7 @@ function paintLivery(material: THREE.Material, uniforms: LiveryUniforms): void {
       .replace("#include <common>", "#include <common>\nuniform mat4 uWorldToCar; varying vec3 vCar;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar = (uWorldToCar * modelMatrix * vec4(position, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uAccent; const vec3 uHalo = vec3(-1.25, 0.12, 0.7); varying vec3 vCar;")
+      .replace("#include <common>", "#include <common>\nuniform vec3 uAccent; uniform sampler2D uNumTex; const vec3 uHalo = vec3(-1.25, 0.12, 0.7); varying vec3 vCar;")
       .replace("#include <color_fragment>", `#include <color_fragment>
         // Car space in metres: x runs nose (-) to tail (+), y up, z across
         float sweep = vCar.y - (0.34 + 0.13 * smoothstep(-0.9, 1.6, vCar.x) - 0.16 * smoothstep(-1.0, -2.6, vCar.x));
@@ -303,6 +313,11 @@ function paintLivery(material: THREE.Material, uniforms: LiveryUniforms): void {
         float spine = (1.0 - smoothstep(0.05 - edge, 0.05 + edge, abs(vCar.z))) * step(0.62, vCar.y) * step(-0.1, vCar.x);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.014, 0.018), lower);
         diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, max(pin, spine));
+        // Racing number on the tail face, the one part the default chase camera sees square-on; a box decal, no extra mesh
+        vec2 tailUv = vec2((0.2 - vCar.z) / 0.4, (vCar.y - 0.2) / 0.52);
+        float onTail = step(1.1, vCar.x) * step(0.0, tailUv.x) * step(tailUv.x, 1.0) * step(0.0, tailUv.y) * step(tailUv.y, 1.0);
+        vec4 num = texture2D(uNumTex, tailUv);
+        diffuseColor.rgb = mix(diffuseColor.rgb, num.rgb, onTail * num.a);
         // The halo and the cockpit rim stay carbon, as on the real cars
         float halo = step(uHalo.x, vCar.x) * step(vCar.x, uHalo.y) * smoothstep(uHalo.z, uHalo.z + 0.01, vCar.y);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.013, 0.015), halo);`);
@@ -489,7 +504,11 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     .filter((w): w is WheelRig => w !== null);
   const drsPivot = rigDrsFlap(carScene, is2026);
 
-  const livery: LiveryUniforms = { uWorldToCar: { value: new THREE.Matrix4() }, uAccent: { value: new THREE.Color(0xffffff) } };
+  // One small canvas per car, redrawn only when the driver changes (never per frame)
+  const numTex = buildCanvasTexture(208, 256, () => {}, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; });
+  const livery: LiveryUniforms = {
+    uWorldToCar: { value: new THREE.Matrix4() }, uAccent: { value: new THREE.Color(0xffffff) }, uNumTex: { value: numTex },
+  };
   paintLivery(mats.primary, livery);
   const bandMat = new THREE.MeshStandardMaterial({ color: COMPOUND_COLORS.SOFT, roughness: 0.8, side: THREE.DoubleSide });
   ownedMats.push(bandMat);
@@ -751,7 +770,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     resetTrail: () => { clearTrail(); clearSparks(); },
     setVisible: (v: boolean) => { carVisible = v; group.visible = v; sparksPoints.visible = v; trailMesh.visible = v && showTrail; },
     setShowTrail: (v: boolean) => { if (v && !showTrail) clearTrail(); showTrail = v; trailMesh.visible = carVisible && showTrail; },
-    setLivery: (hex, compound) => {
+    setLivery: (hex, compound, driverNumber) => {
       const color = normalizeTeamColor(hex);
       mats.primary.color.copy(color);
       mats.endplate.color.copy(color).lerp(ENDPLATE_TINT, 0.56);
@@ -759,8 +778,13 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
       // White pinstripe, unless the car itself is nearly white
       livery.uAccent.value.set(color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? 0xc8102e : 0xf4f5f7);
       bandMat.color.set(COMPOUND_COLORS[compound?.toUpperCase() ?? ""] ?? COMPOUND_COLORS.SOFT);
+      const numCtx = (numTex?.image as HTMLCanvasElement | undefined)?.getContext("2d");
+      if (numTex && numCtx) {
+        drawCarNumber(numCtx, driverNumber ?? null, `#${livery.uAccent.value.getHexString()}`);
+        numTex.needsUpdate = true;
+      }
     },
-    dispose: () => { dashTex?.dispose(); for (const g of ownedGeos) g.dispose(); for (const m of ownedMats) m.dispose(); },
+    dispose: () => { dashTex?.dispose(); numTex?.dispose(); for (const g of ownedGeos) g.dispose(); for (const m of ownedMats) m.dispose(); },
   };
 }
 

@@ -57,6 +57,7 @@ export interface NightFlightDriverLap {
   rank: number; // 1 = Pole / Leader
   driverId: string | null;
   driverCode: string;
+  driverNumber: string | null; // from the race data; null when the API has none
   driverName: string;
   surname: string;
   teamName: string;

@@ -13,3 +13,6 @@ __pycache__/
 migrations/seed_*.sql
 *.log
 .DS_Store
+
+# Subagent worktrees (local only)
+.claude/worktrees/

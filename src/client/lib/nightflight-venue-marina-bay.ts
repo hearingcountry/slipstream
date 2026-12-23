@@ -177,6 +177,13 @@ function bar(a: THREE.Vector3, b: THREE.Vector3, r: number, r2 = r, sides = 6): 
     .translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
 }
 const standard = (color: number, roughness = 0.6, metalness = 0, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
+/** Night walls keep only 30% of their colour, so beige and grey walls go muddy brown. Pale neutrals get cool tones instead. */
+const NIGHT_TONES = ["#5f8fae", "#6fae98", "#8a94cc", "#5fb0bf", "#94bcc8", "#7088b8"];
+const nightTone = (hex: string | undefined, key: number): string => {
+  const hsl = { h: 0, s: 0, l: 0 };
+  if (hex) new THREE.Color(hex).getHSL(hsl);
+  return !hex || (hsl.s < 0.2 && hsl.l > 0.6) ? NIGHT_TONES[Math.abs(Math.round(key)) % NIGHT_TONES.length] : hex;
+};
 
 function build(kit: VenueKit): ReturnType<Venue["build"]> {
   const { circuit, sc, group, arch, seaY, rand, keep, instance, facing } = kit;
@@ -251,7 +258,13 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       const path = (p: XZ[]) => { ctx.beginPath(); p.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z))); };
       for (const p of LAWNS) { path(p); ctx.closePath(); ctx.fillStyle = "#f00"; ctx.fill(); }
       // The lap itself runs on boulevards that are wider than the race track
-      const lap: XZ[] = [...circuit.frames, circuit.frames[0]].map((f) => map.toMap(f.pos[0], f.pos[2]));
+      // Telemetry wobbles by a metre or two, which shows as waves on a 1.3 m mask; a 4 m Gaussian keeps the kerb straight
+      const sp = fine.totalLengthM / n, r = Math.ceil(10 / sp), g = Array.from({ length: 2 * r + 1 }, (_, k) => Math.exp(-(((k - r) * sp) ** 2) / 32));
+      const lap: XZ[] = Array.from({ length: n + 1 }, (_, i) => {
+        let x = 0, z = 0, w = 0;
+        for (let k = -r; k <= r; k++) { const f = frames[(i + k + n) % n], q = g[k + r]; x += q * f.pos[0]; z += q * f.pos[2]; w += q; }
+        return map.toMap(x / w, z / w);
+      });
       for (const [w, ...p] of [...STREETS, [36, ...lap] as (typeof STREETS)[number]]) { path(p); ctx.strokeStyle = "#00f"; ctx.lineWidth = w + 9; ctx.stroke(); ctx.strokeStyle = "#0f0"; ctx.lineWidth = w; ctx.stroke(); }
     }));
     if (mask) mask.colorSpace = THREE.NoColorSpace;
@@ -279,10 +292,11 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       // Street lamps seen as pools of warm light
       vec2 lp = (fract(vWPos.xz / 32.0) - 0.5) * 32.0;
       float pool = mix(0.16 + 0.8 * exp(-dot(lp, lp) / 60.0), 0.24, smoothstep(250.0, 700.0, dist));
-      floorGlow = col * vec3(1.0, 0.72, 0.42) * uNight * pool * (1.0 - grass * 0.85) * (0.6 + 1.2 * road);
+      // Street lamps are warm near the track; far off, a brown ground turns orange, so that light goes neutral
+      floorGlow = col * mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), smoothstep(250.0, 700.0, dist)) * uNight * pool * (1.0 - grass * 0.85) * (0.6 + 1.2 * road);
       // Suburbs to the horizon: scattered lights near by, a dim glow further out
       vec2 sc = vWPos.xz / 26.0, sf = fract(sc) - 0.5; float town = smoothstep(0.35, 0.65, fbm2(vWPos.xz * 0.0016)), sw = max(fwidth(sc.x), fwidth(sc.y));
-      floorGlow += vec3(1.0, 0.7, 0.42) * uNight * town * mix(step(0.6, hash21(floor(sc))) * exp(-dot(sf, sf) * 90.0) * 1.6, 0.05, smoothstep(0.1, 0.5, sw)) * smoothstep(1100.0, 1500.0, length(vWPos.xz));
+      floorGlow += vec3(0.8, 0.86, 1.0) * uNight * town * mix(step(0.6, hash21(floor(sc))) * exp(-dot(sf, sf) * 90.0) * 1.6, 0.05, smoothstep(0.1, 0.5, sw)) * smoothstep(1100.0, 1500.0, length(vWPos.xz));
       col *= mix(1.0, 0.3, smoothstep(0.5, 1.0, uNight));
     `, ["uNight"]);
     const compile = mat.onBeforeCompile;
@@ -815,14 +829,14 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     for (const [x, z, w, d, h, deg, kind, tint] of TOWERS) {
       const [wx, wz] = map.toWorld(x, z);
       claimPlan(boxAt(x, z, w, d, deg), 9);
-      towers.tower(wx, street, wz, w, d, h, rad(deg) - map.turn, rand, kind, tint);
+      towers.tower(wx, street, wz, w, d, h, rad(deg) - map.turn, rand, kind, nightTone(tint, wx + wz));
       if (h > 80 && shoreDistance(x, z) < 260) for (let k = 0; k < 4; k++) lights.push({ p: v3(wx, street + h * (0.2 + k * 0.22), wz), color: ["#ffd3a0", "#dfe9ff", "#ffe0b8"][k % 3], size: w * 0.16 });
     }
     // Pyramid crown on the tallest tower of Marina Centre
     towers.volume(boxAt(264, -214, 40, 40), street + 205, street + 226, "glass", { tint: "#8d9ba5", crown: 1, lit: 0.7, top: boxAt(264, -214, 2, 2) });
     for (const [p, h, look, tint, lit] of LOW_BLOCKS) {
       const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cz = p.reduce((s, q) => s + q[1], 0) / p.length;
-      block(plan(p), street - 2, street + h, look, { tint, lit });
+      block(plan(p), street - 2, street + h, look, { tint: nightTone(tint, cx + cz), lit });
       towers.volume(plan(p.map(([x, z]) => [cx + (x - cx) * 0.6, cz + (z - cz) * 0.6])), street + h, street + h + 4.5, "plain", { tint: "#a9aba9" });
     }
     for (const [area, deg, pitch, lo, hi] of DISTRICTS) {
@@ -833,7 +847,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
         const w = pitch * (0.55 + rand() * 0.22), d = pitch * (0.42 + rand() * 0.18), roll = rand(), [wx, wz] = map.toWorld(x, z), r = Math.hypot(w, d) / 2;
         if (trackDistance(wx, wz) < r + 16 || [[0, 0], [w, d], [w, -d], [-w, d], [-w, -d]].some(([u, v]) => !kit.clear(wx + (u * c + v * s) / 2, wz + (v * c - u * s) / 2, 2))) continue;
         kit.claim(wx, wz, r + 2);
-        towers.tower(wx, street, wz, w, d, lo + (hi - lo) * roll ** 2.2, rad(deg) - map.turn, rand);
+        towers.tower(wx, street, wz, w, d, lo + (hi - lo) * roll ** 2.2, rad(deg) - map.turn, rand, undefined, nightTone(undefined, wx + wz));
       }
     }
   }

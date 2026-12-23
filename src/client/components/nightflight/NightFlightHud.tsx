@@ -71,8 +71,8 @@ export interface NightFlightHudProps {
   mode: NightFlightMode;
   cameraMode: NightFlightCameraMode;
   onCameraModeChange: (cam: NightFlightCameraMode) => void;
+  /** The race's own light. Only this one is offered. */
   atmosphere: NightFlightAtmosphere;
-  onAtmosphereChange: (atm: NightFlightAtmosphere) => void;
   audioMode: NightFlightAudioMode;
   onAudioModeChange: (audio: NightFlightAudioMode) => void;
   layers: NightFlightLayers;
@@ -730,7 +730,7 @@ const isPhoneWidth = () => window.innerWidth < 1024;
 export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHudProps) {
   const {
     year, round, roundOptions, onSelectRound, sessionName, circuit, driverLaps, activeDriver, onSelectDriver,
-    lineup, onLineupChange, rival, onSelectRival, mode, cameraMode, onCameraModeChange, atmosphere, onAtmosphereChange,
+    lineup, onLineupChange, rival, onSelectRival, mode, cameraMode, onCameraModeChange, atmosphere,
     audioMode, onAudioModeChange, layers, onToggleLayer, isRecording, onToggleRecording, snapshotStore,
     onPrevRound, onNextRound, canPrevRound, canNextRound, onToggleFullscreen, isFullscreen, onExit, rootRef,
   } = props;
@@ -988,7 +988,8 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
           </div>
 
           <SettingsGroup title="Light">
-            <Segmented label="Light" options={ATMOSPHERE_OPTIONS} value={atmosphere} onChange={onAtmosphereChange} className="rounded-lg bg-white/[0.05] p-0.5" />
+            <Segmented label="Light" options={ATMOSPHERE_OPTIONS.filter((o) => o.id === atmosphere)} value={atmosphere} onChange={() => undefined} className="rounded-lg bg-white/[0.05] p-0.5" />
+            <p className="mt-1.5 text-xs text-white/45">{atmosphere === "daylight" ? "Day" : atmosphere === "dusk" ? "Dusk" : "Night"} is the real light of this race, so it is the only one offered.</p>
           </SettingsGroup>
           <SettingsGroup title="Engine sound">
             <Segmented label="Engine sound" options={AUDIO_OPTIONS} value={audioMode} onChange={onAudioModeChange} className="rounded-lg bg-white/[0.05] p-0.5" />

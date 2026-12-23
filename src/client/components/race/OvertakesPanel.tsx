@@ -578,7 +578,7 @@ export function OvertakesPanel({
                         type="button"
                         onClick={() => setSortBy(mode)}
                         className={cn(
-                          "rounded px-2 py-0.5 transition cursor-pointer",
+                          "inline-flex min-h-6 items-center rounded px-2 py-0.5 transition cursor-pointer",
                           sortBy === mode
                             ? "bg-surface-elevated text-white"
                             : "text-zinc-500 hover:text-zinc-200",
@@ -732,7 +732,7 @@ export function OvertakesPanel({
                     type="button"
                     onClick={() => setShowAllPasses((v) => !v)}
                     aria-expanded={showAllPasses}
-                    className="cursor-pointer text-xs font-medium text-zinc-300 underline-offset-2 hover:text-white hover:underline"
+                    className="inline-flex min-h-6 cursor-pointer items-center text-xs font-medium text-zinc-300 underline-offset-2 hover:text-white hover:underline"
                   >
                     {showAllPasses ? "Show fewer passes" : `Show all ${activeStats.events.length} passes`}
                   </button>

@@ -340,7 +340,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                         {race.poleDriverId && race.poleDriverCode ? (
                           <Link
                             to={`/drivers/${race.poleDriverId}`}
-                            className="relative z-10 font-bold text-zinc-200 underline-offset-2 transition hover:text-white hover:underline"
+                            className="relative z-10 inline-flex min-h-6 items-center font-bold text-zinc-200 underline-offset-2 transition hover:text-white hover:underline"
                           >
                             {race.poleDriverCode}
                           </Link>
@@ -355,7 +355,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                         {race.fastestLapDriverId && race.fastestLapDriverCode ? (
                           <Link
                             to={`/drivers/${race.fastestLapDriverId}`}
-                            className="relative z-10 font-bold text-purple-300 underline-offset-2 transition hover:text-purple-200 hover:underline"
+                            className="relative z-10 inline-flex min-h-6 items-center font-bold text-purple-300 underline-offset-2 transition hover:text-purple-200 hover:underline"
                           >
                             {race.fastestLapDriverCode}
                           </Link>

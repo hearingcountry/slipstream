@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Radar, TrendingUp } from "@/components/ui/icons";
+import { TrendingUp } from "@/components/ui/icons";
 import type { DriverSeasonProfile } from "@shared/types";
 import { getTextSafeConstructorColor } from "@shared/f1-constants";
 import type { EChartsOption } from "@/lib/echarts";
@@ -21,20 +21,6 @@ interface CompareAnalyticsRowProps {
   colorB: string;
 }
 
-const RADAR_AXES = [
-  { key: "qualiPace", label: "Quali Pace" },
-  { key: "raceFinish", label: "Race Finish" },
-  { key: "pointsEfficiency", label: "Pts Efficiency" },
-  { key: "podiumRate", label: "Podium Rate" },
-  { key: "racecraft", label: "Racecraft" },
-  { key: "reliability", label: "Reliability" },
-] as const;
-
-function clampRadarScore(val: number | null | undefined): number {
-  if (val == null || !Number.isFinite(val)) return 0;
-  return Math.max(0, Math.min(100, Math.round(val)));
-}
-
 export function CompareAnalyticsRow({
   driverA,
   driverB,
@@ -47,108 +33,7 @@ export function CompareAnalyticsRow({
   const labelA = formatDriverYearTag(driverA.driverCode, driverA.seasonYear);
   const labelB = formatDriverYearTag(driverB.driverCode, driverB.seasonYear);
 
-  // 1. Driver profile in six skills Chart Option
-  const radarOption = useMemo<EChartsOption>(() => {
-    const valsA = RADAR_AXES.map((axis) => clampRadarScore(driverA.radar[axis.key]));
-    const valsB = RADAR_AXES.map((axis) => clampRadarScore(driverB.radar[axis.key]));
-
-    return {
-      animation: !prefersReducedMotion,
-      animationDuration: 450,
-      tooltip: {
-        trigger: "item",
-        confine: true,
-        formatter: () => {
-          const rowsHtml = RADAR_AXES.map((axis, idx) => {
-            const vA = valsA[idx];
-            const vB = valsB[idx];
-            const diff = vB - vA;
-            const diffStr =
-              diff > 0
-                ? `<span style="color:#4ade80">+${diff}</span>`
-                : diff < 0
-                  ? `<span style="color:#f87171">${diff}</span>`
-                  : `<span style="color:#71717a">0</span>`;
-            return `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:2px 0;font-size:11px;">
-                <span style="color:#a1a1aa">${escapeHtml(axis.label)}</span>
-                <span style="font-family:'Chakra Petch',sans-serif;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:8px;">
-                  <span style="color:${colorA};font-weight:700">${vA}</span>
-                  <span style="color:#52525b">/</span>
-                  <span style="color:${colorB};font-weight:700">${vB}</span>
-                  <span style="min-width:28px;text-align:right;font-size:10px">${diffStr}</span>
-                </span>
-              </div>
-            `;
-          }).join("");
-
-          return `
-            <div style="min-width:210px">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.08);font-family:'Chakra Petch',sans-serif;font-size:11px;">
-                <span style="color:${colorA};font-weight:700">● ${escapeHtml(labelA)}</span>
-                <span style="color:${colorB};font-weight:700">◆ ${escapeHtml(labelB)}</span>
-              </div>
-              ${rowsHtml}
-            </div>
-          `;
-        },
-      },
-      radar: {
-        shape: "polygon",
-        center: ["50%", "52%"],
-        radius: isMobile ? "57%" : "67%",
-        splitNumber: 4,
-        axisName: {
-          color: "#a1a1aa",
-          fontSize: isMobile ? 10 : 11,
-          fontFamily: '"Chakra Petch", sans-serif',
-          fontWeight: 500,
-        },
-        axisNameGap: isMobile ? 8 : 12,
-        axisLine: {
-          lineStyle: { color: "rgba(255, 255, 255, 0.09)" },
-        },
-        splitLine: {
-          lineStyle: { color: "rgba(255, 255, 255, 0.08)" },
-        },
-        splitArea: {
-          areaStyle: {
-            color: ["rgba(255, 255, 255, 0.012)", "rgba(255, 255, 255, 0.028)"],
-          },
-        },
-        indicator: RADAR_AXES.map((axis) => ({
-          name: axis.label,
-          max: 100,
-        })),
-      },
-      series: [
-        {
-          name: "Driver DNA",
-          type: "radar",
-          symbol: "circle",
-          symbolSize: 5,
-          data: [
-            {
-              value: valsA,
-              name: labelA,
-              lineStyle: { color: colorA, width: 2.3, type: "solid" },
-              itemStyle: { color: colorA },
-              areaStyle: { color: hexToRgba(colorA, 0.22) },
-            },
-            {
-              value: valsB,
-              name: labelB,
-              lineStyle: { color: colorB, width: 2.3, type: "dashed" },
-              itemStyle: { color: colorB },
-              areaStyle: { color: hexToRgba(colorB, 0.18) },
-            },
-          ],
-        },
-      ],
-    };
-  }, [colorA, colorB, driverA.radar, driverB.radar, isMobile, labelA, labelB, prefersReducedMotion]);
-
-  // 2. Overlaid Points through the season Option
+  // Overlaid points through the season
   const progressionOption = useMemo<EChartsOption>(() => {
     const mapA = new Map(driverA.progression.map((p) => [p.round, p]));
     const mapB = new Map(driverB.progression.map((p) => [p.round, p]));
@@ -382,47 +267,9 @@ export function CompareAnalyticsRow({
     driverA.progression.length > 0 || driverB.progression.length > 0;
 
   return (
-    <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-      {/* Left: 6-Axis Driver DNA Radar Chart */}
-      <Card className="flex flex-col lg:col-span-5">
-        <CardHeader>
-          <div className="space-y-0.5">
-            <CardTitle className="flex items-center gap-2">
-              <Radar className="h-4 w-4 text-red-400" />
-              6-Axis Driver DNA Radar
-            </CardTitle>
-            <CardDescription>
-              Each skill is scored 0–100 for that season. A bigger shape is a stronger all-round season.
-            </CardDescription>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-            <span className="inline-flex items-center gap-1.5 text-zinc-200">
-              <span
-                className="inline-block h-[2.5px] w-3 rounded-full"
-                style={{ backgroundColor: colorA }}
-              />
-              {labelA}
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-zinc-200">
-              <span
-                className="inline-block w-3"
-                style={{ borderTop: `2px dashed ${colorB}`, height: 0 }}
-              />
-              {labelB}
-            </span>
-          </div>
-        </CardHeader>
-        <CardContent className="flex-1 pt-2">
-          <EChartBox
-            option={radarOption}
-            height={isMobile ? 290 : 335}
-            exportName={`slipstream-dna-${driverA.driverCode}-${driverA.seasonYear}-vs-${driverB.driverCode}-${driverB.seasonYear}`}
-          />
-        </CardContent>
-      </Card>
-
-      {/* Right: Overlaid Cumulative Championship Points Progression */}
-      <Card className="flex flex-col lg:col-span-7">
+    <section>
+      {/* Overlaid Cumulative Championship Points Progression */}
+      <Card className="flex flex-col">
         <CardHeader>
           <div className="space-y-0.5">
             <CardTitle className="flex items-center gap-2">
@@ -433,7 +280,7 @@ export function CompareAnalyticsRow({
               Running points total after each race. Solid line: {labelA}. Dashed line: {labelB}.
             </CardDescription>
           </div>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
             <span
               className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5"
               style={{

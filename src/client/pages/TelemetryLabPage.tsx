@@ -1968,7 +1968,7 @@ export function TelemetryLabPage() {
                         onValueChange={(nextYear) => handleSlotYearChange(idx, nextYear)}
                         options={circuitYearOptions}
                         className={cn(
-                          "order-1 h-8 min-h-0 min-w-[68px] max-w-[76px] shrink-0 gap-1 px-1.5 font-mono text-xs font-bold sm:h-7",
+                          "order-1 h-8 min-h-0 min-w-[68px] max-w-[92px] shrink-0 gap-1 px-1.5 font-mono text-xs font-bold sm:h-7",
                           isSlotCrossYear
                             ? spec.year >= 2026
                               ? "border-cyan-400/45 bg-cyan-500/12 text-cyan-200 hover:border-cyan-400/65"

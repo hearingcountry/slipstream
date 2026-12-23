@@ -58,9 +58,9 @@ function GridToFinishLine({
   const gain = gridPos != null && finishPos != null ? gridPos - finishPos : null;
 
   return (
-    <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
+    <div className="flex items-center gap-1.5 font-mono text-xs tabular-nums">
       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
-      <span className="w-12 shrink-0 text-[11px] text-zinc-500">{tag}</span>
+      <span className="w-12 shrink-0 text-xs text-zinc-500">{tag}</span>
       <span className="text-zinc-400">{gridPos != null ? `P${gridPos}` : "—"}</span>
       <span className="text-zinc-600">→</span>
       <span
@@ -78,7 +78,7 @@ function GridToFinishLine({
         {finDisplay}
       </span>
       {gain != null && gain !== 0 && (
-        <span className={cn("text-[11px]", gain > 0 ? "text-emerald-400" : "text-red-400/85")}>
+        <span className={cn("text-xs", gain > 0 ? "text-emerald-400" : "text-red-400/85")}>
           ({gain > 0 ? `+${gain}` : gain})
         </span>
       )}
@@ -163,7 +163,7 @@ export function SharedCircuitsDuelTable({
               <div className="font-display text-xs font-semibold text-zinc-100">
                 {d.circuitName}
               </div>
-              <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-zinc-500">
+              <div className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-zinc-500">
                 <span className="truncate">{gpLabel}</span>
                 <span>·</span>
                 <span>
@@ -197,7 +197,7 @@ export function SharedCircuitsDuelTable({
               {d.qualiPosA != null && (
                 <span
                   className={cn(
-                    "rounded px-1 py-0.5 text-[11px]",
+                    "rounded px-1 py-0.5 text-xs",
                     d.qualiPosA === 1
                       ? "bg-purple-500/20 text-purple-300 font-semibold"
                       : "bg-white/[0.05] text-zinc-400",
@@ -232,7 +232,7 @@ export function SharedCircuitsDuelTable({
               {d.qualiPosB != null && (
                 <span
                   className={cn(
-                    "rounded px-1 py-0.5 text-[11px]",
+                    "rounded px-1 py-0.5 text-xs",
                     d.qualiPosB === 1
                       ? "bg-purple-500/20 text-purple-300 font-semibold"
                       : "bg-white/[0.05] text-zinc-400",
@@ -261,7 +261,7 @@ export function SharedCircuitsDuelTable({
             <span className="inline-flex flex-col items-start gap-0.5">
               <span
                 className={cn(
-                  "inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums",
+                  "inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-xs font-bold tabular-nums",
                   isFaster
                     ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
                     : isSlower
@@ -273,7 +273,7 @@ export function SharedCircuitsDuelTable({
                 {formatDeltaMs(delta, 3)}
               </span>
               {outlier && (
-                <span className="text-[11px] text-zinc-500">different layout or conditions</span>
+                <span className="text-xs text-zinc-500">different layout or conditions</span>
               )}
             </span>
           );
@@ -346,7 +346,7 @@ export function SharedCircuitsDuelTable({
                 setSeason(driverB.seasonYear);
                 setRound(d.roundB);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/35 bg-red-500/12 px-2.5 py-1.5 font-mono text-[11px] font-semibold text-red-200 transition-all hover:border-red-500/70 hover:bg-brand hover:text-white hover:shadow-[0_0_16px_rgba(225,6,0,0.35)]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/35 bg-red-500/12 px-2.5 py-1.5 font-mono text-xs font-semibold text-red-200 transition-all hover:border-red-500/70 hover:bg-brand hover:text-white hover:shadow-[0_0_16px_rgba(225,6,0,0.35)]"
             >
               <Activity className="h-3.5 w-3.5 shrink-0" />
               <span>Overlay laps</span>
@@ -382,7 +382,7 @@ export function SharedCircuitsDuelTable({
             to overlay their fastest laps and see who was quicker where.
           </CardDescription>
         </div>
-        <Badge variant="mono" className="text-[11px]">
+        <Badge variant="mono" className="text-xs">
           {sharedCircuits.length}{" "}
           {sharedCircuits.length === 1 ? "shared circuit" : "shared circuits"}
         </Badge>
@@ -394,7 +394,7 @@ export function SharedCircuitsDuelTable({
           <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.07] bg-surface-sunken/90 p-3 sm:grid-cols-2 lg:grid-cols-4">
             {/* Avg Quali Pace Delta */}
             <div className="flex flex-col justify-between gap-1 rounded-lg border border-white/[0.06] bg-surface-raised/90 px-3 py-2.5 lg:col-span-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
                 <Timer className="h-3.5 w-3.5 text-red-400" />
                 <span>
                   {driverB.seasonYear} vs {driverA.seasonYear} Median quali Δ
@@ -404,7 +404,7 @@ export function SharedCircuitsDuelTable({
                 <span className={cn("font-mono text-xl font-bold tabular-nums", avgDeltaColor)}>
                   {avgDelta != null ? formatDeltaMs(avgDelta, 2) : "—"}
                 </span>
-                <span className="font-mono text-[11px] text-zinc-400">
+                <span className="font-mono text-xs text-zinc-400">
                   {paceSummary.validQualiCount > 0
                     ? `across ${paceSummary.validQualiCount} shared ${
                         paceSummary.validQualiCount === 1 ? "circuit" : "circuits"
@@ -415,7 +415,7 @@ export function SharedCircuitsDuelTable({
               {paceSummary.fastestBSwing &&
                 paceSummary.slowestBSwing &&
                 paceSummary.plausibleCount >= 2 && (
-                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-zinc-500">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-zinc-500">
                     <span>
                       Best {tagB}:{" "}
                       <span className="text-emerald-300">
@@ -436,13 +436,13 @@ export function SharedCircuitsDuelTable({
 
             {/* Shared Circuit H2H Quali & Race */}
             <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-surface-raised/90 px-3 py-2.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
                 <Gauge className="h-3.5 w-3.5 text-purple-400" />
                 <span>Shared H2H Record</span>
               </div>
               <div className="space-y-1 font-mono text-xs tabular-nums">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-400">Quali Pos</span>
+                  <span className="text-xs text-zinc-400">Quali Pos</span>
                   <span>
                     <span className="font-bold" style={{ color: textColorA }}>
                       {paceSummary.qualiWinsA}
@@ -454,7 +454,7 @@ export function SharedCircuitsDuelTable({
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-zinc-400">Race Finish</span>
+                  <span className="text-xs text-zinc-400">Race Finish</span>
                   <span>
                     <span className="font-bold" style={{ color: textColorA }}>
                       {paceSummary.raceWinsA}
@@ -470,16 +470,16 @@ export function SharedCircuitsDuelTable({
 
             {/* Shared Circuits Points Split */}
             <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-surface-raised/90 px-3 py-2.5">
-              <span className="text-[11px] font-semibold text-zinc-400">Shared Venues Points</span>
+              <span className="text-xs font-semibold text-zinc-400">Shared Venues Points</span>
               <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
                 <div>
-                  <div className="text-[11px] text-zinc-500">{tagA}</div>
+                  <div className="text-xs text-zinc-500">{tagA}</div>
                   <div className="text-base font-bold" style={{ color: textColorA }}>
                     {formatPointsValue(paceSummary.sharedPtsA)}
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-[11px] text-zinc-500">{tagB}</div>
+                  <div className="text-xs text-zinc-500">{tagB}</div>
                   <div className="text-base font-bold" style={{ color: textColorB }}>
                     {formatPointsValue(paceSummary.sharedPtsB)}
                   </div>

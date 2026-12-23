@@ -269,11 +269,11 @@ export function CompareSelectorDeck({
       {/* Featured matchups (one-click presets) */}
       <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-2.5 sm:p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
             <Flame className="h-3.5 w-3.5 text-red-400" />
             Famous matchups
           </div>
-          <span className="hidden text-[11px] text-zinc-500 sm:inline">
+          <span className="hidden text-xs text-zinc-500 sm:inline">
             One click, different eras of F1
           </span>
         </div>
@@ -304,7 +304,7 @@ export function CompareSelectorDeck({
                 <div className="flex w-full items-center justify-between gap-1.5">
                   <span
                     className={cn(
-                      "font-mono text-[11px] font-bold tracking-tight tabular-nums",
+                      "font-mono text-xs font-bold tracking-tight tabular-nums",
                       isActive ? "text-white" : "text-zinc-200 group-hover:text-white",
                     )}
                   >
@@ -314,7 +314,7 @@ export function CompareSelectorDeck({
                     <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-500 shadow-[0_0_8px_#e10600]" />
                   )}
                 </div>
-                <span className="mt-0.5 truncate w-full text-[11px] text-zinc-400">
+                <span className="mt-0.5 truncate w-full text-xs text-zinc-400">
                   {isAvailable ? preset.subtitle : `Sync ${missingYears.join("/")} to unlock`}
                 </span>
               </button>
@@ -337,14 +337,14 @@ export function CompareSelectorDeck({
             style={{ backgroundColor: colorA }}
           />
           <div className="mb-2.5 flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-300">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-300">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: colorA, boxShadow: `0 0 8px ${colorA}` }}
               />
               Driver A
             </span>
-            <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[11px] text-zinc-400">
+            <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-xs text-zinc-400">
               {getEraLabel(selection.yearA)}
             </span>
           </div>
@@ -382,7 +382,7 @@ export function CompareSelectorDeck({
             onClick={handleSwap}
             disabled={isFetching}
             title="Swap Side A and Side B"
-            className="h-9 flex-1 sm:flex-none lg:w-full gap-1.5 border-white/12 px-3 font-mono text-[11px]"
+            className="h-9 flex-1 sm:flex-none lg:w-full gap-1.5 border-white/12 px-3 font-mono text-xs"
           >
             <ArrowLeftRight className="h-3.5 w-3.5 text-zinc-300" />
             <span>Swap</span>
@@ -394,7 +394,7 @@ export function CompareSelectorDeck({
             onClick={handleCopyShareLink}
             title="Copy shareable comparison link"
             className={cn(
-              "h-9 flex-1 sm:flex-none lg:w-full gap-1.5 px-3 font-mono text-[11px]",
+              "h-9 flex-1 sm:flex-none lg:w-full gap-1.5 px-3 font-mono text-xs",
               copied && "border-emerald-500/40 bg-emerald-500/12 text-emerald-300",
             )}
           >
@@ -424,7 +424,7 @@ export function CompareSelectorDeck({
             style={{ backgroundColor: colorB }}
           />
           <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-300">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-zinc-300">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: colorB, boxShadow: `0 0 8px ${colorB}` }}
@@ -435,13 +435,13 @@ export function CompareSelectorDeck({
               {isContrastOverride && (
                 <span
                   title="Same driver or team on both sides, so one colour was changed to keep them apart"
-                  className="hidden items-center gap-1 rounded border border-amber-400/30 sm:inline-flex bg-amber-400/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-amber-300"
+                  className="hidden items-center gap-1 rounded border border-amber-400/30 sm:inline-flex bg-amber-400/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-amber-300"
                 >
                   <Sparkles className="h-2.5 w-2.5" />
                   Colour adjusted
                 </span>
               )}
-              <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-[11px] text-zinc-400">
+              <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-xs text-zinc-400">
                 {getEraLabel(selection.yearB)}
               </span>
             </div>

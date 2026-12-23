@@ -79,7 +79,7 @@ function buildSpielberg(kit: VenueKit): ReturnType<Venue["build"]> {
 
   const std = (color: number | string, roughness = 0.8, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more });
   const concrete = std(0xb4b1a8, 0.95), steel = std(0x59616a, 0.5, { metalness: 0.5 }), white = std(0xe8e8e4, 0.6);
-  const seatsA = std(0x2f5d4b, 0.7), seatsB = std(0x9c3b32, 0.7), grey = std(0x7d8389, 0.8);
+  const seatsA = std(0xffffff, 0.75, { map: keep(makeCanvasTex(128, 16, (ctx) => { for (let k = 0; k < 16; k++) { ctx.fillStyle = ["#b2342b", "#e9e5db", "#b2342b", "#d9701f", "#22262c"][Math.floor(rand() * 5)]; ctx.fillRect(k * 8, 0, 8, 16); } }, true)) }), seatsB = std(0x9c3b32, 0.7), grey = std(0x7d8389, 0.8);
   const wood = std(0x6e4b2c, 0.9), shingle = std(0x3b3f44, 0.8), pitWall = std(0xd9dad6, 0.7), dark = std(0x23272c, 0.6);
   const shirts = ["#a8322f", "#d6d4cf", "#c8742c", "#2f4c7c", "#1c1d20", "#c4ab4c", "#e07a1f", "#56694a", "#9ea3aa"], skin = ["#e9c09a", "#d3a078", "#9c6a45", "#6b4529"];
   const any = (list: string[]) => list[Math.floor(rand() * list.length)];
@@ -166,18 +166,63 @@ function buildSpielberg(kit: VenueKit): ReturnType<Venue["build"]> {
     if (side && c && Number.isFinite(c.progress)) stand(c.progress, side, 18, 44, 7, seats, false);
   }
 
-  // --- Alpine barns in the meadow, set on the ground and turned to face the centre of the bowl ---
-  const barnAt: THREE.Matrix4[] = [];
-  for (let i = 0; i < 40 && barnAt.length < 12; i++) {
-    const a = rand() * Math.PI * 2, r = radius * (0.7 + rand() * 0.8);
+  // --- Alpine farmsteads on the bowl floor and lower banks: whitewashed house, gabled roof, timber barn, each turned to face the track ---
+  const gable = (w: number, h: number, d: number, y: number) => {
+    const sh = new THREE.Shape([new THREE.Vector2(-w / 2, 0), new THREE.Vector2(w / 2, 0), new THREE.Vector2(0, h)]);
+    return new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }).translate(0, y, -d / 2);
+  };
+  const plaster = std(0xe9e3d3, 0.9), terracotta = std(0x8a3d2b, 0.8), copper = std(0x4f8f7a, 0.5, { metalness: 0.3 }), bronze = std(0x8c2a22, 0.45, { metalness: 0.55 }), stone = std(0x8d8a82, 0.9), horn = std(0xcfc3a2, 0.5);
+  const houseAt: THREE.Matrix4[] = [], barnAt: THREE.Matrix4[] = [];
+  for (let i = 0; i < 90 && houseAt.length < 9; i++) {
+    const a = rand() * Math.PI * 2, r = radius * (0.55 + rand() * 0.9);
     const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-    if (!clear(x, z, 14)) continue;
-    const y = ground(x, z).h;
-    barnAt.push(facing(x, y - 0.2, z, cx - x, cz - z));
-    claim(x, z, 12);
+    if (!clear(x, z, 16)) continue;
+    const y = ground(x, z).h, e = 10;
+    if (Math.abs(ground(x + e, z).h - ground(x - e, z).h) + Math.abs(ground(x, z + e).h - ground(x, z - e).h) > 9) continue; // not on a cliff
+    houseAt.push(facing(x, y - 0.3, z, cx - x, cz - z));
+    const bx = x + (cz - z) / Math.hypot(cx - x, cz - z) * 15, bz = z - (cx - x) / Math.hypot(cx - x, cz - z) * 15;
+    if (clear(bx, bz, 8)) barnAt.push(facing(bx, ground(bx, bz).h - 0.3, bz, cx - bx, cz - bz));
+    claim(x, z, 14);
   }
+  instance(makeBox(11, 4.4, 8, 0, 2.2, 0), plaster, houseAt, arch);
+  instance(gable(12.4, 3.4, 9.4, 4.4).rotateY(Math.PI / 2), terracotta, houseAt, arch);
+  instance(makeBox(11.4, 0.5, 1.6, 0, 3.4, 4.7), wood, houseAt, arch); // balcony, as on every Styrian farmhouse
   instance(makeBox(7, 3.6, 5, 0, 1.8, 0), wood, barnAt, arch);
-  instance(new THREE.ConeGeometry(5.6, 2.6, 4).rotateY(Math.PI / 4).translate(0, 4.9, 0), shingle, barnAt, arch);
+  instance(gable(8, 2.6, 6, 3.6).rotateY(Math.PI / 2), shingle, barnAt, arch);
+
+  // --- The village church on the rim of the bowl: white nave, red roof, tower with a green onion dome, as seen from every Styrian valley ---
+  {
+    const c = circuit.corners.find((k) => k.number === 5 && !k.letter) ?? circuit.corners[Math.floor(circuit.corners.length / 2)];
+    const f = frame(c?.progress ?? 0.5);
+    let best: THREE.Matrix4 | null = null, bestH = -Infinity;
+    for (let k = 0; k < 40; k++) { // a high spot clear of everything, 280 to 420 m from the track on whichever side has the slope
+      const side: Side = k % 2 ? 1 : -1, off = 280 + (k >> 1) * 7, x = f.pos[0] + f.right[0] * side * off, z = f.pos[2] + f.right[2] * side * off, h = ground(x, z).h;
+      if (h > bestH && clear(x, z, 20)) { bestH = h; best = facing(x, h - 0.4, z, -f.right[0] * side, -f.right[2] * side); claim(x, z, 20); }
+    }
+    if (best) {
+      instance(makeBox(9, 8, 17, 0, 4, 0), plaster, [best], arch);
+      instance(gable(10, 5.2, 18, 8).rotateY(Math.PI / 2), terracotta, [best], arch);
+      instance(makeBox(5, 20, 5, 0, 10, 10.5), plaster, [best], arch);
+      instance(new THREE.SphereGeometry(1, 14, 10).scale(3.1, 4.4, 3.1).translate(0, 22.6, 10.5), copper, [best], arch);
+      instance(new THREE.ConeGeometry(0.9, 9, 8).translate(0, 29.4, 10.5), copper, [best], arch);
+    }
+  }
+
+  // --- The bull: a big steel sculpture on a stone plinth on the hillside above the outside of Turn 3, looking down on the climb ---
+  {
+    const side = outside(3), c = circuit.corners.find((k) => k.number === 3 && !k.letter);
+    if (side && c) {
+      const s = spot(c.progress, side, 42), x = s.x, z = s.z, y = ground(x, z).h, at = facing(x, y - 0.5, z, s.inX, s.inZ, 2.6, 2.6, 2.6);
+      claim(x, z, 14);
+      const body = new THREE.SphereGeometry(1, 18, 12).scale(1.7, 1.05, 0.95).translate(0, 2.7, 0), hump = new THREE.SphereGeometry(1, 12, 10).scale(0.9, 0.75, 0.9).translate(0.9, 3.5, 0);
+      const neck = new THREE.SphereGeometry(1, 12, 10).scale(0.9, 0.8, 0.75).translate(-1.5, 2.9, 0), head = new THREE.SphereGeometry(1, 12, 10).scale(0.75, 0.62, 0.55).translate(-2.3, 2.5, 0);
+      const legs = mergeGeometries([[-1, 0.62], [-1, -0.62], [1, 0.62], [1, -0.62]].map(([lx, lz]) => new THREE.CylinderGeometry(0.2, 0.15, 1.7, 8).translate(lx * 1.05, 1.0, lz)));
+      const horns = mergeGeometries([-1, 1].map((e) => new THREE.ConeGeometry(0.13, 1.2, 8).rotateZ(e * -1.1).rotateX(0).translate(-2.15, 3.0, e * 0.62)));
+      instance(makeBox(3.4, 1.1, 5.6, 0, 0.55, 0), stone, [at], arch);
+      instance(mergeGeometries([body, hump, neck, head, legs, new THREE.ConeGeometry(0.1, 1.5, 6).rotateZ(0.6).translate(1.9, 2.4, 0)].map((g) => g.translate(0, 1.1, 0))).rotateY(Math.PI / 2), bronze, [at], arch);
+      instance(horns.translate(0, 1.1, 0).rotateY(Math.PI / 2), horn, [at], arch);
+    }
+  }
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 

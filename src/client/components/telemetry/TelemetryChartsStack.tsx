@@ -36,6 +36,8 @@ export interface TelemetryChartsStackProps {
   showCornerNumbers: boolean;
   showDirtyAirChannel?: boolean;
   showElevationCheck: boolean;
+  /** Story mode: only the speed and delta lanes. */
+  compact?: boolean;
 }
 
 interface CornerTick {
@@ -72,6 +74,7 @@ export function TelemetryChartsStack({
   showCornerNumbers,
   showDirtyAirChannel = false,
   showElevationCheck,
+  compact = false,
 }: TelemetryChartsStackProps) {
   const [showRpmOverlay, setShowRpmOverlay] = useState(true);
   const [isZoomed, setIsZoomed] = useState(false);
@@ -245,11 +248,12 @@ export function TelemetryChartsStack({
 
   // Dynamic single-canvas height: 600px (610px on mobile for taller 28px touch slider); +88px per optional channel
   const canvasHeight = useMemo(() => {
+    if (compact) return isMobile ? 360 : 350;
     let h = isMobile ? 610 : 600;
     if (renderDirtyAirGrid) h += 88;
     if (renderElevationGrid) h += 88;
     return h;
-  }, [isMobile, renderDirtyAirGrid, renderElevationGrid]);
+  }, [isMobile, renderDirtyAirGrid, renderElevationGrid, compact]);
 
   // Reset stored zoom when switching circuit / session distance scale
   const circuitKey = `${sessionName ?? ""}:${Math.round(maxDistance)}`;
@@ -413,10 +417,12 @@ export function TelemetryChartsStack({
       pushGrid("elevation", "ELEVATION QA (m)", 76);
     }
 
-    const lastGridIdx = specs.length - 1;
-    const allXAxisIndices = specs.map((_, i) => i);
+    // Compact keeps the first two lanes (speed, delta); later lanes are built then dropped below.
+    const shown = compact ? specs.slice(0, 2) : specs;
+    const lastGridIdx = shown.length - 1;
+    const allXAxisIndices = shown.map((_, i) => i);
 
-    const grids = specs.map((g) => ({
+    const grids = shown.map((g) => ({
       left: gridLeft,
       right: gridRight,
       top: g.top,
@@ -424,7 +430,7 @@ export function TelemetryChartsStack({
       containLabel: false,
     }));
 
-    const xAxes = specs.map((_, idx) => ({
+    const xAxes = shown.map((_, idx) => ({
       type: "value" as const,
       gridIndex: idx,
       min: 0,
@@ -1004,7 +1010,7 @@ export function TelemetryChartsStack({
     }
 
     // Channel watermark titles anchored top-left inside each grid
-    const graphic = specs.map((g) => ({
+    const graphic = shown.map((g) => ({
       type: "text",
       left: gridLeft + 6,
       top: g.top + 3,
@@ -1023,7 +1029,7 @@ export function TelemetryChartsStack({
       graphic,
       grid: grids,
       xAxis: xAxes,
-      yAxis: yAxes,
+      yAxis: compact ? yAxes.slice(0, 2) : yAxes,
       axisPointer: {
         link: [{ xAxisIndex: "all" }],
         lineStyle: {
@@ -1085,7 +1091,7 @@ export function TelemetryChartsStack({
           },
         },
       ],
-      series,
+      series: compact ? series.filter((x) => (x.xAxisIndex as number) < 2) : series,
     };
   }, [
     aligned,
@@ -1103,6 +1109,7 @@ export function TelemetryChartsStack({
     isMobile,
     gridLeft,
     gridRight,
+    compact,
   ]);
 
   const hasChartData = Boolean(aligned && drivers.length > 0);

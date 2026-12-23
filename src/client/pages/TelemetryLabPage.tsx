@@ -1889,6 +1889,67 @@ export function TelemetryLabPage() {
                 {pill.label}
               </Button>
             ))}
+            {slotSpecs.map((spec, idx) => {
+              const resolved = resolvedSlotByUid.get(spec.uid) ?? null;
+              const name = resolved?.displayCode ?? spec.driverCode;
+              const fastestLapNum = resolved?.group.fastestLap?.lapNumber;
+              const isOnFastest =
+                resolved != null && fastestLapNum != null && resolved.lapNumber === fastestLapNum;
+              return (
+                <div key={spec.uid} className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
+                  <p className="font-mono text-xs font-semibold text-zinc-300">
+                    Slot {idx + 1}{name ? ` · ${name}` : ""}
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!fastestLapNum || isOnFastest}
+                    onClick={() => {
+                      if (fastestLapNum != null) handleLapChange(idx, fastestLapNum);
+                    }}
+                    className="w-full justify-start whitespace-normal text-left"
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    {isOnFastest
+                      ? `On ${name}'s fastest valid lap`
+                      : `Jump to fastest valid lap${fastestLapNum != null ? ` (L${fastestLapNum})` : ""}`}
+                  </Button>
+                  {idx >= 1 && slotSpecs.length > 1 && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleRemoveSlot(idx)}
+                      className="w-full justify-start whitespace-normal text-left"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Remove {name || `slot ${idx + 1}`} from comparison
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+            {slotSpecs.length >= 2 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleSwapPrimaryDrivers}
+                className="w-full justify-start whitespace-normal text-left"
+              >
+                <ArrowLeftRight className="h-3.5 w-3.5" />
+                Swap reference driver 1 and compare driver 2
+              </Button>
+            )}
+            {slotSpecs.length < 3 && driversWithLaps.length > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleAddDriver}
+                className="w-full justify-start whitespace-normal text-left"
+              >
+                <Plus className="h-3.5 w-3.5 text-red-400" />
+                {slotSpecs.length === 1 ? "Add compare driver" : "Add 3rd driver"}
+              </Button>
+            )}
           </TelemetryMoreMenu>
         </div>
       </div>
@@ -1955,8 +2016,6 @@ export function TelemetryLabPage() {
 
               const lapOptions = resolved ? buildLapOptions(resolved.group) : [];
               const fastestLapNum = resolved?.group.fastestLap?.lapNumber;
-              const isOnFastest =
-                resolved != null && fastestLapNum != null && resolved.lapNumber === fastestLapNum;
               const cacheEntry = resolved ? telemetryMap[resolved.cacheKey] : undefined;
               const accentColor =
                 resolved?.traceColor ?? (isSlotCrossYear ? "#FACC15" : "#e10600");
@@ -2055,65 +2114,10 @@ export function TelemetryLabPage() {
                       className="order-last h-8 min-h-0 w-full basis-full min-w-0 px-2 font-mono text-xs sm:order-2 sm:h-7 sm:w-auto sm:basis-auto sm:min-w-[104px] sm:max-w-[152px] sm:flex-1"
                     />
 
-                    {/* Action buttons: Row 1 right edge on <sm, inline right edge on sm+ */}
-                    <div className="order-2 flex shrink-0 items-center gap-1.5 sm:order-3">
-                      {/* Quick Fastest Lap button */}
-                      <button
-                        type="button"
-                        disabled={!fastestLapNum || isOnFastest}
-                        onClick={() => {
-                          if (fastestLapNum != null) handleLapChange(idx, fastestLapNum);
-                        }}
-                        className={cn(
-                          "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border transition cursor-pointer disabled:cursor-default sm:h-7 sm:w-7",
-                          isOnFastest
-                            ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-300"
-                            : "border-white/10 bg-surface-raised text-zinc-400 hover:border-white/25 hover:text-amber-300",
-                        )}
-                        aria-label={
-                          isOnFastest
-                            ? `${resolved?.displayCode ?? spec.driverCode} is on fastest valid lap`
-                            : `Jump ${resolved?.displayCode ?? spec.driverCode} to fastest valid lap${fastestLapNum != null ? ` (Lap ${fastestLapNum})` : ""}`
-                        }
-                        title={
-                          isOnFastest
-                            ? "On driver's fastest valid lap"
-                            : `Jump to fastest valid lap (L${fastestLapNum ?? ""})`
-                        }
-                      >
-                        <Zap className="h-3.5 w-3.5" />
-                      </button>
-
-                      {/* Swap D1 <-> D2 on Slot 0 */}
-                      {idx === 0 && slotSpecs.length >= 2 && (
-                        <button
-                          type="button"
-                          onClick={handleSwapPrimaryDrivers}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/10 bg-surface-raised text-zinc-400 transition hover:border-white/25 hover:text-white cursor-pointer sm:h-7 sm:w-7"
-                          aria-label="Swap reference driver 1 and compare driver 2"
-                          title="Swap Reference Driver 1 ↔ Driver 2"
-                        >
-                          <ArrowLeftRight className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-
-                      {/* Remove Slot on D2/D3 */}
-                      {idx >= 1 && slotSpecs.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSlot(idx)}
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-white/[0.08] bg-transparent text-zinc-500 transition hover:border-red-500/35 hover:text-red-400 cursor-pointer sm:h-7 sm:w-7"
-                          aria-label={`Remove ${(resolved?.displayCode ?? spec.driverCode) || `slot ${idx + 1}`} from comparison`}
-                          title={`Remove ${resolved?.displayCode ?? spec.driverCode}`}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-
-                      {(eraCtx?.loading || cacheEntry?.loading) && (
-                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-red-400" />
-                      )}
-                    </div>
+                    {/* Slot actions (jump to fastest lap, swap, remove) live in the More menu */}
+                    {(eraCtx?.loading || cacheEntry?.loading) && (
+                      <Loader2 className="order-2 h-3.5 w-3.5 shrink-0 animate-spin text-red-400 sm:order-3" />
+                    )}
                   </div>
 
                   {/* Cross-Year Session Error Recovery */}
@@ -2173,18 +2177,6 @@ export function TelemetryLabPage() {
               );
             })}
 
-            {/* Compact inline + Add Driver slot button */}
-            {slotSpecs.length < 3 && driversWithLaps.length > 0 && (
-              <button
-                type="button"
-                onClick={handleAddDriver}
-                className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-1.5 rounded-xl border border-dashed border-white/14 bg-surface-sunken/80 px-3.5 text-xs font-medium text-zinc-400 transition hover:border-red-500/45 hover:bg-[#121520] hover:text-zinc-100 cursor-pointer sm:min-h-[48px] sm:w-auto"
-                title="Add another driver or cross-era season overlay (up to 3 slots)"
-              >
-                <Plus className="h-3.5 w-3.5 text-red-400" />
-                <span>{slotSpecs.length === 1 ? "Add Compare" : "Add 3rd"}</span>
-              </button>
-            )}
           </>
         )}
       </div>

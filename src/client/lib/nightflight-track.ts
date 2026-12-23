@@ -529,6 +529,8 @@ function isProgressInZone(progress: number, zone: StraightZone3D): boolean {
 /** Steeply banked corners: [corner number, banking in degrees]. The telemetry has no roll, so the real values are listed here. */
 const BANKED_CORNERS: Record<string, Array<[number, number]>> = {
   zandvoort: [[3, 18], [14, 18]], // Hugenholtzbocht and the final Arie Luyendyk bend
+  "mexico-city": [[17, 10]], // Peralta, the banked last corner into the Foro Sol stadium (about 10 deg, approximate)
+  monza: [[11, 4]], // Curva Parabolica, slight banking (approximate)
 };
 
 /** Rolls the frames of each listed corner toward the inside, along the stretch where the lap actually curves. */
@@ -611,10 +613,10 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
   const cy = 0.5 * (minRawY + maxRawY);
   const rawZSpan = hasElevation ? maxRawZ - minRawZ : 0;
   const minZ = hasElevation && rawZSpan > 1 ? minRawZ : 0;
-  // True height wherever the circuit has any; nearly flat ones are lifted up to 1.4x so their slopes still read.
+  // True height wherever the circuit has any; only nearly flat ones (under ~30 m: Zandvoort, Monza) are lifted, up to 1.4x, so their slopes still read.
   // Nothing on the calendar climbs more than about 105 m, so a taller span is a bad reading.
   const spanM = Math.max(1, rawZSpan * DECIMETER_TO_METER);
-  const zScale = hasElevation && rawZSpan > 1 ? DECIMETER_TO_METER * Math.min(clamp(55 / spanM, 1, 1.4), 130 / spanM) : 0;
+  const zScale = hasElevation && rawZSpan > 1 ? DECIMETER_TO_METER * Math.min(clamp(30 / spanM, 1, 1.4), 130 / spanM) : 0;
 
   // Transform raw path into Three.js right-handed Y-up meters
   const transformedRaw: THREE.Vector3[] = rawPath.map(
@@ -685,7 +687,9 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
 
   const smoothX = smoothCyclicGaussian(rawXArr, 1, 0.75);
   const smoothZ = smoothCyclicGaussian(rawZArr, 1, 0.75);
-  const smoothY = zScale > 0 ? smoothCyclicGaussian(rawYArr, Z_SMOOTH_RADIUS, 2.5) : rawYArr;
+  // The GPS height has single-sample spikes: a 5-frame cyclic median drops them (wider crests and dips survive), then the Gaussian rounds the slope
+  const despiked = rawYArr.map((_, i) => [-2, -1, 0, 1, 2].map((k) => rawYArr[(i + k + SPLINE_FRAME_COUNT) % SPLINE_FRAME_COUNT]).sort((a, b) => a - b)[2]);
+  const smoothY = zScale > 0 ? smoothCyclicGaussian(despiked, Z_SMOOTH_RADIUS, 2.5) : rawYArr;
 
   // Normalize smoothed elevation floor cleanly to y >= 0
   let minSmoothY = Number.POSITIVE_INFINITY;
@@ -1063,8 +1067,8 @@ function buildDriverLap(
     let y3d = frameY;
     if (hasValidElevation && origin.zScale > 0) {
       const rawY3d = Math.max(0, (zSmoothed[i] - origin.minZ) * origin.zScale - yFloorShift);
-      // Keep car tires smoothly planted on the smoothed asphalt when on track
-      y3d = proj.dist < 32 ? lerp(frameY, rawY3d, 0.15) : rawY3d;
+      // On track the car stays on the smoothed asphalt: leaking the noisy GPS height made it bob
+      y3d = proj.dist < 32 ? frameY : rawY3d;
     }
 
     const speed = clamp(toFinite(tel.speed?.[i]) ?? 0, 0, 400);

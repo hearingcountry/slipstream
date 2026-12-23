@@ -1,20 +1,21 @@
 import { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { AlertTriangle, RefreshCw, Trophy } from "@/components/ui/icons";
-import { AppShell } from "@/components/layout/AppShell";
+import { AppShell } from "@/modules/shell";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FirstPaint } from "@/components/season/FirstPaint";
+import { FirstPaint } from "@/modules/season";
 
-const SeasonOverviewPage = lazy(() => import("@/pages/SeasonOverviewPage"));
-const RaceExplorerPage = lazy(() => import("@/pages/RaceExplorerPage"));
-const TelemetryLabPage = lazy(() => import("@/pages/TelemetryLabPage"));
-const ComparePage = lazy(() => import("@/pages/ComparePage"));
-const WorldAtlasPage = lazy(() => import("@/pages/WorldAtlasPage"));
+// Route screens load on demand. Each module exposes them from its pages.ts entry.
+const SeasonOverviewPage = lazy(() => import("@/modules/season/pages").then((m) => ({ default: m.SeasonOverviewPage })));
+const RaceExplorerPage = lazy(() => import("@/modules/race/pages").then((m) => ({ default: m.RaceExplorerPage })));
+const TelemetryLabPage = lazy(() => import("@/modules/telemetry/pages").then((m) => ({ default: m.TelemetryLabPage })));
+const ComparePage = lazy(() => import("@/modules/compare/pages").then((m) => ({ default: m.ComparePage })));
+const WorldAtlasPage = lazy(() => import("@/modules/atlas/pages").then((m) => ({ default: m.WorldAtlasPage })));
 const NightFlight3DPage = lazy(() => import("@/pages/NightFlight3DPage"));
-const ConstructorPage = lazy(() => import("@/pages/ConstructorPage"));
-const DriverDossierPage = lazy(() => import("@/pages/DriverDossierPage"));
+const ConstructorPage = lazy(() => import("@/modules/constructors/pages").then((m) => ({ default: m.ConstructorPage })));
+const DriverDossierPage = lazy(() => import("@/modules/drivers/pages").then((m) => ({ default: m.DriverDossierPage })));
 
 interface ErrorBoundaryProps {
   children: ReactNode;

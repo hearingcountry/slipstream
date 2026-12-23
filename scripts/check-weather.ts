@@ -1,7 +1,7 @@
 // Self-check: stray 0 °C sensor samples must not reach the weather UI, and one rain sample must not make a session wet.
 import assert from "node:assert/strict";
-import { cleanTempSeries, extractWeatherSummary } from "../src/client/components/race/race-utils";
-import { summarizeQualiDeltas } from "../src/client/components/compare/compare-helpers";
+import { cleanTempSeries, extractWeatherSummary } from "../src/client/modules/race/components/race-utils";
+import { summarizeQualiDeltas } from "../src/client/modules/compare/components/compare-helpers";
 import type { SharedCircuitDuel, TiWeather } from "../src/shared/types";
 
 const weather = (n: number, rainCount: number, tt: number[] = Array(n).fill(30)): TiWeather =>

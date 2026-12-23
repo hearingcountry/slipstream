@@ -7,6 +7,7 @@ export type TelemetrySyncMode = "distance" | "time";
 interface SlipstreamState {
   // Active navigation & filters
   selectedSeason: number;
+  /** 0 = no round picked yet this visit; links then fall back to the season's latest round. */
   selectedRound: number;
   selectedSession: string;
 
@@ -51,7 +52,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
   persist(
     (set) => ({
       selectedSeason: 2026,
-      selectedRound: 1,
+      selectedRound: 0,
       selectedSession: "Race",
 
       fuelCorrected: false,
@@ -75,7 +76,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
             ? s
             : {
                 selectedSeason: year,
-                selectedRound: 1,
+                selectedRound: 0,
                 selectedRaceDrivers: [],
                 telemetryDrivers: [],
                 telemetryLaps: {},

@@ -1,17 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRightLeft,
-  Gauge,
-  Layers,
-  Play,
-  Radio,
-  RefreshCw,
-  SlidersHorizontal,
-  Timer,
-} from "@/components/ui/icons";
+import { AlertCircle, ArrowLeft, RefreshCw } from "@/components/ui/icons";
 import type {
   RaceDetailResponse,
   SessionLapsBundleResponse,
@@ -22,10 +11,10 @@ import type {
 } from "@shared/types";
 import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { DEFAULT_RACE_VIEW, RACE_VIEWS, parseRaceView } from "@/lib/race-views";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { MobileFold } from "@/components/ui/mobile-fold";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RaceHeroHeader } from "@/components/race/RaceHeroHeader";
 import {
@@ -65,32 +54,6 @@ import {
   toNum,
 } from "@/components/race/race-utils";
 
-type ExplorerTab =
-  | "strategy"
-  | "simulator"
-  | "replay"
-  | "pace"
-  | "overtakes-pits"
-  | "speed-weather"
-  | "results-feed";
-
-const VALID_EXPLORER_TABS: readonly ExplorerTab[] = [
-  "strategy",
-  "simulator",
-  "replay",
-  "pace",
-  "overtakes-pits",
-  "speed-weather",
-  "results-feed",
-];
-
-function parseExplorerTab(raw: string | null): ExplorerTab {
-  if (raw && (VALID_EXPLORER_TABS as readonly string[]).includes(raw)) {
-    return raw as ExplorerTab;
-  }
-  return "strategy";
-}
-
 export function RaceExplorerPage() {
   const params = useParams<{ year?: string; round?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -108,7 +71,7 @@ export function RaceExplorerPage() {
   const year =
     Number.isInteger(parsedYear) && parsedYear >= 1950 ? parsedYear : selectedSeason;
   const round =
-    Number.isInteger(parsedRound) && parsedRound >= 1 ? parsedRound : selectedRound;
+    Number.isInteger(parsedRound) && parsedRound >= 1 ? parsedRound : selectedRound || 1;
 
   // Sync URL params with Zustand store cleanly without spurious resets
   useEffect(() => {
@@ -140,9 +103,9 @@ export function RaceExplorerPage() {
   const [sessionLoading, setSessionLoading] = useState(false);
   const [lapsUnavailableMsg, setLapsUnavailableMsg] = useState<string | null>(null);
 
-  const activeTab = parseExplorerTab(searchParams.get("tab"));
+  const activeTab = parseRaceView(searchParams.get("tab"));
 
-  // Seven tabs do not fit on a phone: keep the open one in view, also when arriving from a link.
+  // Eight tabs do not fit on a phone: keep the open one in view, also when arriving from a link.
   const tabScroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const scroller = tabScroller.current;
@@ -152,11 +115,11 @@ export function RaceExplorerPage() {
 
   const handleTabChange = useCallback(
     (next: unknown) => {
-      const resolved = parseExplorerTab(typeof next === "string" ? next : null);
+      const resolved = parseRaceView(typeof next === "string" ? next : null);
       setSearchParams(
         (prev) => {
           const updated = new URLSearchParams(prev);
-          if (resolved === "strategy") {
+          if (resolved === DEFAULT_RACE_VIEW) {
             updated.delete("tab");
           } else {
             updated.set("tab", resolved);
@@ -505,45 +468,41 @@ export function RaceExplorerPage() {
         </div>
       )}
 
-      {/* 7 Crisp Single-Row Analytics Tabs synced with ?tab= */}
+      {/* In-page tabs synced with ?tab=. From lg up the sidebar lists the same views, so the bar stays for phones and the collapsed rail. */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <div className="sticky top-14 z-30 -mx-3 border-y border-white/[0.06] bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5">
+        <div className="sticky top-14 z-30 -mx-3 border-y border-white/[0.06] bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5 lg:in-data-[sidebar=open]:hidden">
           <div ref={tabScroller} className="flex w-full overflow-x-auto">
             <TabsList className="min-w-full shrink-0 flex-nowrap justify-start">
-              <TabsTrigger value="strategy" className="shrink-0 whitespace-nowrap">
-                <Layers className="h-3.5 w-3.5 text-red-400" />
-                Strategy
-              </TabsTrigger>
-              <TabsTrigger value="simulator" className="shrink-0 whitespace-nowrap">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-amber-400" />
-                Simulator
-              </TabsTrigger>
-              <TabsTrigger value="replay" className="shrink-0 whitespace-nowrap">
-                <Play className="h-3.5 w-3.5 text-rose-400" />
-                Replay
-              </TabsTrigger>
-              <TabsTrigger value="pace" className="shrink-0 whitespace-nowrap">
-                <Timer className="h-3.5 w-3.5 text-orange-400" />
-                Pace &amp; Gaps
-              </TabsTrigger>
-              <TabsTrigger value="overtakes-pits" className="shrink-0 whitespace-nowrap">
-                <ArrowRightLeft className="h-3.5 w-3.5 text-emerald-400" />
-                Overtakes &amp; Pits
-              </TabsTrigger>
-              <TabsTrigger value="speed-weather" className="shrink-0 whitespace-nowrap">
-                <Gauge className="h-3.5 w-3.5 text-cyan-400" />
-                Speed &amp; Weather
-              </TabsTrigger>
-              <TabsTrigger value="results-feed" className="shrink-0 whitespace-nowrap">
-                <Radio className="h-3.5 w-3.5 text-sky-400" />
-                Results &amp; Feed
-              </TabsTrigger>
+              {RACE_VIEWS.map(({ id, label, icon: Icon, color }) => (
+                <TabsTrigger key={id} value={id} className="shrink-0 whitespace-nowrap">
+                  <Icon className={`h-3.5 w-3.5 ${color}`} />
+                  {label}
+                </TabsTrigger>
+              ))}
             </TabsList>
           </div>
         </div>
 
+        {/* Result: classification, driver of the day, Race/Qualifying switch */}
+        <TabsContent value="result">
+          <ClassificationPanel
+            year={year}
+            round={round}
+            entrants={raceDetail.entrants ?? []}
+            driverMap={driverMap}
+            parsedLaps={parsedLaps}
+            raceResults={raceDetail.raceResults}
+            qualifyingResults={raceDetail.qualifyingResults}
+            sprintResults={raceDetail.sprintResults}
+            sprintQualifyingResults={raceDetail.sprintQualifyingResults}
+            driverOfTheDay={raceDetail.driverOfTheDay}
+            activeSession={activeSession}
+          />
+        </TabsContent>
+
         {/* Tab 1: Strategy (Synced Position Trace + Tyre Strategy) */}
         <TabsContent value="strategy" className="space-y-5">
+          {isRaceLike && (
           <PositionTraceChart
             laps={parsedLaps}
             orderedDrivers={orderedDrivers}
@@ -563,6 +522,7 @@ export function RaceExplorerPage() {
             onResetHighlight={handleResetStrategyHighlight}
             highlightedSet={strategyHighlightedSet}
           />
+          )}
 
           <TyreStrategyChart
             laps={parsedLaps}
@@ -679,23 +639,8 @@ export function RaceExplorerPage() {
           </div>
         </TabsContent>
 
-        {/* Tab 5: Results & Feed (Classification + Mini-Sectors + Ideal Lap + RCM + Context Radio) */}
-        <TabsContent value="results-feed" className="space-y-5">
-          <ClassificationPanel
-            year={year}
-            round={round}
-            entrants={raceDetail.entrants ?? []}
-            driverMap={driverMap}
-            parsedLaps={parsedLaps}
-            raceResults={raceDetail.raceResults}
-            qualifyingResults={raceDetail.qualifyingResults}
-            sprintResults={raceDetail.sprintResults}
-            sprintQualifyingResults={raceDetail.sprintQualifyingResults}
-            driverOfTheDay={raceDetail.driverOfTheDay}
-            activeSession={activeSession}
-          />
-
-          <MobileFold label="Race control messages and team radio">
+        {/* Radio & race control */}
+        <TabsContent value="radio-control">
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <RaceControlPanel
               rcm={rcm}
@@ -714,7 +659,6 @@ export function RaceExplorerPage() {
               loading={sessionLoading}
             />
           </div>
-          </MobileFold>
         </TabsContent>
       </Tabs>
     </div>

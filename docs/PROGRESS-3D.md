@@ -73,3 +73,7 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 
 - Dicek ulang 23 Desember 2026 (tampilan Circuit dan Chase): Yas Marina, Melbourne, Mexico City, dan Spielberg sudah wajar. Baku dikeringkan (tanah beige, pohon 1100→450); bercak hijau dari atas masih ada.
 - Deploy ke Cloudflare belum jalan: login OAuth dari browser ini ditolak ("unsupported browser").
+
+## Signature detail per sirkuit (cabang t3/enhance-circuit-signatures-2)
+
+- Yas Marina (23 Des 2026): hotel dengan podium dan menara bertingkat, marina dengan dermaga dan kapal pesiar (`nightflight-boats.ts`), kincir ria, atap cangkang merah tiga cuping dengan menara peluncur dan loop roller coaster. Dicek: orbit, chase, 76 fps rata-rata (p95 24,9 ms) di 1440x810, dev server. Terowongan pit exit belum dibuat. Data pit lane kosong untuk musim ini, jadi atap dan paddock dipasang pada garis start/finish.

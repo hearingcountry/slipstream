@@ -108,7 +108,7 @@ export interface NightFlightHudProps {
 // Breakpoints are container queries (@2xl, @5xl, @7xl) because the sidebar takes part of the window.
 const PANEL = "rounded-xl border border-white/10 bg-surface-sunken/92 shadow-[0_10px_28px_rgba(0,0,0,0.45)]";
 const ICON_BUTTON =
-  "inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-zinc-300 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-30 @5xl:h-9 @5xl:min-w-9";
+  "inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-zinc-300 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-30 @5xl:h-8 @5xl:min-w-8";
 
 // 5 emerald -> 5 crimson -> 5 violet, like the lights on the steering wheel
 const RPM_LED_COLORS = Array.from({ length: 15 }, (_, i) => (i < 5 ? "#10b981" : i < 10 ? "#ef4444" : "#a855f7"));
@@ -273,7 +273,7 @@ function Segmented<T extends string>({
           disabled={isDisabled?.(id)}
           onClick={() => onChange(id)}
           className={cn(
-            "inline-flex min-h-10 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 @5xl:min-h-7 @5xl:px-2.5",
+            "inline-flex min-h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 @5xl:min-h-7 @5xl:px-2.5",
             value === id ? "bg-brand text-white" : "text-zinc-400 hover:bg-white/[0.07] hover:text-white",
           )}
         >
@@ -850,7 +850,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
             options={yearOptions}
             placeholder={String(year)}
             container={rootRef}
-            className="w-[5.5rem] shrink-0 border-white/12 bg-white/[0.05] text-sm font-semibold @5xl:w-28"
+            className="h-8 w-20 shrink-0 border-white/12 bg-white/[0.05] text-[11px] font-semibold @5xl:w-24"
           />
           <Combobox
             ariaLabel="Circuit"
@@ -860,7 +860,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
             placeholder={`${year} round ${round}`}
             searchPlaceholder="Search a race, circuit or city"
             container={rootRef}
-            className="flex-1 border-white/12 bg-white/[0.05] text-sm font-semibold @5xl:w-64 @5xl:flex-none"
+            className="h-8 flex-1 border-white/12 bg-white/[0.05] text-[11px] font-semibold @5xl:w-56 @5xl:flex-none"
           />
           <button type="button" onClick={onNextRound} disabled={!canNextRound} aria-label="Next round" className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
             <ChevronRight className="size-4" />

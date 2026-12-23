@@ -526,6 +526,30 @@ function isProgressInZone(progress: number, zone: StraightZone3D): boolean {
 // Core Circuit & Driver Telemetry Builder
 // ============================================================================
 
+/** Steeply banked corners: [corner number, banking in degrees]. The telemetry has no roll, so the real values are listed here. */
+const BANKED_CORNERS: Record<string, Array<[number, number]>> = {
+  zandvoort: [[3, 18], [14, 18]], // Hugenholtzbocht and the final Arie Luyendyk bend
+};
+
+/** Rolls the frames of each listed corner toward the inside, along the stretch where the lap actually curves. */
+function applyBanking(frames: SplineFrame3D[], corners: CircuitCorner3D[], circuitId: string): void {
+  const list = BANKED_CORNERS[circuitId];
+  if (!list) return;
+  const n = frames.length, w = new Float32Array(n);
+  for (const [num, deg] of list) {
+    const c = corners.find((k) => k.number === num && !k.letter) ?? corners.find((k) => k.number === num);
+    if (!c) continue;
+    const mid = Math.round(wrap01(c.progress) * n) % n, dir = Math.sign(frames[mid].curvature) || 1;
+    const on = (i: number) => frames[(i + n) % n].curvature * dir > 0.0025;
+    let a = mid, b = mid;
+    while (a > mid - 45 && on(a - 1)) a--;
+    while (b < mid + 45 && on(b + 1)) b++;
+    for (let i = a; i <= b; i++) w[(i + n) % n] += dir * deg * (Math.PI / 180);
+  }
+  const bank = smoothCyclicGaussian(Array.from(w), 5, 2.5);
+  frames.forEach((f, i) => { if (Math.abs(bank[i]) > 1e-3) f.bank = bank[i]; });
+}
+
 export function buildNightFlightData(args: BuildNightFlightDataArgs): {
   circuit: BuiltCircuit3D;
   driverLaps: NightFlightDriverLap[];
@@ -873,6 +897,8 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
     primaryLap,
     origin,
   );
+
+  applyBanking(frames, corners, raceDetail.race.circuitId);
 
   // 8. Build Pit Lane 3D coordinates (pitLanePoints)
   const pitLanePoints = buildPitLanePoints(frames, cornersRaw, origin, boundsRadius);
@@ -1940,6 +1966,15 @@ function frameAt(frames: SplineFrame3D[], totalLengthM: number, progress: number
     rz = f0.right[2];
   }
 
+  // Banked corners: roll right and up about the tangent
+  const bank = lerp(f0.bank ?? 0, f1.bank ?? 0, alpha);
+  if (bank) {
+    // up first (right x tangent for the flat right), then both turn by the bank angle
+    const fux = ry * tz - rz * ty, fuy = rz * tx - rx * tz, fuz = rx * ty - ry * tx, c = Math.cos(bank), s = Math.sin(bank);
+    const nrx = rx * c + fux * s, nry = ry * c + fuy * s, nrz = rz * c + fuz * s;
+    rx = nrx; ry = nry; rz = nrz;
+  }
+
   // up = cross(right, tangent)
   let ux = ry * tz - rz * ty;
   let uy = rz * tx - rx * tz;
@@ -1959,6 +1994,7 @@ function frameAt(frames: SplineFrame3D[], totalLengthM: number, progress: number
     tangent: [tx, ty, tz],
     right: [rx, ry, rz],
     up: [ux, uy, uz],
+    ...(bank ? { bank } : {}),
     sector: nearest.sector,
     curvature: lerp(f0.curvature, f1.curvature, alpha),
     speedHintKph: lerp(f0.speedHintKph, f1.speedHintKph, alpha),
@@ -2068,7 +2104,7 @@ export function sampleDriverAtTime(
     timeSec: t,
     progress,
     x: frame.pos[0] + frame.right[0] * lateralM,
-    y: frame.pos[1],
+    y: frame.pos[1] + frame.right[1] * lateralM,
     z: frame.pos[2] + frame.right[2] * lateralM,
     lateralM,
     speed: lerp(s0.speed, s1.speed, alpha),

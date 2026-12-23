@@ -68,6 +68,7 @@ export function sampleFrame(frames: SplineFrame3D[], progress: number): SplineFr
     curvature: a.curvature + (b.curvature - a.curvature) * t,
     speedHintKph: a.speedHintKph + (b.speedHintKph - a.speedHintKph) * t,
     isStraightZone: t < 0.5 ? a.isStraightZone : b.isStraightZone,
+    ...(a.bank || b.bank ? { bank: (a.bank ?? 0) + ((b.bank ?? 0) - (a.bank ?? 0)) * t } : {}),
   };
 }
 
@@ -223,10 +224,18 @@ export function surfaceMaterial(key: string, uniforms: SurfaceUniforms, attrs: s
   return mat;
 }
 
+/** Height of a banked cross-section at `lat` metres to the right: linear across the track, back to level over `fall` m beside it. */
+export function bankRise(bank: number | undefined, lat: number, hw: number, fall: number): number {
+  if (!bank) return 0;
+  const out = Math.max(0, Math.abs(lat) - hw);
+  return Math.tan(bank) * Math.max(-hw, Math.min(hw, lat)) * (fall > 0 ? Math.max(0, 1 - out / fall) : 1);
+}
+
 function extrudeClosedRibbon(
   circuit: BuiltCircuit3D,
   yOffset: number,
   getSpan: (fi: number) => [number, number],
+  fall = 0,
 ): THREE.BufferGeometry {
   const { frames, totalLengthM } = circuit, n = frames.length, cols = n + 1;
   const pos = new Float32Array(cols * 6), norm = new Float32Array(cols * 6), uv = new Float32Array(cols * 4);
@@ -235,10 +244,12 @@ function extrudeClosedRibbon(
   for (let i = 0; i <= n; i++) {
     const fi = i % n, f = frames[fi], [latL, latR] = getSpan(fi), arcM = i === n ? totalLengthM : f.sMeters;
     const vL = i * 2, vR = vL + 1;
+    const rL = bankRise(f.bank, latL, circuit.trackHalfWidthM, fall), rR = bankRise(f.bank, latR, circuit.trackHalfWidthM, fall), tilt = f.bank ? Math.tan(f.bank) : 0, nl = 1 / Math.hypot(1, tilt);
     for (let k = 0; k < 3; k++) {
-      pos[vL * 3 + k] = f.pos[k] + f.right[k] * latL + f.up[k] * yOffset;
-      pos[vR * 3 + k] = f.pos[k] + f.right[k] * latR + f.up[k] * yOffset;
-      norm[vL * 3 + k] = f.up[k]; norm[vR * 3 + k] = f.up[k];
+      pos[vL * 3 + k] = f.pos[k] + f.right[k] * latL + f.up[k] * (yOffset + rL);
+      pos[vR * 3 + k] = f.pos[k] + f.right[k] * latR + f.up[k] * (yOffset + rR);
+      const nk = (f.up[k] - f.right[k] * tilt) * nl; // the higher edge leans the surface away from it
+      norm[vL * 3 + k] = nk; norm[vR * 3 + k] = nk;
     }
     uv[vL * 2] = i / n; uv[vL * 2 + 1] = 0; uv[vR * 2] = i / n; uv[vR * 2 + 1] = 1;
     aLat[vL] = latL; aLat[vR] = latR; aCurv[vL] = f.curvature; aCurv[vR] = f.curvature;
@@ -434,7 +445,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
     rough = mix(0.97, 0.7, kerb);
   `, ["uHalf", "uStreet", "uMow"], { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   sides.forEach((s, k) => {
-    const geo = extrudeClosedRibbon(fine, -0.02, (fi) => (k === 0 ? [-s.edge[fi], -hw + 0.05] : [hw - 0.05, s.edge[fi]]));
+    const geo = extrudeClosedRibbon(fine, -0.02, (fi) => (k === 0 ? [-s.edge[fi], -hw + 0.05] : [hw - 0.05, s.edge[fi]]), 6);
     for (const [name, src] of [["aRunoff", s.runoff], ["aKerb", s.kerb], ["aPit", s.pit]] as const) {
       const a = new Float32Array((n + 1) * 2);
       for (let i = 0; i <= n; i++) a[i * 2] = a[i * 2 + 1] = src[i % n];
@@ -485,9 +496,20 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
       bump = a1 * 0.008 * (1.0 - smoothstep(10.0, 50.0, dist));
       rough = mix(0.93, 0.68, rubber);
 
+      // Dusty, paler tarmac off the racing line; loose rubber marbles in a band near each edge; polished dark braking zones are skipped here
+      float off = smoothstep(2.5, 6.0, abs(gd)) * (1.0 - rubber);
+      col = mix(col, col * 1.0 + vec3(0.03, 0.028, 0.024), off * 0.8);
+      float marble = smoothstep(uHalf - 3.2, uHalf - 1.6, abs(v_aLatMeters)) * (1.0 - smoothstep(uHalf - 0.6, uHalf - 0.3, abs(v_aLatMeters)));
+      float speck = smoothstep(0.72, 0.9, a1) * (1.0 - smoothstep(25.0, 90.0, dist));
+      col = mix(col, vec3(0.05, 0.05, 0.055), marble * (0.35 + 0.4 * macro) * (0.4 + speck));
+      // Longitudinal paving seam between the laid lanes (fades with distance so it cannot shimmer)
+      float lane = abs(fract((v_aLatMeters + uHalf) / 4.4 + 0.5) - 0.5) * 4.4;
+      col *= 1.0 - 0.1 * (1.0 - smoothstep(0.02, 0.05 + fl, lane)) * (1.0 - smoothstep(30.0, 120.0, dist)) * step(0.5, h1 + 0.2);
+
       float fw = max(fwidth(v_aLatMeters), 0.01), lw = max(0.09, min(dist * 0.0005, 0.24));
       float line = 1.0 - smoothstep(lw - fw * 0.5, lw + fw, abs(abs(v_aLatMeters) - (uHalf - 0.22)));
-      col = mix(col, vec3(0.74) * (0.75 + 0.5 * a1), line * 0.92);
+      float worn = 0.62 + 0.38 * smoothstep(0.25, 0.75, fbm2(rc * vec2(0.5, 3.0) + 11.0)); // paint scuffed by tyres
+      col = mix(col, vec3(0.74) * (0.75 + 0.5 * a1), line * 0.92 * worn);
     `, ["uHalf"]),
   );
   asphaltMesh.name = "AsphaltSurface";
@@ -613,8 +635,9 @@ function buildStartFinishAssembly(
   const sf = new THREE.Group();
   sf.name = "StartFinishAssembly";
   const f0 = circuit.frames[0], hw = circuit.trackHalfWidthM;
+  // frame.right is the driver's right (tangent x up), so a proper rotation needs its negative as +X
   const basis = new THREE.Matrix4().makeBasis(
-    new THREE.Vector3(...f0.right), new THREE.Vector3(...f0.up), new THREE.Vector3(...f0.tangent),
+    new THREE.Vector3(...f0.right).negate(), new THREE.Vector3(...f0.up), new THREE.Vector3(...f0.tangent),
   );
 
   const checkerTex = makeCanvasTex(256, 64, (ctx) => {
@@ -643,7 +666,7 @@ function buildStartFinishAssembly(
     const fs = sampleFrame(circuit.frames, wrap01(1.0 - (11.0 + slot * 4.4) / totalLen));
     const lat = (slot % 2 === 0 ? -1 : 1) * Math.min(2.75, hw * 0.42);
     const sr = new THREE.Vector3(...fs.right), su = new THREE.Vector3(...fs.up), fwd = new THREE.Vector3(...fs.tangent);
-    const m = new THREE.Matrix4().makeBasis(sr, su, fwd).setPosition(
+    const m = new THREE.Matrix4().makeBasis(sr.clone().negate(), su, fwd).setPosition(
       fs.pos[0] + sr.x * lat + su.x * 0.022, fs.pos[1] + sr.y * lat + su.y * 0.022, fs.pos[2] + sr.z * lat + su.z * 0.022,
     );
     for (const part of [makeBox(2.25, 0.012, 0.14, 0, 0, 1.6), makeBox(0.14, 0.012, 2.1, -1.055, 0, 0.56), makeBox(0.14, 0.012, 2.1, 1.055, 0, 0.56)]) {
@@ -693,9 +716,9 @@ function buildStartFinishAssembly(
   }
   gantry.traverse((o) => { o.castShadow = true; });
   const flatFwd = new THREE.Vector3(f0.tangent[0], 0, f0.tangent[2]).normalize();
-  const flatRight = new THREE.Vector3().crossVectors(flatFwd, WORLD_UP).normalize();
+  const flatLeft = new THREE.Vector3().crossVectors(WORLD_UP, flatFwd).normalize();
   gantry.position.set(f0.pos[0], f0.pos[1], f0.pos[2]);
-  gantry.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flatRight, WORLD_UP, flatFwd));
+  gantry.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flatLeft, WORLD_UP, flatFwd));
   sf.add(gantry);
   return sf;
 }

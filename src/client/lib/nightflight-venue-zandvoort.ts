@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { bankRise, computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
@@ -54,7 +54,7 @@ function trackside(circuit: BuiltCircuit3D, x: number, z: number) {
     if (d < best) { best = d; k = i; }
   }
   const f = frames[k];
-  return { progress: k / frames.length, y: f.pos[1], right: (x - f.pos[0]) * f.right[0] + (z - f.pos[2]) * f.right[2] };
+  return { progress: k / frames.length, y: f.pos[1], bank: f.bank, right: (x - f.pos[0]) * f.right[0] + (z - f.pos[2]) * f.right[2] };
 }
 /** 1 inside from..to (which may run over the line), easing in and out over `soft` of a lap. NaN bounds give 0. */
 const during = (p: number, from: number, to: number, soft = 0.008) => {
@@ -76,7 +76,7 @@ function openAreas(A: Anchors): Array<[number, number, number]> {
 export const zandvoort: Venue = {
   // Dunes rise from the sand beside the lap, levelled at the road; the crests stand back from the track
   shape: (x, z, h, d, circuit) => {
-    const { y } = trackside(circuit, x, z);
+    const { y: y0, bank, right } = trackside(circuit, x, z), y = y0 + bankRise(bank, right, circuit.trackHalfWidthM, 6); // follows the banked road
     const lift = dune(x, z) * 17 * smooth(40, 170, d) * smooth(lowest(circuit) - 4, lowest(circuit) + 3, h);
     return h + (y - 0.55 - h) * smooth(70, 20, d) + lift;
   },

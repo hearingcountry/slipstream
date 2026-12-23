@@ -198,18 +198,24 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
       col = mix(col, col * mix(vec3(1.12, 1.08, 0.9), vec3(0.86, 0.92, 0.82), strip), smoothstep(170.0, 260.0, v_aFar) * (1.0 - smoothstep(500.0, 1500.0, dist)));
     }
     // Lawns between the blocks of a street circuit, woodland on the distant slopes
-    col = mix(col, vec3(0.085, 0.15, 0.035) * (0.5 + fine), uCity * smoothstep(0.52, 0.56, wn) * smoothstep(34.0, 40.0, v_aFar));
-    float woods = smoothstep(0.62 - uWooded * 0.3, 0.7 - uWooded * 0.25, wn) * smoothstep(220.0, 700.0, v_aFar);
-    col = mix(col, vec3(0.03, 0.058, 0.02) * (0.55 + 0.9 * vnoise(p * 0.09)), woods * step(0.01, uWooded));
+    // The branches below only skip noise whose weight is zero, so the picture is unchanged (the texture fetch stays outside: derivatives)
+    float cityK = uCity * smoothstep(0.52, 0.56, wn) * smoothstep(34.0, 40.0, v_aFar);
+    if (cityK > 0.0) col = mix(col, vec3(0.085, 0.15, 0.035) * (0.5 + fine), cityK);
+    float woods = smoothstep(0.62 - uWooded * 0.3, 0.7 - uWooded * 0.25, wn) * smoothstep(220.0, 700.0, v_aFar) * step(0.01, uWooded);
+    if (woods > 0.0) col = mix(col, vec3(0.03, 0.058, 0.02) * (0.55 + 0.9 * vnoise(p * 0.09)), woods);
     // Forest floor under the trees; from far away it has to pass for the canopy itself
     float floorK = smoothstep(0.25, 0.75, v_aWood + (mid - 0.5) * 0.3);
-    vec3 litter = mix(vec3(0.062, 0.05, 0.03), vec3(0.04, 0.06, 0.022), smoothstep(0.35, 0.65, mid)) * (0.6 + 0.8 * fine);
-    vec3 canopy = mix(vec3(0.022, 0.036, 0.016), vec3(0.05, 0.075, 0.024), vnoise(p * 0.012 + 5.0)) * (0.5 + 1.0 * vnoise(p * 0.07));
-    col = mix(col, mix(litter, canopy, smoothstep(250.0, 900.0, dist)), floorK);
+    if (floorK > 0.0) {
+      vec3 litter = mix(vec3(0.062, 0.05, 0.03), vec3(0.04, 0.06, 0.022), smoothstep(0.35, 0.65, mid)) * (0.6 + 0.8 * fine);
+      vec3 canopy = mix(vec3(0.022, 0.036, 0.016), vec3(0.05, 0.075, 0.024), vnoise(p * 0.012 + 5.0)) * (0.5 + 1.0 * vnoise(p * 0.07));
+      col = mix(col, mix(litter, canopy, smoothstep(250.0, 900.0, dist)), floorK);
+    }
     float paved = smoothstep(0.46, 0.54, v_aPaved + (fine - 0.5) * 0.05);
     float worn = texture2D(tAsphalt, p / 3.3).r;
-    col = mix(col, vec3(0.13, 0.13, 0.128) * (0.55 + 0.75 * worn) * (0.8 + 0.4 * fbm2(p * 0.05)), paved);
-    bump *= 1.0 - paved;
+    if (paved > 0.0) {
+      col = mix(col, vec3(0.13, 0.13, 0.128) * (0.55 + 0.75 * worn) * (0.8 + 0.4 * fbm2(p * 0.05)), paved);
+      bump *= 1.0 - paved;
+    }
     // Beach at the waterline
     col = mix(col, vec3(0.45, 0.38, 0.27) * (0.6 + 0.7 * texture2D(tGravel, p / 2.4).r), 1.0 - smoothstep(uSeaY + 0.7, uSeaY + 1.7, vWPos.y));
   `, ["uSeaY", "uCity", "uGrass", "uWooded"]));

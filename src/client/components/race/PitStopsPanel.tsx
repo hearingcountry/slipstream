@@ -12,6 +12,7 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { cn } from "@/lib/utils";
 import { computeMedian, type DriverMeta } from "./race-utils";
+import { ReplayLapLink } from "./ReplayLapLink";
 
 interface PitStopsPanelProps {
   pitStopsDhl: DhlPitStopRow[];
@@ -321,9 +322,12 @@ export function PitStopsPanel({
       {
         accessorKey: "lap",
         header: "Lap",
-        cell: ({ row }) => (
-          <span className="font-mono tabular-nums text-zinc-400">L{row.original.lap}</span>
-        ),
+        cell: ({ row }) =>
+          row.original.lap >= 1 ? (
+            <ReplayLapLink lap={row.original.lap}>L{row.original.lap}</ReplayLapLink>
+          ) : (
+            <span className="font-mono tabular-nums text-zinc-400">L{row.original.lap}</span>
+          ),
       },
       {
         accessorKey: "durationSec",
@@ -409,9 +413,12 @@ export function PitStopsPanel({
       {
         accessorKey: "lap",
         header: "Lap",
-        cell: ({ row }) => (
-          <span className="font-mono tabular-nums text-zinc-400">L{row.original.lap}</span>
-        ),
+        cell: ({ row }) =>
+          row.original.lap >= 1 ? (
+            <ReplayLapLink lap={row.original.lap}>L{row.original.lap}</ReplayLapLink>
+          ) : (
+            <span className="font-mono tabular-nums text-zinc-400">L{row.original.lap}</span>
+          ),
       },
       {
         accessorKey: "pitLaneTimeSec",

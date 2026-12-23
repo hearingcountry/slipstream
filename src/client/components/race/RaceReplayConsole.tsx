@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
+import { useSearchParams } from "react-router";
 import {
   AlertTriangle,
   Crosshair,
@@ -52,6 +53,7 @@ import {
   type SampledCarState,
   type SampledRaceState,
 } from "./race-replay-engine";
+import { parseReplayLap } from "./ReplayLapLink";
 
 // ============================================================
 // Props & Constants
@@ -892,6 +894,10 @@ export function RaceReplayConsole({
   const scrubberThumbRef = useRef<HTMLDivElement | null>(null);
   const liveClockRef = useRef<HTMLSpanElement | null>(null);
 
+  // Which `?lap=` the timeline was last positioned for (cleared whenever the timeline resets to lights-out).
+  const appliedLapRef = useRef<{ model: RaceReplayModel; lap: number } | null>(null);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
   const speedRef = useRef<ReplaySpeed>(speed);
   speedRef.current = speed;
   const followedDriverRef = useRef<string | null>(followedDriver);
@@ -987,6 +993,7 @@ export function RaceReplayConsole({
   useEffect(() => {
     setIsPlaying(false);
     setFollowedDriver(null);
+    appliedLapRef.current = null;
     prevRanksRef.current = new Map();
     if (!model || !initialState) {
       latestSampleRef.current = null;
@@ -996,6 +1003,40 @@ export function RaceReplayConsole({
     latestSampleRef.current = initialState;
     syncScrubberDom(initialState);
   }, [modelKey, model, initialState, syncScrubberDom]);
+
+  // `?lap=N` (from an event link or a shared URL): start paused at that lap.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlLap = parseReplayLap(searchParams.get("lap"), model?.totalLaps ?? 0);
+  useEffect(() => {
+    if (!model || urlLap == null) return;
+    const done = appliedLapRef.current;
+    if (done?.model === model && done.lap === urlLap) return; // already there (we wrote it ourselves)
+    appliedLapRef.current = { model, lap: urlLap };
+    const marker = model.lapMarkers.reduce<(typeof model.lapMarkers)[number] | null>(
+      (best, m) => (m.lap <= urlLap && (!best || m.lap > best.lap) ? m : best),
+      null,
+    );
+    setIsPlaying(false);
+    // +1s: sampling exactly on the marker can still report the previous lap
+    const sec = marker ? Math.min(model.raceEndTime, marker.sessionSec + 1) : model.raceStartTime;
+    renderImmediateAt(sec, true);
+  }, [model, urlLap, renderImmediateAt]);
+
+  // Write the lap back with replace-navigation, only when a seek ends or playback pauses (never per frame).
+  const syncLapToUrl = useCallback(() => {
+    const lap = latestSampleRef.current?.leaderLap;
+    if (!lap || !model) return;
+    appliedLapRef.current = { model, lap };
+    setSearchParams(
+      (prev) => {
+        if (prev.get("lap") === String(lap)) return prev;
+        const next = new URLSearchParams(prev);
+        next.set("lap", String(lap));
+        return next;
+      },
+      { replace: true },
+    );
+  }, [model, setSearchParams]);
 
   // Rebuild DPR-scaled Offscreen Static Track Canvas STRICTLY on resize, mobile breakpoint, or model change
   useEffect(() => {
@@ -1176,14 +1217,18 @@ export function RaceReplayConsole({
     [model, fracFromClientX, lookupLapForSec, seekToFrac],
   );
 
-  const handleScrubPointerUp = useCallback((e: PointerEvent<HTMLDivElement>) => {
-    if (isScrubbingRef.current) {
-      isScrubbingRef.current = false;
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
+  const handleScrubPointerUp = useCallback(
+    (e: PointerEvent<HTMLDivElement>) => {
+      if (isScrubbingRef.current) {
+        isScrubbingRef.current = false;
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+        syncLapToUrl();
       }
-    }
-  }, []);
+    },
+    [syncLapToUrl],
+  );
 
   const handleScrubKeyDown = useCallback(
     (e: KeyboardEvent<HTMLDivElement>) => {
@@ -1213,6 +1258,15 @@ export function RaceReplayConsole({
       }
     },
     [model, renderImmediateAt],
+  );
+
+  const handleScrubKeyUp = useCallback(
+    (e: KeyboardEvent<HTMLDivElement>) => {
+      if (!isPlayingRef.current && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+        syncLapToUrl();
+      }
+    },
+    [syncLapToUrl],
   );
 
   // Click directly on a car dot in the 2D canvas to toggle Follow Driver
@@ -1248,7 +1302,8 @@ export function RaceReplayConsole({
     setIsPlaying(false);
     prevRanksRef.current = new Map();
     renderImmediateAt(model.raceStartTime, true);
-  }, [model, renderImmediateAt]);
+    syncLapToUrl();
+  }, [model, renderImmediateAt, syncLapToUrl]);
 
   const handleTogglePlay = useCallback(() => {
     if (!model) return;
@@ -1258,7 +1313,8 @@ export function RaceReplayConsole({
       }
       return !prev;
     });
-  }, [model]);
+    if (isPlayingRef.current) syncLapToUrl(); // pausing
+  }, [model, syncLapToUrl]);
 
   // Derived maps for Timing Tower rendering
   const carMap = useMemo(() => {
@@ -1529,6 +1585,7 @@ export function RaceReplayConsole({
               if (!isScrubbingRef.current) setHoverPreview(null);
             }}
             onKeyDown={handleScrubKeyDown}
+            onKeyUp={handleScrubKeyUp}
             className="group relative flex h-7 w-full cursor-pointer touch-none items-center select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/60 focus-visible:rounded-md"
           >
             {/* Hover / Drag Floating Time Preview */}

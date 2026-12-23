@@ -10,6 +10,7 @@ import {
   type DriverMeta,
   type ParsedRcmRow,
 } from "./race-utils";
+import { ReplayLapLink } from "./ReplayLapLink";
 
 interface RaceControlPanelProps {
   rcm: TiRcmRaw | null;
@@ -226,11 +227,14 @@ export function RaceControlPanel({
                       >
                         {row.badgeType}
                       </span>
-                      {row.lap != null && (
-                        <Badge variant="mono" className="py-0 text-xs">
-                          {row.lap === 0 ? "Pre-Race" : `Lap ${row.lap}`}
-                        </Badge>
-                      )}
+                      {row.lap != null &&
+                        (row.lap >= 1 ? (
+                          <ReplayLapLink lap={row.lap} />
+                        ) : (
+                          <Badge variant="mono" className="py-0 text-xs">
+                            Pre-Race
+                          </Badge>
+                        ))}
                       {row.sector != null && (
                         <Badge
                           variant="outline"

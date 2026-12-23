@@ -17,6 +17,7 @@ import {
   type ParsedOvertakesResult,
   type TrackStatusBand,
 } from "./race-utils";
+import { ReplayLapLink } from "./ReplayLapLink";
 
 interface OvertakesPanelProps {
   parsedOvertakes: ParsedOvertakesResult;
@@ -687,9 +688,13 @@ export function OvertakesPanel({
                         className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs hover:bg-white/[0.025]"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-8 shrink-0 font-mono text-xs tabular-nums text-zinc-500">
-                            {ev.lap != null ? `L${ev.lap}` : "—"}
-                          </span>
+                          {ev.lap != null && ev.lap >= 1 ? (
+                            <ReplayLapLink lap={ev.lap}>L{ev.lap}</ReplayLapLink>
+                          ) : (
+                            <span className="w-8 shrink-0 font-mono text-xs tabular-nums text-zinc-500">
+                              {ev.lap != null ? `L${ev.lap}` : "—"}
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-zinc-100">
                             <span
                               className="h-2 w-2 rounded-full"

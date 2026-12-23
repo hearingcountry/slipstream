@@ -420,6 +420,9 @@ export function PitStrategySimulator({
     const simPositions = pts.map((p) => p.simPosition);
 
     const finalDelta = simResult.totalDeltaSec;
+    // Sub-second tick steps need a decimal or the axis repeats "+1s, +1s, +0s".
+    const deltaDecimals =
+      Math.max(0, ...cumDeltas) - Math.min(0, ...cumDeltas) < 5 ? 1 : 0;
     const primaryLineColor =
       Math.abs(finalDelta) < 0.05
         ? "#94a3b8"
@@ -532,7 +535,7 @@ export function PitStrategySimulator({
     return {
       animationDuration: 280,
       grid: {
-        top: 34,
+        top: 56,
         left: isMobile ? 42 : 52,
         right: isMobile ? 36 : 46,
         bottom: 34,
@@ -615,7 +618,7 @@ export function PitStrategySimulator({
           name: "Δs (− faster)",
           nameTextStyle: { color: "#8b93a7", fontSize: 10, padding: [0, 0, 0, 12] },
           axisLabel: {
-            formatter: (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(0)}s`,
+            formatter: (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(deltaDecimals)}s`,
           },
         },
         {
@@ -742,7 +745,7 @@ export function PitStrategySimulator({
     return {
       animationDuration: 260,
       grid: {
-        top: 34,
+        top: 56,
         left: isMobile ? 42 : 48,
         right: 18,
         bottom: 34,
@@ -919,7 +922,7 @@ export function PitStrategySimulator({
                   />
                 )}
                 <div className="flex flex-col">
-                  <span className="text-[11px] font-semibold text-zinc-500">
+                  <span className="text-xs font-semibold text-zinc-500">
                     Contender
                   </span>
                   <ReuiSelect
@@ -933,7 +936,7 @@ export function PitStrategySimulator({
               </div>
 
               {simResult.hasWetLaps && (
-                <Badge variant="warning" className="text-[11px]">
+                <Badge variant="warning" className="text-xs">
                   <Info className="h-3 w-3" />
                   Mixed/Wet race — dry compounds modelled
                 </Badge>
@@ -948,7 +951,7 @@ export function PitStrategySimulator({
                 size="sm"
                 onClick={handleResetToActual}
                 className={cn(
-                  "h-8 gap-1.5 px-2.5 text-[11px]",
+                  "h-8 gap-1.5 px-2.5 text-xs",
                   isActualActive && "border-white/25 bg-white/[0.09] text-white",
                 )}
               >
@@ -961,7 +964,7 @@ export function PitStrategySimulator({
                   type="button"
                   onClick={handleApplyOptimalOneStop}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer",
+                    "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition cursor-pointer",
                     isOpt1Active
                       ? "border-emerald-500/55 bg-emerald-500/18 text-emerald-100 shadow-sm shadow-emerald-950/50"
                       : "border-white/10 bg-surface-raised text-zinc-200 hover:border-emerald-500/40 hover:bg-emerald-500/10",
@@ -972,7 +975,7 @@ export function PitStrategySimulator({
                   {opt1Delta != null && (
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums",
+                        "rounded px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums",
                         opt1Delta < -0.05
                           ? "bg-emerald-500/20 text-emerald-300"
                           : opt1Delta > 0.05
@@ -991,7 +994,7 @@ export function PitStrategySimulator({
                   type="button"
                   onClick={handleApplyOptimalTwoStop}
                   className={cn(
-                    "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-medium transition cursor-pointer",
+                    "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition cursor-pointer",
                     isOpt2Active
                       ? "border-emerald-500/55 bg-emerald-500/18 text-emerald-100 shadow-sm shadow-emerald-950/50"
                       : "border-white/10 bg-surface-raised text-zinc-200 hover:border-emerald-500/40 hover:bg-emerald-500/10",
@@ -1002,7 +1005,7 @@ export function PitStrategySimulator({
                   {opt2Delta != null && (
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums",
+                        "rounded px-1.5 py-0.5 font-mono text-xs font-bold tabular-nums",
                         opt2Delta < -0.05
                           ? "bg-emerald-500/20 text-emerald-300"
                           : opt2Delta > 0.05
@@ -1028,7 +1031,7 @@ export function PitStrategySimulator({
                       disabled={disabled}
                       onClick={() => handleSetStopCount(cnt)}
                       className={cn(
-                        "rounded-md px-2.5 py-1 text-[11px] font-medium transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed",
+                        "rounded-md px-2.5 py-1 text-xs font-medium transition cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed",
                         active
                           ? "bg-brand text-white shadow-sm"
                           : "text-zinc-400 hover:text-zinc-100",
@@ -1062,7 +1065,7 @@ export function PitStrategySimulator({
                           type="button"
                           onClick={() => setSimScType(t)}
                           className={cn(
-                            "rounded px-2 py-0.5 font-mono text-[11px] font-bold transition cursor-pointer",
+                            "rounded px-2 py-0.5 font-mono text-xs font-bold transition cursor-pointer",
                             simScType === t
                               ? t === "SC"
                                 ? "bg-orange-500 text-zinc-950"
@@ -1076,7 +1079,7 @@ export function PitStrategySimulator({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-[11px] font-semibold text-orange-200 tabular-nums">
+                      <span className="font-mono text-xs font-semibold text-orange-200 tabular-nums">
                         L{clampedScLap}–L{Math.min(driverMaxLap, clampedScLap + 1)}
                       </span>
                       <input
@@ -1088,7 +1091,7 @@ export function PitStrategySimulator({
                         aria-label="Simulated Safety Car lap"
                         className="h-1.5 w-24 sm:w-32 cursor-pointer accent-orange-500"
                       />
-                      <span className="hidden font-mono text-[11px] text-zinc-400 sm:inline tabular-nums">
+                      <span className="hidden font-mono text-xs text-zinc-400 sm:inline tabular-nums">
                         ({simScType === "SC" ? paceModel.pitLossSC.toFixed(1) : paceModel.pitLossVSC.toFixed(1)}s pit)
                       </span>
                     </div>
@@ -1112,7 +1115,7 @@ export function PitStrategySimulator({
             </div>
 
             {optimalStrategies && (
-              <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+              <span className="font-mono text-xs text-zinc-500 tabular-nums">
                 Based on {paceModel.cleanLapCount} clean laps. Compared{" "}
                 {optimalStrategies.evaluatedCount.toLocaleString()} strategies in{" "}
                 {Math.max(0.1, optimalStrategies.computeMs).toFixed(1)} ms.
@@ -1132,7 +1135,7 @@ export function PitStrategySimulator({
               <GitCompareArrows className="h-4 w-4 text-red-400" />
               Interactive Stint &amp; Pit-Window Editor
             </CardTitle>
-            <CardDescription className="font-mono text-[11px] tabular-nums">
+            <CardDescription className="font-mono text-xs tabular-nums">
               Actual: {formatStintSummary(actualStints)} · Simulated:{" "}
               <span className="text-zinc-200">{formatStintSummary(simStints)}</span>
             </CardDescription>
@@ -1141,11 +1144,11 @@ export function PitStrategySimulator({
           <div className="flex flex-wrap items-center gap-2">
             {/* FIA 2-Compound Compliance Pill */}
             {activeSession === "Sprint" ? (
-              <Badge variant="outline" className="text-[11px] text-zinc-300">
+              <Badge variant="outline" className="text-xs text-zinc-300">
                 Sprint · Free Compound Choice
               </Badge>
             ) : simResult.fiaTwoCompoundValid ? (
-              <Badge variant="success" className="gap-1.5 text-[11px]">
+              <Badge variant="success" className="gap-1.5 text-xs">
                 <CheckCircle2 className="h-3 w-3" />
                 FIA 2-Compound Legal (
                 {simResult.distinctCompoundsUsed
@@ -1156,7 +1159,7 @@ export function PitStrategySimulator({
             ) : (
               <Badge
                 variant="primary"
-                className="gap-1.5 border-rose-500/45 bg-rose-500/20 text-[11px] text-rose-200"
+                className="gap-1.5 border-rose-500/45 bg-rose-500/20 text-xs text-rose-200"
               >
                 <ShieldAlert className="h-3 w-3" />
                 FIA 2-Compound Violation (1 Compound Only)
@@ -1170,7 +1173,7 @@ export function PitStrategySimulator({
           <div className="space-y-2.5 rounded-xl border border-white/[0.07] bg-surface-sunken p-3">
             {/* Actual Bar */}
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-zinc-400">
                   Actual Strategy ({effectiveDriver})
                 </span>
@@ -1192,7 +1195,7 @@ export function PitStrategySimulator({
                         color: cStyle.text,
                       }}
                       className={cn(
-                        "relative flex h-full items-center justify-center gap-1 overflow-hidden px-1 font-mono text-[11px] font-bold tabular-nums transition-all",
+                        "relative flex h-full items-center justify-center gap-1 overflow-hidden px-1 font-mono text-xs font-bold tabular-nums transition-all",
                         idx > 0 && "border-l-2 border-surface-sunken",
                       )}
                       title={`Actual Stint ${idx + 1}: ${st.compound} L${st.startLap}–L${st.endLap} (${len}L)`}
@@ -1234,7 +1237,7 @@ export function PitStrategySimulator({
 
             {/* Simulated Bar */}
             <div className="space-y-1">
-              <div className="flex items-center justify-between text-[11px]">
+              <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-zinc-100">
                   Your Simulated Strategy
                 </span>
@@ -1270,7 +1273,7 @@ export function PitStrategySimulator({
                         color: cStyle.text,
                       }}
                       className={cn(
-                        "relative flex h-full items-center justify-center gap-1 overflow-hidden px-1 font-mono text-[11px] font-bold tabular-nums transition-all duration-150",
+                        "relative flex h-full items-center justify-center gap-1 overflow-hidden px-1 font-mono text-xs font-bold tabular-nums transition-all duration-150",
                         idx > 0 && "border-l-2 border-surface-sunken",
                       )}
                       title={`Simulated Stint ${idx + 1}: ${st.compound}${allocTag ? ` (${allocTag})` : ""} L${st.startLap}–L${st.endLap} (${len}L)`}
@@ -1331,7 +1334,7 @@ export function PitStrategySimulator({
                         <span className="font-display text-xs font-semibold text-white">
                           Stint {idx + 1}
                         </span>
-                        <span className="font-mono text-[11px] text-zinc-400 tabular-nums">
+                        <span className="font-mono text-xs text-zinc-400 tabular-nums">
                           L{st.startLap}–L{st.endLap} ({stintLen}L)
                         </span>
                       </div>
@@ -1339,7 +1342,7 @@ export function PitStrategySimulator({
                         <SimpleTooltip
                           content={`Tyre reaches age L${endAge}, exceeding circuit cliff L${cliffAge} (+${paceModel.compounds[st.compound].cliffExtraSlope.toFixed(2)}s/lap extra drop-off).`}
                         >
-                          <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/35 bg-rose-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-rose-300 cursor-help">
+                          <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/35 bg-rose-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-rose-300 cursor-help">
                             <Flame className="h-2.5 w-2.5" />
                             CLIFF
                           </span>
@@ -1384,7 +1387,7 @@ export function PitStrategySimulator({
                               </span>
                             </span>
                             {allocTag && (
-                              <span className="font-mono text-[11px] text-zinc-500">
+                              <span className="font-mono text-xs text-zinc-500">
                                 {allocTag}
                               </span>
                             )}
@@ -1398,14 +1401,14 @@ export function PitStrategySimulator({
                   {hasStopAfter ? (
                     <div className="space-y-2 border-t border-white/[0.06] pt-2.5">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[11px] font-semibold text-zinc-400">
+                        <span className="text-xs font-semibold text-zinc-400">
                           Box Stop {idx + 1}
                         </span>
                         <div className="flex items-center gap-1">
                           {stopRejoin && (
                             <span
                               className={cn(
-                                "rounded border px-1.5 py-0.5 text-[11px] font-bold tabular-nums",
+                                "rounded border px-1.5 py-0.5 text-xs font-bold tabular-nums",
                                 getConditionPillStyle(stopRejoin.condition),
                               )}
                             >
@@ -1417,7 +1420,7 @@ export function PitStrategySimulator({
                               s
                             </span>
                           )}
-                          <span className="rounded bg-brand/20 px-1.5 py-0.5 font-mono text-[11px] font-bold text-red-200 tabular-nums">
+                          <span className="rounded bg-brand/20 px-1.5 py-0.5 font-mono text-xs font-bold text-red-200 tabular-nums">
                             L{st.endLap}
                           </span>
                         </div>
@@ -1456,7 +1459,7 @@ export function PitStrategySimulator({
                       </div>
                     </div>
                   ) : (
-                    <div className="border-t border-white/[0.06] pt-2.5 font-mono text-[11px] text-zinc-500 tabular-nums">
+                    <div className="border-t border-white/[0.06] pt-2.5 font-mono text-xs text-zinc-500 tabular-nums">
                       Runs to Chequered Flag (L{driverMaxLap})
                     </div>
                   )}
@@ -1475,24 +1478,24 @@ export function PitStrategySimulator({
         <Card className="border-white/[0.08] bg-surface-raised/95">
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-zinc-500">
+              <span className="text-xs font-semibold text-zinc-500">
                 Time gained or lost
               </span>
               {isDeltaFast ? (
-                <Badge variant="success" className="font-mono text-[11px]">
+                <Badge variant="success" className="font-mono text-xs">
                   <TrendingDown className="h-3 w-3" />
                   FASTER
                 </Badge>
               ) : isDeltaSlow ? (
                 <Badge
                   variant="primary"
-                  className="border-rose-500/35 bg-rose-500/15 font-mono text-[11px] text-rose-300"
+                  className="border-rose-500/35 bg-rose-500/15 font-mono text-xs text-rose-300"
                 >
                   <TrendingUp className="h-3 w-3" />
                   SLOWER
                 </Badge>
               ) : (
-                <Badge variant="mono" className="text-[11px] text-zinc-400">
+                <Badge variant="mono" className="text-xs text-zinc-400">
                   BASELINE
                 </Badge>
               )}
@@ -1511,7 +1514,7 @@ export function PitStrategySimulator({
               {fmtSignedSec(simResult.totalDeltaSec, 2)}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-[11px] text-zinc-400 tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-xs text-zinc-400 tabular-nums">
               <span>Tyre {fmtSignedSec(simResult.tyrePaceDeltaSec, 2)}</span>
               <span className="text-zinc-600">·</span>
               <span>Pit {fmtSignedSec(simResult.pitLossDeltaSec, 2)}</span>
@@ -1531,22 +1534,22 @@ export function PitStrategySimulator({
         <Card className="border-white/[0.08] bg-surface-raised/95">
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-zinc-500">
+              <span className="text-xs font-semibold text-zinc-500">
                 Predicted Finish
               </span>
               {simResult.positionsDelta > 0 ? (
-                <Badge variant="success" className="font-mono text-[11px] tabular-nums">
+                <Badge variant="success" className="font-mono text-xs tabular-nums">
                   +{simResult.positionsDelta} POS
                 </Badge>
               ) : simResult.positionsDelta < 0 ? (
                 <Badge
                   variant="primary"
-                  className="border-rose-500/35 bg-rose-500/15 font-mono text-[11px] text-rose-300 tabular-nums"
+                  className="border-rose-500/35 bg-rose-500/15 font-mono text-xs text-rose-300 tabular-nums"
                 >
                   {simResult.positionsDelta} POS
                 </Badge>
               ) : (
-                <Badge variant="mono" className="text-[11px] text-zinc-400">
+                <Badge variant="mono" className="text-xs text-zinc-400">
                   HOLD
                 </Badge>
               )}
@@ -1571,14 +1574,14 @@ export function PitStrategySimulator({
             </div>
 
             {simResult.hasPostStopRealSC ? (
-              <p className="inline-flex items-start gap-1 text-[11px] leading-snug text-amber-300/90">
+              <p className="inline-flex items-start gap-1 text-xs leading-snug text-amber-300/90">
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                 <span>
                   Late real SC neutralizes gaps — post-stop track position still key.
                 </span>
               </p>
             ) : (
-              <p className="font-mono text-[11px] text-zinc-400 tabular-nums">
+              <p className="font-mono text-xs text-zinc-400 tabular-nums">
                 Based on where rivals actually finished
               </p>
             )}
@@ -1589,10 +1592,10 @@ export function PitStrategySimulator({
         <Card className="border-white/[0.08] bg-surface-raised/95">
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-zinc-500">
+              <span className="text-xs font-semibold text-zinc-500">
                 Time lost in the pits
               </span>
-              <Badge variant="mono" className="text-[11px] text-zinc-300">
+              <Badge variant="mono" className="text-xs text-zinc-300">
                 <Gauge className="h-2.5 w-2.5 text-zinc-400" />
                 Abr {paceModel.abrasionScale.toFixed(2)}×
               </Badge>
@@ -1600,7 +1603,7 @@ export function PitStrategySimulator({
 
             <div className="grid grid-cols-3 gap-1.5">
               <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1.5 text-center">
-                <div className="text-[11px] font-semibold text-emerald-400/90">
+                <div className="text-xs font-semibold text-emerald-400/90">
                   Green
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
@@ -1608,7 +1611,7 @@ export function PitStrategySimulator({
                 </div>
               </div>
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1.5 text-center">
-                <div className="text-[11px] font-semibold text-amber-300">
+                <div className="text-xs font-semibold text-amber-300">
                   VSC
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
@@ -1616,7 +1619,7 @@ export function PitStrategySimulator({
                 </div>
               </div>
               <div className="rounded-lg border border-orange-500/20 bg-orange-500/[0.06] px-2 py-1.5 text-center">
-                <div className="text-[11px] font-semibold text-orange-300">
+                <div className="text-xs font-semibold text-orange-300">
                   SC
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
@@ -1625,7 +1628,7 @@ export function PitStrategySimulator({
               </div>
             </div>
 
-            <div className="font-mono text-[11px] text-zinc-400 tabular-nums">
+            <div className="font-mono text-xs text-zinc-400 tabular-nums">
               In/Out split: {Math.round(paceModel.pitInShare * 100)}% /{" "}
               {Math.round((1 - paceModel.pitInShare) * 100)}% · Median{" "}
               {paceModel.medianGreenLapSec.toFixed(1)}s
@@ -1637,7 +1640,7 @@ export function PitStrategySimulator({
         <Card className="border-white/[0.08] bg-surface-raised/95">
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-zinc-500">
+              <span className="text-xs font-semibold text-zinc-500">
                 Rejoin Traffic ({simResult.rejoins.length}{" "}
                 {simResult.rejoins.length === 1 ? "Stop" : "Stops"})
               </span>
@@ -1654,7 +1657,7 @@ export function PitStrategySimulator({
                   <div
                     key={`rej-${r.stopNumber}`}
                     className={cn(
-                      "rounded-lg border px-2 py-1.5 text-[11px] leading-snug",
+                      "rounded-lg border px-2 py-1.5 text-xs leading-snug",
                       r.inDirtyAirTraffic
                         ? "border-amber-500/40 bg-amber-500/10"
                         : "border-white/[0.07] bg-surface-raised",
@@ -1665,7 +1668,7 @@ export function PitStrategySimulator({
                         S{r.stopNumber} @ L{r.pitLap}{" "}
                         <span
                           className={cn(
-                            "text-[11px]",
+                            "text-xs",
                             r.condition === "SC"
                               ? "text-orange-300"
                               : r.condition === "VSC"
@@ -1681,7 +1684,7 @@ export function PitStrategySimulator({
                       </span>
                     </div>
 
-                    <div className="mt-0.5 font-mono text-[11px] tabular-nums">
+                    <div className="mt-0.5 font-mono text-xs tabular-nums">
                       {r.inDirtyAirTraffic && r.carAheadCode && r.gapAheadSec != null ? (
                         <span className="text-amber-300">
                           ⚠ Dirty Air · {r.gapAheadSec.toFixed(2)}s behind{" "}
@@ -1729,16 +1732,38 @@ export function PitStrategySimulator({
                 (below 0.0s = net undercut/overcut gain)
               </CardDescription>
             </div>
-            <Badge variant="mono" className="text-[11px]">
+            <Badge variant="mono" className="text-xs">
               {simResult.driverMaxLap} Laps
             </Badge>
           </CardHeader>
           <CardContent className="pt-2">
-            <EChartBox
-              option={deltaChartOption}
-              height={isMobile ? 290 : 340}
-              exportName={`slipstream-pit-sim-${effectiveDriver}`}
-            />
+            {!isDeltaFast && !isDeltaSlow ? (
+              <div
+                className="flex flex-col items-center justify-center gap-3 text-center"
+                style={{ height: isMobile ? 290 : 340 }}
+              >
+                <p className="max-w-xs text-sm text-zinc-400">
+                  Move a pit stop or change a tyre to see the effect
+                </p>
+                {optimalStrategies?.optimalOneStop && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleApplyOptimalOneStop}
+                  >
+                    <Zap className="h-3 w-3 text-amber-400" />
+                    Try the optimal 1-stop
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <EChartBox
+                option={deltaChartOption}
+                height={isMobile ? 290 : 340}
+                exportName={`slipstream-pit-sim-${effectiveDriver}`}
+              />
+            )}
           </CardContent>
         </Card>
 
@@ -1774,7 +1799,7 @@ export function PitStrategySimulator({
                     className="rounded-lg border border-white/[0.07] bg-surface-raised px-2 py-1.5"
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-white">
+                      <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-white">
                         <span
                           className="h-2 w-2 rounded-full"
                           style={{ backgroundColor: cStyle.bg }}
@@ -1782,18 +1807,18 @@ export function PitStrategySimulator({
                         {cStyle.short}
                         {allocTag ? `·${allocTag}` : ""}
                       </span>
-                      <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                      <span className="font-mono text-xs text-zinc-500 tabular-nums">
                         {fmtSignedSec(cp.offsetSec, 2)}
                       </span>
                     </div>
-                    <div className="mt-1 font-mono text-[11px] font-bold text-zinc-100 tabular-nums">
+                    <div className="mt-1 font-mono text-xs font-bold text-zinc-100 tabular-nums">
                       +{cp.degSlopeSecPerLap.toFixed(3)}
-                      <span className="text-[11px] font-normal text-zinc-400">
+                      <span className="text-xs font-normal text-zinc-400">
                         {" "}
                         s/lap
                       </span>
                     </div>
-                    <div className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                    <div className="font-mono text-xs text-zinc-500 tabular-nums">
                       Cliff L{cp.cliffAge} · {cp.sampleCount}L
                     </div>
                   </div>

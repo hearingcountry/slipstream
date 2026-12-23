@@ -88,4 +88,9 @@ const r23 = extractTrackStatusBands(
 );
 assert.deepEqual(bandsOf(r23), ["6:2-2", "6:38-39"], "R23: VSC 3479-3531 s is lap 2; VSC 6794-6884 s is lap 38-39");
 
+// A band still open at the end of the feed (red flag that never cleared) must not claim laps with no data.
+const lapEnds10 = Array.from({ length: 10 }, (_, i) => 100 * (i + 1));
+const openRed = extractTrackStatusBands(sessionWith(0, [0, 750], ["1", "5"]), lapsEnding(lapEnds10), 12, "Race");
+assert.deepEqual(bandsOf(openRed), ["5:8-10"], "data ends at lap 10 of 12: the open red flag stops at lap 10");
+
 console.log("race story checks passed");

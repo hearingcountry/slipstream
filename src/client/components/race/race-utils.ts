@@ -838,7 +838,8 @@ export function extractTrackStatusBands(
         const meta = makeBandMeta(openStatus);
         bands.push({
           startLap,
-          endLap: totalLaps,
+          // Last lap with data, not totalLaps: laps after the feed ends have no data to claim.
+          endLap: leaderLapEnd[leaderLapEnd.length - 1].lap,
           status: openStatus,
           ...meta,
         });

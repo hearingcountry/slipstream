@@ -24,14 +24,19 @@ async function focusFlow(page) {
 // (b) Replay link: the first visible "Replay lap N" link opens the Replay tab at that lap.
 async function replayFlow(page) {
   await page.goto(`${BASE}/2026/race/23?session=Race&tab=overtakes-pits`);
-  const link = page.locator('a[aria-label^="Replay lap"]:visible').first();
-  await link.waitFor();
+  // Wait for the feed to settle first: its rows re-render for a moment after load.
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(1000);
+  // Bind the label and the click to one element: a locator re-resolves on click and can pick a different row.
+  await page.locator('a[aria-label^="Replay lap"]:visible').first().waitFor();
+  const link = await page.locator('a[aria-label^="Replay lap"]:visible').first().elementHandle();
   const label = await link.getAttribute("aria-label");
+  const expectedLap = label.match(/(\d+)$/)?.[1];
   await link.click();
   await page.waitForURL((u) => new URL(u).searchParams.get("tab") === "replay");
   const url = new URL(page.url());
   assert.equal(url.searchParams.get("tab"), "replay");
-  assert.ok(url.searchParams.get("lap"), "URL carries lap=");
+  assert.equal(url.searchParams.get("lap"), expectedLap, `URL lap should match "${label}"`);
   return `${label} -> ${url.search}`;
 }
 

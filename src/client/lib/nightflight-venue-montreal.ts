@@ -189,13 +189,13 @@ function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // --- Wall of Champions: a painted panel on the wall at the exit of the last chicane, on its outside ---
   if (Number.isFinite(A.chicane)) {
-    const s = spot(A.chicane, outward(A.chicane), -0.3), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
+    const s = spot(A.chicane, outward(A.chicane), -0.08), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
     const slogan = std(0xffffff, 0.8, { map: keep(makeCanvasTex(512, 48, (ctx) => {
       ctx.fillStyle = "#1f3a6e"; ctx.fillRect(0, 0, 512, 48);
       ctx.fillStyle = "#f2f2f0"; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("BIENVENUE AU QUÉBEC", 256, 25);
     })) });
-    put(slogan, new THREE.PlaneGeometry(36, 1.2).translate(0, 1.5, 0), at);
+    put(slogan, new THREE.PlaneGeometry(15, 1.4).translate(0, 0.95, 0), at);
   }
 
   // --- The skyline across the river: downtown lies to the west-south-west, about 3 km off ---
@@ -216,8 +216,16 @@ function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
   for (let r = 300; r < 3000; r += 20) {
     const x = cx + wx * r, z = cz + wz * r, g = ground(x, z);
     if (inside(poly, x, z) || g.h < level + 2) continue;
-    const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(36, 2), std(0xdfe3e6, 0.5, { flatShading: true }));
-    dome.position.set(x, g.h + 34, z);
+    // A geodesic three-quarter sphere: a pale glass shell with a white steel lattice, and a solid pavilion inside; the lower
+    // quarter is sunk into the ground
+    const dome = new THREE.Group(), cy = g.h + 14;
+    dome.name = "Biosphere";
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(36, 40, 24), new THREE.MeshStandardMaterial({ color: 0xcfdde4, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }));
+    const lattice = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(36.2, 3), 1), new THREE.LineBasicMaterial({ color: 0xf4f6f7 }));
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 26, 20), std(0xe7e8e4, 0.8));
+    core.position.y = -6;
+    dome.add(shell, lattice, core);
+    dome.position.set(x, cy, z);
     arch.add(dome);
     claim(x, z, 40);
     break;

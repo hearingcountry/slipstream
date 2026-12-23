@@ -66,7 +66,12 @@ const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** Sand ridges: ridged noise stretched north-south, parallel to the coast. 0 flat sand, 1 on a crest. */
 const dune = (x: number, z: number) => {
   const r = 1 - Math.abs(2 * fbm(x / 150 + 4, z / 420 - 9) - 1);
-  return r * r * r;
+  return r * r * r * r * r; // narrow crests between wide flat hollows
+};
+/** Dune height beside the lap in metres: the sea side (west, low x) gets a taller, closer wall of crests, the horizon you see from the track. */
+const duneLift = (x: number, z: number, d: number, circuit: BuiltCircuit3D) => {
+  const { minX, maxX } = circuit.bounds, sea = smooth((minX + maxX) / 2 + 40, minX - 200, x);
+  return dune(x, z) * (24 + 22 * sea) * smooth(40 - 14 * sea, 170, d);
 };
 /** Open ground by the track, as [from, to, metres]: the straight and the corners with stands. Forest beyond. */
 function openAreas(A: Anchors): Array<[number, number, number]> {
@@ -77,7 +82,7 @@ export const zandvoort: Venue = {
   // Dunes rise from the sand beside the lap, levelled at the road; the crests stand back from the track
   shape: (x, z, h, d, circuit) => {
     const { y: y0, bank, right } = trackside(circuit, x, z), y = y0 + bankRise(bank, right, circuit.trackHalfWidthM, 6); // follows the banked road
-    const lift = dune(x, z) * 17 * smooth(40, 170, d) * smooth(lowest(circuit) - 4, lowest(circuit) + 3, h);
+    const lift = duneLift(x, z, d, circuit) * smooth(lowest(circuit) - 4, lowest(circuit) + 3, h);
     return h + (y - 0.55 - h) * smooth(70, 20, d) + lift;
   },
   // Pine forest inland, sand and marram on the coast side and on the dune crests; open ground by the stands
@@ -87,7 +92,7 @@ export const zandvoort: Venue = {
     let room = 13;
     for (const [from, to, metres] of openAreas(anchors(circuit))) if (during(p, from, to, 0.004) > 0.5) room = Math.max(room, metres);
     const inland = smooth(cx - 80, cx + 180, x + (fbm(x / 110 + 2, z / 110) - 0.5) * 140);
-    const crest = smooth(3, 9, dune(x, z) * 17 * smooth(40, 170, d));
+    const crest = smooth(3, 9, duneLift(x, z, d, circuit));
     const forest = smooth(room - 4, room + 6, d + rag * smooth(20, 60, room));
     return { wood: clamp01(forest * inland * (1 - crest)), conifer: 0.82 + 0.16 * fbm(x / 230 + 3, z / 230 + 60) };
   },
@@ -177,17 +182,25 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
   const hugSide = outside(3);
   if (Number.isFinite(A.hugenholtz) && hugSide) stand(A.hugenholtz, hugSide, 18, 36, 5, orange, false);
 
-  // --- Marram and sand on the dunes: small clumps, a few hundred, kept off the road and the stands ---
-  const { minX, maxX, minZ, maxZ } = circuit.bounds, tufts: THREE.Matrix4[] = [], tuftCol: THREE.Color[] = [];
-  const tuftPalette = ["#7f8a4a", "#a39a6a", "#6d7a3f", "#b8ad84"].map((c) => new THREE.Color(c));
-  for (let tries = 0; tries < 2600 && tufts.length < 650; tries++) {
-    const x = minX - 80 + rand() * (maxX - minX + 160), z = minZ - 80 + rand() * (maxZ - minZ + 160);
+  // --- Marram grass tufts on the dunes (a few thousand, one draw call), and low dark scrub in the hollows; kept off the road and the stands ---
+  const { minX, maxX, minZ, maxZ } = circuit.bounds, tufts: THREE.Matrix4[] = [], tuftCol: THREE.Color[] = [], scrub: THREE.Matrix4[] = [], scrubCol: THREE.Color[] = [];
+  const tuftPalette = ["#8a9450", "#b2a875", "#74823f", "#c4b98e"].map((c) => new THREE.Color(c)), scrubPalette = ["#4a5a2c", "#5b6633", "#3f4d27"].map((c) => new THREE.Color(c));
+  for (let tries = 0; tries < 14000 && (tufts.length < 2200 || scrub.length < 380); tries++) {
+    const x = minX - 120 + rand() * (maxX - minX + 240), z = minZ - 120 + rand() * (maxZ - minZ + 240);
     const s = dune(x, z), g = ground(x, z);
-    if (g.d < 26 || g.d > 240 || s < 0.05 || !clear(x, z, 3, 8)) continue;
-    tufts.push(facing(x, g.h, z, rand() - 0.5, rand() - 0.5, 1, 0.8 + rand() * 0.6, 1));
-    tuftCol.push(tuftPalette[Math.floor(rand() * tuftPalette.length)]);
+    if (g.d < 24 || g.d > 300 || !clear(x, z, 3, 8)) continue;
+    if (s > 0.03 && tufts.length < 2200) {
+      tufts.push(facing(x, g.h - 0.05, z, rand() - 0.5, rand() - 0.5, 1, 0.8 + rand() * 0.9, 1));
+      tuftCol.push(tuftPalette[Math.floor(rand() * tuftPalette.length)]);
+    } else if (s < 0.2 && scrub.length < 380 && g.d > 36) {
+      const k = 0.8 + rand() * 1.4;
+      scrub.push(facing(x, g.h + 0.15, z, rand() - 0.5, rand() - 0.5, k * 1.5, k * 0.8, k * 1.5));
+      scrubCol.push(scrubPalette[Math.floor(rand() * scrubPalette.length)]);
+    }
   }
-  instance(new THREE.ConeGeometry(0.24, 0.9, 4).translate(0, 0.45, 0), sand, tufts, arch, tuftCol);
+  const blade = (a: number, lean: number, h: number) => new THREE.ConeGeometry(0.07, h, 3).translate(0, h / 2, 0).rotateZ(lean).rotateY(a);
+  instance(mergeGeometries([0, 1, 2, 3, 4, 5, 6].map((i) => blade(i * 0.9, 0.12 + 0.26 * ((i * 5) % 7) / 6, 0.6 + 0.12 * ((i * 3) % 5)))), sand, tufts, arch, tuftCol);
+  instance(new THREE.IcosahedronGeometry(1, 0).translate(0, 0.5, 0), sand, scrub, arch, scrubCol);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 

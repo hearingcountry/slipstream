@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
+import { createTowers, planBox } from "./nightflight-buildings";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
@@ -94,7 +95,7 @@ export const madring: Venue = {
 };
 
 function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, claim, clear, facing, instance, keep, rand } = kit;
+  const { circuit, arch, claim, clear, facing, instance, keep, rand, cx, cz, radius, ground } = kit;
   const I = info(circuit), fine = densifyCircuit(circuit, 3), sides = computeTrackside(fine, false), n = fine.frames.length;
   const L = circuit.totalLengthM;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
@@ -199,6 +200,18 @@ function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
     put(red, makeBox(18, 0.5, 2.2, 0, 3.2, 6.8), at);
     claim(s.x, s.z, 14);
   }
+
+  // --- Madrid skyline on the far horizon: the four-tower business cluster and a leaning twin pair, off the lap's centre and radius ---
+  const sky = createTowers(), dist = radius + 1300, ax = cx - radius * 0.5, az = cz + dist;
+  [[250, "#6f93a8", 0], [236, "#4c6577", 1], [230, "#a9bcc6", 2], [215, "#5d7f8f", 3]].forEach(([h, tint, k]) => {
+    const x = ax + (k as number) * 125, z = az + ((k as number) % 2) * 60, y = ground(x, z).h, w = 46 - (k as number) * 2;
+    sky.volume(planBox(x, z, w, w + 6, 0.2), y - 3, y + 14, "grid", { tint: "#cfcac0" });
+    sky.volume(planBox(x, z, w, w + 6, 0.2), y + 12, y + (h as number), "glass", { tint: tint as string, crown: 1, top: planBox(x, z, w * 0.82, w * 0.86, 0.2), lit: 0.4 });
+  });
+  const tx = cx + radius * 0.7, tz = cz + dist - 320, ty = ground(tx, tz).h;
+  for (const d of [-1, 1]) sky.volume(planBox(tx + d * 24, tz, 30, 30), ty - 3, ty + 118, "glass", { tint: "#7d8f9a", crown: 1, top: planBox(tx + d * 24 - d * 14, tz, 30, 30) });
+  claim(ax + 190, az, 300); claim(tx, tz, 60);
+  sky.flush(arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 

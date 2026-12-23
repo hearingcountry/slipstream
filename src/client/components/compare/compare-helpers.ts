@@ -195,6 +195,29 @@ export function formatDeltaMs(deltaMs: number | null | undefined, digits = 3): s
   return `${sign}${Math.abs(sec).toFixed(digits)}s`;
 }
 
+/** A quali gap beyond this between two seasons points to a different layout or conditions, not pace. */
+export const QUALI_DELTA_OUTLIER_MS = 10_000;
+
+export function isQualiDeltaOutlier(deltaMs: number | null | undefined): boolean {
+  return deltaMs != null && Number.isFinite(deltaMs) && Math.abs(deltaMs) > QUALI_DELTA_OUTLIER_MS;
+}
+
+/** Median of all valid quali deltas; best and biggest gap skip outlier rows. */
+export function summarizeQualiDeltas(circuits: SharedCircuitDuel[]) {
+  const valid = circuits.filter((c) => c.qualiDeltaMs != null && Number.isFinite(c.qualiDeltaMs));
+  const sorted = valid.map((c) => c.qualiDeltaMs as number).sort((a, b) => a - b);
+  const medianMs = sorted.length ? (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2 : null;
+  const plausible = valid.filter((c) => !isQualiDeltaOutlier(c.qualiDeltaMs));
+  const byDelta = [...plausible].sort((a, b) => (a.qualiDeltaMs as number) - (b.qualiDeltaMs as number));
+  return {
+    validCount: valid.length,
+    plausibleCount: plausible.length,
+    medianMs,
+    best: byDelta[0] ?? null,
+    biggest: byDelta[byDelta.length - 1] ?? null,
+  };
+}
+
 export function formatPointsValue(points: number | null | undefined): string {
   if (points == null || !Number.isFinite(points)) return "0";
   return Number.isInteger(points) ? String(points) : points.toFixed(1);

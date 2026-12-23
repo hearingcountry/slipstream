@@ -16,6 +16,8 @@ import {
   formatPointsValue,
   formatShortGpLabel,
   hexToRgba,
+  isQualiDeltaOutlier,
+  summarizeQualiDeltas,
 } from "./compare-helpers";
 
 interface SharedCircuitsDuelTableProps {
@@ -112,30 +114,7 @@ export function SharedCircuitsDuelTable({
   const textColorB = getTextSafeConstructorColor(colorB);
 
   const paceSummary = useMemo(() => {
-    const validDeltas = sharedCircuits.filter(
-      (c) => c.qualiDeltaMs != null && Number.isFinite(c.qualiDeltaMs),
-    );
-    const avgDeltaMs =
-      validDeltas.length > 0
-        ? validDeltas.reduce((acc, c) => acc + (c.qualiDeltaMs ?? 0), 0) / validDeltas.length
-        : null;
-
-    let fastestBSwing: SharedCircuitDuel | null = null;
-    let slowestBSwing: SharedCircuitDuel | null = null;
-    for (const c of validDeltas) {
-      if (
-        !fastestBSwing ||
-        (c.qualiDeltaMs ?? 0) < (fastestBSwing.qualiDeltaMs ?? 0)
-      ) {
-        fastestBSwing = c;
-      }
-      if (
-        !slowestBSwing ||
-        (c.qualiDeltaMs ?? 0) > (slowestBSwing.qualiDeltaMs ?? 0)
-      ) {
-        slowestBSwing = c;
-      }
-    }
+    const { validCount, plausibleCount, medianMs, best, biggest } = summarizeQualiDeltas(sharedCircuits);
 
     let qualiWinsA = 0;
     let qualiWinsB = 0;
@@ -164,10 +143,11 @@ export function SharedCircuitsDuelTable({
 
     return {
       totalShared: sharedCircuits.length,
-      validQualiCount: validDeltas.length,
-      avgDeltaMs,
-      fastestBSwing,
-      slowestBSwing,
+      validQualiCount: validCount,
+      plausibleCount,
+      avgDeltaMs: medianMs,
+      fastestBSwing: best,
+      slowestBSwing: biggest,
       qualiWinsA,
       qualiWinsB,
       raceWinsA,
@@ -300,7 +280,9 @@ export function SharedCircuitsDuelTable({
           }
           const isFaster = delta < -0.5;
           const isSlower = delta > 0.5;
+          const outlier = isQualiDeltaOutlier(delta);
           return (
+            <span className="inline-flex flex-col items-start gap-0.5">
             <span
               className={cn(
                 "inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums",
@@ -310,9 +292,13 @@ export function SharedCircuitsDuelTable({
                     ? "border-amber-500/30 bg-amber-500/12 text-amber-300"
                     : "border-white/10 bg-white/[0.05] text-zinc-300",
               )}
-              title={`${driverB.seasonYear} ${driverB.driverCode} minus ${driverA.seasonYear} ${driverA.driverCode} (negative = ${tagB} faster)`}
+              title={`${driverB.seasonYear} ${driverB.driverCode} minus ${driverA.seasonYear} ${driverA.driverCode} (negative = ${tagB} faster)${outlier ? ". Gap over 10 s: likely a different layout or conditions, left out of Best and Biggest gap." : ""}`}
             >
               {formatDeltaMs(delta, 3)}
+            </span>
+            {outlier && (
+              <span className="text-[11px] text-zinc-500">different layout or conditions</span>
+            )}
             </span>
           );
         },
@@ -434,7 +420,7 @@ export function SharedCircuitsDuelTable({
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
                 <Timer className="h-3.5 w-3.5 text-red-400" />
                 <span>
-                  {driverB.seasonYear} vs {driverA.seasonYear} Avg Quali Δ
+                  {driverB.seasonYear} vs {driverA.seasonYear} Median quali Δ
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -449,7 +435,7 @@ export function SharedCircuitsDuelTable({
                     : `across ${paceSummary.totalShared} shared circuits (no paired quali times)`}
                 </span>
               </div>
-              {paceSummary.fastestBSwing && paceSummary.slowestBSwing && paceSummary.validQualiCount >= 2 && (
+              {paceSummary.fastestBSwing && paceSummary.slowestBSwing && paceSummary.plausibleCount >= 2 && (
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-zinc-500">
                   <span>
                     Best {tagB}:{" "}

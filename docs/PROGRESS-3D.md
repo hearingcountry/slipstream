@@ -16,10 +16,10 @@ Urut dari yang paling penting.
 
 - [ ] **Merge PR #10.** Selama belum, deploy dari `main` akan mengembalikan versi lama.
 - [ ] **Detail 20 sirkuit lain di musim 2026.** Sekarang memakai pemandangan umum. Satu berkas `nightflight-venue-<nama>.ts` per sirkuit, contohnya Spa, Monaco, dan Singapura. Kerjakan tiga sekaligus.
-- [ ] **Raidillon di Spa** belum menonjol dari tampilan Circuit. Coba kamera awal yang lebih rendah dan menghadap tanjakan.
-- [ ] **Penonton Monaco** masih sedikit di tribun. Yacht sudah terisi (dicek 23 Desember).
-- [ ] **Dinding bunga Monaco** buram dari dekat.
-- [ ] **Tepi trotoar Singapura** agak bergelombang dari atas. Topengnya 1,3 m per piksel.
+- [x] **Raidillon di Spa**: tampilan Circuit kini mulai dari kamera rendah di belakang T2 menghadap tanjakan (`orbit` di tabel `nightflight-scenery.ts`, dicek 23 Desember, dev server). Biara La Source, perkemahan, halte Bus Stop, bendera di puncak, dan blok busa di Pouhon/Blanchimont ditambahkan tetapi belum dilihat dari dekat.
+- [x] **Penonton Monaco**: tribun dipadatkan (satu figur tiap 8 px), penonton di balkon Casino, payung dan tiang bendera di quay Rascasse, yacht diberi tenda, bendera buritan, dan tender (dicek 23 Desember; balkon Casino belum terlihat dari dekat).
+- [ ] **Dinding bunga Monaco**: daun dan bunga bulat kini tajam dari dekat (shader), tetapi belum dilihat dari kamera dekat.
+- [ ] **Tepi trotoar Singapura** agak bergelombang dari atas. Topengnya 1,3 m per piksel. (Tidak disentuh.) Langit kota kini lebih berwarna: pita LED di puncak menara di atas 110 m, plus kolam renang tak berbatas di skypark hotel (kolam belum terlihat dari dekat).
 - [ ] **Mobil** masih polos: belum ada nomor atau grafis buatan sendiri.
 
 ## Belum diuji

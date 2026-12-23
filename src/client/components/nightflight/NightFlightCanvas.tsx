@@ -767,13 +767,17 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     let rafId = 0, slowMs = 0, slowFrames = 0;
     const loop = (nowMs: number) => {
       rafId = window.requestAnimationFrame(loop);
-      // Below ~45 fps for 60 frames: trade resolution for smoothness (gaps over 250 ms are tab switches or loading)
+      // Below ~57 fps for 60 frames: drop to 2x MSAA; below ~45 fps: trade resolution for smoothness (gaps over 250 ms are tab switches or loading)
       // shortcut: quality never climbs back until the page reloads, add recovery if short GPU spikes prove common
       const gapMs = nowMs - lastFrameMs;
       if (gapMs < 250 && quality > 0.5) {
         slowMs += gapMs; slowFrames++;
         if (slowFrames === 60) {
-          if (slowMs / 60 > 22) { quality = Math.max(0.5, quality * 0.8); resize(cssW, cssH); }
+          const mean = slowMs / 60, rts = [composer.renderTarget1, composer.renderTarget2];
+          if (mean > 17.5 && rts[0].samples > 2) {
+            // Cheapest first: 2x instead of 4x MSAA saves about 3 ms at 1440x810 on integrated GPUs, and costs less than a smaller picture
+            for (const t of rts) { t.samples = 2; t.dispose(); }
+          } else if (mean > 22) { quality = Math.max(0.5, quality * 0.8); resize(cssW, cssH); }
           slowMs = slowFrames = 0;
         }
       }

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import {
+  cleanTempSeries,
   extractWeatherSummary,
   formatSessionClock,
   isRaceLikeSession,
@@ -68,14 +69,16 @@ export function WeatherChart({
       rain: number;
     }> = [];
 
+    const trackTemps = cleanTempSeries(weather.wTT);
+    const airTemps = cleanTempSeries(weather.wAT);
     for (let i = 0; i < n; i++) {
       const t = toNum(weather.wT[i]);
       if (t == null) continue;
       allRows.push({
         timeLabel: formatSessionClock(t),
         timeSec: t,
-        trackTemp: toNum(weather.wTT?.[i]),
-        airTemp: toNum(weather.wAT?.[i]),
+        trackTemp: trackTemps[i] ?? null,
+        airTemp: airTemps[i] ?? null,
         humidity: toNum(weather.wH?.[i]),
         windSpeed: toNum(weather.wWS?.[i]),
         windDir: toNum(weather.wWD?.[i]),

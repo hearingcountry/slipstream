@@ -21,9 +21,10 @@ import { mexicoCity } from "./nightflight-venue-mexico-city";
 import { interlagos } from "./nightflight-venue-interlagos";
 import { lasVegas } from "./nightflight-venue-las-vegas";
 import { lusail } from "./nightflight-venue-lusail";
+import { jeddah } from "./nightflight-venue-jeddah";
 import { yasMarina } from "./nightflight-venue-yas-marina";
 
 // Circuits with hand-made surroundings; every other circuit gets the generic scenery.
 export const VENUES: Record<string, Venue | undefined> = {
-  "marina-bay": marinaBay, monaco, "spa-francorchamps": spa, melbourne, shanghai, suzuka, miami, montreal, catalunya, spielberg, silverstone, hungaroring, zandvoort, monza, madring, baku, sepang, austin, "mexico-city": mexicoCity, interlagos, "las-vegas": lasVegas, lusail, "yas-marina": yasMarina,
+  "marina-bay": marinaBay, monaco, "spa-francorchamps": spa, melbourne, shanghai, suzuka, miami, montreal, catalunya, spielberg, silverstone, hungaroring, zandvoort, monza, madring, baku, sepang, austin, "mexico-city": mexicoCity, interlagos, "las-vegas": lasVegas, lusail, jeddah, "yas-marina": yasMarina,
 };

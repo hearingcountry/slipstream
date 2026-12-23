@@ -1,13 +1,18 @@
 import * as THREE from "three";
 import type { StraightZone3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
-import { computeTrackside, densifyCircuit, makeBox, makeCanvasTex } from "./nightflight-scene-builders";
-import { createTowers, planBox } from "./nightflight-buildings";
+import { GLSL_NOISE, computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries } from "./nightflight-scene-builders";
+import { createTowers, planBox, planRound } from "./nightflight-buildings";
 
 // ============================================================================
 // Las Vegas Strip, 20:00 start, dark for the whole race: night only, no daylight build.
 // Layout comes from the 2026 telemetry. The Strip is the longest straight (found by progress) and every hotel,
 // sign, walk and lamp hangs off the track's own edge lines. Hotel and sign names are invented.
+// Signature (what a fan recognises at a glance): the giant LED dome beside the infield loop (a Sphere-style orb whose
+// whole skin is an LED screen: spinning planet, an eye, neon waves), the Strip's themed hotels (a glass pyramid with a
+// sky beam, gold towers, a needle tower with a pod ring, an observation wheel), the dancing-fountain lake on the Strip
+// and the vertical neon blade signs. The dome hangs off corner 8 (the infield chicane) and the rest off arcs of the
+// longest straight, nothing is in fixed world coordinates. Sources: race coverage and aerial photos of the 2023-25 lap.
 // ============================================================================
 
 type Side = 0 | 1; // 0 = left, 1 = right, the order computeTrackside returns them in
@@ -40,8 +45,64 @@ function signTexture(label: string, sub: string, ink: string) {
   });
 }
 
+const BLADES: Array<[label: string, ink: string]> = [["CASINO", "#ff4fa3"], ["LUCKY 7", "#ffd23f"], ["SHOWS", "#4fd8ff"], ["BUFFET", "#ff8a3d"], ["VEGAS NIGHTS", "#b66bff"]];
+const bladeTexture = (label: string, ink: string) => makeCanvasTex(128, 512, (g) => {
+  g.fillStyle = "#06050b"; g.fillRect(0, 0, 128, 512);
+  g.strokeStyle = ink; g.lineWidth = 7; g.shadowColor = ink; g.shadowBlur = 14; g.strokeRect(10, 10, 108, 492);
+  g.translate(64, 256); g.rotate(-Math.PI / 2); g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = ink; g.font = "bold 62px sans-serif"; g.fillText(label, 0, 0);
+});
+
+/** The dome's skin: a grid of LED dots, three programmes (planet, eye, neon waves) that cross-fade every 12 s. */
+const DOME_VERT = /* glsl */ `varying vec3 vN; void main() { vN = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const DOME_FRAG = /* glsl */ `
+  uniform float uTime, uNight; uniform vec3 uEye; varying vec3 vN;
+  ${GLSL_NOISE}
+  vec3 planet(vec3 n, float t) {
+    float a = t * 0.07, c = cos(a), s = sin(a); vec3 q = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
+    float land = fbm2(vec2(q.x * 2.6 + q.z * 1.7, q.y * 3.1 - q.z * 1.2)) + 0.5 * vnoise(vec2(q.z * 5.0 - q.x, q.y * 5.0));
+    vec3 col = mix(vec3(0.02, 0.16, 0.55), vec3(0.04, 0.3, 0.7), vnoise(q.xy * 6.0 + q.z));
+    col = mix(col, mix(vec3(0.18, 0.5, 0.2), vec3(0.62, 0.5, 0.28), smoothstep(0.78, 1.0, land)), smoothstep(0.68, 0.72, land));
+    col = mix(col, vec3(0.95), smoothstep(0.82, 0.92, abs(q.y)));
+    float cl = fbm2(vec2(q.x * 3.2 - q.z * 2.0 + t * 0.03, q.y * 4.0 + q.z * 1.5));
+    return mix(col, vec3(0.8), smoothstep(0.6, 0.85, cl) * 0.6) * 0.8;
+  }
+  vec3 eye(vec3 n, float t) {
+    vec3 t1 = normalize(cross(uEye, vec3(0.0, 1.0, 0.0))), t2 = cross(t1, uEye);
+    vec2 q = vec2(dot(n, t1), dot(n, t2)) * (dot(n, uEye) > 0.0 ? 1.0 : 9.0);
+    float open = smoothstep(0.0, 0.06, abs(fract(t / 9.0) - 0.5) - 0.44);
+    float r = length(q * vec2(0.55, 1.0 / max(open, 0.08))), th = atan(q.y, q.x), rr = length(q);
+    vec3 sclera = mix(vec3(0.95, 0.88, 0.85), vec3(0.85, 0.35, 0.3), smoothstep(0.5, 0.95, rr) * vnoise(vec2(th * 6.0, rr * 9.0)));
+    vec3 iris = mix(vec3(0.0, 0.55, 0.65), vec3(0.95, 0.65, 0.12), smoothstep(0.12, 0.34, rr)) * (0.55 + 0.7 * vnoise(vec2(th * 24.0, rr * 3.0)));
+    vec3 col = mix(sclera, iris, smoothstep(0.37, 0.34, rr));
+    col = mix(col, vec3(0.0), smoothstep(0.11, 0.095, rr));
+    return mix(vec3(0.02), col, smoothstep(0.62, 0.55, r)) * 1.2;
+  }
+  vec3 waves(vec3 n, float t) {
+    float v = n.y * 4.0 + sin(atan(n.z, n.x) * 3.0 + t * 0.6) * 0.5 + t * 0.35;
+    vec3 col = 0.5 + 0.5 * cos(6.2832 * (v * 0.3 + vec3(0.0, 0.33, 0.67)));
+    return col * smoothstep(0.1, 0.5, abs(fract(v) - 0.5)) * 1.5 + vec3(0.04, 0.0, 0.08);
+  }
+  void main() {
+    vec3 n = normalize(vN);
+    vec2 cells = vec2(260.0, 130.0), g = vec2(atan(n.z, n.x) / 6.2832 + 0.5, asin(clamp(n.y, -1.0, 1.0)) / 3.1416 + 0.5) * cells;
+    vec2 id = floor(g) + 0.5, f = fract(g) - 0.5;
+    float lo = (id.x / cells.x - 0.5) * 6.2832, la = (id.y / cells.y - 0.5) * 3.1416;
+    vec3 nc = vec3(cos(la) * cos(lo), sin(la), cos(la) * sin(lo));
+    float ph = mod(uTime / 12.0, 3.0), k = floor(ph), fade = smoothstep(0.88, 1.0, fract(ph));
+    vec3 a = k < 0.5 ? planet(nc, uTime) : k < 1.5 ? eye(nc, uTime) : waves(nc, uTime);
+    vec3 b = k < 0.5 ? eye(nc, uTime) : k < 1.5 ? waves(nc, uTime) : planet(nc, uTime);
+    vec3 col = mix(a, b, fade);
+    float w = clamp((length(dFdx(n)) + length(dFdy(n))) * 41.0, 0.0, 1.0), led = mix(smoothstep(0.5, 0.3, length(f)), 0.72, w);
+    col *= led * mix(0.45, 1.0, uNight) * 0.7;
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`;
+
 function build(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, group, arch, rand, keep, instance, facing, clear, claim } = kit;
+  const { circuit, group, arch, rand, keep, instance, facing, clear, claim, ground, uTime, cx: lapX, cz: lapZ } = kit;
   const skip: Array<"pit" | "stands" | "masts" | "bridges" | "city" | "trees"> = ["city", "masts", "bridges", "trees"];
   const zone = longest(circuit.straightZones);
   if (!zone) return { skip };
@@ -68,6 +129,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // --- Materials: lit surfaces stay bright at night, the rest drop to a third of their day tone ---
   const onNight: Array<(night: number) => void> = [], towers = createTowers();
+  let domeMat: THREE.ShaderMaterial | null = null;
   const std = (color: number, roughness: number, extra: THREE.MeshStandardMaterialParameters = {}) => {
     const m = new THREE.MeshStandardMaterial({ color, roughness, ...extra }), day = m.color.clone();
     onNight.push((night) => m.color.copy(day).multiplyScalar(night ? 0.34 : 1));
@@ -94,7 +156,13 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   const pave = std(0xffffff, 0.92, { map: paveTex, side: THREE.DoubleSide });
   const coping = std(0xd8d2c4, 0.7);
   const water = new THREE.MeshStandardMaterial({ color: "#0f3d4f", roughness: 0.06, metalness: 0.4, emissive: "#0a2a36", emissiveIntensity: 1 });
-  const jetMat = new THREE.MeshBasicMaterial({ color: "#e8f6ff", fog: false });
+  // Jets rise and fall out of step: the height is scaled in the vertex shader from the instance's own position
+  const jetMat = new THREE.MeshBasicMaterial({ color: "#e8f6ff", fog: false, transparent: true, opacity: 0.85 });
+  jetMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uJ = uTime;
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nuniform float uJ;")
+      .replace("#include <begin_vertex>", "vec3 transformed = position; transformed.y *= 0.55 + 0.45 * sin(uJ * 1.7 + instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.53);");
+  };
 
   // --- Sidewalks: a paved walk from just past the barrier to the hotel line, both sides of the Strip ---
   for (const k of [0, 1] as Side[]) {
@@ -140,16 +208,105 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   group.add(new THREE.Mesh(basin, water));
   for (let u = -62; u <= 62; u += 8) for (let v = -40; v <= 40; v += 8) claim(...PT(u, v), 0);
   const jets: THREE.Matrix4[] = [], jetPos = new THREE.Vector3(), jetScale = new THREE.Vector3(), jetQ = new THREE.Quaternion();
-  for (const u of [-44, -22, 0, 22, 44]) for (const v of [-20, -7, 7, 20]) {
-    const [x, z] = PT(u, v), h = 8 + rand() * 24;
+  // Coloured lamps under the water, one beneath every second jet
+  const lamps: THREE.Matrix4[] = [], lampCols: THREE.Color[] = [], hues = ["#ff5fa8", "#5fd8ff", "#ffd45f", "#a07bff"];
+  for (let a = -48, n = 0; a <= 48; a += 8) for (let v = -24; v <= 24; v += 8, n++) {
+    const [x, z] = PT(a, v), h = 5 + rand() * 24 * (1 - Math.abs(v) / 40);
     jets.push(new THREE.Matrix4().compose(jetPos.set(x, py + 0.6, z), jetQ, jetScale.set(1, h, 1)));
+    if (n % 2) { lamps.push(new THREE.Matrix4().makeTranslation(x, py + 0.7, z)); lampCols.push(new THREE.Color(hues[(n >> 1) % 4])); }
   }
-  instance(new THREE.CylinderGeometry(0.22, 0.22, 1, 6).translate(0, 0.5, 0), jetMat, jets, arch);
+  instance(new THREE.CylinderGeometry(0.12, 0.5, 1, 8, 1, true).translate(0, 0.5, 0), jetMat, jets, arch);
+  instance(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2), glow, lamps, arch, lampCols);
+
+  // --- Themed landmarks on arcs of the Strip, placed before the hotels so those keep clear of them ---
+  const reserve = (arc: number, k: Side, depth: number) => {
+    const i = at(arc), [x, z] = off(i, k, wallAt(i, k) + FACADE + depth);
+    return { i, x, z, y: ground(x, z).h, rot: rotAt(i), ok: clear(x, z, 4) };
+  };
+  const pyr = reserve(stripLen * 0.3, 0, 70);
+  if (pyr.ok) {
+    // A black glass pyramid whose tip throws a beam of light into the sky
+    towers.volume(planBox(pyr.x, pyr.z, 132, 132, pyr.rot), pyr.y - 3, pyr.y + 7, "plain", { tint: "#3b3a38" });
+    towers.volume(planBox(pyr.x, pyr.z, 120, 120, pyr.rot), pyr.y + 6, pyr.y + 118, "glass", { tint: "#161e25", top: planBox(pyr.x, pyr.z, 4, 4, pyr.rot), lit: 0.15 });
+    towers.volume(planBox(pyr.x, pyr.z, 3.2, 3.2, pyr.rot), pyr.y + 117, pyr.y + 123, "glow", { tint: "#ffe7a8", lit: 6 });
+    claim(pyr.x, pyr.z, 90);
+    for (const [r0, r1, o] of [[1.6, 9, 0.5], [0.7, 4, 0.9]] as const) {
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, 1100, 20, 1, true).translate(0, 550, 0), new THREE.MeshBasicMaterial({ color: "#bfe4ff", transparent: true, opacity: o * 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
+      beam.position.set(pyr.x, pyr.y + 122, pyr.z);
+      beam.frustumCulled = false; beam.castShadow = false;
+      arch.add(beam);
+    }
+  }
+  for (const [frac, k] of [[0.12, 1], [0.8, 0]] as const) {
+    const g = reserve(stripLen * frac, k, 36);
+    if (g.ok) { towers.tower(g.x, g.y, g.z, 62, 46, 190 + rand() * 20, g.rot, rand, 2, "#c29a45", true); claim(g.x, g.z, 48); }
+  }
+  const nd = reserve(stripLen * 0.93, 1, 70);
+  if (nd.ok) {
+    // Needle tower: concrete shaft, a lit pod ring near the top, a mast above it
+    const shaft = new THREE.CylinderGeometry(3.2, 7.5, 200, 16).translate(0, 100, 0), mast = new THREE.CylinderGeometry(0.4, 1.2, 55, 8).translate(0, 228, 0);
+    const pod = mergeGeometries([new THREE.CylinderGeometry(20, 12, 7, 24).translate(0, 170, 0), new THREE.CylinderGeometry(22, 22, 3, 24).translate(0, 175, 0), new THREE.CylinderGeometry(9, 14, 20, 20).translate(0, 160, 0)]);
+    const base = new THREE.CylinderGeometry(26, 30, 6, 24).translate(0, 2, 0);
+    for (const [geo, mat] of [[mergeGeometries([shaft, mast, base]), coping], [pod, steel]] as const) {
+      const m = new THREE.Mesh(geo, mat); m.position.set(nd.x, nd.y - 1, nd.z); m.castShadow = true; arch.add(m);
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(21, 0.9, 6, 40).rotateX(Math.PI / 2).translate(0, 173.5, 0), new THREE.MeshBasicMaterial({ color: "#ff5fa8", fog: false }));
+    ring.position.set(nd.x, nd.y - 1, nd.z); arch.add(ring);
+    claim(nd.x, nd.z, 40);
+  }
+
+  // --- Observation wheel beside the pit-straight run, facing the road ---
+  for (const k of [0, 1] as Side[]) {
+    const i = frames.findIndex((f) => wrap1(f.progress - 0.9) < 0.002), [x, z] = off(i, k, wallAt(i, k) + 120), y = ground(x, z).h;
+    if (!clear(x, z, 60)) continue;
+    const [ix, iz] = inward(i, k), R = 62, hubY = R + 6;
+    const wheel = new THREE.Group();
+    const spokes = mergeGeometries(Array.from({ length: 24 }, (_, a) => new THREE.BoxGeometry(R, 0.22, 0.22).translate(R / 2, 0, 0).rotateZ((a / 24) * Math.PI * 2)));
+    const pods = mergeGeometries(Array.from({ length: 28 }, (_, a) => new THREE.BoxGeometry(3.2, 3.2, 3.8).translate(R + 2, 0, 0).rotateZ(((a + 0.5) / 28) * Math.PI * 2)));
+    const legs = mergeGeometries([-1, 1].map((q) => new THREE.BoxGeometry(1.6, hubY / Math.cos(0.3), 1.6).rotateZ(q * 0.3).translate(q * hubY * Math.tan(0.3) * 0.5, -hubY / 2, 0)));
+    const rim = new THREE.MeshBasicMaterial({ color: "#ffffff", fog: false });
+    rim.onBeforeCompile = (sh) => {
+      sh.uniforms.uW = uTime;
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP = position;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uW; varying vec3 vP;")
+        .replace("#include <color_fragment>", "float an = atan(vP.y, vP.x); diffuseColor.rgb = (0.55 + 0.45 * cos(6.2832 * (an / 6.2832 * 3.0 - uW * 0.08 + vec3(0.0, 0.33, 0.67)))) * (0.6 + 0.4 * step(0.0, sin(an * 56.0 - uW * 3.0)));");
+    };
+    wheel.add(new THREE.Mesh(new THREE.TorusGeometry(R, 0.9, 6, 72), rim), new THREE.Mesh(new THREE.TorusGeometry(R - 7, 0.5, 6, 72), rim), new THREE.Mesh(spokes, steel), new THREE.Mesh(pods, lampHead), new THREE.Mesh(legs, steel));
+    wheel.position.set(x, y + hubY, z);
+    wheel.lookAt(x + ix, y + hubY, z + iz);
+    arch.add(wheel);
+    claim(x, z, 70);
+    break;
+  }
+
+  // --- The dome: an LED orb beside the infield loop (corner 8, the chicane before the north bend), on a dark podium ---
+  const c8 = circuit.corners.find((c) => c.number === 8) ?? circuit.corners[Math.floor(circuit.corners.length * 0.33)];
+  const toward = Math.hypot(lapX - c8.x, lapZ - c8.z) || 1, dx = (lapX - c8.x) / toward, dz = (lapZ - c8.z) / toward;
+  for (let r = 200; r < 1100; r += 25) {
+    const x = c8.x + dx * r, z = c8.z + dz * r, g = ground(x, z);
+    if (g.d < 150 || !clear(x, z, 125, 135)) continue;
+    const R = 74, y = g.h;
+    domeMat = new THREE.ShaderMaterial({
+      vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, fog: false,
+      uniforms: { uTime, uNight: { value: 0 }, uEye: { value: new THREE.Vector3(c8.x - x, 0, c8.z - z).normalize().multiplyScalar(0.95).setY(0.2).normalize() } },
+    });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 72, 48), domeMat);
+    dome.position.set(x, y + R * 0.72, z);
+    arch.add(dome);
+    towers.volume(planRound(x, z, 96, 96, 48), y - 3, y + 9, "glass", { tint: "#2a2d33", lit: 0.7 });
+    const halo = new THREE.Mesh(new THREE.RingGeometry(98, 128, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd9a0", transparent: true, opacity: 0.06, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    halo.position.set(x, y + 0.5, z);
+    arch.add(halo);
+    claim(x, z, 135);
+    break;
+  }
 
   // --- Hotels on both sides of the Strip: podium, shaft, own names on the facade ---
+
   const signTex = SIGNS.map(([l, s, c]) => keep(signTexture(l, s, c)));
   const signMats = signTex.map((t) => new THREE.MeshBasicMaterial({ map: t, fog: false }));
-  const signAt: THREE.Matrix4[][] = SIGNS.map(() => []);
+  const signAt: THREE.Matrix4[][] = SIGNS.map(() => []), bladeAt: THREE.Matrix4[][] = BLADES.map(() => []);
+  const bladeMats = BLADES.map(([l, c]) => new THREE.MeshBasicMaterial({ map: keep(bladeTexture(l, c)), side: THREE.DoubleSide, fog: false }));
   const pool = { arc: stripLen / 2, half: 62 };
   for (const k of [0, 1] as Side[]) {
     let arc = 10 + rand() * 20;
@@ -162,6 +319,10 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
         if (clear(x, z, 4)) {
           towers.tower(x, frames[i].pos[1], z, w, d, h, rotAt(i), rand);
           claim(x, z, Math.max(w, d) * 0.5);
+          if (h > 80 && rand() < 0.55) {
+            const j = Math.floor(rand() * BLADES.length), s = rand() < 0.5 ? -1 : 1, [bx, bz] = off(i, k, wallAt(i, k) + FACADE - 3);
+            bladeAt[j].push(facing(bx + frames[i].tangent[0] * s * (w / 2 - 3), frames[i].pos[1] + 26 + rand() * 10, bz + frames[i].tangent[2] * s * (w / 2 - 3), -frames[i].tangent[0], -frames[i].tangent[2])); // front faces the cars coming down the Strip
+          }
           if (h > 60 && rand() < 0.85) {
             const j = Math.floor(rand() * SIGNS.length), [sx, sz] = off(i, k, wallAt(i, k) + FACADE - 0.5);
             const [ix, iz] = inward(i, k);
@@ -172,6 +333,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       arc += w + 6 + rand() * 10;
     }
   }
+  bladeAt.forEach((mats, j) => instance(new THREE.PlaneGeometry(6, 24), bladeMats[j], mats, arch));
   signAt.forEach((mats, j) => instance(new THREE.PlaneGeometry(SIGN_W, SIGN_H), signMats[j], mats, arch));
 
   // --- Night: the lamps and signs are the light; the hemisphere fill only lifts the asphalt a little ---
@@ -184,6 +346,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     applyAtmosphere: (a) => {
       const night = a === "midnight" ? 1 : 0;
       towers.setNight(night);
+      if (domeMat) domeMat.uniforms.uNight.value = night;
       for (const f of onNight) f(night);
       fill.intensity = night ? 0.6 : 0;
     },

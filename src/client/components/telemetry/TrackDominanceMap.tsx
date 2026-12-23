@@ -1539,7 +1539,7 @@ export function TrackDominanceMap({
                 type="button"
                 onClick={() => setTrackColorMode(tab.id)}
                 className={cn(
-                  "data-touch-target rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer",
+                  "data-touch-target min-h-6 min-w-6 rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition cursor-pointer",
                   active
                     ? "bg-brand text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-100",
@@ -1643,7 +1643,7 @@ export function TrackDominanceMap({
                       type="button"
                       onClick={() => setReplaySpeed(spd)}
                       className={cn(
-                        "data-touch-target rounded px-1.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer",
+                        "data-touch-target min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer",
                         replaySpeed === spd
                           ? "bg-white/14 text-white"
                           : "text-zinc-500 hover:text-zinc-300",
@@ -1666,7 +1666,7 @@ export function TrackDominanceMap({
                     type="button"
                     onClick={() => setTelemetrySyncMode(mode)}
                     className={cn(
-                      "data-touch-target rounded px-1.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer",
+                      "data-touch-target min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-[11px] font-semibold transition cursor-pointer",
                       telemetrySyncMode === mode
                         ? mode === "time"
                           ? "bg-emerald-500/25 text-emerald-300"

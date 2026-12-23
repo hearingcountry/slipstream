@@ -5,7 +5,7 @@ import {
   rankSnapshot,
   standingsDelta,
   type RankedRow,
-} from "../src/client/lib/standings-delta";
+} from "../src/client/modules/season/lib/standings-delta";
 
 const row = (position: number, points: number, round: number, wins = 0): RankedRow => ({
   position,

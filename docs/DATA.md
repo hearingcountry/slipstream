@@ -1,0 +1,59 @@
+# Data
+
+This page covers how data gets into Slipstream, how it is refreshed, and who provides it.
+
+## Refresh the season data
+
+The importer downloads F1DB releases, finds TracingInsights sessions, and merges DHL pit-stop data. It writes `.cache/seeds/seed_<year>.sql` and replaces that season's snapshot in D1.
+
+```sh
+pnpm run sync --archive                        # all seasons, 2018 to 2026
+pnpm run sync --season 2026                    # one season
+pnpm run sync --season 2026 --force-refresh    # check for a new upstream release
+pnpm run sync --season 2026 --skip-d1          # write the SQL only
+```
+
+Session telemetry and extra datasets, such as circuit shapes, are fetched on demand by the Worker. Upstream publishing and cache expiry decide when a change shows up. A season sync updates D1 on its own. You do not need to redeploy the frontend.
+
+## Coverage
+
+- Historical data varies by race and session. Some Driver of the Day records only have the winner and finishing order. Their vote share is `null` in the API and shows as unavailable.
+- The Season Calendar and Race Weekend show which datasets are indexed for the main Race session.
+- The importer reads the public TracingInsights repository tree for lap timing, per-lap telemetry files and team radio. An indexed file can still cover only some drivers or laps. If the index cannot be read, coverage shows as unknown.
+- The pit-stop indicator uses FIA or DHL records already in D1.
+
+## Optional radio transcripts
+
+Race Weekend → Results & Feed can show an English automatic transcript when the clip filename matches the public dataset. It covers clips from 2018 to 2021 and 2023 to 2025. Audio still plays for unmatched clips when the upstream recording exists.
+
+```sh
+python -m pip install curl_cffi pyarrow fsspec aiohttp
+pnpm db:migrate:local
+python scripts/import-radio-transcripts.py
+pnpm exec wrangler d1 execute slipstream-db --local --file .cache/seeds/radio_transcripts.sql
+```
+
+- To import one race, add `--race 2024_Monaco_Grand_Prix`.
+- For a deployment, run the remote migrations and load the SQL with `--remote` instead of `--local`.
+- This import runs on its own. The scheduled season sync does not touch it.
+
+## Scheduled sync on GitHub
+
+The [Sync Formula 1 data workflow](../.github/workflows/sync-data.yml) runs twice a day, at **00:23 and 12:23 UTC** (07:23 and 19:23 WIB). It runs on the default branch. For an immediate refresh, or to load another season, use **Actions → Sync Formula 1 data → Run workflow**.
+
+1. Create the Cloudflare D1 database and put its UUID in `wrangler.jsonc` on the default branch.
+2. Add the GitHub Actions secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. Limit the token to the target account, with D1 edit permission. GitHub provides `GITHUB_TOKEN` for upstream reads.
+3. Set the repository variable `ENABLE_DATA_SYNC` to `true`. You can also set `SYNC_SEASON` (default `2026`).
+
+## Sources and credits
+
+- Championship data, standings, classifications, FIA pit stops and circuit SVGs: [F1DB, CC BY 4.0](https://github.com/f1db/f1db)
+- Lap timing, telemetry, weather, race control, team radio, overtakes and images: [TracingInsights season repositories](https://github.com/TracingInsights/2026)
+- English automatic team-radio transcripts by Michele Ciletti: [MikCil/f1-team-radio, CC BY 4.0](https://huggingface.co/datasets/MikCil/f1-team-radio)
+- DHL stationary pit-stop times: [TracingInsights PitStops archive](https://github.com/TracingInsights-Archive/PitStops)
+- Circuit boundaries and world map shapes: [F1 circuits](https://github.com/bacinger/f1-circuits) and [World Atlas](https://github.com/topojson/world-atlas)
+- Circuit contracts and tyre compound data: [Circuit Contracts](https://github.com/TracingInsights/circuit-contracts), [ARIS](https://github.com/AnassNadeem/ARIS) and [F1-StratLab](https://github.com/VforVitorio/F1-StratLab)
+- 3D cars, derived from models by CarlosCG31 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908) and [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1)
+- 3D skies and ground textures from [Poly Haven, CC0](https://polyhaven.com/license). Engine sounds based on recordings by [wandererscapes](https://freesound.org/s/410894/) (V6 hybrid, CC0), [Ears68](https://freesound.org/s/181187/) (V8, CC0) and [Edvvc](https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg) (V10, CC BY-SA 3.0)
+
+See [NOTICE.md](../NOTICE.md) for third-party terms.

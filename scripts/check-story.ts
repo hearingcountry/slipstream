@@ -1,7 +1,7 @@
 // Self-check: the Race Story only states what the data proves.
 import assert from "node:assert/strict";
-import { buildRaceStory } from "../src/client/lib/race-story";
-import { extractTrackStatusBands, type ParsedLap, type TrackStatusBand } from "../src/client/components/race/race-utils";
+import { buildRaceStory } from "../src/client/modules/race/lib/race-story";
+import { extractTrackStatusBands, type ParsedLap, type TrackStatusBand } from "../src/client/modules/race/components/race-utils";
 import type { RaceResultRow, TiSessionInfo } from "../src/shared/types";
 
 const row = (p: Partial<RaceResultRow>): RaceResultRow =>

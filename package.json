@@ -16,6 +16,7 @@
     "check:data": "tsx --tsconfig tsconfig.app.json scripts/check-weather.ts",
     "check:standings": "tsx --tsconfig tsconfig.app.json scripts/check-standings.ts",
     "check:story": "tsx --tsconfig tsconfig.app.json scripts/check-story.ts",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
     "audit:ui": "node scripts/ui-audit.mjs",
     "smoke": "node scripts/smoke-flows.mjs",
     "cf-typegen": "wrangler types",

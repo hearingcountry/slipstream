@@ -17,8 +17,11 @@ pnpm dev            # http://localhost:5173/2026
 
 ```sh
 pnpm typecheck
+pnpm check:boundaries
 pnpm build
 ```
+
+Modules must follow the rules in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). `check:boundaries` checks them.
 
 Check any UI change at desktop width and at 360 px. No horizontal scrolling, tap
 targets of at least 24 px (prefer 40 px on phones) and text that meets WCAG AA
@@ -32,7 +35,7 @@ single-purpose.
 
 ## Design principles
 
-The full system is in the README under **Design system**. In short:
+The full system is in [docs/DESIGN.md](docs/DESIGN.md). In short:
 
 - One idea per card; avoid stacks of chips and badges.
 - Use the surface tokens (`surface-sunken`, `surface-raised`, `surface-elevated`, `brand`), not raw hex values.

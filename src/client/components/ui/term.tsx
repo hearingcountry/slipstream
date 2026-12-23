@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 import { SimpleTooltip } from "@/components/ui/tooltip";
-import { TELEMETRY_GLOSSARY } from "@/lib/lap-story";
+import { TELEMETRY_GLOSSARY } from "@/lib/telemetry-glossary";
 import { cn } from "@/lib/utils";
 
 /** Alternative spellings that should resolve to a glossary entry. */

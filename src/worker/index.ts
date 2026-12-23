@@ -1,11 +1,11 @@
 import { createRoute } from "@hono/zod-openapi";
 import { HTTPException } from "hono/http-exception";
-import { seasonFirstPaint } from "./first-paint";
-import { atlasRoutes } from "./routes/atlas";
-import { compareRoutes } from "./routes/compare";
-import { racesRoutes } from "./routes/races";
-import { seasonsRoutes } from "./routes/seasons";
-import { telemetryRoutes } from "./routes/telemetry";
+import { seasonFirstPaint } from "./modules/seasons/first-paint";
+import { atlasRoutes } from "./modules/atlas/routes";
+import { compareRoutes } from "./modules/compare/routes";
+import { racesRoutes } from "./modules/races/routes";
+import { seasonsRoutes } from "./modules/seasons/routes";
+import { telemetryRoutes } from "./modules/telemetry/routes";
 import { createOpenAPIApp, HealthResponseSchema } from "./schemas/openapi";
 
 const app = createOpenAPIApp();

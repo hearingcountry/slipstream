@@ -161,7 +161,7 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
   const blocks = std(0xffffff, 0.6, { side: THREE.DoubleSide, map: keep(makeCanvasTex(128, 32, (ctx) => {
     for (let i = 0; i < 2; i++) { ctx.fillStyle = i ? "#e0a800" : "#b8231f"; ctx.fillRect(i * 64, 0, 64, 32); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(i * 64, 0, 2, 32); }
   }, true)) });
-  for (const [from, to, side] of [[0.146, 0.188, -1], [0.048, 0.082, -1], [0.174, 0.2, 1], [0.348, 0.372, -1], [0.955, 0.975, -1]] as Array<[number, number, Side]>) {
+  for (const [from, to, side] of [[0.146, 0.188, -1], [0.048, 0.082, -1], [0.174, 0.2, 1], [0.348, 0.372, -1], [0.955, 0.975, -1], [0.54, 0.598, 1], [0.885, 0.93, 1]] as Array<[number, number, Side]>) {
     const wall = sides[side < 0 ? 0 : 1].wall;
     sweep(from, to, side, (i) => [[wall[i] - 1.25, 0], [wall[i] - 1.25, 0.95], [wall[i] - 0.6, 0.95]], blocks, 6).castShadow = true;
   }
@@ -380,6 +380,62 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
   }
   instance(mergeGeometries([makeBox(0.34, 27, 0.34, 0, 11.5, 0), makeBox(4.2, 1.9, 0.3, 0, 25, 0.3, 0.35)]), steel, masts, arch);
   instance(mergeGeometries(Array.from({ length: 8 }, (_, k) => makeBox(0.8, 0.7, 0.12, -1.55 + (k % 4) * 1.03, k < 4 ? 25.4 : 24.5, k < 4 ? 0.7 : 0.38, 0.35))), lamp, masts, arch);
+
+  // --- Signature spots: the convent above La Source, camping on the Raidillon hill, the Bus Stop shelter, flags along the crest ---
+  const cornerAt = (num: number) => circuit.corners.find((c) => c.number === num && !c.letter)?.progress;
+  const stone = std(0xb9b1a0, 0.92), slate = std(0x3b3f45, 0.9);
+  {
+    // Convent: long stone range with a slate roof and a square bell tower, in the loop of the hairpin
+    const p = cornerAt(1) ?? 0.03, s = spot(p + 0.004, 1, 44);
+    if (clear(s.x, s.z, 14, 20)) {
+      const m = [facing(s.x, ground(s.x, s.z).h, s.z, s.inX, s.inZ)];
+      instance(mergeGeometries([makeBox(30, 8, 11, 0, 3.4, 0), makeBox(9, 8, 9, -10, 3.4, 8), makeBox(5.5, 20, 5.5, 14, 10, 4)]), stone, m, arch);
+      instance(mergeGeometries([gable(30, 4, 11, 7.4), gable(9, 3.6, 9, 7.4).translate(-10, 0, 8), new THREE.ConeGeometry(4.1, 6, 4).rotateY(Math.PI / 4).translate(14, 23, 4)]), slate, m, arch);
+      instance(mergeGeometries([-10, -4, 2, 8].flatMap((x) => [makeBox(1.1, 1.8, 0.2, x, 4, 5.6), makeBox(1.1, 1.8, 0.2, x, 7, 5.6)])), glass, m, arch);
+      claim(s.x, s.z, 18);
+    }
+  }
+  {
+    // Camping on the hill above the plunge: dome tents and caravans in loose rows, lit from inside at night
+    const domes: THREE.Matrix4[] = [], tints: THREE.Color[] = [], vans: THREE.Matrix4[] = [], vanTints: THREE.Color[] = [];
+    const nylon = ["#d8552f", "#e8b53a", "#2f7fb8", "#6e9a3c", "#c9c6bd", "#7a4aa0", "#d9852b"].map((c) => new THREE.Color(c));
+    for (const [from, to, side, back] of [[0.158, 0.205, -1, 66], [0.158, 0.205, -1, 84], [0.74, 0.79, 1, 100], [0.36, 0.41, 1, 44]] as Array<[number, number, Side, number]>) {
+      for (let p = from; p < to; p += (7 + rand() * 6) / circuit.totalLengthM) {
+        const o = spot(p, side, back + rand() * 14);
+        if (rand() > 0.8 || !clear(o.x, o.z, 3, 12)) continue;
+        const k = 0.85 + rand() * 0.5, tilt = rand() * 2 - 1, at = facing(o.x, ground(o.x, o.z).h - 0.05, o.z, o.inX + tilt, o.inZ - tilt, k, k, k);
+        if (rand() < 0.28) { vans.push(at); vanTints.push(liveries[Math.floor(rand() * liveries.length)]); } else { domes.push(at); tints.push(nylon[Math.floor(rand() * nylon.length)]); }
+        claim(o.x, o.z, 3);
+      }
+    }
+    instance(new THREE.SphereGeometry(1.5, 10, 6, 0, 6.3, 0, 1.5708).scale(1, 0.75, 1.1), std(0xffffff, 0.8, { side: THREE.DoubleSide }), domes, arch, tints);
+    instance(mergeGeometries([makeBox(2.3, 2.3, 6.4, 0, 1.5, 0), makeBox(1.6, 0.08, 6.2, 0, 2.7, 0), makeBox(0.4, 0.5, 1.2, 0, 0.4, 2.6)]), std(0xffffff, 0.55), vans, arch, vanTints);
+  }
+  {
+    // Bus Stop: the chicane takes its name from the shelter on the infield, with a glass bay and a timetable board
+    const p = cornerAt(18) ?? 0.955;
+    for (const side of [1, -1] as Side[]) {
+      const s = spot(p, side, 6.5);
+      if (!clear(s.x, s.z, 2.5, 8)) continue;
+      const m = [facing(s.x, ground(s.x, s.z).h, s.z, s.inX, s.inZ)];
+      instance(mergeGeometries([makeBox(4.4, 0.18, 2.1, 0, 2.7, 0), makeBox(0.12, 2.7, 0.12, -2, 1.35, 0.9), makeBox(0.12, 2.7, 0.12, 2, 1.35, 0.9), makeBox(4.2, 1.2, 0.08, 0, 1.7, -0.9), makeBox(4.4, 0.3, 1.2, 0, 0.5, -0.2)]), steel, m, arch);
+      instance(makeBox(4.1, 1.5, 0.05, 0, 1.6, -0.94), glass, m, arch);
+      instance(makeBox(0.9, 1.6, 0.06, 0, 1.2, 1.1, 0), red, m, arch);
+      claim(s.x, s.z, 5);
+      break;
+    }
+  }
+  {
+    // Flags above the climb: cloth hangs from short arms on poles along the fence, facing the road
+    const colours = ["#1c1c1e", "#f0c419", "#c8262b"], flag = std(0xffffff, 0.85, { side: THREE.DoubleSide, map: keep(makeCanvasTex(24, 24, (ctx) => { colours.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(i * 8, 0, 8, 24); }); })) });
+    const poles: THREE.Matrix4[] = [];
+    for (const [from, to] of [[0.165, 0.2], [0.348, 0.372]]) for (let p = from; p < to; p += 11 / circuit.totalLengthM) {
+      const s = spot(p, -1, 3.2);
+      if (clear(s.x, s.z, 0.8, 6)) poles.push(facing(s.x, s.y, s.z, s.inX, s.inZ));
+    }
+    instance(makeBox(0.07, 7.5, 0.07, 0, 3.75, 0), steel, poles, arch);
+    instance(new THREE.PlaneGeometry(2.4, 1.5).translate(1.25, 6.4, 0), flag, poles, arch);
+  }
 
   // --- Mist lying in the woods, well away from any camera path ---
   const mistMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.32, map: keep(makeCanvasTex(256, 128, (ctx) => {

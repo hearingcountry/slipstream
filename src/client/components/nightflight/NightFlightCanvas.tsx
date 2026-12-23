@@ -271,6 +271,17 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       const dist = Math.max(120, radius * 1.42 * clamp(1.2 / camera.aspect, 1, 1.9)); // Step back on upright phones
       const elev = THREE.MathUtils.degToRad(29), azim = THREE.MathUtils.degToRad(28);
       controls.maxDistance = Math.max(3200, radius * 5.0);
+      const { circuit, circuitId } = stateRef.current, hint = sceneryFor(circuitId).orbit;
+      const a = circuit.corners.find((c) => c.number === hint?.from && !c.letter), b = circuit.corners.find((c) => c.number === hint?.to && !c.letter);
+      if (hint && a && b) {
+        // Low view from behind one turn up to the next (Spa: Eau Rouge and the Raidillon climb); the turntable waits a while
+        const run = Math.hypot(b.x - a.x, b.z - a.z) || 1, el = THREE.MathUtils.degToRad(hint.elev);
+        snapOrbit(
+          a.x - ((b.x - a.x) / run) * Math.cos(el) * hint.dist, a.y + Math.sin(el) * hint.dist, a.z - ((b.z - a.z) / run) * Math.cos(el) * hint.dist,
+          (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, performance.now() + 9000,
+        );
+        return;
+      }
       snapOrbit(
         cx + Math.sin(azim) * Math.cos(elev) * dist,
         cy + Math.sin(elev) * dist,

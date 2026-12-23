@@ -78,3 +78,10 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 - Hungaroring (23 Desember, dev server, screenshot Circuit/Chase): mangkuk bukit lebih tinggi, rumput kering keemasan dengan hutan hanya berupa sabuk (sebelumnya hutan rapat), tribun utama 320 m, tribun tikungan 4/8/12, bendera tiga warna di sepanjang start, desa beratap genting dengan gereja, gulungan jerami. Desa, bendera dan jerami belum terlihat jelas di screenshot; FPS dan klip belum diukur.
 - Catalunya (23 Desember, dev server, screenshot Circuit/Chase/Heli): tanah kering ochre dengan pinus berpetak (sebelumnya hutan rapat), punggung bukit Serralada, hall pit 430 m dengan pita teal dan atap menjorok, tribun utama dua tingkat, tribun T1/T10/T13/T14, gantri sponsor di garis start (nama rekaan). Gantri belum terlihat di screenshot mana pun; FPS dan klip belum diukur.
 - Putaran perbaikan setelah kritik (23 Desember, dev server, 1280x720, AMD Radeon bawaan): Silverstone lebih rata dan hutan lebih jarang, hangar lebih gelap, Hungaroring bukit 30% lebih rendah, banteng Spielberg 3,8x dengan alas tinggi. FPS: Silverstone 111, Spielberg 105, Hungaroring 82, Catalunya 98 (satu pengukuran Silverstone sempat 63 saat GPU dipakai agen lain). Klip Silverstone lima bingkai berurutan tidak berkedip; klip tiga sirkuit lain belum dilihat. Belum didengar/diuji di build produksi.
+
+## Tinggi lintasan dan trackside (23 Desember 2026, cabang improve-circuit-elevation-realism)
+
+- Tinggi jalan memang dari GPS telemetri dan skalanya benar (Spa 102 m, Spielberg 63 m, Interlagos 43 m, Suzuka 40 m). Perbaikan: median 5 bingkai membuang lonjakan GPS, pengangkatan hanya untuk lintasan di bawah 30 m (maks 1,4x), mobil mengikuti jalan yang sudah dihaluskan.
+- Kemiringan tikungan (`BANKED_CORNERS`): Zandvoort T3/T14 18 derajat, Mexico T17 sekitar 10, Monza T11 sekitar 4 (dua terakhir perkiraan).
+- Kerb menonjol 5 cm, zona pengereman gelap dari kecepatan lap, pagar dan kerb ikut kemiringan.
+- Zandvoort: bukit pasir bergaris sempit dengan dinding lebih tinggi di sisi laut, rumpun marram dan semak rendah.

@@ -594,7 +594,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                   type="button"
                   onClick={() => setFocusedSlotId(drv.slotId)}
                   className={cn(
-                    "data-touch-target inline-flex items-center gap-1 rounded px-1.5 py-0 font-mono text-[11px] font-bold transition cursor-pointer whitespace-nowrap",
+                    "data-touch-target min-h-6 min-w-6 inline-flex items-center gap-1 rounded px-1.5 py-0 font-mono text-[11px] font-bold transition cursor-pointer whitespace-nowrap",
                     active
                       ? "bg-white/14 text-white"
                       : "text-zinc-500 hover:text-zinc-200",
@@ -905,7 +905,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                 type="button"
                 onClick={() => setFocusedSlotId(drv.slotId)}
                 className={cn(
-                  "flex w-full items-center justify-between gap-1.5 rounded px-1 py-[1px] text-left font-mono text-[11px] tabular-nums transition-colors cursor-pointer",
+                  "flex min-h-6 w-full items-center justify-between gap-1.5 rounded px-1 py-[1px] text-left font-mono text-[11px] tabular-nums transition-colors cursor-pointer",
                   isFocused ? "bg-white/[0.05]" : "hover:bg-white/[0.03]",
                 )}
               >

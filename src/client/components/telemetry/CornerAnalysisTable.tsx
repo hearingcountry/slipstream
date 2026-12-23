@@ -204,7 +204,7 @@ export function DriverTelemetryKpiCards({
                           <Badge
                             variant="outline"
                             className={cn(
-                              "px-1 py-0 font-mono text-[11px] shrink-0",
+                              "px-1 py-0 font-mono text-xs shrink-0",
                               drv.seasonYear >= 2026
                                 ? "border-cyan-500/40 bg-cyan-500/12 text-cyan-300"
                                 : "border-amber-500/40 bg-amber-500/12 text-amber-300",
@@ -214,12 +214,12 @@ export function DriverTelemetryKpiCards({
                           </Badge>
                         )}
                         {drv.isReference && (
-                          <Badge variant="outline" className="px-1 py-0 text-[11px] shrink-0">
+                          <Badge variant="outline" className="px-1 py-0 text-xs shrink-0">
                             REF
                           </Badge>
                         )}
                       </div>
-                      <p className="mt-0.5 truncate text-[11px] text-zinc-500">
+                      <p className="mt-0.5 truncate text-xs text-zinc-500">
                         {isCrossYear ? `${drvYear} · ` : ""}
                         {drv.team || "Constructor"} · Lap {drv.lapNumber}
                         {drv.isTeammateSecondary ? " · Alt Trace" : ""}
@@ -229,7 +229,7 @@ export function DriverTelemetryKpiCards({
 
                   <div className="flex shrink-0 items-center gap-1.5">
                     <span
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-full border font-mono text-[11px] font-bold"
+                      className="inline-flex h-6 w-6 items-center justify-center rounded-full border font-mono text-xs font-bold"
                       style={{
                         backgroundColor: compoundStyle.bg,
                         color: compoundStyle.text,
@@ -240,7 +240,7 @@ export function DriverTelemetryKpiCards({
                       {compoundStyle.short}
                     </span>
                     {tyreAge != null && (
-                      <Badge variant="mono" className="px-1.5 py-0 text-[11px]">
+                      <Badge variant="mono" className="px-1.5 py-0 text-xs">
                         {tyreAge <= 1 ? "NEW" : `${Math.round(tyreAge)}L`}
                       </Badge>
                     )}
@@ -270,7 +270,7 @@ export function DriverTelemetryKpiCards({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1 font-mono text-[11px] tabular-nums">
+                    <div className="flex flex-wrap items-center gap-1 font-mono text-xs tabular-nums">
                       {[
                         { label: "S1", val: drv.lapMeta?.s1Sec, purple: isS1Purple, green: isS1Pb },
                         { label: "S2", val: drv.lapMeta?.s2Sec, purple: isS2Purple, green: isS2Pb },
@@ -296,7 +296,7 @@ export function DriverTelemetryKpiCards({
 
                   {/* Theoretical Ideal Lap + Tow / Dirty Air Badges */}
                   {(ideal?.idealLapSec != null || stats.dirtyAirPct != null) && (
-                    <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.05] pt-1.5 font-mono text-[11px] tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-white/[0.05] pt-1.5 font-mono text-xs tabular-nums">
                       {ideal?.idealLapSec != null ? (
                         <span className="inline-flex items-center gap-1 text-zinc-400">
                           <Sparkles className="h-3 w-3 text-purple-400" />
@@ -316,7 +316,7 @@ export function DriverTelemetryKpiCards({
                       {stats.dirtyAirPct != null && (
                         stats.dirtyAirPct > 0.5 ? (
                           <span
-                            className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0 text-[11px] font-semibold text-amber-300"
+                            className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0 text-xs font-semibold text-amber-300"
                             title={
                               stats.primaryAheadDriver
                                 ? `Primarily behind ${stats.primaryAheadDriver}`
@@ -330,7 +330,7 @@ export function DriverTelemetryKpiCards({
                               : ""}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0 text-[11px] text-emerald-300">
+                          <span className="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0 text-xs text-emerald-300">
                             Clean Air
                           </span>
                         )
@@ -342,7 +342,7 @@ export function DriverTelemetryKpiCards({
                 {/* Speed & G-Force Metrics */}
                 <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   <div className="min-w-0 rounded-lg border border-white/[0.06] bg-surface-raised px-2 py-1.5 sm:px-2.5">
-                    <div className="truncate text-[11px] text-zinc-500 sm:text-[11px]">
+                    <div className="truncate text-xs text-zinc-500 sm:text-xs">
                       Top Speed
                     </div>
                     <div
@@ -352,41 +352,41 @@ export function DriverTelemetryKpiCards({
                       )}
                     >
                       {Math.round(stats.maxSpeedKph)}
-                      <span className="ml-0.5 text-[11px] font-normal text-zinc-500 sm:text-[11px]">
+                      <span className="ml-0.5 text-xs font-normal text-zinc-500 sm:text-xs">
                         km/h
                       </span>
                     </div>
-                    <div className="truncate font-mono text-[11px] text-zinc-500 tabular-nums sm:text-[11px]">
+                    <div className="truncate font-mono text-xs text-zinc-500 tabular-nums sm:text-xs">
                       Avg {Math.round(stats.avgSpeedKph)} · Min {Math.round(stats.minSpeedKph)}
                     </div>
                   </div>
 
                   <div className="min-w-0 rounded-lg border border-white/[0.06] bg-surface-raised px-2 py-1.5 sm:px-2.5">
-                    <div className="truncate text-[11px] text-zinc-500 sm:text-[11px]">
+                    <div className="truncate text-xs text-zinc-500 sm:text-xs">
                       Peak G
                     </div>
                     <div className="mt-0.5 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
                       {stats.peakLatG != null ? `${stats.peakLatG.toFixed(1)}G` : "—"}
-                      <span className="ml-1 text-[11px] font-normal text-zinc-500 sm:text-[11px]">
+                      <span className="ml-1 text-xs font-normal text-zinc-500 sm:text-xs">
                         lat
                       </span>
                     </div>
-                    <div className="truncate font-mono text-[11px] text-zinc-500 tabular-nums sm:text-[11px]">
+                    <div className="truncate font-mono text-xs text-zinc-500 tabular-nums sm:text-xs">
                       Brk {stats.peakBrakeG != null ? `${stats.peakBrakeG.toFixed(1)}G` : "—"}
                     </div>
                   </div>
 
                   <div className="min-w-0 rounded-lg border border-white/[0.06] bg-surface-raised px-2 py-1.5 sm:px-2.5">
-                    <div className="truncate text-[11px] text-zinc-500 sm:text-[11px]">
+                    <div className="truncate text-xs text-zinc-500 sm:text-xs">
                       {aeroTileTitle}
                     </div>
                     <div className="mt-0.5 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
                       {stats.gearChanges}
-                      <span className="ml-1 text-[11px] font-normal text-zinc-500 sm:text-[11px]">
+                      <span className="ml-1 text-xs font-normal text-zinc-500 sm:text-xs">
                         shifts
                       </span>
                     </div>
-                    <div className="truncate font-mono text-[11px] text-cyan-400 tabular-nums sm:text-[11px]">
+                    <div className="truncate font-mono text-xs text-cyan-400 tabular-nums sm:text-xs">
                       {aeroSubText}
                     </div>
                   </div>
@@ -415,7 +415,7 @@ export function DriverTelemetryKpiCards({
                     },
                   ].map((bar) => (
                     <div key={bar.label} className="space-y-0.5">
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between text-xs">
                         <span className="text-zinc-400">{bar.label}</span>
                         <span className={cn("font-mono font-semibold tabular-nums", bar.textClass)}>
                           {bar.pct.toFixed(1)}%
@@ -445,11 +445,11 @@ export function DriverTelemetryKpiCards({
               <span className="font-display text-xs font-semibold text-zinc-200">
                 Where the time is won or lost vs {refDriver.displayCode}
               </span>
-              <Badge variant="mono" className="px-1.5 py-0 text-[11px] text-zinc-400">
+              <Badge variant="mono" className="px-1.5 py-0 text-xs text-zinc-400">
                 {compareDna[0].source === "sections" ? "By circuit section" : "By speed band"}
               </Badge>
             </div>
-            <span className="font-mono text-[11px] text-zinc-500">
+            <span className="font-mono text-xs text-zinc-500">
               Negative = faster than {refDriver.displayCode} · Positive = slower
             </span>
           </div>
@@ -457,7 +457,7 @@ export function DriverTelemetryKpiCards({
           <CardContent className="p-3 space-y-2.5">
             {compareDna.map((drvDna) => (
               <div key={`dna-${drvDna.slotId}`} className="space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-mono">
+                <div className="flex items-center justify-between text-xs font-mono">
                   <span className="inline-flex items-center gap-1.5 font-bold text-zinc-100">
                     <span
                       className="h-2 w-2 rounded-full"
@@ -492,11 +492,11 @@ export function DriverTelemetryKpiCards({
                         key={`dna-${drvDna.slotId}-${bucket.regime}`}
                         className="rounded-lg border border-white/[0.06] bg-[#10131c] px-2.5 py-2 space-y-1.5"
                       >
-                        <div className="flex items-center justify-between gap-1 text-[11px]">
+                        <div className="flex items-center justify-between gap-1 text-xs">
                           <span className="font-semibold text-zinc-300 truncate">
                             {bucket.regime}
                           </span>
-                          <span className="font-mono text-[11px] text-zinc-500 tabular-nums">
+                          <span className="font-mono text-xs text-zinc-500 tabular-nums">
                             {bucket.pctLap.toFixed(0)}%
                           </span>
                         </div>
@@ -620,12 +620,12 @@ export function CornerAnalysisTable({
             <div className="flex items-center gap-2 font-mono tabular-nums">
               <span className="font-semibold text-white">
                 {Math.round(m.minSpeedKph)}
-                <span className="ml-0.5 text-[11px] font-normal text-zinc-500">km/h</span>
+                <span className="ml-0.5 text-xs font-normal text-zinc-500">km/h</span>
               </span>
-              <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-zinc-300">
+              <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-zinc-300">
                 G{m.minGear}
               </span>
-              <span className="hidden text-[11px] text-zinc-500 xl:inline">
+              <span className="hidden text-xs text-zinc-500 xl:inline">
                 {Math.round(m.entrySpeedKph)}→{Math.round(m.exitSpeedKph)}
               </span>
             </div>
@@ -654,12 +654,12 @@ export function CornerAnalysisTable({
             <div className="flex items-center gap-2 font-mono tabular-nums">
               <span className="font-semibold text-white">
                 {Math.round(m.minSpeedKph)}
-                <span className="ml-0.5 text-[11px] font-normal text-zinc-500">km/h</span>
+                <span className="ml-0.5 text-xs font-normal text-zinc-500">km/h</span>
               </span>
-              <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-zinc-300">
+              <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-zinc-300">
                 G{m.minGear}
               </span>
-              <span className="hidden text-[11px] text-zinc-500 xl:inline">
+              <span className="hidden text-xs text-zinc-500 xl:inline">
                 {Math.round(m.entrySpeedKph)}→{Math.round(m.exitSpeedKph)}
               </span>
             </div>
@@ -678,7 +678,7 @@ export function CornerAnalysisTable({
           return (
             <span
               className={cn(
-                "inline-flex items-center rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums",
+                "inline-flex items-center rounded-md px-2 py-0.5 font-mono text-xs font-semibold tabular-nums",
                 delta >= 1
                   ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25"
                   : delta <= -1
@@ -713,7 +713,7 @@ export function CornerAnalysisTable({
           return (
             <div className="flex items-center gap-1.5 font-mono tabular-nums">
               <span className="font-semibold text-white">{Math.round(m.minSpeedKph)}</span>
-              <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-zinc-300">
+              <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-xs text-zinc-300">
                 G{m.minGear}
               </span>
             </div>
@@ -732,7 +732,7 @@ export function CornerAnalysisTable({
           return (
             <span
               className={cn(
-                "font-mono text-[11px] font-semibold tabular-nums",
+                "font-mono text-xs font-semibold tabular-nums",
                 delta >= 1
                   ? "text-emerald-300"
                   : delta <= -1
@@ -768,7 +768,7 @@ export function CornerAnalysisTable({
           return (
             <Badge
               variant="outline"
-              className="font-mono text-[11px] text-emerald-400 border-emerald-500/25"
+              className="font-mono text-xs text-emerald-400 border-emerald-500/25"
             >
               <Zap className="h-2.5 w-2.5" />
               Flat Out
@@ -776,7 +776,7 @@ export function CornerAnalysisTable({
           );
         }
         return (
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
             {items.map((item) => (
               <span
                 key={item.slotId}
@@ -808,7 +808,7 @@ export function CornerAnalysisTable({
             slotId ? d.slotId === slotId : d.displayCode === code,
           );
           return (
-            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-[11px] font-bold text-zinc-100">
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-xs font-bold text-zinc-100">
               <span
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: drv?.traceColor ?? "#e10600" }}
@@ -831,7 +831,7 @@ export function CornerAnalysisTable({
             <CornerDownRight className="h-4 w-4 text-red-400" />
             <CardTitle>Corner-by-corner <Term word="apex">apex</Term> &amp; braking analysis</CardTitle>
             {rows.length > 0 && (
-              <Badge variant="mono" className="text-[11px]">
+              <Badge variant="mono" className="text-xs">
                 {rows.length} Corners
               </Badge>
             )}
@@ -842,7 +842,7 @@ export function CornerAnalysisTable({
           </CardDescription>
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] text-zinc-400">
+        <div className="flex items-center gap-2 text-xs text-zinc-400">
           <span className="inline-flex items-center gap-1">
             <Target className="h-3.5 w-3.5 text-emerald-400" />
             Click row to zoom & inspect

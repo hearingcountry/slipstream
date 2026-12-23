@@ -23,7 +23,8 @@ export const HERO = {
   // 2024+ portraits are full-body cutouts; older ones are square studio photos that need a faded edge.
   cutout: "absolute top-5 right-0 -z-10 h-[190%] w-auto max-w-none sm:right-[8cqi]",
   photo: "absolute inset-y-0 right-0 -z-10 h-full w-full object-cover object-top [mask-image:linear-gradient(to_right,transparent,black_60%)] sm:w-3/5",
-  shade: "absolute inset-0 -z-10 bg-linear-to-t from-black/90 via-black/35 via-40% to-transparent to-75%",
+  // Phones: the name sits about halfway up the banner, over the photo, so the shade is darker there; sm and up keep the old stops.
+  shade: "absolute inset-0 -z-10 bg-linear-to-t from-black/90 via-black/60 via-60% to-transparent to-75% sm:via-black/35 sm:via-40%",
   label: "text-sm font-semibold sm:text-lg",
   first: "mt-1 block text-2xl leading-none font-semibold sm:text-4xl",
   last: "block text-[13.5cqi] leading-[0.95] font-extrabold tracking-[-0.04em] uppercase sm:text-[12cqi] lg:text-[10.5cqi]",

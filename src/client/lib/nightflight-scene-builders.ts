@@ -613,8 +613,9 @@ function buildStartFinishAssembly(
   const sf = new THREE.Group();
   sf.name = "StartFinishAssembly";
   const f0 = circuit.frames[0], hw = circuit.trackHalfWidthM;
+  // frame.right is the driver's right (tangent x up), so a proper rotation needs its negative as +X
   const basis = new THREE.Matrix4().makeBasis(
-    new THREE.Vector3(...f0.right), new THREE.Vector3(...f0.up), new THREE.Vector3(...f0.tangent),
+    new THREE.Vector3(...f0.right).negate(), new THREE.Vector3(...f0.up), new THREE.Vector3(...f0.tangent),
   );
 
   const checkerTex = makeCanvasTex(256, 64, (ctx) => {
@@ -643,7 +644,7 @@ function buildStartFinishAssembly(
     const fs = sampleFrame(circuit.frames, wrap01(1.0 - (11.0 + slot * 4.4) / totalLen));
     const lat = (slot % 2 === 0 ? -1 : 1) * Math.min(2.75, hw * 0.42);
     const sr = new THREE.Vector3(...fs.right), su = new THREE.Vector3(...fs.up), fwd = new THREE.Vector3(...fs.tangent);
-    const m = new THREE.Matrix4().makeBasis(sr, su, fwd).setPosition(
+    const m = new THREE.Matrix4().makeBasis(sr.clone().negate(), su, fwd).setPosition(
       fs.pos[0] + sr.x * lat + su.x * 0.022, fs.pos[1] + sr.y * lat + su.y * 0.022, fs.pos[2] + sr.z * lat + su.z * 0.022,
     );
     for (const part of [makeBox(2.25, 0.012, 0.14, 0, 0, 1.6), makeBox(0.14, 0.012, 2.1, -1.055, 0, 0.56), makeBox(0.14, 0.012, 2.1, 1.055, 0, 0.56)]) {
@@ -693,9 +694,9 @@ function buildStartFinishAssembly(
   }
   gantry.traverse((o) => { o.castShadow = true; });
   const flatFwd = new THREE.Vector3(f0.tangent[0], 0, f0.tangent[2]).normalize();
-  const flatRight = new THREE.Vector3().crossVectors(flatFwd, WORLD_UP).normalize();
+  const flatLeft = new THREE.Vector3().crossVectors(WORLD_UP, flatFwd).normalize();
   gantry.position.set(f0.pos[0], f0.pos[1], f0.pos[2]);
-  gantry.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flatRight, WORLD_UP, flatFwd));
+  gantry.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flatLeft, WORLD_UP, flatFwd));
   sf.add(gantry);
   return sf;
 }

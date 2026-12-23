@@ -65,12 +65,12 @@ export const silverstone: Venue = {
   // Flat airfield: the land stays level with the road out to a couple of hundred metres, then rolls gently
   shape: (x, z, h, d, circuit) => {
     const { y } = trackside(circuit, x, z), base = y - 0.6, roll = fbm(x / 520 + 9, z / 520) - 0.5;
-    return base + (h - base) * 0.35 * smooth(120, 420, d) + smooth(160, 420, d) * roll * 8;
+    return base + (h - base) * 0.35 * smooth(120, 420, d) + smooth(160, 420, d) * roll * 3.5;
   },
   // Broken tree belts and hedgerow lines on farmland, with broadleaf; the airfield and paddock stay open
   woods: (x, z, d, circuit) => {
     const { progress: p, right } = trackside(circuit, x, z), L = layout(circuit);
-    const belt = smooth(0.52, 0.6, fbm(x / 170 + 11, z / 170 + 3)), rag = (fbm(x / 34, z / 34) - 0.5) * 22;
+    const belt = smooth(0.6, 0.68, fbm(x / 170 + 11, z / 170 + 3)), rag = (fbm(x / 34, z / 34) - 0.5) * 22;
     let wood = smooth(90, 200, d + rag) * belt;
     for (const num of [COPSE, STOWE]) {
       const c = L.corner(num);
@@ -84,15 +84,16 @@ export const silverstone: Venue = {
 };
 
 function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, ground, claim, facing, instance, keep, rand } = kit;
+  const { circuit, arch, ground, claim, clear, facing, instance, keep, rand } = kit;
   const L = layout(circuit), fine = densifyCircuit(circuit, 3), n = fine.frames.length, hw = circuit.trackHalfWidthM;
   const len = circuit.totalLengthM / n;
   const wrapped = (p: number) => wrap(p);
 
   const concrete = new THREE.MeshStandardMaterial({ color: 0xbdb8ab, roughness: 0.9, side: THREE.DoubleSide });
   const white = new THREE.MeshStandardMaterial({ color: 0xd6d4cc, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide });
-  const hangarMat = new THREE.MeshStandardMaterial({ color: 0x7d8a84, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x2f4553, roughness: 0.15, metalness: 0.5 });
+  const hangarMat = new THREE.MeshStandardMaterial({ color: 0x56625d, roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x35566a, roughness: 0.12, metalness: 0.55, side: THREE.DoubleSide });
+  const silver = new THREE.MeshStandardMaterial({ color: 0xc9ced1, roughness: 0.32, metalness: 0.65, side: THREE.DoubleSide });
   const seatMat = new THREE.MeshStandardMaterial({
     map: keep(makeCanvasTex(64, 256, (ctx) => {
       ctx.fillStyle = "#6f6b62"; ctx.fillRect(0, 0, 64, 256);
@@ -114,14 +115,14 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
     roughness: 0.92,
   });
 
-  /** A ribbon along the lap from frame a for count frames, `gap` metres out on `side`; profile gives (metres outward, metres up). */
-  const ribbon = (a: number, count: number, side: Side, gap: number, prof: Array<[number, number]>, mat: THREE.Material) => {
+  /** A ribbon along the lap from frame a for count frames, `gap` metres out on `side` (or per frame); profile gives (metres outward, metres up). */
+  const ribbon = (a: number, count: number, side: Side, gap: number | ((i: number) => number), prof: Array<[number, number]>, mat: THREE.Material) => {
     const cols = prof.length, pos: number[] = [], uv: number[] = [], idx: number[] = [];
     for (let r = 0; r <= count; r++) {
-      const f = fine.frames[(a + r) % n], ox = f.right[0] * side, oz = f.right[2] * side;
-      const base = ground(f.pos[0] + ox * gap, f.pos[2] + oz * gap).h;
+      const i = (a + r) % n, f = fine.frames[i], ox = f.right[0] * side, oz = f.right[2] * side, g = typeof gap === "number" ? gap : gap(i);
+      const base = ground(f.pos[0] + ox * g, f.pos[2] + oz * g).h;
       prof.forEach(([u, v], j) => {
-        pos.push(f.pos[0] + ox * (gap + u), base + v, f.pos[2] + oz * (gap + u));
+        pos.push(f.pos[0] + ox * (g + u), base + v, f.pos[2] + oz * (g + u));
         uv.push((r * len) / 12, j / (cols - 1));
       });
       if (r < count) for (let j = 0; j < cols - 1; j++) { const v = r * cols + j; idx.push(v, v + cols, v + 1, v + 1, v + cols, v + cols + 1); }
@@ -136,12 +137,9 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
     arch.add(mesh);
   };
 
-  // --- Stowe and Copse: stepped stands on the outside of each corner (outside of a right-hander is the left) ---
-  const stand = (num: number, depth: number, height: number, roof: boolean) => {
-    const c = L.corner(num);
-    if (!c) return;
-    const side: Side = c.direction === "Right" ? -1 : 1, gap = hw + 15, pad = 0.007;
-    const a = Math.round(wrapped(c.progress - pad) * n), count = Math.max(2, Math.round(2 * pad * n));
+  /** Stepped stand on `side`, its front `gap` m from the centreline, spanning progress p0..p1. */
+  const standBetween = (p0: number, p1: number, side: Side, depth: number, height: number, roof: boolean) => {
+    const gap = hw + 15, a = Math.round(wrapped(p0) * n), count = Math.max(2, Math.round(wrapped(p1 - p0) * n));
     const tiers = Math.max(3, Math.round(height / 1.4)), step = depth / tiers, rise = height / tiers;
     const terraces: Array<[number, number]> = [[0, 0]];
     for (let k = 1; k <= tiers; k++) terraces.push([(k - 1) * step, k * rise], [k * step, k * rise]);
@@ -155,19 +153,78 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
       for (const u of [0, depth]) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 4);
     }
   };
+  // Stands on the outside of a corner (outside of a right-hander is the left)
+  const stand = (num: number, depth: number, height: number, roof: boolean, pad = 0.007) => {
+    const c = L.corner(num);
+    if (c) standBetween(c.progress - pad, c.progress + pad, c.direction === "Right" ? -1 : 1, depth, height, roof);
+  };
   stand(STOWE, 12, 8, true);
   stand(COPSE, 10, 7, false);
+  // Maggotts, Becketts and Chapel: the fast sweeps have a long bank of stands on the outside, Abbey and Club one each
+  stand(10, 9, 6, false, 0.008); stand(11, 12, 7, true, 0.009); stand(13, 9, 6, false, 0.007); stand(1, 10, 6, false, 0.008); stand(16, 10, 6, true, 0.008);
 
-  // --- Hangar Straight: a hardstand on the outer side, and two Nissen-style hangars standing on it ---
+  // --- The pit side: the Wing, a long silver building whose roof sweeps up and out over the lane like an aerofoil ---
+  const lap = fine.frames;
+  let pitP = 0;
+  if (L.hasPit) {
+    let near = 0;
+    for (let i = 0; i < n; i++) if ((lap[i].pos[0] - L.pitX) ** 2 + (lap[i].pos[2] - L.pitZ) ** 2 < (lap[near].pos[0] - L.pitX) ** 2 + (lap[near].pos[2] - L.pitZ) ** 2) near = i;
+    pitP = lap[near].progress;
+    const laneCache = new Map<number, number>();
+    const laneAt = (i: number) => {
+      const hit = laneCache.get(i);
+      if (hit !== undefined) return hit;
+      const f = lap[i];
+      let sum = 0, count = 0;
+      for (const q of circuit.pitLanePoints) {
+        const dx = q[0] - f.pos[0], dz = q[2] - f.pos[2], lat = dx * f.right[0] + dz * f.right[2];
+        if (dx * dx + dz * dz < 35 * 35 && Math.sign(lat) === L.pitSide) { sum += Math.abs(lat); count++; }
+      }
+      const v = count ? sum / count : hw + 12;
+      laneCache.set(i, v);
+      return v;
+    };
+    const half = 175 / circuit.totalLengthM, a = Math.round(wrapped(pitP - half) * n), count = Math.round(2 * half * n), gapAt = (i: number) => laneAt(i) + 6, side = L.pitSide;
+    const D = 17; // depth of the building
+    ribbon(a, count, side, gapAt, [[0, -1], [0, 3.2]], concrete); // garage level
+    ribbon(a, count, side, gapAt, [[0, 3.2], [0, 7]], glass); // hospitality glazing
+    ribbon(a, count, side, gapAt, [[0, 7], [0, 9.6]], silver); // panelled mid band
+    ribbon(a, count, side, gapAt, [[D, -1], [D, 15]], concrete);
+    ribbon(a, count, side, gapAt, [[-2, 9.6], [D, 9.6]], white);
+    ribbon(a, count, side, gapAt, [[4, 9.6], [4, 13.2]], glass); // set-back top floor
+    // The two aerofoil blades: lower one over the pit wall, upper one over the top floor, thin edge towards the track
+    ribbon(a, count, side, gapAt, [[-8, 9.9], [-4.5, 10.6], [0, 11], [8, 11.3], [D, 11.5], [D, 11.9], [8, 11.7], [0, 11.4], [-4.5, 11], [-8, 10.2], [-8, 9.9]], white);
+    ribbon(a, count, side, gapAt, [[-10, 13.4], [-5, 14.3], [1, 14.8], [9, 15], [D, 15.1], [D, 15.6], [9, 15.5], [1, 15.3], [-5, 14.8], [-10, 13.7], [-10, 13.4]], white);
+    // A pale stripe under the upper blade, so it reads as a wing from the side
+    ribbon(a, count, side, gapAt, [[-9, 13.5], [-4, 14.1], [1, 14.5]], silver);
+    for (let r = 0; r <= count; r += 6) {
+      const f = lap[(a + r) % n], g = gapAt((a + r) % n) + D / 2;
+      claim(f.pos[0] + f.right[0] * side * g, f.pos[2] + f.right[2] * side * g, 11);
+    }
+    // Pit-straight grandstand on the other side, facing the Wing, plus a taller block towards the exit
+    standBetween(pitP - half * 1.3, pitP + half * 0.9, -side as Side, 20, 11, true);
+    // The old RAF control tower stands behind the Wing, at the Club end
+    const tf = sampleFrame(circuit.frames, wrapped(pitP + 0.035)), x = tf.pos[0] + tf.right[0] * side * (laneAt(Math.round(wrapped(pitP + 0.035) * n) % n) + 48), z = tf.pos[2] + tf.right[2] * side * (laneAt(Math.round(wrapped(pitP + 0.035) * n) % n) + 48), y = ground(x, z).h;
+    const at = facing(x, y, z, -tf.right[0] * side, -tf.right[2] * side);
+    instance(makeBox(8, 6, 8, 0, 3, 0), concrete, [at], arch);
+    instance(new THREE.CylinderGeometry(1.9, 2.5, 20, 12).translate(0, 16, 0), white, [at], arch);
+    instance(makeBox(7, 3.4, 7, 0, 27.7, 0), glass, [at], arch);
+    instance(makeBox(9, 0.5, 9, 0, 29.6, 0), white, [at], arch);
+    claim(x, z, 10);
+  }
+
+  // --- Hangar Straight: a hardstand on the outer side, and Nissen-style hangars standing on it, a long stand on the infield ---
+  let hangarSide: Side = 1;
   if (L.straight) {
     const [from, to] = L.straight, span = wrapped(to - from);
     const side: Side = (() => {
       const f = sampleFrame(circuit.frames, wrapped(from + span / 2));
       return (f.pos[0] - L.cx) * f.right[0] + (f.pos[2] - L.cz) * f.right[2] >= 0 ? 1 : -1;
     })();
+    hangarSide = side;
     ribbon(Math.round(wrapped(from) * n), Math.max(2, Math.round(span * n)), side, hw, [[28, 0.12], [120, 0.12]], apron);
     const hangarGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2);
-    const hangars: Array<[number, number]> = [[0.36, 70], [0.6, 56]]; // [progress along the straight, length in metres]
+    const hangars: Array<[number, number]> = [[0.22, 70], [0.4, 56], [0.58, 70], [0.78, 56]]; // [progress along the straight, length in metres]
     for (const [q, length] of hangars) {
       const f = sampleFrame(circuit.frames, wrapped(from + span * q)), off = hw + 64;
       const x = f.pos[0] + f.right[0] * side * off, z = f.pos[2] + f.right[2] * side * off;
@@ -179,20 +236,29 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
       const f = fine.frames[(Math.round(wrapped(from) * n) + r) % n];
       for (const u of [30, 60, 90, 120]) claim(f.pos[0] + f.right[0] * side * (hw + u), f.pos[2] + f.right[2] * side * (hw + u), 5);
     }
+    // The Hangar Straight stand: a long run of seats on the infield side, towards the Stowe end
+    standBetween(from + span * 0.45, from + span * 0.9, -side as Side, 14, 8, true);
   }
 
-  // --- Control tower on the pit side, facing the lane ---
-  if (L.hasPit) {
-    let f = circuit.frames[0];
-    for (const g of circuit.frames) if ((g.pos[0] - L.pitX) ** 2 + (g.pos[2] - L.pitZ) ** 2 < (f.pos[0] - L.pitX) ** 2 + (f.pos[2] - L.pitZ) ** 2) f = g;
-    const x = L.pitX + f.right[0] * L.pitSide * 40, z = L.pitZ + f.right[2] * L.pitSide * 40, y = ground(x, z).h;
-    const at = facing(x, y, z, -f.right[0] * L.pitSide, -f.right[2] * L.pitSide);
-    instance(makeBox(8, 6, 8, 0, 3, 0), concrete, [at], arch);
-    instance(new THREE.CylinderGeometry(1.9, 2.5, 20, 12).translate(0, 16, 0), white, [at], arch);
-    instance(makeBox(7, 3.4, 7, 0, 27.7, 0), glass, [at], arch);
-    instance(makeBox(9, 0.5, 9, 0, 29.6, 0), white, [at], arch);
-    claim(x, z, 10);
-  }
+  // --- Campsites: tents in rows on flat fields beyond the trees, three fields tied to Village, Aintree and the Hangar Straight ---
+  const tentGeo = new THREE.ConeGeometry(1.5, 1.5, 4).rotateY(Math.PI / 4).translate(0, 0.75, 0);
+  const tentAt: THREE.Matrix4[] = [], tentCol: THREE.Color[] = [];
+  const palette = ["#c8553d", "#e4b429", "#3a6ea5", "#e6e1d5", "#5d8a4f", "#d77fa1", "#f08a24"];
+  const field = (px: number, side: Side, outM: number, rows: number, cols: number) => {
+    const f = sampleFrame(circuit.frames, wrapped(px));
+    const ox = f.right[0] * side, oz = f.right[2] * side, tx = f.tangent[0], tz = f.tangent[2];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const out = outM + r * 6.5, along = (c - cols / 2) * 5.2 + (rand() - 0.5) * 1.4;
+      const x = f.pos[0] + ox * out + tx * along, z = f.pos[2] + oz * out + tz * along;
+      if (rand() < 0.1 || !clear(x, z, 3)) continue;
+      const s = 0.9 + rand() * 0.5;
+      tentAt.push(facing(x, ground(x, z).h - 0.05, z, f.tangent[0] + (rand() - 0.5) * 0.4, f.tangent[2], s, s, s));
+      tentCol.push(new THREE.Color(palette[Math.floor(rand() * palette.length)]));
+    }
+  };
+  for (const num of [3, 5]) { const c = L.corner(num); if (c) field(c.progress, (c.direction === "Right" ? -1 : 1) as Side, 210, 7, 26); }
+  if (L.straight) field(wrapped(L.straight[0] + wrapped(L.straight[1] - L.straight[0]) * 0.5), hangarSide, 240, 7, 34);
+  if (tentAt.length) instance(tentGeo, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), tentAt, arch, tentCol);
 
-  return { skip: ["stands"] };
+  return { skip: ["stands", "pit"] };
 }

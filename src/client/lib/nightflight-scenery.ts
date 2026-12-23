@@ -43,7 +43,7 @@ const CITY: Scenery = { ...PARK, street: true, ground: "city", groundA: "#6f6d68
 const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   melbourne: { base: PARK, waterDeg: 40, city: 60 },
   shanghai: { base: PARK, hillsM: 15, city: 90 },
-  silverstone: { base: PARK, hillsM: 25, treeCount: 2200 },
+  silverstone: { base: PARK, hillsM: 12, treeCount: 1300 },
   hockenheimring: { base: FOREST, hillsM: 40 },
   monza: { base: PARK, treeCount: 5200, hillsM: 120 },
   imola: { base: PARK, hillsM: 140, city: 50, facade: "riviera" },
@@ -52,9 +52,9 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   suzuka: { base: PARK, treeCount: 4800, hillsM: 200 },
   sepang: { base: PARK, trees: ["palm", "broadleaf"], treeCount: 3800, hillsM: 90 },
   zandvoort: { base: DRY, groundA: "#b8a877", groundB: "#d4c79a", trees: ["conifer", "conifer", "broadleaf"], treeCount: 500, hillsM: 30, waterDeg: 270 }, // pale dune sand
-  istanbul: { base: DRY }, catalunya: { base: DRY }, "paul-ricard": { base: DRY }, portimao: { base: DRY, treeCount: 900 },
-  austin: { base: DRY, hillsM: 30 }, hungaroring: { base: DRY, treeCount: 3000 }, mugello: { base: PARK, hillsM: 240, treeCount: 4400 },
-  spielberg: { base: FOREST, hillsM: 520, treeCount: 4200 }, "spa-francorchamps": { base: FOREST, treeCount: 6000, hillsM: 210, moon: 0.6, kerb: "#f0b400" }, nurburgring: { base: FOREST },
+  istanbul: { base: DRY }, catalunya: { base: DRY, groundA: "#938a50", groundB: "#b7a56c", treeCount: 1100, hillsM: 150 }, "paul-ricard": { base: DRY }, portimao: { base: DRY, treeCount: 900 },
+  austin: { base: DRY, hillsM: 30 }, hungaroring: { base: DRY, treeCount: 1600, hillsM: 90, groundA: "#a39a55", groundB: "#c9b974" }, mugello: { base: PARK, hillsM: 240, treeCount: 4400 },
+  spielberg: { base: FOREST, hillsM: 520, treeCount: 4200, groundA: "#46692b", groundB: "#6a8638" }, "spa-francorchamps": { base: FOREST, treeCount: 6000, hillsM: 210, moon: 0.6, kerb: "#f0b400" }, nurburgring: { base: FOREST },
   "mexico-city": { base: PARK, city: 120, hillsM: 220 },
   bahrain: { base: DESERT }, lusail: { base: DESERT, city: 30, moon: 0.14 },
   "yas-marina": { base: DESERT, city: 90, treeCount: 700, waterDeg: 300, hillsM: 10 },

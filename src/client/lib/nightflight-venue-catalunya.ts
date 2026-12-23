@@ -85,14 +85,15 @@ export const catalunya: Venue = {
   // The ground by the track is levelled to the road, then the hills of Montmeló rise beyond the car parks and woods
   shape: (x, z, h, d, circuit) => {
     const { y } = trackside(circuit, x, z), { paved } = clearing(circuit, x, z, d), base = y - 0.55;
-    return base + (h - base) * smooth(40, 240, d) * (1 - 0.85 * paved) * 0.85;
+    const ridge = (1 - Math.abs(2 * fbm(x / 1000 + 4, z / 1000 + 33) - 1)) ** 2; // the Serralada de la Marina behind the circuit
+    return base + (h - base) * smooth(40, 240, d) * (1 - 0.85 * paved) * 0.85 + smooth(500, 1500, d) * ridge * 190;
   },
   // Aleppo pine in patches over scrub: thinner than the forests elsewhere, open where the car parks and run-offs are
   woods: (x, z, d, circuit) => {
     const { room, paved } = clearing(circuit, x, z, d);
     const rag = (fbm(x / 34, z / 34) - 0.5) * 22;
     return {
-      wood: smooth(room - 4, room + 6, d + rag * smooth(20, 60, room)) * (1 - paved) * (0.55 + 0.45 * smooth(0.35, 0.6, fbm(x / 300 + 17, z / 300 + 5))),
+      wood: smooth(room - 4, room + 6, d + rag * smooth(20, 60, room)) * (1 - paved) * 0.85 * smooth(0.5, 0.62, fbm(x / 240 + 17, z / 240 + 5)), // pine in patches over open scrub
       conifer: 0.6 + 0.3 * fbm(x / 180 + 9, z / 180 + 70),
       paved,
     };
@@ -132,6 +133,12 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
   const white = new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide });
   const glass = new THREE.MeshStandardMaterial({ color: 0x2c4550, roughness: 0.15, metalness: 0.5, side: THREE.DoubleSide });
   const earth = new THREE.MeshStandardMaterial({ color: 0x8f8457, roughness: 1, side: THREE.DoubleSide });
+  const teal = new THREE.MeshStandardMaterial({ color: 0x1f7a78, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x586068, roughness: 0.5, metalness: 0.6 });
+  const sign = new THREE.MeshStandardMaterial({
+    map: keep(makeCanvasTex(512, 64, (ctx) => { ctx.fillStyle = "#13353a"; ctx.fillRect(0, 0, 512, 64); ctx.fillStyle = "#f3efe4"; ctx.font = "700 34px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("GRAN PREMI \u00b7 SOLANA ENERGIA", 256, 34); })),
+    roughness: 0.6,
+  });
   const SEAT = ["#a8362c", "#c9a470", "#2f4a5e", "#d9d6cc"];
   const seats = new THREE.MeshStandardMaterial({
     map: keep(makeCanvasTex(64, 256, (ctx) => {
@@ -179,22 +186,56 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
   };
 
   if (Number.isFinite(straight[0])) {
-    // Main grandstand across from the pit lane, with its roof over the start-finish straight
-    stand(straight[0], straight[1], flip(pitSide), 16, 13, true);
+    // Centre everything on the pit lane, which is where the start line is
+    let near = 0;
+    const pp = circuit.pitLanePoints;
+    if (pp.length > 2) {
+      const px = pp.reduce((q, c) => q + c[0], 0) / pp.length, pz = pp.reduce((q, c) => q + c[2], 0) / pp.length;
+      for (let i = 0; i < n; i++) if ((fine.frames[i].pos[0] - px) ** 2 + (fine.frames[i].pos[2] - pz) ** 2 < (fine.frames[near].pos[0] - px) ** 2 + (fine.frames[near].pos[2] - pz) ** 2) near = i;
+    } else near = Math.round(wrap(straight[0] + wrap(straight[1] - straight[0]) / 2) * n) % n;
+    const mid = fine.frames[near].progress, hw1 = 215 / circuit.totalLengthM; // the building and the stand are about 430 m long
 
-    // Pit building: one long hall between the lane and the wall. Concrete base, glass band, render above, flat roof.
-    const gapAt = (i: number) => laneAt(i) + 6, depth = 14;
-    ribbon(straight[0], straight[1], pitSide, gapAt, [[0, -1], [0, 2.5]], concrete);
-    ribbon(straight[0], straight[1], pitSide, gapAt, [[0, 2.5], [0, 6]], glass);
-    ribbon(straight[0], straight[1], pitSide, gapAt, [[0, 6], [0, 9.2]], white);
-    ribbon(straight[0], straight[1], pitSide, gapAt, [[depth, -1], [depth, 9.2]], concrete);
-    ribbon(straight[0], straight[1], pitSide, gapAt, [[-0.5, 9.2], [depth + 1, 9.2], [depth + 1, 9.8], [-0.5, 9.8]], white);
-    const { a, count } = span(straight[0], straight[1]);
+    // Main grandstand across from the pit lane: two tiers with a long white roof
+    stand(mid - hw1 * 1.1, mid + hw1 * 1.1, flip(pitSide), 18, 14, true);
+    stand(mid - hw1 * 0.55, mid + hw1 * 0.55, flip(pitSide), 8, 5, false); // lower stand in front, a different seat band
+
+    // Pit building: one long hall between the lane and the wall. Concrete base, glass band, deep white overhang, teal sign band.
+    const gapAt = (i: number) => laneAt(i) + 6, depth = 14, from = mid - hw1, to = mid + hw1;
+    ribbon(from, to, pitSide, gapAt, [[0, -1], [0, 2.5]], concrete);
+    ribbon(from, to, pitSide, gapAt, [[0, 2.5], [0, 6]], glass);
+    ribbon(from, to, pitSide, gapAt, [[0, 6], [0, 7.4]], teal);
+    ribbon(from, to, pitSide, gapAt, [[0, 7.4], [0, 9.6]], white);
+    ribbon(from, to, pitSide, gapAt, [[depth, -1], [depth, 9.6]], concrete);
+    ribbon(from, to, pitSide, gapAt, [[-6, 9.7], [-3, 10.2], [depth + 1, 10.4], [depth + 1, 10.9], [-3, 10.7], [-6, 10.1], [-6, 9.7]], white); // overhanging roof
+    const { a, count } = span(from, to);
     for (let r = 0; r <= count; r += 6) {
       const f = fine.frames[(a + r) % n], g = gapAt((a + r) % n) + depth / 2;
       claim(f.pos[0] + f.right[0] * pitSide * g, f.pos[2] + f.right[2] * pitSide * g, 9);
     }
+
+    // The gantry over the start line: two legs, a deep beam and a sign with an invented sponsor name
+    const sf = fine.frames[near], wid = Math.max(laneAt(near) + 8, hw + 12) + 4, inner = hw + 6, top = sf.pos[1] + 9.2, yaw = Math.atan2(sf.tangent[0], sf.tangent[2]);
+    const at = (u: number) => [sf.pos[0] + sf.right[0] * u, sf.pos[2] + sf.right[2] * u] as const; // u metres to the right of the centreline
+    const beam = (u: number, y: number, w: number, h: number, d: number, mat: THREE.Material) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), [x, z] = at(u);
+      m.position.set(x, y, z); m.rotation.y = yaw; m.castShadow = true; arch.add(m);
+    };
+    for (const u of [pitSide * wid, -pitSide * inner]) {
+      const [x, z] = at(u), gy = ground(x, z).h;
+      beam(u, (gy + top) / 2, 1.4, top - gy, 1.4, steel);
+      claim(x, z, 4);
+    }
+    const mid2 = (pitSide * (wid - inner)) / 2, len2 = wid + inner;
+    beam(mid2, top + 0.2, len2, 1.6, 1.2, steel);
+    beam(mid2, top + 0.2, len2 * 0.62, 1.2, 1.3, sign); // the sign sits proud of the beam on both faces
   }
+
+  // The big stands round the first and last corners: Turn 1 at the end of the straight, the hairpin, and the final chicane
+  const cornerStand = (num: number, len: number, depth: number, height: number, roof: boolean) => {
+    const c = circuit.corners.find((k) => k.number === num && !k.letter);
+    if (c) stand(c.progress - len / 2 / circuit.totalLengthM, c.progress + len / 2 / circuit.totalLengthM, c.direction === "Right" ? -1 : 1, depth, height, roof);
+  };
+  cornerStand(1, 220, 14, 9, true); cornerStand(10, 120, 10, 6, false); cornerStand(13, 110, 10, 6, true); cornerStand(14, 130, 12, 7, false);
 
   // Turn 3: a small stand on the outside of the wide right-hander
   if (Number.isFinite(t3)) stand(t3 - 0.01, t3 + 0.01, out3, 7, 5, false);

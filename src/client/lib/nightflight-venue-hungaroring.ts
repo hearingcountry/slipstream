@@ -50,8 +50,9 @@ export const hungaroring: Venue = {
   shape: (x, z, _h, d, circuit) => {
     const { progress: p, y } = trackside(circuit, x, z), A = anchors(circuit);
     const floor = y - 0.55;
-    const bowl = smooth(110, 420, d) * (0.5 + fbm(x / 380 + 5, z / 380)) * 55;
-    const far = smooth(420, 1600, d) * fbm(x / 1100 + 5, z / 1100) * 60;
+    // The ring of hills is what makes the place: terraced slopes climb 60 to 110 m in a few hundred metres, then roll away
+    const bowl = smooth(90, 380, d) * (0.6 + fbm(x / 380 + 5, z / 380) * 0.8) * 58;
+    const far = smooth(420, 1600, d) * fbm(x / 1100 + 5, z / 1100) * 70;
     const knoll = during(p, A.t14 - 0.02, A.t14 + 0.004, 0.006) * smooth(30, 70, d) * smooth(170, 90, d) * 12;
     return floor + bowl + far + knoll;
   },
@@ -60,13 +61,15 @@ export const hungaroring: Venue = {
     const { progress: p } = trackside(circuit, x, z), A = anchors(circuit);
     const open = during(p, A.s0, A.s1, 0.004) > 0.5 ? 70 : 40;
     const rag = (fbm(x / 30, z / 30) - 0.5) * 20;
-    return { wood: clamp01(smooth(open - 4, open + 10, d + rag)), conifer: smooth(0.56, 0.64, fbm(x / 220 + 3, z / 220 + 60)) };
+    // Mostly stubble and meadow: woods only in belts and on the steepest slopes
+    const belt = smooth(0.54, 0.62, fbm(x / 190 + 21, z / 190 + 8)) * 0.9 + smooth(260, 700, d) * 0.12;
+    return { wood: clamp01(smooth(open - 4, open + 10, d + rag) * belt), conifer: smooth(0.62, 0.7, fbm(x / 220 + 3, z / 220 + 60)) * 0.5 };
   },
   build: buildHungaroring,
 };
 
 function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, sides, arch, claim, facing, instance, keep, rand, ground } = kit;
+  const { circuit, sides, arch, claim, clear, facing, instance, keep, rand, ground, cx, cz, radius } = kit;
   const n = circuit.frames.length, A = anchors(circuit), pit = circuit.pitLanePoints;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
   /** A spot `beyond` metres behind the barrier on `side`, on the ground, and the direction from there to the track. */
@@ -131,7 +134,13 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
   };
 
   // Covered main grandstand mid-straight, a smaller open stand on the outside of turn 1
-  if (Number.isFinite(A.s0)) stand(wrap((A.s0 + A.s1) / 2), grandSide, 14, 110, 12, true);
+  const Lm = circuit.totalLengthM;
+  if (Number.isFinite(A.s0)) for (const k of [-1, 0, 1]) stand(wrap((A.s0 + A.s1) / 2 + (k * 108) / Lm), grandSide, 14, 108, 12, true); // one long covered stand, 320 m end to end
+  // Banked stands on the outside of the slow infield corners, each facing the apex
+  for (const [num, len, rows] of [[4, 34, 6], [8, 30, 5], [12, 34, 6]] as const) {
+    const o = outside(num), c = circuit.corners.find((k) => k.number === num && !k.letter);
+    if (o && c) stand(c.progress, o, 16, len, rows, false);
+  }
   const turn1 = outside(1);
   if (Number.isFinite(A.t1) && turn1) stand(A.t1, turn1, 16, 40, 5, false);
 
@@ -146,6 +155,62 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
       put(concrete, makeBox(2.2, 0.45, 0.6, a, 0.22, -1), at); // block under the seat
     }
     put(steel, makeBox(16, 0.9, 0.08, 0, 0.45, 2.5), at);
+  }
+
+  // --- Tricolour flags on tall poles along the main straight, in front of the stand, streaming with the lap ---
+  if (Number.isFinite(A.s0)) {
+    const flag = std(0xffffff, 0.9, { side: THREE.DoubleSide, map: keep(makeCanvasTex(8, 3, (ctx) => { ctx.fillStyle = "#c8312f"; ctx.fillRect(0, 0, 8, 1); ctx.fillStyle = "#f2f0ea"; ctx.fillRect(0, 1, 8, 1); ctx.fillStyle = "#3f7d45"; ctx.fillRect(0, 2, 8, 1); })) });
+    flag.map!.magFilter = THREE.NearestFilter;
+    const poles: THREE.Matrix4[] = [];
+    for (let d = -150; d <= 150; d += 30) {
+      const q = wrap((A.s0 + A.s1) / 2 + d / Lm), f = frame(q), s = spot(q, grandSide, 8);
+      poles.push(facing(s.x, s.y, s.z, f.tangent[0], f.tangent[2]));
+      claim(s.x, s.z, 3);
+    }
+    instance(new THREE.CylinderGeometry(0.09, 0.12, 11, 6).translate(0, 5.5, 0), steel, poles, arch);
+    instance(new THREE.PlaneGeometry(3.6, 2.2).translate(-1.9, 9.8, 0), flag, poles, arch);
+  }
+
+  // --- Mogyoród on the slope: a cluster of cream houses with orange-red tile roofs round a church, high up on the rim of the bowl ---
+  {
+    const c = circuit.corners.find((k) => k.number === 6 && !k.letter), f = frame(c?.progress ?? 0.4);
+    let bx = 0, bz = 0, bh = -Infinity;
+    for (let k = 0; k < 60; k++) {
+      const side: Side = k % 2 ? 1 : -1, off = 260 + (k >> 1) * 9, x = f.pos[0] + f.right[0] * side * off, z = f.pos[2] + f.right[2] * side * off, h = ground(x, z).h;
+      if (h > bh && clear(x, z, 30)) { bh = h; bx = x; bz = z; }
+    }
+    if (bh > -Infinity) {
+      const walls: THREE.Matrix4[] = [], roofs: THREE.Matrix4[] = [], wallCol: THREE.Color[] = [];
+      const wallPal = ["#efe6cf", "#e8d9a8", "#f4efe4", "#dcc79a", "#e9d0b8"];
+      for (let i = 0; i < 70 && walls.length < 26; i++) {
+        const a = rand() * Math.PI * 2, r = 12 + Math.sqrt(rand()) * 70, x = bx + Math.cos(a) * r, z = bz + Math.sin(a) * r;
+        if (!clear(x, z, 8)) continue;
+        const sc = 0.8 + rand() * 0.55, y = ground(x, z).h - 0.3, at = facing(x, y, z, f.pos[0] - x + (rand() - 0.5) * 120, f.pos[2] - z + (rand() - 0.5) * 120, sc, sc, sc);
+        walls.push(at); roofs.push(at); wallCol.push(new THREE.Color(wallPal[Math.floor(rand() * wallPal.length)]));
+        claim(x, z, 8);
+      }
+      instance(makeBox(9, 5, 11, 0, 2.5, 0), std(0xffffff, 0.9), walls, arch, wallCol);
+      instance(new THREE.ConeGeometry(7.6, 3.2, 4).rotateY(Math.PI / 4).scale(1, 1, 1.22).translate(0, 6.6, 0), std(0xb8532f, 0.8), roofs, arch);
+      const at = facing(bx, bh - 0.3, bz, f.pos[0] - bx, f.pos[2] - bz);
+      instance(makeBox(9, 8, 16, 0, 4, 0), std(0xf0e9d6, 0.9), [at], arch);
+      instance(new THREE.ConeGeometry(7.2, 4.4, 4).rotateY(Math.PI / 4).scale(1, 1, 1.8).translate(0, 10.2, 0), std(0x8c3a28, 0.8), [at], arch);
+      instance(makeBox(4.6, 17, 4.6, 0, 8.5, 9.5), std(0xf0e9d6, 0.9), [at], arch);
+      instance(new THREE.ConeGeometry(3.4, 9, 8).translate(0, 21.5, 9.5), std(0x5a6a60, 0.5, { metalness: 0.3 }), [at], arch);
+      claim(bx, bz, 20);
+    }
+  }
+
+  // --- Round hay bales left on the stubble, in short lines, on the open slopes between the track and the woods ---
+  {
+    const bales: THREE.Matrix4[] = [], bale = new THREE.CylinderGeometry(0.85, 0.85, 1.2, 12).rotateZ(Math.PI / 2).translate(0, 0.85, 0);
+    for (let tries = 0; tries < 400 && bales.length < 120; tries++) {
+      const a = rand() * Math.PI * 2, r = radius * (0.5 + rand() * 0.9), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, g = ground(x, z);
+      if (g.d < 70 || g.d > 320 || !clear(x, z, 10)) continue;
+      const dir = rand() * Math.PI, dx = Math.cos(dir), dz = Math.sin(dir);
+      for (let k = 0; k < 6; k++) { const bx = x + dx * k * 3.1, bz = z + dz * k * 3.1; bales.push(facing(bx, ground(bx, bz).h - 0.1, bz, dx, dz)); }
+      claim(x, z, 8);
+    }
+    instance(bale, std(0xd2b25c, 0.95), bales, arch);
   }
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);

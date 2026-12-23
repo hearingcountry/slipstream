@@ -8,6 +8,7 @@ import {
   Check,
   Compass,
   Disc,
+  Download,
   Layers,
   Link2,
   Loader2,
@@ -33,7 +34,12 @@ import {
 } from "@shared/f1-constants";
 import { api } from "@/lib/api";
 import { buildLapStory } from "@/lib/lap-story";
-import { TelemetryModeToggle, TelemetryStory, type TelemetryViewMode } from "@/components/telemetry/TelemetryStory";
+import {
+  exportStoryPng,
+  TelemetryModeToggle,
+  TelemetryStory,
+  type TelemetryViewMode,
+} from "@/components/telemetry/TelemetryStory";
 import {
   alignTelemetrySeries,
   assignDistinctDriverColors,
@@ -1833,6 +1839,18 @@ export function TelemetryLabPage() {
               <ArrowLeft className="h-3.5 w-3.5" />
               Back to Race Weekend
             </Link>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!lapStory}
+              onClick={() => {
+                if (lapStory) exportStoryPng(lapStory);
+              }}
+              className="w-full justify-start"
+            >
+              <Download aria-hidden="true" className="h-3.5 w-3.5" />
+              Save as image
+            </Button>
             <Button
               variant="outline"
               size="sm"

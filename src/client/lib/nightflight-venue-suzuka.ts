@@ -174,7 +174,7 @@ function buildSuzuka(kit: VenueKit): ReturnType<Venue["build"]> {
   const straight = along(A.straight[0], A.straight[1], 150), pit = circuit.pitLanePoints;
   let pitSide: Side = 1;
   if (pit.length > 2) {
-    const mid = frame(wrap((A.straight[0] + A.straight[1]) / 2));
+    const mid = frame(wrap(A.straight[0] + ((A.straight[1] - A.straight[0] + 1) % 1) / 2));
     const cx = pit.reduce((s, q) => s + q[0], 0) / pit.length, cz = pit.reduce((s, q) => s + q[2], 0) / pit.length;
     pitSide = (cx - mid.pos[0]) * mid.right[0] + (cz - mid.pos[2]) * mid.right[2] < 0 ? -1 : 1;
   }

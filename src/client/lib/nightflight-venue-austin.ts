@@ -36,7 +36,9 @@ function anchors(circuit: BuiltCircuit3D): Anchors {
   const hit = memo.get(circuit);
   if (hit) return hit;
   const at = (num: number) => (circuit.corners.find((c) => c.number === num && !c.letter) ?? circuit.corners.find((c) => c.number === num))?.progress ?? NaN;
-  const longest = circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((best, z) => (!best || z.lengthM > best.lengthM ? z : best), null);
+  // The main straight is the one holding the start line (the climb into turn 1); the longest zone is the back straight
+  const zones = circuit.straightZones, holds = (z: typeof zones[number]) => (z.startProgress <= z.endProgress ? z.startProgress <= 0.02 : true) || z.endProgress > 0.97;
+  const longest = zones.filter(holds).sort((a, b) => b.lengthM - a.lengthM)[0] ?? { startProgress: 0.965, endProgress: 0.03 };
   const valley = circuit.frames.reduce((s, q) => s + q.pos[1], 0) / Math.max(1, circuit.frames.length);
   const out: Anchors = { straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN], t1: at(1), t16: at(16), t18: at(18), valley };
   memo.set(circuit, out);
@@ -102,7 +104,7 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
   // The grandstands go on the side away from the pit lane
   let pitSide: Side = 1;
   if (pit.length > 2 && Number.isFinite(A.straight[0])) {
-    const mid = frame(wrap((A.straight[0] + A.straight[1]) / 2));
+    const mid = frame(wrap(A.straight[0] + ((A.straight[1] - A.straight[0] + 1) % 1) / 2));
     const pcx = pit.reduce((s, q) => s + q[0], 0) / pit.length, pcz = pit.reduce((s, q) => s + q[2], 0) / pit.length;
     pitSide = (pcx - mid.pos[0]) * mid.right[0] + (pcz - mid.pos[2]) * mid.right[2] < 0 ? -1 : 1;
   }
@@ -151,7 +153,7 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
   };
 
   // Covered three-level main grandstand on the straight, and an open stand on the outside of Turn 1 facing the climb
-  if (Number.isFinite(A.straight[0])) stand(wrap((A.straight[0] + A.straight[1]) / 2), grandSide, 14, 140, 12, true);
+  if (Number.isFinite(A.straight[0])) stand(wrap(A.straight[0] + ((A.straight[1] - A.straight[0] + 1) % 1) / 2), grandSide, 14, 140, 12, true);
   const turn1 = outside(1);
   if (Number.isFinite(A.t1) && turn1) stand(A.t1, turn1, 18, 56, 7, false);
 
@@ -174,11 +176,11 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
   }
 
   // Scrub oak, Ashe juniper and limestone outcrops, scattered over the open ground that the grandstands and the road leave free
-  const oakGeo = new THREE.IcosahedronGeometry(1, 0), junGeo = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), rockGeo = new THREE.DodecahedronGeometry(1, 0);
+  const oakGeo = new THREE.SphereGeometry(1, 9, 6), junGeo = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const oaks: THREE.Matrix4[] = [], oakCols: THREE.Color[] = [], junipers: THREE.Matrix4[] = [], junCols: THREE.Color[] = [], rocks: THREE.Matrix4[] = [], rockCols: THREE.Color[] = [];
   const pick = (list: string[]) => new THREE.Color(list[Math.floor(rand() * list.length)]);
   const oakHues = ["#5e6a3a", "#4f5b31", "#6e6d43", "#7a7048"], junHues = ["#3c5444", "#2f4a3d", "#4a5e4c"], rockHues = ["#c2b9a4", "#a9a08a", "#d4cbb3"];
-  for (let i = 0; i < 6000 && oaks.length + junipers.length < 1800; i++) {
+  for (let i = 0; i < 16000 && oaks.length + junipers.length < 5200; i++) {
     const x = cx + (rand() * 2 - 1) * radius * 1.15, z = cz + (rand() * 2 - 1) * radius * 1.15;
     const g = ground(x, z), d = g.d;
     if (d < 14 || !clear(x, z, 3)) continue;
@@ -186,8 +188,8 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
     if (d > 40 && rand() < 0.02) { const s = 1.5 + rand() * 2.5; rocks.push(facing(x, g.h + s * 0.75, z, dx, dz, s, s * 0.7, s)); rockCols.push(pick(rockHues)); continue; }
     const { wood, conifer } = woodsAt(x, z, d, circuit);
     if (rand() > wood) continue;
-    if (rand() < conifer) { const s = 1.1 + rand() * 0.7; junipers.push(facing(x, g.h, z, dx, dz, s, 3.5 + rand() * 3, s)); junCols.push(pick(junHues)); }
-    else { const s = 1.3 + rand() * 1.2, h = 1.1 + rand() * 0.9; oaks.push(facing(x, g.h + h * 0.85, z, dx, dz, s, h, s)); oakCols.push(pick(oakHues)); }
+    if (rand() < conifer) { const s = 1.5 + rand() * 1.0; junipers.push(facing(x, g.h, z, dx, dz, s, 5 + rand() * 4, s)); junCols.push(pick(junHues)); }
+    else { const s = 2.2 + rand() * 1.6, h = 2 + rand() * 1.6; oaks.push(facing(x, g.h + h * 0.85, z, dx, dz, s, h, s)); oakCols.push(pick(oakHues)); }
   }
   if (oaks.length) instance(oakGeo, std(0xffffff, 0.9), oaks, arch, oakCols);
   if (junipers.length) instance(junGeo, std(0xffffff, 0.9), junipers, arch, junCols);

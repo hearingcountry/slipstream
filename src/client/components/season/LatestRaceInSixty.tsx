@@ -82,7 +82,7 @@ export function LatestRaceInSixty({ overview }: { overview: SeasonOverviewRespon
     <section aria-labelledby="latest-60-title" className="overflow-hidden rounded-2xl border border-border bg-card">
       <Link
         to={`/${season.year}/race/${race.round}?session=Race`}
-        className={cn("relative isolate flex flex-col justify-end p-4 sm:p-6", photo && "min-h-52 sm:min-h-72")}
+        className={cn("relative isolate flex flex-col justify-end p-4 sm:p-6", photo && "min-h-40 sm:min-h-52")}
       >
         {photo && (
           <>

@@ -139,6 +139,36 @@ function buildShanghai(kit: VenueKit): ReturnType<Venue["build"]> {
     instance(gantry, std(0xdfe3e6, 0.5, { metalness: 0.3 }), [facing(f.pos[0], f.pos[1], f.pos[2], f.right[0], f.right[2])], arch);
   }
 
+  // Control tower on top of the pit building, in the middle of the straight: a white block with a tilted glass front
+  const tower = at(mid, pitSide, pitC);
+  const towerAt = facing(tower.x, ground(tower.x, tower.z).h + 8, tower.z, tower.inX, tower.inZ);
+  instance(makeBox(18, 13, 11, 0, 6.5, 0), std(0xe7e9e6, 0.6), [towerAt], arch);
+  instance(makeBox(18.2, 5, 0.4, 0, 8.5, 5.6), std(0x2c3d48, 0.12, { metalness: 0.5 }), [towerAt], arch);
+  instance(makeBox(20, 0.8, 14, 0, 13.4, 1), std(0xa8322c, 0.6), [towerAt], arch);
+
+  // The snail (turns 1 and 2): a wave-roofed stand wrapping the outside, red lanterns along the lip of the roof
+  const c1 = circuit.corners.find((c) => c.number === 1 && !c.letter), c2 = circuit.corners.find((c) => c.number === 2 && !c.letter);
+  if (c1 && c2) {
+    const out: Side = c1.direction === "Left" ? 1 : -1, from = c1.progress - 12 / L, to = Math.max(c1.progress, c2.progress) + 40 / L;
+    const bays: THREE.Matrix4[] = [], roofs: THREE.Matrix4[] = [], lanterns: THREE.Matrix4[] = [];
+    for (let p = from, k = 0; p <= to; p += 22 / L, k++) {
+      const a = at(p, out, sides[out > 0 ? 1 : 0].wall[index(p)] + 14), y = ground(a.x, a.z).h - 1.5;
+      if (!clear(a.x, a.z, 4, 20)) continue;
+      const lift = 1.5 + 1.5 * Math.sin(k * 0.9);
+      bays.push(facing(a.x, y, a.z, a.inX, a.inZ));
+      roofs.push(facing(a.x, y + lift, a.z, a.inX, a.inZ));
+      lanterns.push(facing(a.x, y + lift, a.z, a.inX, a.inZ));
+      claim(a.x, a.z, 14);
+    }
+    const rows: THREE.BufferGeometry[] = [], posts: THREE.BufferGeometry[] = [];
+    for (let r = 0; r < 7; r++) rows.push(makeBox(22, 2.4 + r * 1.9, 2.4, 0, (2.4 + r * 1.9) / 2, -r * 2.4 - 1.2));
+    for (const x of [-10.5, 10.5]) posts.push(makeBox(0.6, 19, 0.6, x, 9.5, -16));
+    instance(mergeGeometries(rows), std(0xffffff, 0.8, { map: seats }), bays, arch);
+    instance(mergeGeometries(posts), std(0x59616a, 0.5, { metalness: 0.5 }), bays, arch);
+    instance(new THREE.CylinderGeometry(11, 11, 0.7, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).scale(1, 1, 1.0).translate(0, 19.5, -7), std(0xe9ebe6, 0.55, { side: THREE.DoubleSide }), roofs, arch);
+    instance(new THREE.SphereGeometry(1.3, 8, 6).translate(0, 20.8, 4.2), std(0xc4201c, 0.5), lanterns, arch);
+  }
+
   // Paddock pavilions standing in the lake: deck on stilts, two stepped tile roofs
   const pavilion = mergeGeometries([
     makeBox(9, 0.6, 9, 0, 1.9, 0),

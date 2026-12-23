@@ -17,13 +17,10 @@ Urut dari yang paling penting.
 - [ ] **Merge PR #10.** Selama belum, deploy dari `main` akan mengembalikan versi lama.
 - [ ] **Detail 20 sirkuit lain di musim 2026.** Sekarang memakai pemandangan umum. Satu berkas `nightflight-venue-<nama>.ts` per sirkuit, contohnya Spa, Monaco, dan Singapura. Kerjakan tiga sekaligus.
 - [ ] **Raidillon di Spa** belum menonjol dari tampilan Circuit. Coba kamera awal yang lebih rendah dan menghadap tanjakan.
-- [ ] **Bukit Monaco** masih berupa tumpukan kotak. Perlu variasi atap, teras, dan jarak antargedung.
-- [ ] **Penonton Monaco** masih sedikit di tribun, dan yacht masih kosong.
+- [ ] **Penonton Monaco** masih sedikit di tribun. Yacht sudah terisi (dicek 23 Desember).
 - [ ] **Dinding bunga Monaco** buram dari dekat.
-- [ ] **Gedung Singapura malam** kurang berwarna, dan tanah di kejauhan terlihat kecokelatan.
 - [ ] **Tepi trotoar Singapura** agak bergelombang dari atas. Topengnya 1,3 m per piksel.
 - [ ] **Mobil** masih polos: belum ada nomor atau grafis buatan sendiri.
-- [ ] **Monza 63 fps dan Spa 73 fps** di GPU bawaan. Masih di atas target, tetapi paling tipis. Kurangi pohon jauh kalau perlu.
 
 ## Belum diuji
 
@@ -55,8 +52,8 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 | Austin | 96 |
 | Austria | 85 |
 | Kanada | 80 |
-| Spa | 73, resolusi turun otomatis |
-| Monza | 63 |
+| Spa | 73 (95 diukur ulang 23 Desember, dev server) |
+| Monza | 63 (91 diukur ulang 23 Desember, dev server) |
 
 ## Keputusan
 

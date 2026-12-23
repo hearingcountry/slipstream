@@ -496,9 +496,20 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
       bump = a1 * 0.008 * (1.0 - smoothstep(10.0, 50.0, dist));
       rough = mix(0.93, 0.68, rubber);
 
+      // Dusty, paler tarmac off the racing line; loose rubber marbles in a band near each edge; polished dark braking zones are skipped here
+      float off = smoothstep(2.5, 6.0, abs(gd)) * (1.0 - rubber);
+      col = mix(col, col * 1.0 + vec3(0.03, 0.028, 0.024), off * 0.8);
+      float marble = smoothstep(uHalf - 3.2, uHalf - 1.6, abs(v_aLatMeters)) * (1.0 - smoothstep(uHalf - 0.6, uHalf - 0.3, abs(v_aLatMeters)));
+      float speck = smoothstep(0.72, 0.9, a1) * (1.0 - smoothstep(25.0, 90.0, dist));
+      col = mix(col, vec3(0.05, 0.05, 0.055), marble * (0.35 + 0.4 * macro) * (0.4 + speck));
+      // Longitudinal paving seam between the laid lanes (fades with distance so it cannot shimmer)
+      float lane = abs(fract((v_aLatMeters + uHalf) / 4.4 + 0.5) - 0.5) * 4.4;
+      col *= 1.0 - 0.1 * (1.0 - smoothstep(0.02, 0.05 + fl, lane)) * (1.0 - smoothstep(30.0, 120.0, dist)) * step(0.5, h1 + 0.2);
+
       float fw = max(fwidth(v_aLatMeters), 0.01), lw = max(0.09, min(dist * 0.0005, 0.24));
       float line = 1.0 - smoothstep(lw - fw * 0.5, lw + fw, abs(abs(v_aLatMeters) - (uHalf - 0.22)));
-      col = mix(col, vec3(0.74) * (0.75 + 0.5 * a1), line * 0.92);
+      float worn = 0.62 + 0.38 * smoothstep(0.25, 0.75, fbm2(rc * vec2(0.5, 3.0) + 11.0)); // paint scuffed by tyres
+      col = mix(col, vec3(0.74) * (0.75 + 0.5 * a1), line * 0.92 * worn);
     `, ["uHalf"]),
   );
   asphaltMesh.name = "AsphaltSurface";

@@ -715,35 +715,14 @@ export function NightFlight3DPage() {
   // Navigation & Control Handlers
   // ==========================================================================
 
-  const totalRounds = useMemo(() => {
-    if (seasonRaces.length > 0) return seasonRaces.length;
-    if (raceDetail?.season.totalRounds && raceDetail.season.totalRounds > 0) {
-      return raceDetail.season.totalRounds;
-    }
-    return Math.max(activeRound, 24);
-  }, [seasonRaces.length, raceDetail?.season.totalRounds, activeRound]);
-
-  const { prevRoundTarget, nextRoundTarget } = useMemo(() => {
+  const prevRoundTarget = useMemo(() => {
     if (seasonRaces.length > 0) {
       const idx = seasonRaces.findIndex((r) => r.round === activeRound);
-      if (idx !== -1) {
-        return {
-          prevRoundTarget: idx > 0 ? seasonRaces[idx - 1].round : null,
-          nextRoundTarget: idx < seasonRaces.length - 1 ? seasonRaces[idx + 1].round : null,
-        };
-      }
-      const prev = seasonRaces.filter((r) => r.round < activeRound).pop() ?? null;
-      const next = seasonRaces.find((r) => r.round > activeRound) ?? null;
-      return {
-        prevRoundTarget: prev?.round ?? null,
-        nextRoundTarget: next?.round ?? null,
-      };
+      if (idx !== -1) return idx > 0 ? seasonRaces[idx - 1].round : null;
+      return seasonRaces.filter((r) => r.round < activeRound).pop()?.round ?? null;
     }
-    return {
-      prevRoundTarget: activeRound > 1 ? activeRound - 1 : null,
-      nextRoundTarget: activeRound < totalRounds ? activeRound + 1 : null,
-    };
-  }, [seasonRaces, activeRound, totalRounds]);
+    return activeRound > 1 ? activeRound - 1 : null;
+  }, [seasonRaces, activeRound]);
 
   const navigateToRound = useCallback(
     (targetRound: number) => {
@@ -783,12 +762,6 @@ export function NightFlight3DPage() {
       navigateToRound(prevRoundTarget);
     }
   }, [prevRoundTarget, navigateToRound]);
-
-  const handleNextRound = useCallback(() => {
-    if (nextRoundTarget != null) {
-      navigateToRound(nextRoundTarget);
-    }
-  }, [nextRoundTarget, navigateToRound]);
 
   const handleModeChange = useCallback(
     (nextMode: NightFlightMode, targetCam?: NightFlightCameraMode) => {
@@ -1391,9 +1364,7 @@ export function NightFlight3DPage() {
             onToggleRecording={handleToggleRecording}
             snapshotStore={snapshotStore}
             onPrevRound={handlePrevRound}
-            onNextRound={handleNextRound}
             canPrevRound={prevRoundTarget != null}
-            canNextRound={nextRoundTarget != null}
             onTopView={handleTopView}
             onResetView={handleResetView}
             onSeekProgress={handleSeekProgress}

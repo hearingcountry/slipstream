@@ -29,12 +29,12 @@ const VOICES: Record<EngineKind, { cylinders: number; revScale: number; tilt: nu
   // lower than a straight rev ratio gives (it screamed above 1.5 kHz), with a body of crank-order rumble under it
   // and the pipe resonances low, so the note sits in the chest instead of the ears.
   v8: {
-    cylinders: 8, revScale: 1.28, tilt: 1, wander: 1, resonances: [[190, 0.7, 5], [520, 0.9, 3], [1300, 1, 1]],
+    cylinders: 8, revScale: 1.16, tilt: 0, wander: 1, resonances: [[190, 0.7, 5], [520, 0.9, 3], [1000, 1, -1]],
     harmonics: [0, -14, -24, -25, -29, -34, -38, -40, -42, -44],
     parts: [[1 / 8, -23], [2 / 8, -19], [3 / 8, -27], [4 / 8, -19], [6 / 8, -22], [9 / 8, -26], [10 / 8, -29], [15 / 8, -31], [23 / 8, -33]],
   },
   v10: {
-    cylinders: 10, revScale: 1.2, tilt: 0.5, wander: 1, resonances: [[210, 0.7, 5], [600, 0.9, 3], [1500, 1, 0]],
+    cylinders: 10, revScale: 1.08, tilt: 0, wander: 1, resonances: [[210, 0.7, 5], [600, 0.9, 3], [1100, 1, -1]],
     harmonics: [0, -12, -17, -23, -27, -32, -35, -38, -40, -41],
     parts: [[1 / 10, -25], [2 / 10, -20], [3 / 10, -28], [4 / 10, -20], [8 / 10, -27], [11 / 10, -25], [14 / 10, -26], [21 / 10, -24], [24 / 10, -23], [31 / 10, -25]],
   },

@@ -87,9 +87,7 @@ export interface NightFlightHudProps {
   onToggleRecording: () => void;
   snapshotStore: SnapshotStore;
   onPrevRound: () => void;
-  onNextRound: () => void;
   canPrevRound: boolean;
-  canNextRound: boolean;
   onTopView: () => void;
   onResetView: () => void;
   onSeekProgress: (p: number) => void;
@@ -380,22 +378,14 @@ interface BattlePanelProps {
   container: RefObject<HTMLElement | null>;
 }
 
-const BattlePanel = memo(function BattlePanel({
-  driver, rival, driverLaps, onSelectRival, onClose, snapshotStore, container,
-}: BattlePanelProps) {
+// The live numbers redraw with every snapshot; the header and its opponent picker must not, or the open list jitters
+const BattleLive = memo(function BattleLive({
+  driver, rival, snapshotStore,
+}: { driver: NightFlightDriverLap; rival: NightFlightDriverLap; snapshotStore: SnapshotStore }) {
   const snapshot = useStore(snapshotStore);
-  const live = rival && snapshot.rival?.driverCode === rival.driverCode ? snapshot.rival : null;
-
-  const options = useMemo<ComboboxOption[]>(
-    () => driverLaps.filter((d) => d !== driver).map((d) => ({
-      value: d.driverCode, label: d.surname || d.driverCode, sublabel: `P${d.rank} · ${d.teamName}`,
-      keywords: `${d.driverCode} ${d.driverName}`, dotColor: d.teamColor,
-    })),
-    [driverLaps, driver],
-  );
+  const live = snapshot.rival?.driverCode === rival.driverCode ? snapshot.rival : null;
 
   const chart = useMemo(() => {
-    if (!rival) return null;
     const delta = battleDelta(driver, rival);
     const peak = Math.max(0.05, ...delta.map(Math.abs));
     const points = delta.map((d, i) =>
@@ -403,11 +393,74 @@ const BattlePanel = memo(function BattlePanel({
     return { line: `M${points.join("L")}`, area: `M0 ${DELTA_H / 2}L${points.join("L")}L${DELTA_W} ${DELTA_H / 2}Z` };
   }, [driver, rival]);
 
-  const sectors = rival
-    ? ([[driver.s1Sec, rival.s1Sec], [driver.s2Sec, rival.s2Sec], [driver.s3Sec, rival.s3Sec]] as const)
-    : [];
+  const sectors = [[driver.s1Sec, rival.s1Sec], [driver.s2Sec, rival.s2Sec], [driver.s3Sec, rival.s3Sec]] as const;
   const ahead = (live?.gapSec ?? 0) >= 0;
   const leader = ahead ? driver : rival;
+
+  return (
+    <>
+      <div className="mt-1.5 flex items-end justify-between gap-2">
+        <div>
+          <p className={cn("text-xs font-semibold", ahead ? "text-emerald-400" : "text-rose-400")}>{leader.driverCode} ahead by</p>
+          <p className="whitespace-nowrap leading-tight text-zinc-400">
+            <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{live ? Math.abs(live.gapSec).toFixed(2) : "0.00"}</span>
+            <span className="ml-1 text-xs tabular-nums">s · {live ? Math.abs(Math.round(live.gapM)) : 0} m</span>
+          </p>
+        </div>
+        <dl className="grid grid-cols-[auto_auto] gap-x-2 text-right text-xs tabular-nums text-zinc-400">
+          <dt>{driver.driverCode}</dt><dd className="font-semibold text-white">{Math.round(snapshot.speedKph)} km/h</dd>
+          <dt>{rival.driverCode}</dt><dd className="font-semibold text-white">{live ? Math.round(live.speedKph) : "–"} km/h</dd>
+        </dl>
+      </div>
+
+      <svg
+        viewBox={`0 0 ${DELTA_W} ${DELTA_H}`}
+        preserveAspectRatio="none"
+        role="img"
+        aria-label={`Gap around the lap. Above the middle line ${driver.driverCode} is ahead, below it ${rival.driverCode} is.`}
+        className="mt-2 block h-9 w-full short:hidden @5xl:h-12"
+      >
+        <defs>
+          <clipPath id="battle-ahead"><rect width={DELTA_W} height={DELTA_H / 2} /></clipPath>
+          <clipPath id="battle-behind"><rect y={DELTA_H / 2} width={DELTA_W} height={DELTA_H / 2} /></clipPath>
+        </defs>
+        <path d={chart.area} clipPath="url(#battle-ahead)" fill="#34d399" fillOpacity={0.3} />
+        <path d={chart.area} clipPath="url(#battle-behind)" fill="#fb7185" fillOpacity={0.3} />
+        <line x1={0} x2={DELTA_W} y1={DELTA_H / 2} y2={DELTA_H / 2} stroke="#fff" strokeOpacity={0.25} vectorEffect="non-scaling-stroke" />
+        <path d={chart.line} fill="none" stroke="#e4e4e7" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
+        <line
+          x1={snapshot.progress * DELTA_W} x2={snapshot.progress * DELTA_W} y1={0} y2={DELTA_H}
+          stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+
+      <dl className="mt-2 hidden grid-cols-3 gap-1.5 text-center @5xl:grid">
+        {sectors.map(([mine, theirs], i) => {
+          const diff = mine != null && theirs != null ? theirs - mine : null;
+          return (
+            <div key={i} className="rounded-lg bg-white/[0.05] py-1">
+              <dt className="text-[11px] text-zinc-400">Sector {i + 1}</dt>
+              <dd className={cn("text-xs font-semibold tabular-nums", diff == null ? "text-zinc-500" : diff >= 0 ? "text-emerald-400" : "text-rose-400")}>
+                {diff == null ? "–" : `${diff >= 0 ? driver.driverCode : rival.driverCode} ${Math.abs(diff).toFixed(3)}`}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </>
+  );
+});
+
+const BattlePanel = memo(function BattlePanel({
+  driver, rival, driverLaps, onSelectRival, onClose, snapshotStore, container,
+}: BattlePanelProps) {
+  const options = useMemo<ComboboxOption[]>(
+    () => driverLaps.filter((d) => d !== driver).map((d) => ({
+      value: d.driverCode, label: d.surname || d.driverCode, sublabel: `P${d.rank} · ${d.teamName}`,
+      keywords: `${d.driverCode} ${d.driverName}`, dotColor: d.teamColor,
+    })),
+    [driverLaps, driver],
+  );
 
   return (
     <section aria-label="Battle" className={cn(PANEL, "pointer-events-auto w-full p-2.5 short:ml-auto short:w-[300px] @5xl:w-[300px] @5xl:p-3")}>
@@ -432,60 +485,7 @@ const BattlePanel = memo(function BattlePanel({
         </button>
       </div>
 
-      {rival && leader && (
-        <>
-          <div className="mt-1.5 flex items-end justify-between gap-2">
-            <div>
-              <p className={cn("text-xs font-semibold", ahead ? "text-emerald-400" : "text-rose-400")}>{leader.driverCode} ahead by</p>
-              <p className="whitespace-nowrap leading-tight text-zinc-400">
-                <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{live ? Math.abs(live.gapSec).toFixed(2) : "0.00"}</span>
-                <span className="ml-1 text-xs tabular-nums">s · {live ? Math.abs(Math.round(live.gapM)) : 0} m</span>
-              </p>
-            </div>
-            <dl className="grid grid-cols-[auto_auto] gap-x-2 text-right text-xs tabular-nums text-zinc-400">
-              <dt>{driver.driverCode}</dt><dd className="font-semibold text-white">{Math.round(snapshot.speedKph)} km/h</dd>
-              <dt>{rival.driverCode}</dt><dd className="font-semibold text-white">{live ? Math.round(live.speedKph) : "–"} km/h</dd>
-            </dl>
-          </div>
-
-          {chart && (
-            <svg
-              viewBox={`0 0 ${DELTA_W} ${DELTA_H}`}
-              preserveAspectRatio="none"
-              role="img"
-              aria-label={`Gap around the lap. Above the middle line ${driver.driverCode} is ahead, below it ${rival.driverCode} is.`}
-              className="mt-2 block h-9 w-full short:hidden @5xl:h-12"
-            >
-              <defs>
-                <clipPath id="battle-ahead"><rect width={DELTA_W} height={DELTA_H / 2} /></clipPath>
-                <clipPath id="battle-behind"><rect y={DELTA_H / 2} width={DELTA_W} height={DELTA_H / 2} /></clipPath>
-              </defs>
-              <path d={chart.area} clipPath="url(#battle-ahead)" fill="#34d399" fillOpacity={0.3} />
-              <path d={chart.area} clipPath="url(#battle-behind)" fill="#fb7185" fillOpacity={0.3} />
-              <line x1={0} x2={DELTA_W} y1={DELTA_H / 2} y2={DELTA_H / 2} stroke="#fff" strokeOpacity={0.25} vectorEffect="non-scaling-stroke" />
-              <path d={chart.line} fill="none" stroke="#e4e4e7" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-              <line
-                x1={snapshot.progress * DELTA_W} x2={snapshot.progress * DELTA_W} y1={0} y2={DELTA_H}
-                stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-          )}
-
-          <dl className="mt-2 hidden grid-cols-3 gap-1.5 text-center @5xl:grid">
-            {sectors.map(([mine, theirs], i) => {
-              const diff = mine != null && theirs != null ? theirs - mine : null;
-              return (
-                <div key={i} className="rounded-lg bg-white/[0.05] py-1">
-                  <dt className="text-[11px] text-zinc-400">Sector {i + 1}</dt>
-                  <dd className={cn("text-xs font-semibold tabular-nums", diff == null ? "text-zinc-500" : diff >= 0 ? "text-emerald-400" : "text-rose-400")}>
-                    {diff == null ? "–" : `${diff >= 0 ? driver.driverCode : rival.driverCode} ${Math.abs(diff).toFixed(3)}`}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </>
-      )}
+      {rival && <BattleLive driver={driver} rival={rival} snapshotStore={snapshotStore} />}
     </section>
   );
 });
@@ -734,7 +734,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
     year, yearOptions, onSelectYear, round, roundOptions, onSelectRound, sessionName, circuit, driverLaps, activeDriver, onSelectDriver,
     lineup, onLineupChange, rival, onSelectRival, mode, cameraMode, onCameraModeChange, atmosphere,
     audioMode, onAudioModeChange, layers, onToggleLayer, isRecording, onToggleRecording, snapshotStore,
-    onPrevRound, onNextRound, canPrevRound, canNextRound, onToggleFullscreen, isFullscreen, onExit, rootRef,
+    onPrevRound, canPrevRound, onToggleFullscreen, isFullscreen, onExit, rootRef,
   } = props;
 
   const [listOpen, setListOpen] = useState(() => !isPhoneWidth());
@@ -862,9 +862,6 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
             container={rootRef}
             className="h-8 flex-1 border-white/12 bg-white/[0.05] text-[11px] font-semibold @5xl:w-56 @5xl:flex-none"
           />
-          <button type="button" onClick={onNextRound} disabled={!canNextRound} aria-label="Next round" className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
-            <ChevronRight className="size-4" />
-          </button>
 
           <div className="ml-3 hidden w-60 @5xl:flex">{lineupControl}</div>
           <div className="hidden flex-1 @5xl:block" />

@@ -1606,37 +1606,40 @@ export function TelemetryChartsStack({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1 md:gap-1.5">
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "gear", el)}
-                      className="rounded bg-white/[0.06] px-1 py-0 text-[11px] text-zinc-200"
-                    >
-                      G—
-                    </span>
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "throttle", el)}
-                      className="min-w-[26px] text-right text-emerald-300"
-                    >
-                      0%
-                    </span>
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "brake", el)}
-                      className="rounded px-1 py-0 text-[11px] font-bold"
-                    >
-                      BRK
-                    </span>
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "drs", el)}
-                      className="rounded px-1 py-0 text-[11px] font-bold"
-                    >
-                      {aeroBadgeText}
-                    </span>
-                    <span
-                      ref={(el) => setDriverReadoutRef(drv.slotId, "gap", el)}
-                      style={{ display: "none" }}
-                      className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0 text-[11px] font-semibold"
-                    />
-                  </div>
+                  {/* Story mode shows only the speed and delta lanes, so only those readouts. */}
+                  {!compact && (
+                    <div className="flex items-center gap-1 md:gap-1.5">
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "gear", el)}
+                        className="rounded bg-white/[0.06] px-1 py-0 text-[11px] text-zinc-200"
+                      >
+                        G—
+                      </span>
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "throttle", el)}
+                        className="min-w-[26px] text-right text-emerald-300"
+                      >
+                        0%
+                      </span>
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "brake", el)}
+                        className="rounded px-1 py-0 text-[11px] font-bold"
+                      >
+                        BRK
+                      </span>
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "drs", el)}
+                        className="rounded px-1 py-0 text-[11px] font-bold"
+                      >
+                        {aeroBadgeText}
+                      </span>
+                      <span
+                        ref={(el) => setDriverReadoutRef(drv.slotId, "gap", el)}
+                        style={{ display: "none" }}
+                        className="rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0 text-[11px] font-semibold"
+                      />
+                    </div>
+                  )}
                 </div>
               );
             })}

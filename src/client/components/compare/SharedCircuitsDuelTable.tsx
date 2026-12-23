@@ -55,15 +55,11 @@ function GridToFinishLine({
         ? `P${finishPos}`
         : "—";
 
-  const gain =
-    gridPos != null && finishPos != null ? gridPos - finishPos : null;
+  const gain = gridPos != null && finishPos != null ? gridPos - finishPos : null;
 
   return (
     <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
-      <span
-        className="h-1.5 w-1.5 shrink-0 rounded-full"
-        style={{ backgroundColor: color }}
-      />
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
       <span className="w-12 shrink-0 text-[11px] text-zinc-500">{tag}</span>
       <span className="text-zinc-400">{gridPos != null ? `P${gridPos}` : "—"}</span>
       <span className="text-zinc-600">→</span>
@@ -82,12 +78,7 @@ function GridToFinishLine({
         {finDisplay}
       </span>
       {gain != null && gain !== 0 && (
-        <span
-          className={cn(
-            "text-[11px]",
-            gain > 0 ? "text-emerald-400" : "text-red-400/85",
-          )}
-        >
+        <span className={cn("text-[11px]", gain > 0 ? "text-emerald-400" : "text-red-400/85")}>
           ({gain > 0 ? `+${gain}` : gain})
         </span>
       )}
@@ -114,7 +105,8 @@ export function SharedCircuitsDuelTable({
   const textColorB = getTextSafeConstructorColor(colorB);
 
   const paceSummary = useMemo(() => {
-    const { validCount, plausibleCount, medianMs, best, biggest } = summarizeQualiDeltas(sharedCircuits);
+    const { validCount, plausibleCount, medianMs, best, biggest } =
+      summarizeQualiDeltas(sharedCircuits);
 
     let qualiWinsA = 0;
     let qualiWinsB = 0;
@@ -188,10 +180,7 @@ export function SharedCircuitsDuelTable({
         accessorFn: (row) => row.qualiBestMillisA ?? Number.POSITIVE_INFINITY,
         header: () => (
           <span className="inline-flex items-center gap-1.5">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: colorA }}
-            />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorA }} />
             Quali {tagA}
           </span>
         ),
@@ -202,12 +191,7 @@ export function SharedCircuitsDuelTable({
             d.qualiDeltaMs != null && Number.isFinite(d.qualiDeltaMs) && d.qualiDeltaMs > 0;
           return (
             <div className="flex items-center gap-1.5 font-mono tabular-nums">
-              <span
-                className={cn(
-                  "text-xs",
-                  aFaster ? "font-bold text-white" : "text-zinc-300",
-                )}
-              >
+              <span className={cn("text-xs", aFaster ? "font-bold text-white" : "text-zinc-300")}>
                 {timeStr}
               </span>
               {d.qualiPosA != null && (
@@ -231,10 +215,7 @@ export function SharedCircuitsDuelTable({
         accessorFn: (row) => row.qualiBestMillisB ?? Number.POSITIVE_INFINITY,
         header: () => (
           <span className="inline-flex items-center gap-1.5">
-            <span
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: colorB }}
-            />
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorB }} />
             Quali {tagB}
           </span>
         ),
@@ -245,12 +226,7 @@ export function SharedCircuitsDuelTable({
             d.qualiDeltaMs != null && Number.isFinite(d.qualiDeltaMs) && d.qualiDeltaMs < 0;
           return (
             <div className="flex items-center gap-1.5 font-mono tabular-nums">
-              <span
-                className={cn(
-                  "text-xs",
-                  bFaster ? "font-bold text-white" : "text-zinc-300",
-                )}
-              >
+              <span className={cn("text-xs", bFaster ? "font-bold text-white" : "text-zinc-300")}>
                 {timeStr}
               </span>
               {d.qualiPosB != null && (
@@ -283,22 +259,22 @@ export function SharedCircuitsDuelTable({
           const outlier = isQualiDeltaOutlier(delta);
           return (
             <span className="inline-flex flex-col items-start gap-0.5">
-            <span
-              className={cn(
-                "inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums",
-                isFaster
-                  ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
-                  : isSlower
-                    ? "border-amber-500/30 bg-amber-500/12 text-amber-300"
-                    : "border-white/10 bg-white/[0.05] text-zinc-300",
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums",
+                  isFaster
+                    ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
+                    : isSlower
+                      ? "border-amber-500/30 bg-amber-500/12 text-amber-300"
+                      : "border-white/10 bg-white/[0.05] text-zinc-300",
+                )}
+                title={`${driverB.seasonYear} ${driverB.driverCode} minus ${driverA.seasonYear} ${driverA.driverCode} (negative = ${tagB} faster)${outlier ? ". Gap over 10 s: likely a different layout or conditions, left out of Best and Biggest gap." : ""}`}
+              >
+                {formatDeltaMs(delta, 3)}
+              </span>
+              {outlier && (
+                <span className="text-[11px] text-zinc-500">different layout or conditions</span>
               )}
-              title={`${driverB.seasonYear} ${driverB.driverCode} minus ${driverA.seasonYear} ${driverA.driverCode} (negative = ${tagB} faster)${outlier ? ". Gap over 10 s: likely a different layout or conditions, left out of Best and Biggest gap." : ""}`}
-            >
-              {formatDeltaMs(delta, 3)}
-            </span>
-            {outlier && (
-              <span className="text-[11px] text-zinc-500">different layout or conditions</span>
-            )}
             </span>
           );
         },
@@ -402,7 +378,8 @@ export function SharedCircuitsDuelTable({
             Circuits they both raced
           </CardTitle>
           <CardDescription>
-            Circuits raced in both {driverA.seasonYear} &amp; {driverB.seasonYear} . Pick a circuit to overlay their fastest laps and see who was quicker where.
+            Circuits raced in both {driverA.seasonYear} &amp; {driverB.seasonYear} . Pick a circuit
+            to overlay their fastest laps and see who was quicker where.
           </CardDescription>
         </div>
         <Badge variant="mono" className="text-[11px]">
@@ -435,24 +412,26 @@ export function SharedCircuitsDuelTable({
                     : `across ${paceSummary.totalShared} shared circuits (no paired quali times)`}
                 </span>
               </div>
-              {paceSummary.fastestBSwing && paceSummary.slowestBSwing && paceSummary.plausibleCount >= 2 && (
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-zinc-500">
-                  <span>
-                    Best {tagB}:{" "}
-                    <span className="text-emerald-300">
-                      {paceSummary.fastestBSwing.circuitName} (
-                      {formatDeltaMs(paceSummary.fastestBSwing.qualiDeltaMs, 2)})
+              {paceSummary.fastestBSwing &&
+                paceSummary.slowestBSwing &&
+                paceSummary.plausibleCount >= 2 && (
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-zinc-500">
+                    <span>
+                      Best {tagB}:{" "}
+                      <span className="text-emerald-300">
+                        {paceSummary.fastestBSwing.circuitName} (
+                        {formatDeltaMs(paceSummary.fastestBSwing.qualiDeltaMs, 2)})
+                      </span>
                     </span>
-                  </span>
-                  <span>
-                    Biggest gap:{" "}
-                    <span className="text-amber-300">
-                      {paceSummary.slowestBSwing.circuitName} (
-                      {formatDeltaMs(paceSummary.slowestBSwing.qualiDeltaMs, 2)})
+                    <span>
+                      Biggest gap:{" "}
+                      <span className="text-amber-300">
+                        {paceSummary.slowestBSwing.circuitName} (
+                        {formatDeltaMs(paceSummary.slowestBSwing.qualiDeltaMs, 2)})
+                      </span>
                     </span>
-                  </span>
-                </div>
-              )}
+                  </div>
+                )}
             </div>
 
             {/* Shared Circuit H2H Quali & Race */}
@@ -491,9 +470,7 @@ export function SharedCircuitsDuelTable({
 
             {/* Shared Circuits Points Split */}
             <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-surface-raised/90 px-3 py-2.5">
-              <span className="text-[11px] font-semibold text-zinc-400">
-                Shared Venues Points
-              </span>
+              <span className="text-[11px] font-semibold text-zinc-400">Shared Venues Points</span>
               <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
                 <div>
                   <div className="text-[11px] text-zinc-500">{tagA}</div>

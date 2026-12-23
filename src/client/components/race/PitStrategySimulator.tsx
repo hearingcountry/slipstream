@@ -420,9 +420,13 @@ export function PitStrategySimulator({
     const simPositions = pts.map((p) => p.simPosition);
 
     const finalDelta = simResult.totalDeltaSec;
-    // Sub-second tick steps need a decimal or the axis repeats "+1s, +1s, +0s".
-    const deltaDecimals =
-      Math.max(0, ...cumDeltas) - Math.min(0, ...cumDeltas) < 5 ? 1 : 0;
+    // Fix the tick step ourselves, so label decimals follow the step and ticks never repeat ("-20.8 -20.8").
+    const deltaLo = Math.min(0, ...cumDeltas);
+    const deltaHi = Math.max(0, ...cumDeltas);
+    const roughStep = Math.max(deltaHi - deltaLo, 0.01) / 5;
+    const stepMag = 10 ** Math.floor(Math.log10(roughStep));
+    const deltaStep = [1, 2, 5, 10].map((m) => m * stepMag).find((st) => st >= roughStep) ?? roughStep;
+    const deltaDecimals = deltaStep < 1 ? 2 : deltaStep < 5 ? 1 : 0;
     const primaryLineColor =
       Math.abs(finalDelta) < 0.05
         ? "#94a3b8"
@@ -617,6 +621,9 @@ export function PitStrategySimulator({
           type: "value",
           name: "Δs (− faster)",
           nameTextStyle: { color: "#8b93a7", fontSize: 10, padding: [0, 0, 0, 12] },
+          interval: deltaStep,
+          min: Math.floor(deltaLo / deltaStep + 1e-9) * deltaStep,
+          max: Math.ceil(deltaHi / deltaStep - 1e-9) * deltaStep,
           axisLabel: {
             formatter: (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(deltaDecimals)}s`,
           },

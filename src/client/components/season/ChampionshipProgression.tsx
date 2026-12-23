@@ -27,6 +27,13 @@ import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { cn } from "@/lib/utils";
 import {
+  describeDelta,
+  rankSnapshot,
+  standingsDelta,
+  type RankedRow,
+  type StandingDelta,
+} from "@/lib/standings-delta";
+import {
   buildConstructorAssetMap,
   buildDriverAssetMaps,
   escapeHtml,
@@ -68,6 +75,56 @@ interface DriverStandingTableRow extends DriverStandingRound {
 
 interface ConstructorStandingTableRow extends ConstructorStandingRound {
   gapToLeader: number;
+}
+
+/** Places moved versus the previous round. Arrow + number + hidden sentence, so colour is never the only cue. */
+function PlaceChange({ delta }: { delta: StandingDelta | undefined }) {
+  if (!delta) return null;
+  const { places } = delta;
+  const tone =
+    places === null ? "text-sky-300" : places > 0 ? "text-emerald-400" : places < 0 ? "text-red-400" : "text-zinc-500";
+  return (
+    <span className={cn("font-mono text-xs font-semibold tabular-nums", tone)} title={describeDelta(delta)}>
+      <span aria-hidden="true">
+        {places === null ? "NEW" : places > 0 ? `▲${places}` : places < 0 ? `▼${-places}` : "–"}
+      </span>
+      <span className="sr-only">{describeDelta(delta)}</span>
+    </span>
+  );
+}
+
+function PointsGained({ delta }: { delta: StandingDelta | undefined }) {
+  if (!delta) return null;
+  const { pointsGained } = delta;
+  return (
+    <span
+      className={cn(
+        "font-mono text-xs tabular-nums",
+        pointsGained > 0 ? "font-semibold text-zinc-200" : "text-zinc-600",
+      )}
+    >
+      {pointsGained > 0 ? `+${formatPoints(pointsGained)}` : "0"}
+      <span className="sr-only"> points in the last round</span>
+    </span>
+  );
+}
+
+/** Movement versus the round before `rounds[idx]`; empty when there is none (round 1). */
+function roundDelta<T extends RankedRow>(
+  snapshots: ReadonlyMap<number, Map<string, T>>,
+  rounds: readonly number[],
+  idx: number,
+): { prevRound: number | null; delta: Map<string, StandingDelta> } {
+  const round = rounds[idx];
+  const prevRound = rounds[idx - 1];
+  if (round == null || prevRound == null) return { prevRound: null, delta: new Map() };
+  return {
+    prevRound,
+    delta: standingsDelta(
+      rankSnapshot(snapshots.get(round), round),
+      rankSnapshot(snapshots.get(prevRound), prevRound),
+    ),
+  };
 }
 
 function LineStyleBadge({ lineType, color }: { lineType: LineDashKind; color: string }) {
@@ -1721,6 +1778,20 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
     return () => cancelAnimationFrame(frame);
   }, [isPlaying, viewMode, reducedMotion, effectiveIdx, activeMaxIdx, activeRounds, stepMs, trajectoryOption, nextPoints]);
 
+  const driverMove = useMemo(
+    () => roundDelta(driverSnapshotByRound, driverRounds, driverEffectiveIdx),
+    [driverSnapshotByRound, driverRounds, driverEffectiveIdx],
+  );
+  const constructorMove = useMemo(
+    () => roundDelta(constructorSnapshotByRound, constructorRounds, constructorEffectiveIdx),
+    [constructorSnapshotByRound, constructorRounds, constructorEffectiveIdx],
+  );
+  const moveNote = (prevRound: number | null) => {
+    if (prevRound == null) return null;
+    const gp = raceByRound.get(prevRound);
+    return `vs after Round ${prevRound}${gp ? ` (${formatShortGpName(gp.shortName)})` : ""}`;
+  };
+
   const driverTableData = useMemo<DriverStandingTableRow[]>(() => {
     let sourceRows: DriverStandingRound[];
     if (!driverIsMidSeason || activeDriverRound == null) {
@@ -1866,6 +1937,22 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           </span>
         ),
       },
+      ...(driverMove.delta.size > 0
+        ? ([
+            {
+              id: "move",
+              header: () => <span title="Places moved versus the previous round">±</span>,
+              enableSorting: false,
+              cell: ({ row }) => <PlaceChange delta={driverMove.delta.get(row.original.driverId)} />,
+            },
+            {
+              id: "gained",
+              header: () => <span title="Points scored in the last round">+Pts</span>,
+              enableSorting: false,
+              cell: ({ row }) => <PointsGained delta={driverMove.delta.get(row.original.driverId)} />,
+            },
+          ] satisfies ColumnDef<DriverStandingTableRow, unknown>[])
+        : []),
       {
         accessorKey: "points",
         header: () => <span className="block w-full text-right">Pts</span>,
@@ -1885,7 +1972,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ),
       },
     ],
-    [driverAssets, season.year],
+    [driverAssets, season.year, driverMove],
   );
 
   // 4 Breathing Columns for Constructors: #, Team (Bar + Name + Tiny Car), W, Pts/Gap
@@ -1961,6 +2048,26 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           </span>
         ),
       },
+      ...(constructorMove.delta.size > 0
+        ? ([
+            {
+              id: "move",
+              header: () => <span title="Places moved versus the previous round">±</span>,
+              enableSorting: false,
+              cell: ({ row }) => (
+                <PlaceChange delta={constructorMove.delta.get(row.original.constructorId)} />
+              ),
+            },
+            {
+              id: "gained",
+              header: () => <span title="Points scored in the last round">+Pts</span>,
+              enableSorting: false,
+              cell: ({ row }) => (
+                <PointsGained delta={constructorMove.delta.get(row.original.constructorId)} />
+              ),
+            },
+          ] satisfies ColumnDef<ConstructorStandingTableRow, unknown>[])
+        : []),
       {
         accessorKey: "points",
         header: () => <span className="block w-full text-right">Pts</span>,
@@ -1980,7 +2087,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ),
       },
     ],
-    [constructorAssets, season.year],
+    [constructorAssets, season.year, constructorMove],
   );
 
   const driverChartHeight =
@@ -2166,6 +2273,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   </span>
                 )}
               </div>
+              {moveNote(driverMove.prevRound) && (
+                <p className="border-b border-white/[0.06] px-3.5 py-1.5 font-mono text-xs text-zinc-400">
+                  {moveNote(driverMove.prevRound)}
+                </p>
+              )}
               <DataTable
                 data={driverTableData}
                 columns={driverColumns}
@@ -2267,6 +2379,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   </span>
                 )}
               </div>
+              {moveNote(constructorMove.prevRound) && (
+                <p className="border-b border-white/[0.06] px-3.5 py-1.5 font-mono text-xs text-zinc-400">
+                  {moveNote(constructorMove.prevRound)}
+                </p>
+              )}
               <DataTable
                 data={constructorTableData}
                 columns={constructorColumns}

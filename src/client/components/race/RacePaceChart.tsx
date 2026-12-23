@@ -20,6 +20,7 @@ import { SimpleTooltip } from "@/components/ui/tooltip";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { MAX_FOCUS_DRIVERS, useDriverFocus } from "@/hooks/useDriverFocus";
 import { cn, formatDelta, formatLapTime } from "@/lib/utils";
 import {
   buildCategoryMarkAreaData,
@@ -46,7 +47,7 @@ interface RacePaceChartProps {
   loading?: boolean;
 }
 
-const MAX_COMPARE_DRIVERS = 8;
+const MAX_COMPARE_DRIVERS = MAX_FOCUS_DRIVERS;
 
 interface ProcessedLap extends ParsedLap {
   effectiveTime: number;
@@ -94,11 +95,11 @@ export function RacePaceChart({
   const {
     fuelCorrected,
     cleanLapsOnly,
-    selectedRaceDrivers,
     setFuelCorrected,
     setCleanLapsOnly,
-    setSelectedRaceDrivers,
   } = useSlipstreamStore();
+  // The picked drivers live in ?drivers= so every race tab shares them.
+  const { focus: selectedRaceDrivers, setFocus: setSelectedRaceDrivers } = useDriverFocus();
 
   const [boxplotScope, setBoxplotScope] = useState<"all" | "selected">("all");
   const [showLapDots, setShowLapDots] = useState(true);
@@ -132,7 +133,7 @@ export function RacePaceChart({
 
   const hasPitWindowData = isRaceLike && (pitLossNormal != null || pitLossSc != null);
 
-  // Effective selected drivers (defaults to top 6 finishers if store selection is empty or stale)
+  // Effective selected drivers (defaults to top 6 finishers while ?drivers= is empty or matches nobody)
   const effectiveSelected = useMemo(() => {
     const valid = selectedRaceDrivers.filter((c) => orderedDrivers.includes(c));
     if (valid.length > 0) return valid.slice(0, MAX_COMPARE_DRIVERS);
@@ -1125,18 +1126,11 @@ export function RacePaceChart({
                 >
                   Top 6
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedRaceDrivers(orderedDrivers.slice(0, 8))}
-                  className="rounded-md px-2 py-0.5 text-zinc-400 transition hover:bg-surface-elevated hover:text-white cursor-pointer"
-                >
-                  Top 8
-                </button>
               </div>
             </div>
           </div>
 
-          {/* Driver Filter Pills (up to 8 drivers) */}
+          {/* Driver Filter Pills (up to 6 drivers) */}
           <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2.5">
             <span className="mr-1 text-[11px] text-zinc-500">
               Drivers ({effectiveSelected.length}/{MAX_COMPARE_DRIVERS}):

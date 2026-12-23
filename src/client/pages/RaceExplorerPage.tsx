@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDriverFocus } from "@/hooks/useDriverFocus";
 import { RaceHeroHeader } from "@/components/race/RaceHeroHeader";
 import {
   PositionTraceChart,
@@ -134,7 +135,7 @@ export function RaceExplorerPage() {
 
   // Shared Tab 1 Strategy Highlight State (synced across PositionTraceChart & TyreStrategyChart)
   const [strategyScope, setStrategyScope] = useState<StrategyScope>("top8");
-  const [strategyCustomDrivers, setStrategyCustomDrivers] = useState<string[]>([]);
+  const { focus, toggleFocus, clearFocus } = useDriverFocus();
 
   // 1. Fetch Race Weekend Detail
   useEffect(() => {
@@ -218,10 +219,9 @@ export function RaceExplorerPage() {
     [setSearchParams, setSession],
   );
 
-  // Reset Tab 1 highlight selection when changing GP or session
+  // Reset the Tab 1 preset when changing GP or session; the ?drivers= focus carries over.
   useEffect(() => {
     setStrategyScope("top8");
-    setStrategyCustomDrivers([]);
   }, [year, round, activeSession]);
 
   // 2. Fetch TracingInsights Session Data in parallel (including corners for PitLoss & TrackX/Y)
@@ -331,50 +331,43 @@ export function RaceExplorerPage() {
   const sessionOvertakesCount =
     parsedOvertakes.events.length > 0 ? parsedOvertakes.events.length : null;
 
-  // Shared Tab 1 Highlight Set
-  const handleStrategyScopeChange = useCallback((nextScope: StrategyScope) => {
-    setStrategyScope(nextScope);
-    if (nextScope !== "custom") {
-      setStrategyCustomDrivers([]);
-    }
-  }, []);
+  // Focused drivers that exist in this session; while any exist they drive the Tab 1 highlight.
+  const focusCodes = useMemo(() => focus.filter((c) => driverMap.has(c)), [focus, driverMap]);
+  const strategyCustomDrivers = focusCodes;
+  const effectiveStrategyScope: StrategyScope =
+    focusCodes.length > 0 ? "custom" : strategyScope === "custom" ? "top8" : strategyScope;
 
-  const handleToggleStrategyDriver = useCallback((code: string) => {
-    setStrategyScope("custom");
-    setStrategyCustomDrivers((prev) => {
-      if (prev.includes(code)) {
-        const next = prev.filter((c) => c !== code);
-        if (next.length === 0) {
-          setStrategyScope("top8");
-        }
-        return next;
-      }
-      return [...prev, code];
-    });
-  }, []);
+  // Shared Tab 1 Highlight Set
+  const handleStrategyScopeChange = useCallback(
+    (nextScope: StrategyScope) => {
+      setStrategyScope(nextScope);
+      if (nextScope !== "custom") clearFocus();
+    },
+    [clearFocus],
+  );
 
   const handleResetStrategyHighlight = useCallback(() => {
     setStrategyScope("top8");
-    setStrategyCustomDrivers([]);
-  }, []);
+    clearFocus();
+  }, [clearFocus]);
 
   const strategyHighlightedSet = useMemo<Set<string> | null>(() => {
     if (orderedDrivers.length === 0) return null;
-    if (strategyScope === "all") return null;
-    if (strategyScope === "custom") {
+    if (effectiveStrategyScope === "all") return null;
+    if (effectiveStrategyScope === "custom") {
       const valid = strategyCustomDrivers.filter((c) => orderedDrivers.includes(c));
       return valid.length > 0 ? new Set(valid) : new Set(orderedDrivers.slice(0, 8));
     }
-    if (strategyScope === "top10") {
+    if (effectiveStrategyScope === "top10") {
       return orderedDrivers.length <= 10 ? null : new Set(orderedDrivers.slice(0, 10));
     }
-    if (strategyScope === "midfield") {
+    if (effectiveStrategyScope === "midfield") {
       const mid = orderedDrivers.slice(8, 16);
       return mid.length > 0 ? new Set(mid) : new Set(orderedDrivers.slice(0, 8));
     }
     // Default: Top 8 highlighted
     return orderedDrivers.length <= 8 ? null : new Set(orderedDrivers.slice(0, 8));
-  }, [orderedDrivers, strategyScope, strategyCustomDrivers]);
+  }, [orderedDrivers, effectiveStrategyScope, strategyCustomDrivers]);
 
   const isRaceLike = isRaceLikeSession(activeSession);
 
@@ -461,6 +454,30 @@ export function RaceExplorerPage() {
         pirelliAllocation={raceDetail.pirelliAllocation}
       />
 
+      {focusCodes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
+          <span className="font-medium text-zinc-400">Focus:</span>
+          {focusCodes.map((code, i) => (
+            <span key={code} className="inline-flex items-center gap-1.5">
+              {i > 0 && <span aria-hidden="true" className="text-zinc-600">·</span>}
+              <span
+                aria-hidden="true"
+                className="inline-block h-2 w-2 rounded-full"
+                style={{ backgroundColor: driverMap.get(code)?.teamColor ?? "#9ca3af" }}
+              />
+              <span className="font-mono font-bold text-zinc-100">{code}</span>
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={clearFocus}
+            className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-2 text-zinc-300 transition hover:border-white/25 hover:text-white"
+          >
+            ✕ Clear
+          </button>
+        </div>
+      )}
+
       {lapsUnavailableMsg && !sessionLoading && (
         <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-2.5 text-xs text-amber-200">
           <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" />
@@ -515,10 +532,10 @@ export function RaceExplorerPage() {
               availableSessions.includes("Race") && activeSession !== "Race"
             }
             onJumpToRace={() => handleSessionChange("Race")}
-            scope={strategyScope}
+            scope={effectiveStrategyScope}
             onScopeChange={handleStrategyScopeChange}
             customDrivers={strategyCustomDrivers}
-            onToggleCustomDriver={handleToggleStrategyDriver}
+            onToggleCustomDriver={toggleFocus}
             onResetHighlight={handleResetStrategyHighlight}
             highlightedSet={strategyHighlightedSet}
           />

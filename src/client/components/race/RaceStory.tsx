@@ -1,0 +1,50 @@
+import { useMemo } from "react";
+import { Card } from "@/components/ui/card";
+import { buildRaceStory } from "@/lib/race-story";
+import type { RaceDetailResponse } from "@shared/types";
+import type { ParsedLap, TrackStatusBand, WeatherSummary } from "./race-utils";
+
+interface RaceStoryProps {
+  activeSession: string;
+  raceDetail: RaceDetailResponse;
+  parsedLaps: ParsedLap[];
+  trackStatusBands: TrackStatusBand[];
+  weatherSummary: WeatherSummary;
+}
+
+/** The race in a few lines, at the top of the Result tab. Renders nothing outside Race and Sprint. */
+export function RaceStory({ activeSession, raceDetail, parsedLaps, trackStatusBands, weatherSummary }: RaceStoryProps) {
+  const lines = useMemo(
+    () =>
+      buildRaceStory({
+        session: activeSession,
+        results: activeSession === "Sprint" ? raceDetail.sprintResults : raceDetail.raceResults,
+        pitStops: raceDetail.pitStopsDhl,
+        laps: parsedLaps,
+        bands: trackStatusBands,
+        hasRain: weatherSummary.hasRain,
+        rainShare: weatherSummary.rainShare,
+      }),
+    [activeSession, raceDetail, parsedLaps, trackStatusBands, weatherSummary],
+  );
+  if (lines.length === 0) return null;
+
+  return (
+    <Card className="mb-5 px-3.5 py-3 sm:px-5" aria-label="Race story">
+      <h3 className="mb-2 font-display text-sm font-semibold tracking-tight text-zinc-100">
+        {activeSession === "Sprint" ? "Sprint story" : "Race story"}
+      </h3>
+      <ul className="grid gap-x-8 gap-y-1.5 text-sm text-zinc-300 md:grid-cols-2">
+        {lines.map((line) => (
+          <li key={line.key} className="flex items-baseline gap-2">
+            <span aria-hidden className="size-1 shrink-0 translate-y-[-2px] rounded-full bg-zinc-500" />
+            <span className="min-w-0">
+              {line.text}
+              {line.lap != null && <span className="ml-1.5 whitespace-nowrap text-xs text-zinc-500">Lap {line.lap}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}

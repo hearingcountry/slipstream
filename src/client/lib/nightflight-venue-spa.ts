@@ -190,7 +190,8 @@ function buildSpa(kit: VenueKit): ReturnType<Venue["build"]> {
   for (const x of [-2.3, 2.3]) bars.push(makeBox(0.14, 3.6, 0.3, x, 6.1, 5.3));
   instance(mergeGeometries(bars), dark, oldPits, arch);
   const tower = spot(0.1195, 1, 28), towerAt = [facing(tower.x, tower.y, tower.z, tower.inX, tower.inZ)];
-  instance(mergeGeometries([makeBox(11, 22, 10, 0, 8, -9), makeBox(13, 0.6, 13, 0, 22.6, -8), makeBox(0.3, 12, 0.3, 3, 28, -9), makeBox(0.3, 9, 0.3, -3, 27, -9)]), dark, towerAt, arch);
+  instance(mergeGeometries([makeBox(11, 22, 10, 0, 8, -9), makeBox(0.3, 12, 0.3, 3, 28, -9), makeBox(0.3, 9, 0.3, -3, 27, -9)]), concrete, towerAt, arch);
+  instance(makeBox(13, 0.6, 13, 0, 22.6, -8), dark, towerAt, arch);
   instance(mergeGeometries([makeBox(13, 3.4, 12.6, 0, 20.4, -8), makeBox(9, 2.4, 0.3, 0, 13, -3.9), makeBox(9, 2.4, 0.3, 0, 9.6, -3.9)]), glass, towerAt, arch);
 
   // --- Main pit building: charcoal, with a run of white canopies on the roof ---

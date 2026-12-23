@@ -553,9 +553,9 @@ const build: Venue["build"] = (kit: VenueKit) => {
 
   // Restaurant on the inside of the Rascasse
   {
-    const p = beside(0.8715, 1, 8), drum = (r: number, h: number, y: number, hex: string) => tag(new THREE.CylinderGeometry(r, r, h, 14).translate(0, y, 0), hex), red = "#c8563f", ivory = "#f4efe4", dark = "#33424c";
+    const p = beside(0.8715, 1, 8), drum = (r: number, h: number, y: number, hex: string) => tag(new THREE.CylinderGeometry(r, r, h, 14).translate(0, y, 0), hex), red = "#e6d6b6", ivory = "#f4efe4", dark = "#5b6b73";
     if (clear(p.x, p.z, 4, 6)) {
-      mesh(bake([drum(6.5, 4, 2, red), drum(6.6, 1.5, 2, dark), drum(7.6, 0.4, 4.1, ivory), drum(4.6, 3, 5.6, ivory), drum(4.7, 1.3, 5.7, dark), tag(new THREE.ConeGeometry(6.2, 1.8, 14).translate(0, 8, 0), red)]).translate(p.x, p.y, p.z), paint);
+      mesh(bake([drum(6.5, 4, 2, red), drum(6.6, 0.8, 2.6, dark), drum(7.6, 0.4, 4.1, ivory), drum(4.6, 3, 5.6, ivory), drum(4.7, 0.7, 5.9, dark), tag(new THREE.ConeGeometry(6.2, 1.8, 14).translate(0, 8, 0), "#b96a47")]).translate(p.x, p.y, p.z), paint);
       claim(p.x, p.z, 1, 0, 15, 15);
     }
   }

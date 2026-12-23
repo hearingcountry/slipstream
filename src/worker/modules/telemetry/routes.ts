@@ -1,7 +1,7 @@
 import { createRoute, z } from "@hono/zod-openapi";
 import type { Context } from "hono";
-import { radioClipFilename } from "../../shared/radio-clip";
-import type { TiTeamRadioRaw } from "../../shared/types";
+import { radioClipFilename } from "../../../shared/radio-clip";
+import type { TiTeamRadioRaw } from "../../../shared/types";
 import {
   createOpenAPIApp,
   ErrorResponseSchema,
@@ -16,7 +16,7 @@ import {
   TiTeamRadioRawSchema,
   TiTelemetryPayloadSchema,
   YearParamSchema,
-} from "../schemas/openapi";
+} from "../../schemas/openapi";
 import {
   buildTiCacheControl,
   fetchSessionLapsBundleCached,
@@ -24,7 +24,7 @@ import {
   resolveTiSeasonContext,
   resolveTiSessionContext,
   validateAndNormalizeAssetPath,
-} from "../services/tracing-insights";
+} from "../../services/tracing-insights";
 
 function getDefaultSeason(env: Env): number {
   const parsed = Number.parseInt(env.DEFAULT_SEASON, 10);

@@ -20,7 +20,7 @@ import {
   SeasonsListResponseSchema,
   SeasonStandingsResponseSchema,
   YearParamSchema,
-} from "../schemas/openapi";
+} from "../../schemas/openapi";
 import {
   buildRaceSummarySelectSql,
   buildTeamMetaMap,
@@ -49,14 +49,14 @@ import {
   SEASON_SUMMARY_SQL,
   type SeasonRow,
   type TeamMeta,
-} from "../services/db-queries";
+} from "../../services/db-queries";
 import {
   buildCacheKey,
   finalizeMethodResponse,
   getDefaultCache,
   safeCacheMatch,
   safeCachePut,
-} from "../services/tracing-insights";
+} from "../../services/tracing-insights";
 
 const OVERVIEW_EDGE_CACHE_CONTROL = "public, max-age=300, s-maxage=300";
 

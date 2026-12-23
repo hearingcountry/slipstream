@@ -8,7 +8,7 @@ import {
   ErrorResponseSchema,
   RaceDetailResponseSchema,
   RaceRoundParamSchema,
-} from "../schemas/openapi";
+} from "../../schemas/openapi";
 import {
   buildTeamMetaMap,
   D1_CACHE_CONTROL,
@@ -35,8 +35,8 @@ import {
   type RaceRow,
   SEASON_SUMMARY_SQL,
   type SeasonRow,
-} from "../services/db-queries";
-import { loadPirelliAllocations, lookupPirelliAllocation } from "../services/external-datasets";
+} from "../../services/db-queries";
+import { loadPirelliAllocations, lookupPirelliAllocation } from "../../services/external-datasets";
 
 const getRaceDetailRoute = createRoute({
   method: "get",

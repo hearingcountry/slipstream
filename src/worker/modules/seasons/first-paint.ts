@@ -1,8 +1,8 @@
 import type { Context } from "hono";
-import { HERO, heroBackground, seasonHeadline } from "../shared/season-headline";
-import type { SeasonOverviewResponse } from "../shared/types";
-import { buildCacheKey, getDefaultCache, safeCacheMatch } from "./services/tracing-insights";
-import { overviewCachePath } from "./routes/seasons";
+import { HERO, heroBackground, seasonHeadline } from "../../../shared/season-headline";
+import type { SeasonOverviewResponse } from "../../../shared/types";
+import { buildCacheKey, getDefaultCache, safeCacheMatch } from "../../services/tracing-insights";
+import { overviewCachePath } from "./routes";
 
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (ch) => ENTITIES[ch]!);

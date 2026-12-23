@@ -13,12 +13,12 @@ import {
   DriverDossierResponseSchema,
   DriverIdParamSchema,
   ErrorResponseSchema,
-} from "../schemas/openapi";
+} from "../../schemas/openapi";
 import {
   D1_CACHE_CONTROL,
   parseTiSessions,
   pickQualiLapTime,
-} from "../services/db-queries";
+} from "../../services/db-queries";
 
 const NON_START_CODES = new Set(["DNS", "DNQ", "DNPQ", "WD", "W"]);
 

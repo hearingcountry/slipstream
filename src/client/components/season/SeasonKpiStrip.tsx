@@ -29,7 +29,7 @@ export function SeasonKpiStrip({
 
   return (
     <section className="space-y-4">
-      {/* Keep this header and the champion banner in step with src/worker/first-paint.ts. */}
+      {/* Keep this header and the champion banner in step with src/worker/modules/seasons/first-paint.ts. */}
       <div className={HERO.header}>
         <h1 className={HERO.title}>{title}</h1>
         <p className={HERO.meta}>{meta}</p>

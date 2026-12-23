@@ -2,6 +2,7 @@
 // and the share of visible text under 12px, for each page at each viewport.
 // Usage: BASE=http://localhost:5173 VIEWPORTS=390x844,1440x900 node scripts/ui-audit.mjs [/path ...]
 // Exit code 1 when any page overflows horizontally or throws a page error.
+// Git Bash rewrites leading-slash path args; pass MSYS_NO_PATHCONV=1 when giving paths there.
 import { chromium } from "playwright-core";
 
 const BASE = (process.env.BASE || "http://localhost:5173").replace(/\/$/, "");

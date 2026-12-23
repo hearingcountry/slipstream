@@ -26,7 +26,7 @@ export const HERO = {
   shade: "absolute inset-0 -z-10 bg-linear-to-t from-black/90 via-black/35 via-40% to-transparent to-75%",
   label: "text-sm font-semibold sm:text-lg",
   first: "mt-1 block text-2xl leading-none font-semibold sm:text-4xl",
-  last: "block text-[13.5cqi] leading-[0.95] font-extrabold tracking-[-0.04em] uppercase sm:text-[12cqi]",
+  last: "block text-[13.5cqi] leading-[0.95] font-extrabold tracking-[-0.04em] uppercase sm:text-[12cqi] lg:text-[10.5cqi]",
   stats: "mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-zinc-200 sm:text-lg",
   points: "text-3xl font-bold text-white tabular-nums sm:text-5xl",
 } as const;

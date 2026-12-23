@@ -88,7 +88,7 @@ export const miami: Venue = {
   woods: (x, z, d, circuit) => {
     const A = anchors(circuit), { progress: p, right } = trackside(circuit, x, z);
     return {
-      wood: smooth(300, 420, d + (fbm(x / 170 + 40, z / 170) - 0.5) * 120),
+      wood: 0.45 * smooth(300, 420, d + (fbm(x / 170 + 40, z / 170) - 0.5) * 120),
       conifer: 0,
       paved: smooth(170, 120, d) * (1 - bed(p, right, A)),
     };

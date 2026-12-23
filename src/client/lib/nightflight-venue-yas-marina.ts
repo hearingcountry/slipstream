@@ -22,7 +22,7 @@ const HOTEL_FALLBACK = 0.85; // share of the lap, when the turn is missing from 
 const CANOPY_R = 10; // half the canopy's depth along the track, metres
 const DECK_Y = 13; // height of the bridge deck above the track
 const MIN_TRACK_GAP = 36; // wings stay this far from the centreline, metres
-const TOWER_LAND = 46, TOWER_WATER = 58; // wing heights in metres: the one on land is lower than the one on the marina
+const TOWER_LAND = 64, TOWER_WATER = 82; // wing heights in metres: the one on land is lower than the one on the marina
 
 type XZ = [x: number, z: number];
 const unit = (x: number, z: number): XZ => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };
@@ -115,7 +115,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const piece = (w: number, h: number, d: number, y0: number, along: number) =>
       makeBox(1, 1, 1).applyMatrix4(facing(x + tan[0] * along, base + y0 + h / 2, z + tan[1] * along, tan[0], tan[1], w, h, d));
     const top = height - 12;
-    return [piece(22, 12, 50, -1, 0), piece(20, top * 0.78, 30, 11, -6), piece(16, top * 0.22 + 1, 20, 11 + top * 0.78, -10), piece(10, 4, 26, height, -6)];
+    return [piece(22, 14, 64, -1, 0), piece(21, top * 0.78, 44, 13, -6), piece(16, top * 0.22 + 1, 20, 11 + top * 0.78, -10), piece(10, 4, 26, height, -6)];
   };
   const skinParts = [
     ...wing(landLat, TOWER_LAND), ...wing(waterLat, TOWER_WATER),

@@ -107,10 +107,10 @@ function buildShanghai(kit: VenueKit): ReturnType<Venue["build"]> {
   for (let k = 0; k < 6; k++) terraces.push(makeBox(sLen, 4 * (k + 1) + 3, 5.5, 0, (4 * (k + 1) - 3) / 2, -5.5 * k - 2.75));
   const seats = keep(makeCanvasTex(256, 256, (ctx) => {
     ctx.fillStyle = "#8f8f8c"; ctx.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 8) {
+    for (let y = 0; y < 256; y += 16) {
       const r = rand();
-      ctx.fillStyle = r < 0.5 ? "#b3262a" : r < 0.75 ? "#d9dad6" : "#2f3439";
-      ctx.fillRect(0, y, 256, 5);
+      ctx.fillStyle = r < 0.5 ? "#a8403f" : r < 0.75 ? "#c9cac6" : "#5a6066";
+      ctx.fillRect(0, y, 256, 11);
     }
   }, true));
   const standAt = facing(stand.x, standY, stand.z, stand.inX, stand.inZ);
@@ -198,7 +198,7 @@ function buildShanghai(kit: VenueKit): ReturnType<Venue["build"]> {
   // Surroundings: flat farmland and sheds close in, a few towers at the edge of the scenery
   const tints = ["#cfcabd", "#aeb5b8", "#d8d2c2", "#97a094", "#bca88f"].map((c) => new THREE.Color(c));
   const sheds: THREE.Matrix4[] = [], shedTint: THREE.Color[] = [];
-  for (let tries = 0; tries < 1200 && sheds.length < 70; tries++) {
+  for (let tries = 0; tries < 1200 && sheds.length < 32; tries++) {
     const a = rand() * Math.PI * 2, r = 180 + rand() * (radius - 40), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     const g = ground(x, z).h;
     if (g < water + 1 || !clear(x, z, 14, 24)) continue;

@@ -88,7 +88,7 @@ export const mexicoCity: Venue = {
     const open = during(p, A.straight[0], A.straight[1], 0.004) > 0.5 ? 70 : 45;
     const rag = (fbm(x / 40, z / 40) - 0.5) * 20;
     // Parkland, not forest: at most under half the ground carries trees (the first render was a closed forest)
-    return { wood: 0.3 * clamp01(smooth(open - 6, open + 14, d + rag)), conifer: smooth(0.42, 0.6, fbm(x / 260 + 2, z / 260 + 30)) };
+    return { wood: 0.16 * clamp01(smooth(open - 6, open + 14, d + rag)), conifer: 0.5 * smooth(0.42, 0.6, fbm(x / 260 + 2, z / 260 + 30)) };
   },
   build: buildMexico,
 };
@@ -229,7 +229,7 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
   const blockCols = ["#c9b9a0", "#d8cbb4", "#b56d4f", "#e2d6bd", "#a9a39a", "#c7a27f", "#e7e0cf"].map((c) => new THREE.Color(c));
   const tankCols = ["#2b3440", "#3f6f9a", "#1f2a30"].map((c) => new THREE.Color(c));
   const blocks: THREE.Matrix4[] = [], blockC: THREE.Color[] = [], tanks: THREE.Matrix4[] = [], tankC: THREE.Color[] = [];
-  for (let i = 0; i < 6000 && blocks.length < 520; i++) {
+  for (let i = 0; i < 6000 && blocks.length < 800; i++) {
     const a = rand() * Math.PI * 2, dist = radius * (1.05 + rand() * 0.6);
     const x = cx + Math.cos(a) * dist, z = cz + Math.sin(a) * dist, g = ground(x, z);
     if (g.d < 70 || !clear(x, z, 16)) continue;

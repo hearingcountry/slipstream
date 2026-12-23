@@ -112,7 +112,7 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   const grand: Side = pitSide < 0 ? 1 : -1;
 
   const std = (color: number, roughness = 0.8, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more });
-  const sail = std(0xf1f2f0, 0.55, { side: THREE.DoubleSide }), concrete = std(0xb3b1a9, 0.95), white = std(0xe7e9e8, 0.6), dark = std(0x2b3036, 0.7), seat = std(0x2f5f86, 0.7);
+  const sail = std(0xf1f2f0, 0.55, { side: THREE.DoubleSide, emissive: 0x4a4a46 }), concrete = std(0xb3b1a9, 0.95), white = std(0xe7e9e8, 0.6), dark = std(0x2b3036, 0.7), seat = std(0x2f5f86, 0.7);
   const steel = std(0x5d646c, 0.5, { metalness: 0.5 }), glass = std(0x2d4a58, 0.15, { metalness: 0.5 });
   const shirts = ["#b8322c", "#e8e6e1", "#e0a22a", "#2d5a8a", "#1f2a33", "#f2f2f2", "#3d8b4f"], skin = ["#e9c09a", "#c48d60", "#8d5b36"];
   const any = (list: string[]) => list[Math.floor(rand() * list.length)];
@@ -204,8 +204,8 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   // Oil palm: a grey-brown ringed trunk and a crown of seven drooping fronds, planted about 12 m apart
   const palmTrunk: THREE.Matrix4[] = [], palmTop: THREE.Matrix4[] = [], palmTint: THREE.Color[] = [];
   const palmTints = ["#3f6b2a", "#4d7a31", "#56803a", "#355e25", "#6a8a3c"].map((c) => new THREE.Color(c));
-  const frond = (k: number) => new THREE.BoxGeometry(0.6, 0.1, 4.6).translate(0, 0, 2.3).rotateX(0.6).rotateY((k * Math.PI * 2) / 7);
-  const palmCrown = mergeGeometries([0, 1, 2, 3, 4, 5, 6].map(frond));
+  const frond = (k: number) => new THREE.BoxGeometry(1.5, 0.12, 5.2).translate(0, 0, 2.6).rotateX(0.5).rotateY((k * Math.PI * 2) / 9);
+  const palmCrown = mergeGeometries([0, 1, 2, 3, 4, 5, 6, 7, 8].map(frond));
   scatter(12, (x, z, d) => estate(x, z) && wooded(x, z, d, circuit) > 0.6 && rand() > 0.12, (x, z) => {
     const h = 8 + rand() * 5, y = ground(x, z).h, a = rand() * Math.PI * 2, s = 0.9 + rand() * 0.3;
     palmTrunk.push(facing(x, y - 0.3, z, Math.cos(a), Math.sin(a), 1, h + 0.3, 1));

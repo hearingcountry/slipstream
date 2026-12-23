@@ -41,7 +41,7 @@ const DESERT: Scenery = { ...PARK, ground: "desert", groundA: "#b99a6b", groundB
 const CITY: Scenery = { ...PARK, street: true, ground: "city", groundA: "#6f6d68", groundB: "#85827b", treeCount: 1100, hillsM: 40, city: 420 };
 
 const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
-  melbourne: { base: PARK, waterDeg: 40, city: 60 },
+  melbourne: { base: PARK, city: 60 },
   shanghai: { base: PARK, hillsM: 15, city: 90 },
   silverstone: { base: PARK, hillsM: 25, treeCount: 2200 },
   hockenheimring: { base: FOREST, hillsM: 40 },

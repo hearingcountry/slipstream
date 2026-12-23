@@ -71,5 +71,6 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 
 ## Yang masih terbuka
 
+- Melbourne (branch `t3/enhance-circuit-signatures`, 23 Desember 2026): danau mengisi tengah lap, dibentuk dari lintasan nyata (garis telemetri lama memotong trek), dengan pohon di tepi, jalan setapak tepi danau, dermaga dan gudang perahu. Dicek di Circuit, Top, Heli dan Chase; 94 fps di 1440x810 (dev server, AMD Radeon). Belum dicek: dermaga dari dekat, bingkai berurutan, kritik art director. Sirkuit lain pada daftar prioritas belum dikerjakan.
 - Dicek ulang 23 Desember 2026 (tampilan Circuit dan Chase): Yas Marina, Melbourne, Mexico City, dan Spielberg sudah wajar. Baku dikeringkan (tanah beige, pohon 1100→450); bercak hijau dari atas masih ada.
 - Deploy ke Cloudflare belum jalan: login OAuth dari browser ini ditolak ("unsupported browser").

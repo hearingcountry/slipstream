@@ -63,3 +63,17 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 - GP Bahrain 2026 memang digelar di Sepang, Malaysia. Datanya benar.
 - Tanpa logo tim atau sponsor asli.
 - Bangunan sekitar trek adalah gambaran gaya, bukan hasil survei.
+
+## Menjaga mesin 2 vCPU tidak overload
+
+- Perintah berat (typecheck, build, screenshot) dibungkus `scripts/heavy.sh`: satu job per slot, prioritas CPU rendah. Contoh: `scripts/heavy.sh pnpm typecheck`. Naikkan `HEAVY_SLOTS` hanya jika mesin sudah punya lebih banyak core.
+- Satu Vite dev server di port 5173 cukup. Jangan menyalakan server tambahan per agen.
+- Maksimal dua agen paralel. Screenshot dijalankan berurutan lewat `~/.cache/shot.lock`.
+- Rekomendasi hardware: 8 vCPU dan 16 GB RAM untuk pola kerja ini.
+
+## Yang masih terbuka
+
+- Malam Lusail dan Las Vegas masih terlihat siang. Dimming `moon` tidak mengubah tampilan, sebabnya belum ditemukan.
+- Yas Marina senja masih terlalu terang.
+- Melbourne dan Baku masih lemah. Mexico City dan Spielberg belum dicek ulang.
+- Deploy ke Cloudflare belum jalan: login OAuth dari browser ini ditolak ("unsupported browser").

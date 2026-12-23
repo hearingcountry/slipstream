@@ -108,7 +108,7 @@ function buildJeddah(kit: VenueKit): ReturnType<Venue["build"]> {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, 300, 16, 1, true).translate(0, 150, 0), new THREE.MeshBasicMaterial({ color: "#dff4ff", transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }));
     m.position.set(jx, seaY + 0.5, jz); m.frustumCulled = false; arch.add(m);
   };
-  column(5, 0.4, 0.3); column(2.2, 0.2, 0.45);
+  column(9, 0.8, 0.22); column(4, 0.3, 0.35); column(1.6, 0.15, 0.5);
   const cloud = new THREE.Mesh(new THREE.SphereGeometry(18, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#c8e6ff", transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
   cloud.position.set(jx, seaY + 0.5, jz); arch.add(cloud);
   const rim = new THREE.Mesh(new THREE.TorusGeometry(15, 0.7, 6, 32).rotateX(Math.PI / 2), lit);
@@ -129,8 +129,6 @@ function buildJeddah(kit: VenueKit): ReturnType<Venue["build"]> {
   const pm = new THREE.Mesh(piles, stone); pm.position.set(mx, seaY, mz); pm.scale.setScalar(1.6); arch.add(pm);
   const band = new THREE.Mesh(new THREE.TorusGeometry(31, 0.5, 5, 40).rotateX(Math.PI / 2), lit);
   band.position.set(mx, seaY + 5.4, mz); band.scale.setScalar(1.6); arch.add(band);
-  const ring = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), glow);
-  ring.position.set(mx, seaY + 0.6, mz); arch.add(ring);
   claim(mx, mz, 45);
 
   // --- Inland skyline: lit towers east of the lap, thicker towards the south bend, and one tall tapering spire ---

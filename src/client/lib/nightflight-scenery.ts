@@ -65,7 +65,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   baku: { base: CITY, ground: "desert", waterDeg: 90, hillsM: 120, groundA: "#8a8070", groundB: "#a89d86", treeCount: 450 },
   monaco: { base: CITY, moon: 0.5, armco: true, facade: "riviera", groundA: "#77726a", groundB: "#928b7e", hillsM: 0, treeCount: 3400 },
   sirius: { base: CITY, waterDeg: 250, hillsM: 420, city: 120 },
-  madring: { base: CITY, hillsM: 90, city: 260 },
+  madring: { base: CITY, ground: "desert", groundA: "#9a8a64", groundB: "#b2a074", hillsM: 90, city: 260 },
 };
 
 export function sceneryFor(circuitId: string): Scenery {

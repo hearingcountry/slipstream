@@ -65,7 +65,7 @@ const DOME_FRAG = /* glsl */ `
     col = mix(col, mix(vec3(0.18, 0.5, 0.2), vec3(0.62, 0.5, 0.28), smoothstep(0.78, 1.0, land)), smoothstep(0.68, 0.72, land));
     col = mix(col, vec3(0.95), smoothstep(0.82, 0.92, abs(q.y)));
     float cl = fbm2(vec2(q.x * 3.2 - q.z * 2.0 + t * 0.03, q.y * 4.0 + q.z * 1.5));
-    return mix(col, vec3(0.97), smoothstep(0.55, 0.8, cl) * 0.85) * 1.25;
+    return mix(col, vec3(0.8), smoothstep(0.6, 0.85, cl) * 0.6) * 0.8;
   }
   vec3 eye(vec3 n, float t) {
     vec3 t1 = normalize(cross(uEye, vec3(0.0, 1.0, 0.0))), t2 = cross(t1, uEye);
@@ -94,7 +94,7 @@ const DOME_FRAG = /* glsl */ `
     vec3 b = k < 0.5 ? eye(nc, uTime) : k < 1.5 ? waves(nc, uTime) : planet(nc, uTime);
     vec3 col = mix(a, b, fade);
     float w = clamp((length(dFdx(n)) + length(dFdy(n))) * 41.0, 0.0, 1.0), led = mix(smoothstep(0.5, 0.3, length(f)), 0.72, w);
-    col *= led * mix(0.45, 1.0, uNight) * 0.8;
+    col *= led * mix(0.45, 1.0, uNight) * 0.7;
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -227,7 +227,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   if (pyr.ok) {
     // A black glass pyramid whose tip throws a beam of light into the sky
     towers.volume(planBox(pyr.x, pyr.z, 132, 132, pyr.rot), pyr.y - 3, pyr.y + 7, "plain", { tint: "#3b3a38" });
-    towers.volume(planBox(pyr.x, pyr.z, 120, 120, pyr.rot), pyr.y + 6, pyr.y + 118, "glass", { tint: "#26323c", top: planBox(pyr.x, pyr.z, 4, 4, pyr.rot), lit: 0.5 });
+    towers.volume(planBox(pyr.x, pyr.z, 120, 120, pyr.rot), pyr.y + 6, pyr.y + 118, "glass", { tint: "#161e25", top: planBox(pyr.x, pyr.z, 4, 4, pyr.rot), lit: 0.15 });
     towers.volume(planBox(pyr.x, pyr.z, 3.2, 3.2, pyr.rot), pyr.y + 117, pyr.y + 123, "glow", { tint: "#ffe7a8", lit: 6 });
     claim(pyr.x, pyr.z, 90);
     for (const [r0, r1, o] of [[1.6, 9, 0.5], [0.7, 4, 0.9]] as const) {
@@ -294,7 +294,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     dome.position.set(x, y + R * 0.72, z);
     arch.add(dome);
     towers.volume(planRound(x, z, 96, 96, 48), y - 3, y + 9, "glass", { tint: "#2a2d33", lit: 0.7 });
-    const halo = new THREE.Mesh(new THREE.RingGeometry(98, 128, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#7f6bff", transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    const halo = new THREE.Mesh(new THREE.RingGeometry(98, 128, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffd9a0", transparent: true, opacity: 0.06, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     halo.position.set(x, y + 0.5, z);
     arch.add(halo);
     claim(x, z, 135);

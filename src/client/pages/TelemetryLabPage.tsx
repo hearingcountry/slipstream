@@ -1900,6 +1900,26 @@ export function TelemetryLabPage() {
                   <p className="font-mono text-xs font-semibold text-zinc-300">
                     Slot {idx + 1}{name ? ` · ${name}` : ""}
                   </p>
+                  {circuitYearOptions.length > 1 && (idx >= 1 || spec.year !== year || spec.round !== round) && (
+                    <div role="group" aria-label={`Season for slot ${idx + 1}`} className="flex flex-wrap gap-1">
+                      {circuitYearOptions.map((opt) => {
+                        const active = opt.value === String(spec.year);
+                        return (
+                          <Button
+                            key={opt.value}
+                            variant="outline"
+                            size="sm"
+                            aria-pressed={active}
+                            title={opt.sublabel}
+                            onClick={() => handleSlotYearChange(idx, opt.value)}
+                            className={cn("font-mono", active && "border-white/25 bg-white/10 text-zinc-100")}
+                          >
+                            {opt.label}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
                   <Button
                     variant="outline"
                     size="sm"
@@ -2007,8 +2027,6 @@ export function TelemetryLabPage() {
               const ctxKey = buildEraContextKey(spec.year, spec.round, spec.session);
               const eraCtx = isPrimaryCtx ? null : eraContextMap[ctxKey];
               const isSlotCrossYear = spec.year !== year || spec.round !== round;
-              const showYearSelector =
-                circuitYearOptions.length > 1 && (idx >= 1 || isSlotCrossYear);
 
               const slotDriverOptions = isPrimaryCtx
                 ? primaryDriverSelectOptions
@@ -2063,23 +2081,8 @@ export function TelemetryLabPage() {
                       )}
                     </div>
 
-                    {/* Season Year Selector Pill (on Compare Slots 2 & 3, or Slot 1 if swapped to cross-year) */}
-                    {showYearSelector ? (
-                      <ReuiSelect
-                        ariaLabel={`Select season year for Slot ${idx + 1}`}
-                        value={String(spec.year)}
-                        onValueChange={(nextYear) => handleSlotYearChange(idx, nextYear)}
-                        options={circuitYearOptions}
-                        className={cn(
-                          "order-1 h-8 min-h-0 min-w-[68px] max-w-[92px] shrink-0 gap-1 px-1.5 font-mono text-xs font-bold sm:h-7",
-                          isSlotCrossYear
-                            ? spec.year >= 2026
-                              ? "border-cyan-400/45 bg-cyan-500/12 text-cyan-200 hover:border-cyan-400/65"
-                              : "border-amber-400/45 bg-amber-500/12 text-amber-200 hover:border-amber-400/65"
-                            : "border-white/10 bg-surface-raised text-zinc-300",
-                        )}
-                      />
-                    ) : isCrossYearMode ? (
+                    {/* Season shown as a badge on cross-year slots; changed under More */}
+                    {isCrossYearMode ? (
                       <span
                         className={cn(
                           "order-1 inline-flex h-7 shrink-0 items-center rounded-md border px-1.5 font-mono text-xs font-bold",

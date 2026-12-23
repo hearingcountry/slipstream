@@ -305,6 +305,14 @@ function yacht(len: number, decks: number): { body: THREE.BufferGeometry; glass:
     }
     // Sun loungers on the aft deck, clear of the saloon
     for (const s of [-1, 1]) add(makeBox(beam * 0.16, 0.22, len * 0.09, s * beam * 0.22, free * 1.01 + 0.2, -len * 0.43), "#f4f2ec");
+    if (decks > 1) {
+      // Striped awning over the aft deck on four slim posts, and the ensign at the stern
+      const aw = free + 2.1, az = -len * 0.4;
+      for (let k = 0; k < 5; k++) add(makeBox(beam * 0.15, 0.07, len * 0.15, (k - 2) * beam * 0.15, aw, az), k % 2 ? "#e9dfc9" : "#2f5d8a");
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(makeBox(0.05, 1.9, 0.05, sx * beam * 0.37, free + 1.1, az + sz * len * 0.07), "#d8d8d4");
+      add(makeBox(0.02, 0.5, 0.8, 0, free + 1.5, -len * 0.495), "#b73a30");
+    }
+    if (len > 30) { const z = len * 0.33, y = free * 1.34; add(makeBox(beam * 0.2, 0.3, len * 0.12, 0, y + 0.15, z), "#e9e9e6"); add(makeBox(beam * 0.13, 0.26, len * 0.05, 0, y + 0.43, z - len * 0.012), "#2c3238"); add(makeBox(beam * 0.2, 0.06, len * 0.12, 0, y + 0.02, z), "#3a3f45"); }
     const top = free + decks * step;
     add(makeBox(beam * 0.5, 0.2, 0.9, 0, top + step * 0.6, -len * 0.14)); add(makeBox(0.2, step * 1.3, 0.3, 0, top + step * 0.6, -len * 0.14));
     glass.push(makeBox(beam * 0.7, len * 0.02, 0.1, 0, free * 0.55, -len * 0.502));
@@ -483,6 +491,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
   const facade = { belle: facadeMaterial(facadeTextures("riviera", () => 1)), modern: facadeMaterial(modernTextures(false)), tower: facadeMaterial(modernTextures(true)) };
   for (const m of Object.values(facade)) { keep(m.map); keep(m.emissiveMap); nightLights.push([m, 1.25]); }
   const palms: THREE.Matrix4[] = [], trees: THREE.Matrix4[] = [];
+  let casinoAt: THREE.Matrix4 | null = null;
   const plant = (list: THREE.Matrix4[], x: number, y: number, z: number, size: number) => { const a = rand() * 6.28; list.push(facing(x, y - 0.1, z, Math.sin(a), Math.cos(a), size, size * (0.9 + rand() * 0.25), size)); };
 
   // Casino: long Belle Epoque palace with twin towers and green copper roofs, facing its square
@@ -507,7 +516,8 @@ const build: Venue["build"] = (kit: VenueKit) => {
     }
     add(ivory, makeBox(23, 1.6, 4, 0, 13.6, 18)); add(gold, new THREE.CylinderGeometry(2.1, 2.1, 0.5, 20).rotateX(Math.PI / 2).translate(0, 19.6, 17.8)); add("#fbfaf4", new THREE.CylinderGeometry(1.7, 1.7, 0.6, 20).rotateX(Math.PI / 2).translate(0, 19.6, 17.9));
     add("#5a4634", makeBox(3.4, 5, 0.3, 0, 2.6, 17.15)); add("#e8dcc4", makeBox(26, 0.9, 8, 0, 0.2, 20)); add("#b03a2e", makeBox(4, 0.08, 9, 0, 0.7, 20.6));
-    instance(bake(parts), facade.belle, [facing(x, squareY, z, dx, dz)], arch, [C("#f3e2c0")]);
+    casinoAt = facing(x, squareY, z, dx, dz);
+    instance(bake(parts), facade.belle, [casinoAt], arch, [C("#f3e2c0")]);
     claim(x, z, dx, dz, w + 6, 40); claim(x - dx * 28, z - dz * 28, dx, dz, w + 14, 24);
     // Square: paving, lawn ring, flower bed, fountain, palms
     const disc = (r: number, h: number, y: number, hex: string) => tag(new THREE.CylinderGeometry(r, r, h, 40).translate(0, y, 0), hex);
@@ -543,9 +553,9 @@ const build: Venue["build"] = (kit: VenueKit) => {
 
   // Restaurant on the inside of the Rascasse
   {
-    const p = beside(0.8715, 1, 8), drum = (r: number, h: number, y: number, hex: string) => tag(new THREE.CylinderGeometry(r, r, h, 14).translate(0, y, 0), hex), red = "#c8563f", ivory = "#f4efe4", dark = "#33424c";
+    const p = beside(0.8715, 1, 8), drum = (r: number, h: number, y: number, hex: string) => tag(new THREE.CylinderGeometry(r, r, h, 14).translate(0, y, 0), hex), red = "#e6d6b6", ivory = "#f4efe4", dark = "#5b6b73";
     if (clear(p.x, p.z, 4, 6)) {
-      mesh(bake([drum(6.5, 4, 2, red), drum(6.6, 1.5, 2, dark), drum(7.6, 0.4, 4.1, ivory), drum(4.6, 3, 5.6, ivory), drum(4.7, 1.3, 5.7, dark), tag(new THREE.ConeGeometry(6.2, 1.8, 14).translate(0, 8, 0), red)]).translate(p.x, p.y, p.z), paint);
+      mesh(bake([drum(6.5, 4, 2, red), drum(6.6, 0.8, 2.6, dark), drum(7.6, 0.4, 4.1, ivory), drum(4.6, 3, 5.6, ivory), drum(4.7, 0.7, 5.9, dark), tag(new THREE.ConeGeometry(6.2, 1.8, 14).translate(0, 8, 0), "#b96a47")]).translate(p.x, p.y, p.z), paint);
       claim(p.x, p.z, 1, 0, 15, 15);
     }
   }
@@ -706,12 +716,15 @@ const build: Venue["build"] = (kit: VenueKit) => {
     ctx.clearRect(0, 0, 1024, 256);
     const shirts = ["#d6d4cf", "#b5362f", "#e8e4da", "#c8742c", "#33507e", "#f1efe9", "#2a2c30", "#cbb873", "#8fb0c4", "#d9c7b4"], skin = ["#e9c19c", "#cf9b72", "#a06d47", "#74492c"];
     // Packed rows: a figure every 14 px, so the stand reads as full from the track
-    for (let r = 0; r < 4; r++) for (let x = 3; x < 1010; x += 14) {
-      if (rand() > 0.94) continue;
-      const px = x + rand() * 4, drop = 5 + rand() * 6, py = r * 64 + drop;
-      ctx.fillStyle = any(shirts); ctx.fillRect(px, py + 16, 16, 46 - drop);
-      ctx.fillStyle = any(skin); ctx.beginPath(); ctx.arc(px + 8, py + 9, 6, 0, 7); ctx.fill();
-      ctx.fillStyle = rand() > 0.45 ? any(shirts) : "#33251c"; ctx.beginPath(); ctx.arc(px + 8, py + 7, 6.6, Math.PI, 0); ctx.fill();
+    // Shoulder to shoulder, two overlapping files per row: a figure every 8 px, some with caps, arms up or a pennant
+    for (let r = 0; r < 4; r++) for (let x = -2; x < 1020; x += 8) {
+      if (rand() > 0.975) continue;
+      const px = x + rand() * 3, drop = 4 + rand() * 8, py = r * 64 + drop;
+      ctx.fillStyle = any(shirts); ctx.fillRect(px, py + 15, 14, 47 - drop);
+      if (rand() > 0.9) { ctx.fillRect(px - 2, py + 3, 3, 16); ctx.fillRect(px + 13, py + 3, 3, 16); }
+      if (rand() > 0.965) { ctx.fillStyle = "#222"; ctx.fillRect(px + 14, py - 2, 1.5, 24); ctx.fillStyle = any(["#c8342b", "#f0c419", "#2f5d8a"]); ctx.fillRect(px + 15, py - 2, 9, 6); }
+      ctx.fillStyle = any(skin); ctx.beginPath(); ctx.arc(px + 7, py + 9, 5.6, 0, 7); ctx.fill();
+      ctx.fillStyle = rand() > 0.4 ? any(shirts) : "#33251c"; ctx.beginPath(); ctx.arc(px + 7, py + 7, 6, Math.PI, 0); ctx.fill();
     }
   }, true);
   const boardStrip = (w: number, h: number) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * w) / 44); return g; };
@@ -764,6 +777,27 @@ const build: Venue["build"] = (kit: VenueKit) => {
     instance(bake(seats), paint, stands, arch);
     instance(mergeGeometries(rows), new THREE.MeshStandardMaterial({ map: keep(people), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95 }), stands, arch);
     instance(boardStrip(12, 0.85).translate(0, 0.75, 4.01), boards, stands, arch);
+
+    // Spectators at the Casino: on the central balcony and on the forecourt steps
+    if (casinoAt) {
+      const strip = (w: number, h: number, y: number, z: number, row: number) => { const g = new THREE.PlaneGeometry(w, h).translate(0, y, z), uv = g.attributes.uv, shift = rand(); for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (w / 11.6) * 0.45 + shift, (uv.getY(k) + row) / 4); return g; };
+      instance(mergeGeometries([strip(21, 1.1, 15, 19.7, 0), strip(24, 1.2, 1.3, 22.6, 1)]), new THREE.MeshStandardMaterial({ map: people, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95 }), [casinoAt], arch);
+    }
+
+    // Rascasse waterfront: café umbrellas with pennant poles along the quay, tinted one by one
+    const brolly: THREE.Matrix4[] = [], brollyTint: THREE.Color[] = [], poles: THREE.Matrix4[] = [], pennant: THREE.Color[] = [];
+    const awnings = ["#c8342b", "#f0c419", "#2f5d8a", "#f4f1ea", "#3d8a5a", "#d9852b"].map(C);
+    for (let u = 0.828, k = 0; u < 0.866; u += 5.2 / len, k++) {
+      const p = beside(u, 0, 4.2 + (k % 2) * 3.4);
+      if (!clear(p.x, p.z, 1.2, 4) || used.has(key(p.x, p.z)) || L.shore(p.x, p.z).s < 3.5) continue;
+      const y = p.y - 0.3 - Math.max(0, p.y - quayY(p.x, p.z, L.shore(p.x, p.z).s));
+      brolly.push(facing(p.x, y, p.z, -p.ox, -p.oz)); brollyTint.push(any(awnings));
+      if (k % 3 === 0) { const q = beside(u + 2.5 / len, 0, 1.6); poles.push(facing(q.x, q.y - 0.3, q.z, -q.ox, -q.oz)); pennant.push(any(awnings)); }
+    }
+    instance(mergeGeometries([new THREE.CylinderGeometry(0.04, 0.04, 2.6, 5).translate(0, 1.3, 0), makeBox(1.3, 0.04, 1.3, 0, 0.78, 1.4)]), flat(0xd6d2c8), brolly, arch);
+    instance(new THREE.ConeGeometry(1.7, 0.55, 8).translate(0, 2.7, 0), flat(0xffffff, { side: THREE.DoubleSide }), brolly, arch, brollyTint);
+    instance(mergeGeometries([new THREE.CylinderGeometry(0.05, 0.06, 7.5, 5).translate(0, 3.75, 0), makeBox(0.04, 0.05, 0.05, 0.4, 7.3, 0)]), flat(0xcfd2d4, { metalness: 0.4 }), poles, arch);
+    instance(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([0, 7.35, 0, 0, 6.2, 0, 2.1, 6.8, 0], 3)).setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)), flat(0xffffff, { side: THREE.DoubleSide }), poles, arch, pennant);
   }
 
   // --- Apartment blocks, wall to wall ---
@@ -900,8 +934,15 @@ const build: Venue["build"] = (kit: VenueKit) => {
       float vine = smoothstep(0.56, 0.7, fbm2(vec2(v_aArc * 0.11, v_aFall * 0.08)) + 0.16 - v_aFall * 0.02 + (vnoise(vec2(v_aArc, v_aFall) * 2.4) - 0.5) * 0.22);
       col = mix(col, mix(vec3(0.05, 0.1, 0.025), vec3(0.3, 0.05, 0.16), step(0.72, vnoise(vec2(v_aArc, v_aFall) * 1.3))) * (0.5 + vnoise(vec2(v_aArc, v_aFall) * 5.0)), vine);
       // Single blossoms show up only close to the wall; from afar they average into the colour above
-      float bloom = step(0.8, vnoise(vec2(v_aArc, v_aFall) * 9.0)) * (1.0 - smoothstep(0.12, 0.3, fw));
-      col = mix(col, vec3(0.62, 0.2, 0.38), bloom * vine);
+      // Close up the wall is leaves and round blossoms; both fade into the averaged colour with distance
+      float near = 1.0 - smoothstep(0.1, 0.34, fw);
+      vec2 lc = vec2(v_aArc, v_aFall) * 3.2, lid = floor(lc), lf = fract(lc) - 0.5, lo = vec2(hash21(lid + 3.0), hash21(lid + 11.0)) - 0.5;
+      float leaf = (1.0 - smoothstep(0.2, 0.34, length((lf - lo * 0.3) * vec2(1.0, 1.7)))) * near;
+      col = mix(col, vec3(0.06, 0.14, 0.035) * (0.6 + 1.1 * hash21(lid)), leaf * vine * 0.8);
+      vec2 bc = vec2(v_aArc, v_aFall) * 4.4 + 17.0, bid = floor(bc), bf = fract(bc) - 0.5, bo = (vec2(hash21(bid + 5.0), hash21(bid + 9.0)) - 0.5) * 0.45;
+      float bh = hash21(bid), bloom = (1.0 - smoothstep(0.1, 0.17 + fw, length(bf - bo))) * step(0.6, bh) * mix(0.35, 1.0, near);
+      vec3 petal = bh > 0.93 ? vec3(0.92, 0.9, 0.82) : bh > 0.8 ? vec3(0.78, 0.18, 0.3) : vec3(0.82, 0.3, 0.55);
+      col = mix(col, petal * (0.75 + 0.4 * hash21(bid + 2.0)), bloom * vine);
     `, [], { side: THREE.DoubleSide }), arch, false);
     mesh(mergeGeometries(walks), paving, arch, false);
     if (rails.length) mesh(mergeGeometries(rails), flat(0xf2f0ea, { side: THREE.DoubleSide }), arch, false);

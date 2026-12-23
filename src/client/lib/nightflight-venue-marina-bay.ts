@@ -146,6 +146,9 @@ const AVENUES: Array<["palm" | "broadleaf", number, number, XZ[]]> = [
   ["broadleaf", 13, 1.5, [[600, -320], [612, -200], [600, -60], [560, 20]]], ["broadleaf", 14, 1.4, [[-440, -240], [-380, -310], [-310, -260], [-320, -180]]],
 ];
 
+/** LED band colours for the tall towers. */
+const LED = ["#ff3d9a", "#27c9ff", "#7cff7a", "#ffb02e", "#9a7bff", "#ff5a3c"];
+
 const inPlan = (plan: XZ[], x: number, z: number) => {
   let inside = false;
   for (let i = 0, j = plan.length - 1; i < plan.length; j = i++) {
@@ -688,13 +691,18 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const hull = std(0xe2e2de, 0.5, 0, { side: THREE.DoubleSide, emissive: 0xffe2bd, emissiveIntensity: 0 });
     onNight.push((k) => { hull.emissiveIntensity = k * 0.13; });
     add([loft(rows, true)], hull);
+    // Infinity pool along the middle of the roof deck, and a warm lit canopy walk beside it
+    const pool = loft(Array.from({ length: 13 }, (_, i) => { const t = 0.47 + (i / 12) * 0.11, w = 19.5 * 0.5, lift = 2.2 * (2 * t - 1) ** 2; return [-w, w].map((lat) => { const [x, z] = at(t, lat); return v3(x, deckY + 1.75 + lift, z); }); }));
+    const water = std(0x1a9fd0, 0.05, 0.1, { side: THREE.DoubleSide, emissive: 0x23c8ff, emissiveIntensity: 0 });
+    onNight.push((k) => { water.emissiveIntensity = k * 0.9; });
+    add([pool], water, false);
     rail.forEach((p, i) => { if (i) warms.push(bar(rail[i - 1], p, 0.3, 0.3, 4)); });
     for (const [t, lat, w, d, h, look] of [[0.17, 2, 24, 14, 11, "glass"], [0.42, 5, 40, 8, 6, "glass"], [0.62, 5, 30, 9, 7, "glass"], [0.7, -3, 16, 12, 12, "plain"], [0.84, 0, 22, 14, 6, "glass"]] as const) {
       const dir = spine.getTangentAt(t);
       towers.volume(planBox(...at(t, lat), w, d, Math.atan2(-dir.z, dir.x)), deckY + 1, deckY + h, look, { tint: "#d5d9d8", lit: 0.8 });
     }
     const crowns: THREE.Matrix4[] = [];
-    for (let i = 0; i < 46; i++) { const [x, z] = at(0.1 + rand() * 0.72, (rand() > 0.5 ? 1 : -1) * (6 + rand() * 9)), s = 0.8 + rand() * 0.6; crowns.push(facing(x, deckY + 1.4, z, rand() - 0.5, 1, s, s, s)); }
+    for (let i = 0; i < 46; i++) { const t = 0.1 + rand() * 0.72, lat = (rand() > 0.5 ? 1 : -1) * (6 + rand() * 9); if (t > 0.455 && t < 0.595) continue; const [x, z] = at(t, lat), s = 0.8 + rand() * 0.6; crowns.push(facing(x, deckY + 1.4, z, rand() - 0.5, 1, s, s, s)); }
     instance(mergeGeometries([new THREE.IcosahedronGeometry(2.1, 1).scale(1, 0.75, 1).translate(0, 4, 0), new THREE.CylinderGeometry(0.14, 0.18, 3, 5).translate(0, 1.5, 0)]), std(0x35502a, 0.95), crowns, arch);
     // Shopping galleries on the waterfront under curved shell roofs, convention hall behind, glass pavilions in the water
     const shells: THREE.BufferGeometry[] = [];
@@ -830,6 +838,8 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       const [wx, wz] = map.toWorld(x, z);
       claimPlan(boxAt(x, z, w, d, deg), 9);
       towers.tower(wx, street, wz, w, d, h, rad(deg) - map.turn, rand, kind, nightTone(tint, wx + wz));
+      // Tall towers wear a coloured LED band just under the roof, so the skyline is not one shade of window
+      if (h >= 110) towers.volume(boxAt(x, z, w + 0.7, d + 0.7, deg), street + h - 5, street + h - 3.4, "glow", { tint: LED[Math.abs(Math.round(x * 7 + z)) % LED.length], lit: 1.5 });
       if (h > 80 && shoreDistance(x, z) < 260) for (let k = 0; k < 4; k++) lights.push({ p: v3(wx, street + h * (0.2 + k * 0.22), wz), color: ["#ffd3a0", "#dfe9ff", "#ffe0b8"][k % 3], size: w * 0.16 });
     }
     // Pyramid crown on the tallest tower of Marina Centre

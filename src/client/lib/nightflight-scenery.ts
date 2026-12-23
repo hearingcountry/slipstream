@@ -29,6 +29,7 @@ export interface Scenery {
   facade: "tower" | "riviera";
   waterDeg: number | null; // direction of the shoreline from the circuit centre
   kerb?: string; // second kerb colour next to red, white unless given
+  orbit?: { from: number; to: number; elev: number; dist: number }; // low start view: behind turn `from`, looking at turn `to`
 }
 
 const PARK: Scenery = {
@@ -54,7 +55,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   zandvoort: { base: DRY, groundA: "#b8a877", groundB: "#d4c79a", trees: ["conifer", "conifer", "broadleaf"], treeCount: 500, hillsM: 30, waterDeg: 270 }, // pale dune sand
   istanbul: { base: DRY }, catalunya: { base: DRY, groundA: "#938a50", groundB: "#b7a56c", treeCount: 1100, hillsM: 150 }, "paul-ricard": { base: DRY }, portimao: { base: DRY, treeCount: 900 },
   austin: { base: DRY, hillsM: 30 }, hungaroring: { base: DRY, treeCount: 1600, hillsM: 90, groundA: "#a39a55", groundB: "#c9b974" }, mugello: { base: PARK, hillsM: 240, treeCount: 4400 },
-  spielberg: { base: FOREST, hillsM: 520, treeCount: 4200, groundA: "#46692b", groundB: "#6a8638" }, "spa-francorchamps": { base: FOREST, treeCount: 6000, hillsM: 210, moon: 0.6, kerb: "#f0b400" }, nurburgring: { base: FOREST },
+  spielberg: { base: FOREST, hillsM: 520, treeCount: 4200, groundA: "#46692b", groundB: "#6a8638" }, "spa-francorchamps": { base: FOREST, treeCount: 6000, hillsM: 210, moon: 0.6, kerb: "#f0b400", orbit: { from: 2, to: 3, elev: 11, dist: 320 } }, nurburgring: { base: FOREST },
   "mexico-city": { base: PARK, city: 120, hillsM: 220 },
   bahrain: { base: DESERT }, lusail: { base: DESERT, city: 30, moon: 0.14 },
   "yas-marina": { base: DESERT, city: 90, treeCount: 700, waterDeg: 300, hillsM: 10 },

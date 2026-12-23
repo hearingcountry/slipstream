@@ -73,3 +73,14 @@ Build produksi, satu putaran, 1440×810, GPU bawaan AMD Radeon, 22 Desember 2026
 
 - Dicek ulang 23 Desember 2026 (tampilan Circuit dan Chase): Yas Marina, Melbourne, Mexico City, dan Spielberg sudah wajar. Baku dikeringkan (tanah beige, pohon 1100→450); bercak hijau dari atas masih ada.
 - Deploy ke Cloudflare belum jalan: login OAuth dari browser ini ditolak ("unsupported browser").
+
+## Tanda tanda tangan sirkuit: Las Vegas, Jeddah, Lusail, Baku, Madring (23 Desember 2026)
+
+Branch `t3/enhance-circuit-signatures-3`. FPS diukur di dev server (bukan build produksi), 1440×810, GPU bawaan AMD Radeon, kamera Circuit: Las Vegas 94, Jeddah 70 (p95 33 ms), Lusail 86, Baku 66 (p95 33 ms), Madring 104. Screenshot dilihat untuk tiga kamera tiap sirkuit; klip bingkai berurutan hanya untuk Las Vegas (kamera Chase, ukuran berkas bingkai berubah mulus, tidak ada kedipan).
+
+- [x] **Las Vegas**: kubah LED ala Sphere di dalam loop (dari tikungan 8; planet, mata, gelombang neon bergantian 12 dtk), piramida kaca dengan sinar ke langit, dua menara emas, menara jarum, bianglala, danau air mancur dengan semprotan beranimasi dan lampu warna, papan neon vertikal di fasad hotel. Tanah gurun, bukan rumput.
+- [x] **Jeddah** (berkas baru, ronde 5 musim 2025; Jeddah tidak ada di kalender 2026): garis pantai mengikuti sisi barat lap, promenade Corniche dengan palem dan lampu, pancuran setinggi 300 m dan masjid paviliun di atas tiang di laut (dari tikungan 20 dan 16), garis langit menara dengan satu menara runcing, blok pit dan paddock di lintasan lurus start.
+- [x] **Lusail**: tiang lampu tiap 80 m (dulu 260 m) dengan kolam cahaya di tanah, tribun utama bertutup dengan sisi bawah atap menyala, blok paddock di belakang garasi, stadion dan menara dipindah dari 3,3 km ke sekitar radius+900 supaya masuk kamera Circuit.
+- [x] **Baku**: blok bangunan limestone sedang di sekitar tembok (dulu kosong), blok ala Government House dengan barisan tiang dan kubah dekat tikungan 1-2, alun-alun air mancur di dekat tikungan 5, tiang bendera di ujung lintasan lurus pantai, tanah kering tanpa bercak rumput.
+- [x] **Madring**: gugusan empat menara dan dua menara miring di cakrawala, ditempatkan dari pusat dan radius lap. Aula IFEMA dan tikungan Monumental sudah ada sebelumnya.
+- Belum diperiksa: build produksi, klip bingkai selain Las Vegas, tiang bendera dan blok Government House di Baku (kamera tidak mengarah ke sana), menara kembar Madring (hampir tak terlihat berkat kabut), suara, HP.

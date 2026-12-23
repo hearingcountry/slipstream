@@ -25,7 +25,7 @@ import type { EChartsOption } from "@/lib/echarts";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { Badge } from "@/components/ui/badge";
-import { MobileFold } from "@/components/ui/mobile-fold";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn, formatDateShort, formatDelta, formatLapTime } from "@/lib/utils";
@@ -69,7 +69,7 @@ function SpecTile({
 }) {
   return (
     <div className="rounded-lg border border-white/[0.07] bg-surface-raised px-2.5 py-2">
-      <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-zinc-500">
+      <div className="flex items-center justify-between gap-1 text-xs font-medium text-zinc-500">
         <span className="truncate">{label}</span>
         <span className="shrink-0 text-zinc-500">{icon}</span>
       </div>
@@ -100,7 +100,7 @@ function CompoundPill({
     <div className="flex min-w-0 flex-1 flex-col items-start gap-1 rounded-lg border border-white/[0.08] bg-surface-raised px-2.5 py-2">
       <div className="flex min-w-0 items-center gap-2">
         <span
-          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 font-mono text-[11px] font-bold"
+          className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 font-mono text-xs font-bold"
           style={{
             borderColor: palette.bg,
             color: textColor,
@@ -109,7 +109,7 @@ function CompoundPill({
         >
           {palette.short}
         </span>
-        <span className="text-[11px] font-semibold capitalize text-zinc-400">
+        <span className="text-xs font-semibold capitalize text-zinc-400">
           {role.toLowerCase()}
         </span>
       </div>
@@ -421,22 +421,16 @@ export function CircuitDossierPanel({
         style={{ backgroundColor: accentColor }}
       />
 
-      {photo && (
-        <img src={photo.large} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="(min-width: 1280px) 420px, 100vw"
-          alt={`${entry.name} seen from above or trackside`} loading="lazy" className="aspect-video w-full object-cover" />
-      )}
-
       <CardContent className="space-y-4 p-4 sm:p-5">
-        {photo && <PhotoCredit photo={photo} />}
         {/* 1. Circuit Identity & Round Header */}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="primary" className="text-[11px]">
+              <Badge variant="primary" className="text-xs">
                 R{String(entry.round).padStart(2, "0")} · {formatDateShort(entry.date)}
               </Badge>
               {entry.hasSprint && (
-                <Badge variant="warning" className="text-[11px]">
+                <Badge variant="warning" className="text-xs">
                   <Zap className="h-2.5 w-2.5" />
                   Sprint
                 </Badge>
@@ -444,7 +438,7 @@ export function CircuitDossierPanel({
               {entry.contract && (
                 <Badge
                   className={cn(
-                    "text-[11px]",
+                    "text-xs",
                     contractMeta.badgeClass,
                   )}
                 >
@@ -452,7 +446,7 @@ export function CircuitDossierPanel({
                 </Badge>
               )}
             </div>
-            <span className="text-[11px] text-zinc-500">
+            <span className="text-xs text-zinc-500">
               {seasonYear} GP
             </span>
           </div>
@@ -477,7 +471,7 @@ export function CircuitDossierPanel({
           {(entry.winnerDriverCode || entry.poleDriverCode || entry.fastestLapTime) && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
               {entry.winnerDriverCode && (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 text-[11px]">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 text-xs">
                   <Trophy className="h-3 w-3 text-amber-400" />
                   <span
                     className="h-2 w-2 rounded-full"
@@ -489,7 +483,7 @@ export function CircuitDossierPanel({
                 </span>
               )}
               {entry.poleDriverCode && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 text-[11px]">
+                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 text-xs">
                   <Zap className="h-3 w-3 text-purple-400" />
                   <span className="text-zinc-400">Pole</span>
                   <span className="font-mono font-bold text-zinc-100">
@@ -498,13 +492,13 @@ export function CircuitDossierPanel({
                 </span>
               )}
               {entry.fastestLapTime && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-[11px] tabular-nums text-zinc-200">
+                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-xs tabular-nums text-zinc-200">
                   <Timer className="h-3 w-3 text-purple-400" />
                   {entry.fastestLapTime}
                 </span>
               )}
               {entry.overtakesCount != null && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-[11px] tabular-nums text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-xs tabular-nums text-emerald-300">
                   {entry.overtakesCount} passes
                 </span>
               )}
@@ -512,218 +506,234 @@ export function CircuitDossierPanel({
           )}
         </div>
 
-        {/* 2. Real GeoJSON Circuit Vector Preview (with F1DB SVG fallback) */}
-        <GeoJsonCircuitPreview
-          entry={entry}
-          geoJson={geoJson}
-          geoJsonLoading={geoJsonLoading}
-          accentColor={accentColor}
-        />
+        <Tabs defaultValue="layout" className="gap-3">
+          <TabsList className="flex w-full">
+            <TabsTrigger value="layout" className="flex-1 px-2">Layout</TabsTrigger>
+            <TabsTrigger value="contract" className="flex-1 px-2">Contract and tyres</TabsTrigger>
+            <TabsTrigger value="poles" className="flex-1 px-2">Pole history</TabsTrigger>
+          </TabsList>
 
-        {/* 3. Specs Grid (Length, Turns, Altitude, Opened, Type, Direction) */}
-        <div className="grid grid-cols-3 gap-2">
-          <SpecTile
-            label="Length"
-            value={entry.lengthKm != null ? `${entry.lengthKm.toFixed(3)} km` : "—"}
-            icon={<Route className="h-3 w-3" />}
+          <TabsContent value="layout" className="space-y-4">
+          {photo && (
+            <img src={photo.large} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="(min-width: 1280px) 420px, 100vw"
+              alt={`${entry.name} seen from above or trackside`} loading="lazy" className="aspect-video w-full rounded-lg object-cover" />
+          )}
+          {photo && <PhotoCredit photo={photo} />}
+          {/* 2. Real GeoJSON Circuit Vector Preview (with F1DB SVG fallback) */}
+          <GeoJsonCircuitPreview
+            entry={entry}
+            geoJson={geoJson}
+            geoJsonLoading={geoJsonLoading}
+            accentColor={accentColor}
           />
-          <SpecTile
-            label="Turns"
-            value={entry.turns != null ? String(entry.turns) : "—"}
-            icon={<Gauge className="h-3 w-3" />}
-          />
-          <SpecTile
-            label="Altitude"
-            value={formatAltitude(entry.altitudeM)}
-            icon={<Mountain className="h-3 w-3" />}
-            highlightClass={altitudeHighlight}
-          />
-          <SpecTile
-            label="Opened"
-            value={entry.openedYear != null ? String(entry.openedYear) : "—"}
-            icon={<Calendar className="h-3 w-3" />}
-          />
-          <SpecTile
-            label="Type"
-            value={formatCircuitTypeLabel(entry.circuitType)}
-            icon={<Flag className="h-3 w-3" />}
-          />
-          <SpecTile
-            label="Direction"
-            value={formatDirectionLabel(entry.direction)}
-            icon={<Compass className="h-3 w-3" />}
-          />
-        </div>
 
-        <MobileFold key={entry.circuitId} label="Contract, tyres and pole history">
-        {/* 4. Contract Status Card (TracingInsights/circuit-contracts) */}
-        <div className="rounded-xl border border-white/[0.08] bg-surface-sunken p-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400">
-                <FileCheck2 className="h-3.5 w-3.5" style={{ color: contractMeta.color }} />
-                <span>FIA Calendar Contract</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <Badge
-                  className={cn(
-                    "text-[11px] font-bold",
-                    contractMeta.badgeClass,
+          {/* 3. Specs Grid (Length, Turns, Altitude, Opened, Type, Direction) */}
+          <div className="grid grid-cols-3 gap-2">
+            <SpecTile
+              label="Length"
+              value={entry.lengthKm != null ? `${entry.lengthKm.toFixed(3)} km` : "—"}
+              icon={<Route className="h-3 w-3" />}
+            />
+            <SpecTile
+              label="Turns"
+              value={entry.turns != null ? String(entry.turns) : "—"}
+              icon={<Gauge className="h-3 w-3" />}
+            />
+            <SpecTile
+              label="Altitude"
+              value={formatAltitude(entry.altitudeM)}
+              icon={<Mountain className="h-3 w-3" />}
+              highlightClass={altitudeHighlight}
+            />
+            <SpecTile
+              label="Opened"
+              value={entry.openedYear != null ? String(entry.openedYear) : "—"}
+              icon={<Calendar className="h-3 w-3" />}
+            />
+            <SpecTile
+              label="Type"
+              value={formatCircuitTypeLabel(entry.circuitType)}
+              icon={<Flag className="h-3 w-3" />}
+            />
+            <SpecTile
+              label="Direction"
+              value={formatDirectionLabel(entry.direction)}
+              icon={<Compass className="h-3 w-3" />}
+            />
+          </div>
+          </TabsContent>
+
+          <TabsContent value="contract" className="space-y-4">
+          {/* 4. Contract Status Card (TracingInsights/circuit-contracts) */}
+          <div className="rounded-xl border border-white/[0.08] bg-surface-sunken p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
+                  <FileCheck2 className="h-3.5 w-3.5" style={{ color: contractMeta.color }} />
+                  <span>FIA Calendar Contract</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge
+                    className={cn(
+                      "text-xs font-bold",
+                      contractMeta.badgeClass,
+                    )}
+                  >
+                    {contractMeta.label}
+                  </Badge>
+                  {entry.contract?.type && (
+                    <span className="font-mono text-xs text-zinc-400">
+                      {entry.contract.type}
+                    </span>
                   )}
-                >
-                  {contractMeta.label}
-                </Badge>
-                {entry.contract?.type && (
-                  <span className="font-mono text-[11px] text-zinc-400">
-                    {entry.contract.type}
-                  </span>
+                </div>
+              </div>
+
+              <div className="text-right shrink-0">
+                <div className="text-xs font-medium text-zinc-500">
+                  Contract Until
+                </div>
+                <div className="font-mono text-xl font-bold leading-tight tabular-nums text-white">
+                  {entry.contract?.expiry != null ? entry.contract.expiry : "—"}
+                </div>
+                {contractYearsLeft != null && contractYearsLeft >= 0 && (
+                  <div className="font-mono text-xs tabular-nums text-zinc-500">
+                    {contractYearsLeft === 0
+                      ? "Expires this year"
+                      : `+${contractYearsLeft} ${contractYearsLeft === 1 ? "yr" : "yrs"}`}
+                  </div>
                 )}
               </div>
             </div>
 
-            <div className="text-right shrink-0">
-              <div className="text-[11px] font-medium text-zinc-500">
-                Contract Until
-              </div>
-              <div className="font-mono text-xl font-bold leading-tight tabular-nums text-white">
-                {entry.contract?.expiry != null ? entry.contract.expiry : "—"}
-              </div>
-              {contractYearsLeft != null && contractYearsLeft >= 0 && (
-                <div className="font-mono text-[11px] tabular-nums text-zinc-500">
-                  {contractYearsLeft === 0
-                    ? "Expires this year"
-                    : `+${contractYearsLeft} ${contractYearsLeft === 1 ? "yr" : "yrs"}`}
-                </div>
+            {entry.contract?.notes ? (
+              <p className="mt-2.5 border-t border-white/[0.06] pt-2 text-xs leading-relaxed text-zinc-300">
+                {entry.contract.notes}
+              </p>
+            ) : !entry.contract ? (
+              <p className="mt-2 border-t border-white/[0.06] pt-2 text-xs text-zinc-500">
+                No active future contract record listed for this historical venue.
+              </p>
+            ) : null}
+
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-xs text-zinc-500">
+              <span className="truncate">
+                {contractsAttribution || "Wikipedia contributors (CC BY-SA 4.0)"}
+              </span>
+              {isSafeHttpUrl(entry.contract?.sourceUrl) && (
+                <a
+                  href={entry.contract.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1 font-medium text-zinc-300 transition hover:text-white sm:min-h-0"
+                >
+                  <span>Source</span>
+                  <ExternalLink className="h-2.5 w-2.5" />
+                </a>
               )}
             </div>
           </div>
 
-          {entry.contract?.notes ? (
-            <p className="mt-2.5 border-t border-white/[0.06] pt-2 text-[11px] leading-relaxed text-zinc-300">
-              {entry.contract.notes}
-            </p>
-          ) : !entry.contract ? (
-            <p className="mt-2 border-t border-white/[0.06] pt-2 text-[11px] text-zinc-500">
-              No active future contract record listed for this historical venue.
-            </p>
-          ) : null}
-
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.05] pt-2 text-[11px] text-zinc-500">
-            <span className="truncate">
-              {contractsAttribution || "Wikipedia contributors (CC BY-SA 4.0)"}
-            </span>
-            {isSafeHttpUrl(entry.contract?.sourceUrl) && (
-              <a
-                href={entry.contract.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-9 shrink-0 items-center gap-1 font-medium text-zinc-300 transition hover:text-white sm:min-h-0"
-              >
-                <span>Source</span>
-                <ExternalLink className="h-2.5 w-2.5" />
-              </a>
-            )}
-          </div>
-        </div>
-
-        {/* 5. Pirelli C1-C6 Compound Allocation Pills */}
-        {entry.pirelliAllocation && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-zinc-400">
-                Pirelli Tyre Allocation
-              </span>
-              <div className="flex items-center gap-2 text-[11px] font-mono text-zinc-500">
-                {entry.pirelliAllocation.era && (
-                  <span>{entry.pirelliAllocation.era}</span>
-                )}
-                {isSafeHttpUrl(entry.pirelliAllocation.sourceUrl) && (
-                  <a
-                    href={entry.pirelliAllocation.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-9 items-center gap-0.5 text-zinc-400 hover:text-zinc-200 sm:min-h-0"
-                  >
-                    Spec
-                    <ExternalLink className="h-2.5 w-2.5" />
-                  </a>
-                )}
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <CompoundPill role="HARD" spec={entry.pirelliAllocation.hard} />
-              <CompoundPill role="MEDIUM" spec={entry.pirelliAllocation.medium} />
-              <CompoundPill role="SOFT" spec={entry.pirelliAllocation.soft} />
-            </div>
-          </div>
-        )}
-
-        {/* Multi-era pole lap evolution */}
-        <div className="rounded-xl border border-white/[0.08] bg-surface-sunken p-3">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-zinc-100">
-                <History className="h-3.5 w-3.5 text-cyan-400" />
-                <span>How pole laps got faster</span>
-              </div>
-              <p className="mt-0.5 text-[11px] text-zinc-500">
-                Pole lap time at this circuit, year by year
-              </p>
-            </div>
-
-            {eraDeltaSummary && (
-              <span
-                className={cn(
-                  "rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums",
-                  eraDeltaSummary.deltaSec < 0
-                    ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
-                    : "border-amber-500/30 bg-amber-500/12 text-amber-300",
-                )}
-              >
-                {eraDeltaSummary.fromYear}→{eraDeltaSummary.toYear}:{" "}
-                {formatDelta(eraDeltaSummary.deltaSec, 3)}
-              </span>
-            )}
-          </div>
-
-          {presentEras.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-mono text-zinc-400">
-              {presentEras.map((era) => (
-                <span key={era.id} className="inline-flex items-center gap-1">
-                  <span
-                    className="h-1.5 w-1.5 rounded-full"
-                    style={{ backgroundColor: era.color }}
-                  />
-                  {era.shortLabel}
+          {/* 5. Pirelli C1-C6 Compound Allocation Pills */}
+          {entry.pirelliAllocation && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-zinc-400">
+                  Pirelli Tyre Allocation
                 </span>
-              ))}
+                <div className="flex items-center gap-2 text-xs font-mono text-zinc-500">
+                  {entry.pirelliAllocation.era && (
+                    <span>{entry.pirelliAllocation.era}</span>
+                  )}
+                  {isSafeHttpUrl(entry.pirelliAllocation.sourceUrl) && (
+                    <a
+                      href={entry.pirelliAllocation.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-9 items-center gap-0.5 text-zinc-400 hover:text-zinc-200 sm:min-h-0"
+                    >
+                      Spec
+                      <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <CompoundPill role="HARD" spec={entry.pirelliAllocation.hard} />
+                <CompoundPill role="MEDIUM" spec={entry.pirelliAllocation.medium} />
+                <CompoundPill role="SOFT" spec={entry.pirelliAllocation.soft} />
+              </div>
             </div>
           )}
+          </TabsContent>
 
-          {polePoints.length > 0 ? (
-            <div className="mt-1.5">
-              <EChartBox
-                option={eraChartOption}
-                height={188}
-                exportName={`slipstream-pole-evolution-${entry.circuitId}`}
-              />
+          <TabsContent value="poles">
+          {/* Multi-era pole lap evolution */}
+          <div className="rounded-xl border border-white/[0.08] bg-surface-sunken p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-100">
+                  <History className="h-3.5 w-3.5 text-cyan-400" />
+                  <span>How pole laps got faster</span>
+                </div>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  Pole lap time at this circuit, year by year
+                </p>
+              </div>
+
+              {eraDeltaSummary && (
+                <span
+                  className={cn(
+                    "rounded-md border px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums",
+                    eraDeltaSummary.deltaSec < 0
+                      ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
+                      : "border-amber-500/30 bg-amber-500/12 text-amber-300",
+                  )}
+                >
+                  {eraDeltaSummary.fromYear}→{eraDeltaSummary.toYear}:{" "}
+                  {formatDelta(eraDeltaSummary.deltaSec, 3)}
+                </span>
+              )}
             </div>
-          ) : (
-            <div className="mt-3 flex h-[120px] flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-surface-sunken px-4 text-center">
-              <Timer className="h-4 w-4 text-zinc-600" />
-              <p className="mt-1.5 text-xs font-medium text-zinc-400">
-                No synced pole lap benchmarks yet
-              </p>
-              <p className="mt-0.5 font-mono text-[11px] text-zinc-600">
-                Inaugural or pending qualifying data for this venue
-              </p>
-            </div>
-          )}
-        </div>
 
-        </MobileFold>
+            {presentEras.length > 0 && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-mono text-zinc-400">
+                {presentEras.map((era) => (
+                  <span key={era.id} className="inline-flex items-center gap-1">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ backgroundColor: era.color }}
+                    />
+                    {era.shortLabel}
+                  </span>
+                ))}
+              </div>
+            )}
 
-        {/* 7. Direct Deep-Link Action Buttons */}
+            {polePoints.length > 0 ? (
+              <div className="mt-1.5">
+                <EChartBox
+                  option={eraChartOption}
+                  height={188}
+                  exportName={`slipstream-pole-evolution-${entry.circuitId}`}
+                />
+              </div>
+            ) : (
+              <div className="mt-3 flex h-[120px] flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-surface-sunken px-4 text-center">
+                <Timer className="h-4 w-4 text-zinc-600" />
+                <p className="mt-1.5 text-xs font-medium text-zinc-400">
+                  No synced pole lap benchmarks yet
+                </p>
+                <p className="mt-0.5 font-mono text-xs text-zinc-600">
+                  Inaugural or pending qualifying data for this venue
+                </p>
+              </div>
+            )}
+          </div>
+          </TabsContent>
+        </Tabs>
+
+        {/* Actions stay visible under every tab */}
         <div className="grid grid-cols-1 gap-2 pt-0.5 sm:grid-cols-2">
           <Link
             to={`/${seasonYear}/race/${entry.round}`}

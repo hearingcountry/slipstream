@@ -40,11 +40,16 @@ function buildLusail(kit: VenueKit): ReturnType<Venue["build"]> {
   const steel = new THREE.MeshStandardMaterial({ color: 0x7d848a, roughness: 0.5, metalness: 0.5 });
   const lampOff = new THREE.Color("#d9d6cc"), lampOn = new THREE.Color("#fff3da").multiplyScalar(3.5);
   const lampMat = new THREE.MeshBasicMaterial({ color: lampOff, fog: false });
-  const masts: THREE.Matrix4[] = [];
+  const masts: THREE.Matrix4[] = [], pools: THREE.Matrix4[] = [];
   for (let i = 3, k = 0; i < n; i += step, k++) {
     const f = circuit.frames[i], s = k % 2 ? 1 : -1, off = sides[k % 2].wall[i] + 3;
     const x = f.pos[0] + f.right[0] * s * off, z = f.pos[2] + f.right[2] * s * off;
-    if (clear(x, z, 1.6, 6)) masts.push(facing(x, f.pos[1], z, -f.right[0] * s, -f.right[2] * s));
+    if (!clear(x, z, 1.6, 6)) continue;
+    masts.push(facing(x, f.pos[1], z, -f.right[0] * s, -f.right[2] * s));
+    // The light lies in the plane of the road, just above it: a level square would cut through a sloping track
+    const along = new THREE.Vector3(...f.tangent), across = new THREE.Vector3(...f.right), lat = s * (off - 9);
+    pools.push(new THREE.Matrix4().makeBasis(across, new THREE.Vector3().crossVectors(across, along), along.clone().negate())
+      .setPosition(f.pos[0] + f.right[0] * lat, f.pos[1] + f.right[1] * lat + 0.12, f.pos[2] + f.right[2] * lat));
   }
   instance(mergeGeometries([makeBox(0.3, 30, 0.3, 0, 15, 0), makeBox(0.4, 0.4, 3, 0, 30, 1.5)]), steel, masts, arch);
   instance(makeBox(6, 2.2, 0.5, 0, 31, 2.2), steel, masts, arch);
@@ -56,10 +61,6 @@ function buildLusail(kit: VenueKit): ReturnType<Venue["build"]> {
     g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
   }));
   const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, color: "#000000", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  const pools = masts.map((m) => {
-    const e = m.elements, y = ground(e[12] + e[8] * 9, e[14] + e[10] * 9).h;
-    return new THREE.Matrix4().makeTranslation(e[12] + e[8] * 9, y + 0.5, e[14] + e[10] * 9);
-  });
   instance(new THREE.PlaneGeometry(36, 36).rotateX(-Math.PI / 2), poolMat, pools, arch);
 
   // --- Main grandstand across the start straight (covered, floodlit underside) and the paddock block behind the pits ---

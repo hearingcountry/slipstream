@@ -13,22 +13,23 @@ import { buildTrackMeshes } from "@/lib/nightflight-scene-builders";
 import { buildNightEnvironment, sceneryFor } from "@/lib/nightflight-scenery";
 import { SUN_DIR, createSky } from "@/lib/nightflight-sky";
 import {
-  crankRpm, findNextCorner, lapTimeAtProgress, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
+  crankRpm, findNextCorner, lapTimeAtProgress, runUpSec, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
 } from "@/lib/nightflight-track";
+import { lapLabel } from "@/lib/nightflight-duel";
 import type {
   BuiltCircuit3D, MiniMapCarDot, NightFlightAtmosphere, NightFlightAudioMode, NightFlightCameraMode,
-  NightFlightDriverLap, NightFlightEngineHandle, NightFlightFrameSnapshot, NightFlightLayers, NightFlightMode,
+  NightFlightDriverLap, NightFlightEngineHandle, NightFlightFrameSnapshot, NightFlightLayers,
 } from "@/lib/nightflight-types";
 
 export interface NightFlightCanvasProps {
-  seasonYear: number;
   circuitId: string;
   circuit: BuiltCircuit3D;
-  driverLaps: NightFlightDriverLap[];
-  activeDriverCode: string;
-  visibleRivalCodes: Set<string>;
-  battleRivalCode: string | null;
-  mode: NightFlightMode;
+  /** The selected car; null when the round has no telemetry. */
+  activeLap: NightFlightDriverLap | null;
+  /** Every other car on track, drawn as a ghost. */
+  rivals: NightFlightDriverLap[];
+  /** True when the one rival is a direct opponent with a live gap. */
+  isDuel: boolean;
   cameraMode: NightFlightCameraMode;
   atmosphere: NightFlightAtmosphere;
   audioMode: NightFlightAudioMode;
@@ -76,7 +77,7 @@ const ATMO_CONFIG: Record<NightFlightAtmosphere, AtmospherePreset> = {
 };
 
 interface CarEntry {
-  visual: F1CarVisual; driverCode: string;
+  visual: F1CarVisual; lap: NightFlightDriverLap | null;
   lastProgress: number; lastSpeedKph: number | null; smoothLongG: number; showTrail: boolean;
 }
 interface CarPose {
@@ -107,8 +108,6 @@ const WORLD_UP = new THREE.Vector3(0, 1, 0);
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const wrap01 = (u: number) => ((u % 1) + 1) % 1;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-const getPrimaryLap = (laps: NightFlightDriverLap[], code: string) =>
-  laps.find((l) => l.driverCode === code) ?? laps[0] ?? null;
 
 function circuitCenter(circuit: BuiltCircuit3D) {
   const cx = (circuit.bounds.minX + circuit.bounds.maxX) * 0.5;
@@ -301,17 +300,15 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
     const rt: EngineRuntime = {
       scene, carsRoot, audio, track: null, env: null, car: null, ghosts: new Map(),
-      playbackTimeSec: 0, snapCamera: true, cameraOverride: null,
+      playbackTimeSec: Number.NEGATIVE_INFINITY, snapCamera: true, // The first frame clamps it to the start of the run-up
+      cameraOverride: null,
       lookYaw: 0, lookPitch: 0, isDraggingLook: false, orbitAutoAfterMs: 0,
       applyAtmosphere, resetOrbitView, resetAllTrails,
     };
     runtimeRef.current = rt;
     applyAtmosphere(stateRef.current.atmosphere);
 
-    const resolveCamMode = (): NightFlightCameraMode => {
-      const s = stateRef.current;
-      return rt.cameraOverride ?? (s.mode === "onboard" && s.cameraMode === "orbit" ? "tcam" : s.cameraMode);
-    };
+    const resolveCamMode = (): NightFlightCameraMode => rt.cameraOverride ?? stateRef.current.cameraMode;
 
     let shadowAge = 0;
     // Tight, sharp shadows around the car; the whole circuit when looking from above
@@ -407,8 +404,10 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
           .addScaledVector(vRight, clamp(-car.lateralG * 0.22, -0.85, 0.85));
         vGoalLookOffset.copy(vFwd).multiplyScalar(12).addScaledVector(vUp, cssH < 500 ? -1.9 : -0.4); // Keeps the car above the telemetry dock
       } else {
-        vGoalOffset.copy(vFwd).multiplyScalar(-28).addScaledVector(vUp, 30).addScaledVector(vRight, 14);
-        vGoalLookOffset.copy(vFwd).multiplyScalar(10).addScaledVector(vUp, 0.8);
+        // A rival behind would slip under the dock: climb and aim between the two until the gap is too big for one picture
+        const tail = Math.min(rivalTailM, 45) * (1 - THREE.MathUtils.smoothstep(rivalTailM, 45, 75));
+        vGoalOffset.copy(vFwd).multiplyScalar(-28 - tail * 0.7).addScaledVector(vUp, 30 + tail * 0.7).addScaledVector(vRight, 14);
+        vGoalLookOffset.copy(vFwd).multiplyScalar(4 - tail * 0.6).addScaledVector(vUp, 0.8); // The car sits in the middle, clear of the dock and the play button
       }
       if (rt.lookYaw !== 0) vGoalOffset.applyQuaternion(qYaw.setFromAxisAngle(WORLD_UP, rt.lookYaw));
       if (rt.lookPitch !== 0) vGoalOffset.y = Math.max(isChase ? 1.2 : 8.0, vGoalOffset.y + rt.lookPitch * (isChase ? 5.5 : 16));
@@ -437,7 +436,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       return [(vProj.x * 0.5 + 0.5) * cssW, (-vProj.y * 0.5 + 0.5) * cssH];
     };
 
-    const drawOverlay = (camMode: NightFlightCameraMode, car: CarPose | null, tags: OverlayTag[]) => {
+    const drawOverlay = (camMode: NightFlightCameraMode, car: CarPose | null, tags: OverlayTag[], maxTags: number) => {
       if (!overlayCtx) return;
       overlayCtx.clearRect(0, 0, cssW, cssH);
       const { circuit, layers } = stateRef.current;
@@ -465,13 +464,13 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         }
       }
 
-      // Active Driver + Top 3 (max 4 pills) with >42px spatial separation; close cameras only name the battle rival
+      // Active driver first, then by rank, with >42px spatial separation; close cameras only name the battle rival
       const wideShot = camMode === "orbit" || camMode === "heli";
-      if (tags.length > 0 && (wideShot || stateRef.current.battleRivalCode)) {
+      if (tags.length > 0 && (wideShot || stateRef.current.isDuel)) {
         const candidates = tags
           .filter((t) => wideShot || !t.isPrimary)
           .sort((a, b) => (a.isPrimary !== b.isPrimary ? (a.isPrimary ? -1 : 1) : a.rank - b.rank))
-          .slice(0, 4);
+          .slice(0, maxTags);
 
         overlayCtx.font = '600 11px "Chakra Petch", ui-sans-serif, system-ui, sans-serif';
         overlayCtx.textBaseline = "middle";
@@ -525,18 +524,20 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       sky.update(elapsedSec);
       rt.env?.update(elapsedSec);
 
-      const primaryLap = getPrimaryLap(s.driverLaps, s.activeDriverCode);
-      const totalLapSec = Math.max(1, primaryLap?.lapTimeSec ?? 90);
+      const primaryLap = s.activeLap;
+      const totalLapSec = Math.max(1, primaryLap?.lapTimeSec ?? 90), startSec = -runUpSec(primaryLap);
       const shouldSnap = forceSnapshot || nowMs - lastSnapshotMs >= HUD_INTERVAL_MS;
-      const showTrail = s.layers.racingLine || s.mode === "track";
+      const showTrail = s.layers.racingLine || camMode === "orbit";
 
       if (advanceTime && !s.isPaused && primaryLap) {
         rt.playbackTimeSec += dt * s.playbackSpeed;
-        if (rt.playbackTimeSec >= totalLapSec || rt.playbackTimeSec < 0) {
-          rt.playbackTimeSec = ((rt.playbackTimeSec % totalLapSec) + totalLapSec) % totalLapSec;
+        if (rt.playbackTimeSec >= totalLapSec) {
+          rt.playbackTimeSec += startSec - totalLapSec;
           rt.resetAllTrails();
+          if (startSec < 0) rt.snapCamera = true; // Jumps back to the run-up; without one the next lap follows on
         }
       }
+      rt.playbackTimeSec = Math.max(startSec, rt.playbackTimeSec);
 
       let activeCar: CarPose | null = null;
       let primarySample: SampledDriverState3D | null = null;
@@ -546,13 +547,14 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       const tags: OverlayTag[] = [];
       let snapshot: NightFlightFrameSnapshot | null = null;
       const carDt = advanceTime && !s.isPaused ? dt * s.playbackSpeed : 0;
+      const showSeason = s.rivals.some((r) => r.season !== primaryLap?.season);
       const place = (lap: NightFlightDriverLap, sampled: SampledDriverState3D, isPrimary: boolean) => {
         carDots.push({
-          driverCode: lap.driverCode, teamColor: lap.teamColor, progress: sampled.progress,
+          key: lap.key, teamColor: lap.teamColor, progress: sampled.progress,
           x: sampled.x, z: sampled.z, speedKph: sampled.speed, isPrimary,
         });
         tags.push({
-          label: lap.rank === 1 ? `P1 ${lap.driverCode}` : lap.driverCode,
+          label: showSeason ? lapLabel(lap, true) : lap.rank === 1 ? `P1 ${lap.driverCode}` : lap.driverCode,
           speedKph: sampled.speed, color: lap.teamColor,
           x: sampled.x, y: sampled.y, z: sampled.z, rank: lap.rank, isPrimary,
         });
@@ -561,14 +563,14 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       if (primaryLap) {
         const sampled = sampleDriverAtTime(primaryLap, rt.playbackTimeSec, s.circuit);
         const entry = rt.car ?? undefined;
-        const wrapped = Boolean(entry && (entry.driverCode !== primaryLap.driverCode
+        const wrapped = Boolean(entry && (entry.lap !== primaryLap
           || (entry.lastProgress >= 0 && Math.abs(sampled.progress - entry.lastProgress) > 0.35)));
         const params = buildCarParams(sampled, carDt, dt, entry, wrapped);
         if (entry) {
           if (entry.showTrail !== showTrail) { entry.showTrail = showTrail; entry.visual.setShowTrail(showTrail); }
           if (wrapped) entry.visual.resetTrail();
-          if (entry.driverCode !== primaryLap.driverCode) {
-            entry.driverCode = primaryLap.driverCode;
+          if (entry.lap !== primaryLap) {
+            entry.lap = primaryLap;
             entry.visual.setLivery(primaryLap.teamColor, primaryLap.compound, primaryLap.driverNumber);
           }
           entry.lastProgress = sampled.progress;
@@ -586,48 +588,49 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         });
         place(primaryLap, sampled, true);
 
-        for (const lap of s.driverLaps) {
-          if (lap === primaryLap) continue;
-          const visible = s.visibleRivalCodes.has(lap.driverCode);
-          const ghost = rt.ghosts.get(lap.driverCode);
+        const inRunUp = rt.playbackTimeSec < 0;
+        s.rivals.forEach((lap, i) => {
+          const ghost = rt.ghosts.get(lap.key);
+          // A rival without a run-up joins at the line
+          const visible = !inRunUp || lap.runUp.length > 0;
           if (ghost) ghost.group.visible = visible;
-          if (!visible) continue;
+          if (!visible) return;
           const g = sampleDriverAtTime(lap, rt.playbackTimeSec, s.circuit);
           // Laps start together, so ghosts would sit inside the selected car: ease them alongside when they are close
-          if (lap.driverCode === s.battleRivalCode) rivalTailM = Math.max(0, (sampled.x - g.x) * sampled.tangent[0] + (sampled.z - g.z) * sampled.tangent[2]);
+          if (s.isDuel) rivalTailM = Math.max(0, (sampled.x - g.x) * sampled.tangent[0] + (sampled.z - g.z) * sampled.tangent[2]);
           const near = 1 - THREE.MathUtils.smoothstep(Math.hypot(g.x - sampled.x, g.z - sampled.z), 4, 16);
-          const aside = near * (lap.rank % 2 ? 2.4 : -2.4);
+          const aside = near * (i % 2 ? 2.4 : -2.4);
           g.x += g.right[0] * aside; g.z += g.right[2] * aside;
           ghost?.update({
             pos: [g.x, g.y, g.z], tangent: g.tangent, up: g.up,
-            opacity: s.battleRivalCode ? 1 : 1 - near * 0.7,
+            opacity: s.isDuel ? 1 : 1 - near * 0.7,
           });
           place(lap, g, false);
-          if (shouldSnap && lap.driverCode === s.battleRivalCode) {
+          if (shouldSnap && s.isDuel) {
             const gapSec = lapTimeAtProgress(lap, sampled.progress) - rt.playbackTimeSec;
             // The one who finishes first starts the next lap: read the distance the short way round
             const lead = wrap01(sampled.progress - g.progress + 0.5) - 0.5;
-            rival = { driverCode: lap.driverCode, speedKph: g.speed, gapSec, gapM: lead * s.circuit.totalLengthM };
+            rival = { key: lap.key, speedKph: g.speed, gapSec, gapM: lead * s.circuit.totalLengthM };
           }
-        }
-        for (const [code, ghost] of rt.ghosts) if (code === primaryLap.driverCode) ghost.group.visible = false;
+        });
       }
 
       if (shouldSnap) {
         if (primaryLap && primarySample) {
           const [s1End, s2End] = s.circuit.sectorBoundaries;
+          const progress = rt.playbackTimeSec < 0 ? 0 : primarySample.progress;
           snapshot = {
-            mode: s.mode, lapTimeSec: rt.playbackTimeSec, totalLapSec, progress: primarySample.progress,
+            lapTimeSec: rt.playbackTimeSec, totalLapSec, runUpSec: -startSec, progress,
             speedKph: primarySample.speed, throttle: primarySample.throttle, brake: primarySample.brake,
             gear: primarySample.gear, rpm: crankRpm(primaryLap.gearRatios, primarySample), drsActive: primarySample.drs, sector: primarySample.sector,
-            s1TimeSec: primarySample.progress >= s1End ? primaryLap.s1Sec : null,
-            s2TimeSec: primarySample.progress >= s2End ? primaryLap.s2Sec : null,
+            s1TimeSec: progress >= s1End ? primaryLap.s1Sec : null,
+            s2TimeSec: progress >= s2End ? primaryLap.s2Sec : null,
             nextCorner: findNextCorner(s.circuit, primarySample.progress), carDots, rival,
           };
         } else {
           const f0 = sampleFrameAtProgress(s.circuit, 0);
           snapshot = {
-            mode: s.mode, lapTimeSec: 0, totalLapSec: 90, progress: 0, speedKph: 0, throttle: 0, brake: 0,
+            lapTimeSec: 0, totalLapSec: 90, runUpSec: 0, progress: 0, speedKph: 0, throttle: 0, brake: 0,
             gear: 1, rpm: 6200, drsActive: false, sector: f0.sector, s1TimeSec: null, s2TimeSec: null,
             nextCorner: findNextCorner(s.circuit, 0), carDots: [], rival: null,
           };
@@ -637,7 +640,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       updateCamera(activeCar, camMode, dt, nowMs);
       updateSun(activeCar, camMode);
       composer.render();
-      drawOverlay(camMode, activeCar, tags);
+      drawOverlay(camMode, activeCar, tags, showSeason ? tags.length : 4);
       if (snapshot) { lastSnapshotMs = nowMs; s.onSnapshot(snapshot); }
     };
 
@@ -646,25 +649,25 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     let recStream: MediaStream | null = null, stopRecResolve: ((blob: Blob | null) => void) | null = null;
 
     const seekToTime = (timeSec: number) => {
-      const totalSec = Math.max(1, getPrimaryLap(stateRef.current.driverLaps, stateRef.current.activeDriverCode)?.lapTimeSec ?? 90);
-      rt.playbackTimeSec = timeSec < 0 ? ((timeSec % totalSec) + totalSec) % totalSec : timeSec <= totalSec ? timeSec : timeSec % totalSec;
+      const totalSec = Math.max(1, stateRef.current.activeLap?.lapTimeSec ?? 90);
+      rt.playbackTimeSec = timeSec <= totalSec ? timeSec : timeSec % totalSec; // Below zero is the run-up; the frame clamps it
       rt.resetAllTrails(); rt.snapCamera = true;
       stepAndRender(0.016, performance.now(), true, false);
     };
     const seekToProgress = (progress: number) => {
-      const primary = getPrimaryLap(stateRef.current.driverLaps, stateRef.current.activeDriverCode);
+      const primary = stateRef.current.activeLap;
       if (primary) seekToTime(lapTimeAtProgress(primary, progress));
     };
     const jumpCorner = (delta: -1 | 1) => {
       const s = stateRef.current;
       if (s.circuit.corners.length === 0) return;
-      const primary = getPrimaryLap(s.driverLaps, s.activeDriverCode);
-      const curU = primary ? sampleDriverAtTime(primary, rt.playbackTimeSec, s.circuit).progress : 0;
-      const sorted = [...s.circuit.corners].sort((a, b) => a.progress - b.progress);
-      const target = delta === 1
-        ? (sorted.find((c) => c.progress > curU + 0.012) ?? sorted[0])
-        : ([...sorted].reverse().find((c) => c.progress < curU - 0.025) ?? sorted[sorted.length - 1]);
-      seekToProgress(wrap01(target.progress - 0.014));
+      const curU = s.activeLap && rt.playbackTimeSec >= 0 ? sampleDriverAtTime(s.activeLap, rt.playbackTimeSec, s.circuit).progress : -1;
+      // A jump lands a little before the corner, so the next jump compares landing spots or it would find the same corner again
+      const spots = s.circuit.corners.map((c) => Math.max(0, c.progress - 0.014)).sort((a, b) => a - b);
+      const target = delta === 1 ? (spots.find((u) => u > curU + 0.002) ?? spots[0]) : spots.reverse().find((u) => u < curU - 0.008);
+      // Back from the first corner is the start of the run-up
+      if (target === undefined) seekToTime(Number.NEGATIVE_INFINITY);
+      else seekToProgress(target);
     };
 
     const startRecording = (): boolean => {
@@ -709,7 +712,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
     window.__slipstreamHyperframe = {
       seek: seekToTime,
-      getDuration: () => Math.max(1, getPrimaryLap(stateRef.current.driverLaps, stateRef.current.activeDriverCode)?.lapTimeSec ?? 90),
+      getDuration: () => Math.max(1, stateRef.current.activeLap?.lapTimeSec ?? 90),
       setCamera: (mode) => {
         rt.cameraOverride = mode; rt.lookYaw = 0; rt.lookPitch = 0; rt.snapCamera = true;
         if (mode === "orbit") resetOrbitView();
@@ -813,7 +816,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const track = buildTrackMeshes(props.circuit, scenery);
     const env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
     rt.scene.add(env.group, track.group);
-    rt.track = track; rt.env = env; rt.playbackTimeSec = 0; rt.snapCamera = true;
+    rt.track = track; rt.env = env; rt.playbackTimeSec = Number.NEGATIVE_INFINITY; rt.snapCamera = true;
     track.setLayers(stateRef.current.layers);
     env.architectureGroup.visible = stateRef.current.layers.architecture;
     rt.applyAtmosphere(stateRef.current.atmosphere);
@@ -828,40 +831,41 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
   }, [props.circuit, props.circuitId]);
 
   // 3. One detailed car for the selected driver; switching driver only repaints it
+  const activeSeason = props.activeLap?.season ?? null;
   useEffect(() => {
     const rt = runtimeRef.current;
-    if (!rt) return;
-    preloadF1CarModels(props.seasonYear);
+    if (!rt || activeSeason == null) return;
+    preloadF1CarModels(activeSeason);
     let cancelled = false, visual: F1CarVisual | null = null;
-    void createRealF1CarVisual({ seasonYear: props.seasonYear, teamColorHex: "#ffffff" }).then((v) => {
+    void createRealF1CarVisual({ seasonYear: activeSeason, teamColorHex: "#ffffff" }).then((v) => {
       if (cancelled) { v.dispose(); return; }
       visual = v;
-      const s = stateRef.current, showTrail = s.layers.racingLine || s.mode === "track";
+      const s = stateRef.current, showTrail = s.layers.racingLine || s.cameraMode === "orbit";
       v.setShowTrail(showTrail);
       rt.carsRoot.add(v.group, v.trailMesh, v.sparksPoints);
-      // An empty code makes the next frame paint and place it
-      rt.car = { visual: v, driverCode: "", lastProgress: -1, lastSpeedKph: null, smoothLongG: 0, showTrail };
+      // Without a lap yet, the next frame paints and places it
+      rt.car = { visual: v, lap: null, lastProgress: -1, lastSpeedKph: null, smoothLongG: 0, showTrail };
     });
     return () => {
       cancelled = true;
       rt.car = null;
       if (visual) { rt.carsRoot.remove(visual.group, visual.trailMesh, visual.sparksPoints); visual.dispose(); }
     };
-  }, [props.seasonYear]);
+  }, [activeSeason]);
 
-  // 3b. A ghost for every driver, hidden until the lineup asks for it
+  // 3b. A ghost for every rival, in the car shape of its own season
   useEffect(() => {
     const rt = runtimeRef.current;
     if (!rt) return;
     let cancelled = false;
     const ghosts = new Map<string, GhostCarVisual>();
     rt.ghosts = ghosts;
-    for (const lap of props.driverLaps) {
-      createGhostCarVisual({ seasonYear: props.seasonYear, teamColorHex: lap.teamColor }).then((ghost) => {
+    for (const lap of props.rivals) {
+      createGhostCarVisual({ seasonYear: lap.season, teamColorHex: lap.teamColor }).then((ghost) => {
         if (cancelled) { ghost.dispose(); return; }
         ghost.group.visible = false;
         rt.carsRoot.add(ghost.group);
-        ghosts.set(lap.driverCode, ghost);
+        ghosts.set(lap.key, ghost);
       }).catch(() => { /* No model, no ghost: the map, tags and gap still work */ });
     }
     return () => {
@@ -869,7 +873,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       for (const ghost of ghosts.values()) { rt.carsRoot.remove(ghost.group); ghost.dispose(); }
       ghosts.clear();
     };
-  }, [props.seasonYear, props.driverLaps]);
+  }, [props.rivals]);
 
   // 4. Lightweight Reactive Sync Effects (Zero rAF Restarts)
   useEffect(() => { runtimeRef.current?.applyAtmosphere(props.atmosphere); }, [props.atmosphere]);
@@ -884,17 +888,13 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const rt = runtimeRef.current;
     if (!rt) return;
     rt.cameraOverride = null; rt.lookYaw = 0; rt.lookPitch = 0; rt.snapCamera = true;
-    if (props.cameraMode === "orbit" && props.mode === "track") rt.resetOrbitView();
-  }, [props.cameraMode, props.mode]);
+    rt.resetAllTrails();
+    if (props.cameraMode === "orbit") rt.resetOrbitView();
+  }, [props.cameraMode]);
   useEffect(() => {
     const rt = runtimeRef.current;
     if (rt) rt.snapCamera = true;
-  }, [props.activeDriverCode]);
-  useEffect(() => {
-    const rt = runtimeRef.current;
-    if (!rt) return;
-    rt.resetAllTrails(); rt.snapCamera = true;
-  }, [props.mode]);
+  }, [props.activeLap?.key]);
 
   if (webglError) {
     return (

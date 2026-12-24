@@ -5,16 +5,17 @@
 //     y3d = (Z - minZ) * zScale   (vertical elevation)
 //     z3d = -(Y - cy) * 0.1       (negated so top-down +Y view matches 2D broadcast maps)
 
-export type NightFlightMode = "track" | "onboard";
-
 export type NightFlightCameraMode = "orbit" | "tcam" | "cockpit" | "chase" | "heli";
 
 export type NightFlightAtmosphere = "midnight" | "dusk" | "daylight";
 
 export type NightFlightAudioMode = "off" | "v6" | "v8" | "v10" | "surge";
 
-/** Who shares the track: only the selected driver, one opponent, or the whole top 10 as ghosts. */
-export type NightFlightLineup = "solo" | "battle" | "all";
+/**
+ * Who shares the track with the selected driver: nobody, one opponent, their teammate, a lap from another season,
+ * every season's pole lap on this circuit, or the top 10.
+ */
+export type NightFlightLineup = "solo" | "battle" | "teammates" | "seasons" | "poles" | "all";
 
 export interface NightFlightLayers {
   turnNumbers: boolean;
@@ -53,7 +54,12 @@ export interface TelemetrySample3D {
   lateralM: number; // metres right of the centreline
 }
 
-export interface NightFlightDriverLap {
+/** One classified lap as the timing data lists it, before its telemetry is loaded. */
+export interface NightFlightLapEntry {
+  key: string; // "2025-VER": the same driver can be on track twice, once per season
+  season: number;
+  round: number;
+  session: string;
   rank: number; // 1 = Pole / Leader
   driverId: string | null;
   driverCode: string;
@@ -69,7 +75,12 @@ export interface NightFlightDriverLap {
   s2Sec: number | null;
   s3Sec: number | null;
   compound: string | null;
+}
+
+export interface NightFlightDriverLap extends NightFlightLapEntry {
   samples: TelemetrySample3D[];
+  /** The end of the lap before, up to the line: times run from below zero to 0. Empty when there is none. */
+  runUp: TelemetrySample3D[];
   /** Rpm per km/h for each gear (index = gear), 0 where the lap never used it. */
   gearRatios: number[];
 }
@@ -140,7 +151,7 @@ export interface BuiltCircuit3D {
 }
 
 export interface MiniMapCarDot {
-  driverCode: string;
+  key: string;
   teamColor: string;
   progress: number;
   x: number;
@@ -150,10 +161,11 @@ export interface MiniMapCarDot {
 }
 
 export interface NightFlightFrameSnapshot {
-  mode: NightFlightMode;
+  /** Below zero during the run-up; the lap starts at the line. */
   lapTimeSec: number;
   totalLapSec: number;
-  progress: number;
+  runUpSec: number;
+  progress: number; // 0 during the run-up
   speedKph: number;
   throttle: number;
   brake: number;
@@ -170,8 +182,8 @@ export interface NightFlightFrameSnapshot {
     distanceM: number;
   } | null;
   carDots: MiniMapCarDot[];
-  /** Battle opponent; gaps are positive while the selected driver is ahead. */
-  rival: { driverCode: string; speedKph: number; gapSec: number; gapM: number } | null;
+  /** The one opponent of a duel; gaps are positive while the selected driver is ahead, and mean nothing before the line. */
+  rival: { key: string; speedKph: number; gapSec: number; gapM: number } | null;
 }
 
 export interface NightFlightEngineHandle {

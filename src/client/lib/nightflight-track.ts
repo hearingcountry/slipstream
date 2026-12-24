@@ -10,6 +10,7 @@ import type {
   CircuitCorner3D,
   NightFlightDriverLap,
   NightFlightFrameSnapshot,
+  NightFlightLapEntry,
   SplineFrame3D,
   StraightZone3D,
   TelemetrySample3D,
@@ -19,29 +20,18 @@ import type {
 // Public Input / Output Types
 // ============================================================================
 
-export interface NightFlightDriverPayloadInput {
-  rank: number;
-  driverId: string | null;
-  driverCode: string;
-  driverNumber: string | null;
-  driverName: string;
-  teamName: string;
-  teamColor: string;
-  lapNumber: number;
-  lapTimeSec: number;
-  gapToPoleSec: number;
-  s1Sec: number | null;
-  s2Sec: number | null;
-  s3Sec: number | null;
-  compound: string | null;
+export interface NightFlightDriverPayloadInput extends NightFlightLapEntry {
   payload: TiTelemetryPayload;
+  /** The lap before this one; its last seconds become the run-up to the line. */
+  previousLap: TiTelemetryPayload | null;
 }
 
 export interface BuildNightFlightDataArgs {
   raceDetail: RaceDetailResponse;
   lapsBundle: SessionLapsBundleResponse | null;
   cornersRaw: TiCornersRaw | null;
-  driverPayloads: NightFlightDriverPayloadInput[];
+  /** The lap that draws the track; without one the corner map does. */
+  pole: NightFlightDriverPayloadInput | null;
 }
 
 export interface SampledDriverState3D extends TelemetrySample3D {
@@ -117,7 +107,7 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
   return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * (p1 - p2) + p3 - p0) * t * t * t);
 }
 
-function extractSurname(fullName: string, fallbackCode: string): string {
+export function extractSurname(fullName: string, fallbackCode: string): string {
   const cleaned = fullName.trim();
   if (!cleaned) return fallbackCode;
   const parts = cleaned.replace(/\s+Jr\.?$/i, "").split(/\s+/);
@@ -436,7 +426,7 @@ function findNearestFrameXZ(
  * When `hintProgress` is provided, searches within `±windowProgress` first so figure-8
  * crossovers (Suzuka) and adjacent hairpins (Monaco) never mis-snap.
  */
-function projectPointOntoSplineXZ(
+export function projectPointOntoSplineXZ(
   frames: SplineFrame3D[],
   x3d: number,
   z3d: number,
@@ -552,32 +542,15 @@ function applyBanking(frames: SplineFrame3D[], corners: CircuitCorner3D[], circu
   frames.forEach((f, i) => { if (Math.abs(bank[i]) > 1e-3) f.bank = bank[i]; });
 }
 
-export function buildNightFlightData(args: BuildNightFlightDataArgs): {
+export function buildNightFlightData({ raceDetail, lapsBundle, cornersRaw, pole }: BuildNightFlightDataArgs): {
   circuit: BuiltCircuit3D;
-  driverLaps: NightFlightDriverLap[];
+  poleLap: NightFlightDriverLap | null;
 } {
-  const { raceDetail, lapsBundle, cornersRaw, driverPayloads } = args;
-  const seasonYear = raceDetail.season.year;
-
-  // Sort driver payloads by rank ascending (rank 1 = Pole / Primary)
-  const sortedDrivers = driverPayloads
-    .slice()
-    .sort((a, b) => a.rank - b.rank || a.lapTimeSec - b.lapTimeSec);
-
-  // 1. Choose primary path geometry (prefer pole driver telemetry; fallback to TrackX/TrackY)
-  let primaryDriver: NightFlightDriverPayloadInput | null = null;
-  let rawPath: RawPathPoint[] = [];
-  let hasElevation = false;
-
-  for (const d of sortedDrivers) {
-    const extracted = extractRawPathFromTelemetry(d.payload);
-    if (extracted.points.length >= 24) {
-      primaryDriver = d;
-      rawPath = extracted.points;
-      hasElevation = extracted.hasElevation;
-      break;
-    }
-  }
+  // 1. Choose primary path geometry (prefer pole telemetry; fallback to TrackX/TrackY)
+  const extracted = pole ? extractRawPathFromTelemetry(pole.payload) : null;
+  const primaryDriver = extracted && extracted.points.length >= 24 ? pole : null;
+  let rawPath: RawPathPoint[] = primaryDriver && extracted ? extracted.points : [];
+  let hasElevation = primaryDriver && extracted ? extracted.hasElevation : false;
 
   if (rawPath.length < 24) {
     const trackFallback = extractRawPathFromCorners(cornersRaw);
@@ -814,7 +787,7 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
     0.5 * Math.hypot(maxX - minX, maxZBound - minZBound),
   );
 
-  // 4. Transform all driver telemetry payloads into TelemetrySample3D[]
+  // 4. Transform the pole telemetry into TelemetrySample3D[]
   const origin = {
     cx,
     cy,
@@ -823,19 +796,7 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
     zScale,
   };
 
-  const driverLaps: NightFlightDriverLap[] = sortedDrivers.map((d) =>
-    buildDriverLap(d, frames, totalLengthM, origin, yFloorShift, seasonYear),
-  );
-
-  const primaryLap =
-    driverLaps.find((l) => l.samples.length >= 20) ??
-    (driverLaps.length > 0 ? driverLaps[0] : null);
-
-  if (primaryLap) {
-    for (const lap of driverLaps) {
-      if (lap !== primaryLap) lap.samples = pinToSectors(lap, primaryLap, frames, totalLengthM);
-    }
-  }
+  const primaryLap = pole ? buildDriverLap(pole, frames, totalLengthM, origin) : null;
 
   // 5. Map speedHintKph & maxSpeedKph from pole telemetry (or curvature physics fallback)
   let maxSpeedKph = 0;
@@ -950,53 +911,103 @@ export function buildNightFlightData(args: BuildNightFlightDataArgs): {
     },
   };
 
-  return { circuit, driverLaps };
+  return { circuit, poleLap: primaryLap };
 }
 
 // ============================================================================
 // Driver Lap Telemetry Processing
 // ============================================================================
 
+const RUN_UP_SEC = 10;
+const NO_SHIFT = { dx: 0, dz: 0 };
+
+/** A further lap on a circuit that is already built; `shift` moves a lap from another season onto it. */
+export function buildLapOnCircuit(
+  input: NightFlightDriverPayloadInput, circuit: BuiltCircuit3D, reference: NightFlightDriverLap | null, shift = NO_SHIFT,
+): NightFlightDriverLap {
+  const lap = buildDriverLap(input, circuit.frames, circuit.totalLengthM, circuit.origin, shift);
+  return reference ? { ...lap, samples: pinToSectors(lap, reference, circuit.frames, circuit.totalLengthM) } : lap;
+}
+
 function buildDriverLap(
-  input: NightFlightDriverPayloadInput,
+  { payload, previousLap, ...entry }: NightFlightDriverPayloadInput,
   frames: SplineFrame3D[],
   totalLengthM: number,
   origin: BuiltCircuit3D["origin"],
-  yFloorShift: number,
-  seasonYear: number,
+  shift = NO_SHIFT,
 ): NightFlightDriverLap {
-  const tel = input.payload?.tel;
-  const n = Math.min(tel?.x?.length ?? 0, tel?.y?.length ?? 0, tel?.time?.length ?? 0);
-  const surname = extractSurname(input.driverName, input.driverCode);
+  const rows = projectTelemetry(payload.tel, frames, totalLengthM, origin, shift, entry.season);
+  if (rows.length < 4) return { ...entry, lapTimeSec: Math.max(1, entry.lapTimeSec || 80), samples: [], runUp: [], gearRatios: [] };
 
-  if (!tel || n < 4) {
-    return {
-      rank: input.rank,
-      driverId: input.driverId,
-      driverCode: input.driverCode,
-      driverNumber: input.driverNumber,
-      driverName: input.driverName,
-      surname,
-      teamName: input.teamName,
-      teamColor: input.teamColor,
-      lapNumber: input.lapNumber,
-      lapTimeSec: Math.max(1, input.lapTimeSec || 80),
-      gapToPoleSec: input.gapToPoleSec,
-      s1Sec: input.s1Sec,
-      s2Sec: input.s2Sec,
-      s3Sec: input.s3Sec,
-      compound: input.compound,
-      samples: [],
-      gearRatios: [],
-    };
+  const tStart = rows[0].timeSec;
+  const rawDuration = rows[rows.length - 1].timeSec - tStart;
+  const targetLapTime = entry.lapTimeSec > 1 ? entry.lapTimeSec : rawDuration > 1 ? rawDuration : 80;
+  const timeScale = rawDuration > 1 ? targetLapTime / rawDuration : 1;
+
+  // Normalize timeSec monotonically across 0..lapTimeSec
+  const samples: TelemetrySample3D[] = [];
+  let prevTime = -1;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    let tNorm = rawDuration > 1 ? (r.timeSec - tStart) * timeScale : (i / Math.max(1, rows.length - 1)) * targetLapTime;
+    tNorm = clamp(tNorm, 0, targetLapTime);
+    if (samples.length > 0 && tNorm <= prevTime + 1e-5) {
+      tNorm = Math.min(targetLapTime, prevTime + 1e-4);
+      if (tNorm <= prevTime) continue;
+    }
+    prevTime = tNorm;
+    samples.push({ ...r, timeSec: tNorm });
   }
 
+  const gearRatios = measureGearRatios(samples);
+  const before = previousLap ? extractRunUp(previousLap.tel, samples[0], frames, totalLengthM, origin, shift, entry.season) : [];
+  const driven = alignGears(smoothLapMotion([...before, ...samples], frames, totalLengthM, targetLapTime), gearRatios);
+  const line = driven.findIndex((s) => s.timeSec >= 0);
+  return {
+    ...entry,
+    lapTimeSec: targetLapTime,
+    samples: driven.slice(line),
+    runUp: line > 0 ? driven.slice(0, line + 1) : [],
+    gearRatios,
+  };
+}
+
+/** The last seconds of the lap before, timed back from the line. Empty unless they run cleanly on track into this lap's start. */
+export function extractRunUp(
+  tel: TiTelemetryPayload["tel"], start: Pick<TelemetrySample3D, "x" | "z">,
+  frames: SplineFrame3D[], totalLengthM: number, origin: BuiltCircuit3D["origin"], shift: { dx: number; dz: number }, seasonYear: number,
+): TelemetrySample3D[] {
+  const n = tel?.time?.length ?? 0, end = toFinite(tel?.time?.[n - 1]);
+  if (end == null) return [];
+  // The wait in the garage can be 10,000 samples long: cut the tail off before doing any work on it
+  const from = tel.time.findIndex((t) => t >= end - RUN_UP_SEC - 0.5);
+  const tail = Object.fromEntries(
+    Object.entries(tel).map(([name, values]) => [name, Array.isArray(values) ? values.slice(from) : values]),
+  ) as unknown as TiTelemetryPayload["tel"];
+  const rows = projectTelemetry(tail, frames, totalLengthM, origin, shift, seasonYear)
+    .map((r) => ({ ...r, timeSec: r.timeSec - end }));
+  const last = rows[rows.length - 1];
+  const isClean = rows.length >= 16 && rows[0].timeSec <= -RUN_UP_SEC
+    && Math.hypot(last.x - start.x, last.z - start.z) < 60
+    && rows.every((r, i) => {
+      const f = frameAt(frames, totalLengthM, r.progress).pos;
+      return r.speed > 15 && Math.hypot(r.x - f[0], r.z - f[2]) < 25 && (i === 0 || r.timeSec - rows[i - 1].timeSec < 1.5);
+    });
+  // The sample on the line belongs to the lap itself
+  return isClean ? rows.filter((r) => r.timeSec < -0.02) : [];
+}
+
+export const runUpSec = (lap: NightFlightDriverLap | null): number => (lap?.runUp.length ? -lap.runUp[0].timeSec : 0);
+
+/** Raw telemetry rows placed on the circuit, in time order; `timeSec` is still the file's own clock. */
+function projectTelemetry(
+  tel: TiTelemetryPayload["tel"], frames: SplineFrame3D[], totalLengthM: number,
+  origin: BuiltCircuit3D["origin"], shift: { dx: number; dz: number }, seasonYear: number,
+): TelemetrySample3D[] {
+  const n = Math.min(tel?.x?.length ?? 0, tel?.y?.length ?? 0, tel?.time?.length ?? 0);
+  if (n < 4) return [];
   const drsFlags = normalizeDrsFlags(tel.drs, seasonYear);
   const brakePct = normalizeBrakeSeries(tel.brake, n);
-  const { values: zClean, hasValidElevation } = sanitizeElevationSeries(tel.z, n);
-  const zSmoothed =
-    hasValidElevation && origin.zScale > 0 ? smoothLinearGaussian(zClean, 3, 1.6) : zClean;
-
   // Estimate distance span for progress hint seeding (prevents Suzuka bridge jump)
   let maxDist = 0;
   for (let i = 0; i < n; i++) {
@@ -1022,21 +1033,7 @@ function buildDriverLap(
   const medY = validY.length > 0 ? validY[Math.floor(validY.length * 0.5)] : origin.cy;
   const medDistFromOrigin = Math.hypot(medX, medY);
 
-  interface RawSampleRow {
-    rawTime: number;
-    progress: number;
-    x: number;
-    y: number;
-    z: number;
-    speed: number;
-    throttle: number;
-    brake: number;
-    gear: number;
-    rpm: number;
-    drs: boolean;
-  }
-
-  const rows: RawSampleRow[] = [];
+  const rows: TelemetrySample3D[] = [];
   let prevProgress: number | null = null;
 
   for (let i = 0; i < n; i++) {
@@ -1046,8 +1043,8 @@ function buildDriverLap(
     if (rawT == null || rawX == null || rawY == null) continue;
     if (Math.hypot(rawX, rawY) < 1e-3 && medDistFromOrigin > 500) continue;
 
-    const x3d = (rawX - origin.cx) * origin.scale;
-    const z3d = -(rawY - origin.cy) * origin.scale;
+    const x3d = (rawX - origin.cx) * origin.scale + shift.dx;
+    const z3d = -(rawY - origin.cy) * origin.scale + shift.dz;
 
     // Seed progress hint from rel_distance, distance, or previous sample
     let hint: number | null = prevProgress;
@@ -1062,15 +1059,6 @@ function buildDriverLap(
     }
 
     const proj = projectPointOntoSplineXZ(frames, x3d, z3d, hint, 0.08, 75);
-    const frameY = frames[proj.frameIndex].pos[1];
-
-    let y3d = frameY;
-    if (hasValidElevation && origin.zScale > 0) {
-      const rawY3d = Math.max(0, (zSmoothed[i] - origin.minZ) * origin.zScale - yFloorShift);
-      // On track the car stays on the smoothed asphalt: leaking the noisy GPS height made it bob
-      y3d = proj.dist < 32 ? frameY : rawY3d;
-    }
-
     const speed = clamp(toFinite(tel.speed?.[i]) ?? 0, 0, 400);
     const throttle = clamp(toFinite(tel.throttle?.[i]) ?? 0, 0, 100);
     const brake = brakePct[i] ?? 0;
@@ -1079,10 +1067,10 @@ function buildDriverLap(
     const drs = drsFlags[i] ?? false;
 
     rows.push({
-      rawTime: rawT,
+      timeSec: rawT,
       progress: proj.progress,
       x: x3d,
-      y: y3d,
+      y: frames[proj.frameIndex].pos[1], // The asphalt, not the noisy GPS height, which made the car bob
       z: z3d,
       speed,
       throttle,
@@ -1090,90 +1078,11 @@ function buildDriverLap(
       gear,
       rpm,
       drs,
+      lateralM: 0,
     });
     prevProgress = proj.progress;
   }
-
-  if (rows.length === 0) {
-    return {
-      rank: input.rank,
-      driverId: input.driverId,
-      driverCode: input.driverCode,
-      driverNumber: input.driverNumber,
-      driverName: input.driverName,
-      surname,
-      teamName: input.teamName,
-      teamColor: input.teamColor,
-      lapNumber: input.lapNumber,
-      lapTimeSec: Math.max(1, input.lapTimeSec || 80),
-      gapToPoleSec: input.gapToPoleSec,
-      s1Sec: input.s1Sec,
-      s2Sec: input.s2Sec,
-      s3Sec: input.s3Sec,
-      compound: input.compound,
-      samples: [],
-      gearRatios: [],
-    };
-  }
-
-  // Sort by rawTime so timestamps are strictly ordered
-  rows.sort((a, b) => a.rawTime - b.rawTime);
-
-  const tStart = rows[0].rawTime;
-  const tEnd = rows[rows.length - 1].rawTime;
-  const rawDuration = tEnd - tStart;
-  const targetLapTime =
-    input.lapTimeSec > 1 ? input.lapTimeSec : rawDuration > 1 ? rawDuration : 80;
-  const timeScale = rawDuration > 1 ? targetLapTime / rawDuration : 1;
-
-  // Normalize timeSec monotonically across 0..lapTimeSec
-  const samples: TelemetrySample3D[] = [];
-  let prevTime = -1;
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    let tNorm = rawDuration > 1 ? (r.rawTime - tStart) * timeScale : (i / Math.max(1, rows.length - 1)) * targetLapTime;
-    tNorm = clamp(tNorm, 0, targetLapTime);
-    if (samples.length > 0 && tNorm <= prevTime + 1e-5) {
-      tNorm = Math.min(targetLapTime, prevTime + 1e-4);
-      if (tNorm <= prevTime) continue;
-    }
-    prevTime = tNorm;
-    samples.push({
-      timeSec: tNorm,
-      progress: r.progress,
-      x: r.x,
-      y: r.y,
-      z: r.z,
-      speed: r.speed,
-      throttle: r.throttle,
-      brake: r.brake,
-      gear: r.gear,
-      rpm: r.rpm,
-      drs: r.drs,
-      lateralM: 0,
-    });
-  }
-
-  const gearRatios = measureGearRatios(samples);
-  return {
-    rank: input.rank,
-    driverId: input.driverId,
-    driverCode: input.driverCode,
-    driverNumber: input.driverNumber,
-    driverName: input.driverName,
-    surname,
-    teamName: input.teamName,
-    teamColor: input.teamColor,
-    lapNumber: input.lapNumber,
-    lapTimeSec: targetLapTime,
-    gapToPoleSec: input.gapToPoleSec,
-    s1Sec: input.s1Sec,
-    s2Sec: input.s2Sec,
-    s3Sec: input.s3Sec,
-    compound: input.compound,
-    samples: alignGears(smoothLapMotion(samples, frames, totalLengthM, targetLapTime), gearRatios),
-    gearRatios,
-  };
+  return rows.sort((a, b) => a.timeSec - b.timeSec);
 }
 
 /** Rpm arrives a few times a second and out of step with the gear; the ratio between rpm and speed is fixed per gear. */
@@ -1207,6 +1116,7 @@ const MOTION_STEP_SEC = 0.1;
  * GPS positions and their timestamps drift apart by up to a second, so replaying them as they are makes the car
  * lurch. Drive the car by its own speed trace instead and let the positions correct only the slow error.
  * A lap starts and ends on the line by definition, which also makes the gap at the flag match the lap times.
+ * Samples before time 0 are the run-up: the same drive, continued backwards from the line.
  */
 export function smoothLapMotion(
   samples: TelemetrySample3D[],
@@ -1227,9 +1137,10 @@ export function smoothLapMotion(
 
   const count = Math.max(4, Math.round(lapTimeSec / MOTION_STEP_SEC));
   const step = lapTimeSec / count;
+  const lead = Math.max(0, Math.floor(Math.min(RUN_UP_SEC, -samples[0].timeSec) / step)), total = lead + count;
   const rows: TelemetrySample3D[] = [], gps: number[] = [], lat: number[] = [], driven: number[] = [0];
-  for (let i = 0, k = 0; i <= count; i++) {
-    const t = i * step;
+  for (let i = 0, k = 0; i <= total; i++) {
+    const t = (i - lead) * step;
     while (k < samples.length - 2 && samples[k + 1].timeSec <= t) k++;
     const a = samples[k], b = samples[k + 1];
     const w = clamp((t - a.timeSec) / Math.max(1e-6, b.timeSec - a.timeSec), 0, 1);
@@ -1243,14 +1154,16 @@ export function smoothLapMotion(
     if (i > 0) driven.push(driven[i - 1] + ((rows[i - 1].speed + rows[i].speed) / 7.2) * step);
   }
 
-  const scale = driven[count] > 1 ? totalLengthM / driven[count] : 1;
-  const drift = smoothLinearGaussian(gps.map((g, i) => g - driven[i] * scale), 90, 35);
+  const atLine = driven[lead], lapM = driven[total] - atLine, scale = lapM > 1 ? totalLengthM / lapM : 1;
+  const along = driven.map((d) => (d - atLine) * scale);
+  const drift = smoothLinearGaussian(gps.map((g, i) => g - along[i]), 90, 35);
   const smoothLat = smoothLinearGaussian(lat, 12, 4);
   const maxLat = TRACK_HALF_WIDTH_M - 1.2;
-  let prev = 0;
+  let prev = Number.NEGATIVE_INFINITY;
   return rows.map((row, i) => {
-    const fromEnd = clamp(Math.min(i, count - i) / 40, 0, 1);
-    prev = i === count ? totalLengthM : Math.max(prev, driven[i] * scale + drift[i] * fromEnd);
+    const fromLine = clamp(Math.min(Math.abs(i - lead), total - i) / 40, 0, 1);
+    prev = i === lead ? 0 : i === total ? totalLengthM : Math.max(prev, along[i] + drift[i] * fromLine);
+    if (i < lead) prev = Math.min(prev, 0);
     return placeOnTrack({ ...row, lateralM: clamp(smoothLat[i], -maxLat, maxLat) }, prev, frames, totalLengthM);
   });
 }
@@ -2014,7 +1927,7 @@ export function sampleDriverAtTime(
   timeSec: number,
   circuit: BuiltCircuit3D,
 ): SampledDriverState3D {
-  const samples = lap.samples;
+  const samples = timeSec < 0 && lap.runUp.length > 1 ? lap.runUp : lap.samples;
   const n = samples.length;
 
   if (n === 0) {
@@ -2045,13 +1958,8 @@ export function sampleDriverAtTime(
       ? lap.lapTimeSec
       : Math.max(1e-3, samples[n - 1].timeSec);
 
-  // Preserve exact endpoints when scrubbing [0..lapLen], wrap cleanly for continuous playback
-  const t =
-    timeSec < 0
-      ? ((timeSec % lapLen) + lapLen) % lapLen
-      : timeSec <= lapLen
-        ? timeSec
-        : timeSec % lapLen;
+  // Before the line time runs back into the run-up; past the flag it wraps for continuous playback
+  const t = timeSec <= lapLen ? Math.max(samples[0].timeSec, timeSec) : timeSec % lapLen;
 
   if (n === 1 || t <= samples[0].timeSec) {
     const s = samples[0];

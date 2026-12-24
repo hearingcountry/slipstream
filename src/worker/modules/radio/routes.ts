@@ -8,6 +8,7 @@ import {
   RadioSearchResponseSchema,
 } from "../../schemas/openapi";
 import { D1_CACHE_CONTROL, resolveTeamColor } from "../../services/db-queries";
+import { phraseCondition } from "./search";
 
 const PAGE_SIZE = 30;
 
@@ -15,9 +16,9 @@ const searchRadioRoute = createRoute({
   method: "get",
   path: "/radio/search",
   tags: ["Radio"],
-  summary: "Search race team-radio transcripts",
+  summary: "Search team-radio transcripts",
   description:
-    "Finds a phrase in the automatic transcripts of race team radio, newest first, with the driver, race and audio path of each clip. Without a phrase it lists the newest clips.",
+    "Finds a phrase, from the start of a word, in the automatic transcripts of race, qualifying and sprint team radio. Lists the newest first, with the driver, race, session and audio path of each clip. Without a phrase it lists the newest clips.",
   request: { query: RadioSearchQuerySchema },
   responses: {
     200: {
@@ -36,6 +37,7 @@ interface TranscriptRow {
   clip_file: string;
   transcript: string;
   source: string;
+  session: string;
 }
 
 interface RaceRow {
@@ -59,14 +61,15 @@ interface EntrantRow {
 export const radioRoutes = createOpenAPIApp();
 
 radioRoutes.openapi(searchRadioRoute, async (c) => {
-  const { q, year, driver, page } = c.req.valid("query");
+  const { q, year, driver, session, page } = c.req.valid("query");
 
   const where: string[] = [];
   const binds: Array<string | number> = [];
   if (q) {
-    // shortcut: LIKE scans the whole table (about 15,000 rows). Move to FTS5 if it grows tenfold.
-    where.push("transcript LIKE ? ESCAPE '\\'");
-    binds.push(`%${q.replace(/[\\%_]/g, "\\$&")}%`);
+    // shortcut: this scans the whole table (about 23,000 rows). Move to FTS5 if it grows tenfold.
+    const phrase = phraseCondition(q);
+    where.push(phrase.sql);
+    binds.push(...phrase.binds);
   }
   if (year) {
     where.push("season_year = ?");
@@ -81,13 +84,18 @@ radioRoutes.openapi(searchRadioRoute, async (c) => {
     );
     binds.push(driver);
   }
+  if (session) {
+    // "Sprint" also covers "Sprint Qualifying" and "Sprint Shootout".
+    where.push("session LIKE ?");
+    binds.push(`${session}%`);
+  }
   const filter = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
 
   const [countRes, rowsRes, racesRes, entrantsRes] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT COUNT(*) AS total FROM radio_transcripts ${filter}`).bind(...binds),
     // The last 19 characters are the date, the time and ".MP3".
     c.env.DB.prepare(
-      `SELECT season_year, clip_file, transcript, source FROM radio_transcripts ${filter}
+      `SELECT season_year, clip_file, transcript, source, session FROM radio_transcripts ${filter}
        ORDER BY substr(clip_file, -19) DESC, clip_file LIMIT ? OFFSET ?`,
     ).bind(...binds, PAGE_SIZE, (page - 1) * PAGE_SIZE),
     c.env.DB.prepare("SELECT season_year, round, short_name, ti_event_name, date FROM races"),
@@ -112,6 +120,7 @@ radioRoutes.openapi(searchRadioRoute, async (c) => {
       seasonYear: row.season_year,
       round: race?.round ?? null,
       raceName: race?.short_name ?? null,
+      session: row.session,
       date: clip.raceDates[0],
       driverId: entrant?.driver_id ?? null,
       driverCode: entrant?.driver_code ?? null,
@@ -120,7 +129,7 @@ radioRoutes.openapi(searchRadioRoute, async (c) => {
       transcript: row.transcript,
       source: row.source,
       audioPath: race?.ti_event_name && entrant
-        ? `${race.ti_event_name}/Race/${entrant.driver_code}/radio/${row.clip_file.replace(/\.MP3$/, ".mp3")}`
+        ? `${race.ti_event_name}/${row.session}/${entrant.driver_code}/radio/${row.clip_file.replace(/\.MP3$/, ".mp3")}`
         : null,
     }];
   });

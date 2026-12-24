@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { CrossSeasonCompareResponse, RadioSearchClip, SeasonSummary } from "@shared/types";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Loader2, Pause, Play, Search } from "@/components/ui/icons";
@@ -11,6 +12,13 @@ import { api } from "@/lib/api";
 import { splitMatches } from "../lib/highlight";
 
 const SUGGESTIONS = ["box box", "world champion", "puncture", "no power", "blue flags", "are you okay", "safety car", "smooth operator"];
+
+const SESSION_OPTIONS = [
+  { value: "", label: "All sessions" },
+  { value: "Race", label: "Race" },
+  { value: "Qualifying", label: "Qualifying" },
+  { value: "Sprint", label: "Sprint" },
+];
 
 const formatDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -43,11 +51,12 @@ function ClipRow({ clip, phrase, playback, onToggle }: {
             ? <Link to={`/drivers/${encodeURIComponent(clip.driverId)}`} className="font-semibold text-white hover:underline">{who}</Link>
             : <span className="font-semibold text-white">{who}</span>}
           {clip.round != null && (
-            <Link to={`/${clip.seasonYear}/race/${clip.round}?session=Race&tab=radio-control`} className="text-zinc-300 underline decoration-white/25 underline-offset-2 hover:text-white">
+            <Link to={`/${clip.seasonYear}/race/${clip.round}?session=${encodeURIComponent(clip.session)}&tab=radio-control`} className="text-zinc-300 underline decoration-white/25 underline-offset-2 hover:text-white">
               {clip.raceName} {clip.seasonYear}
             </Link>
           )}
-          <span className="text-xs text-zinc-400">{formatDate(clip.date)}</span>
+          <span className="text-xs text-zinc-400">{clip.session}, {formatDate(clip.date)}</span>
+          {clip.source === "whisper" && <Badge variant="outline">Auto transcript</Badge>}
         </p>
         <p className="mt-1.5 break-words text-base leading-relaxed text-zinc-100">
           {splitMatches(clip.transcript, phrase).map((part, index) =>
@@ -64,6 +73,7 @@ export default function RadioArchivePage() {
   const phrase = params.get("q")?.trim() ?? "";
   const year = params.get("year") ?? "";
   const driver = params.get("driver") ?? "";
+  const session = params.get("session") ?? "";
   const [draft, setDraft] = useState(phrase);
   const [clips, setClips] = useState<RadioSearchClip[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -76,7 +86,7 @@ export default function RadioArchivePage() {
   const audio = useRef<HTMLAudioElement>(null);
 
   // A filter change restarts at page 1 with an empty list.
-  const filterKey = `${phrase}|${year}|${driver}`;
+  const filterKey = `${phrase}|${year}|${driver}|${session}`;
   const [shownKey, setShownKey] = useState(filterKey);
   if (shownKey !== filterKey) {
     setShownKey(filterKey);
@@ -95,7 +105,7 @@ export default function RadioArchivePage() {
     let current = true;
     setLoading(true);
     setError(false);
-    api.searchRadio({ q: phrase.length >= 2 ? phrase : "", year, driver, page })
+    api.searchRadio({ q: phrase.length >= 2 ? phrase : "", year, driver, session, page })
       .then((value) => {
         if (!current) return;
         setTotal(value.total);
@@ -104,7 +114,7 @@ export default function RadioArchivePage() {
       .catch(() => { if (current) setError(true); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [phrase, year, driver, page]);
+  }, [phrase, year, driver, session, page]);
 
   // The playing clip may leave the list with a new filter, and its pause button with it.
   useEffect(() => {
@@ -151,7 +161,7 @@ export default function RadioArchivePage() {
       <header>
         <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Radio archive</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground sm:text-base">
-          Search what drivers and engineers said during races, then listen to the clip.
+          Search what drivers and engineers said in races, qualifying and sprints, then listen to the clip.
         </p>
       </header>
 

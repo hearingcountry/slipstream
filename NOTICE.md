@@ -48,14 +48,18 @@ Exact source files are listed in `src/client/lib/photos.ts`. These photos are no
 
 ## Circuit photos
 
-`src/client/assets/circuits/` holds resized, cropped copies from Wikimedia Commons, except Madring:
+`src/client/assets/circuits/` holds resized, cropped copies from Wikimedia Commons, except Jeddah and Madring. Some are also rotated:
 
-- Planet Labs, Inc. SkySat images (Baku, Catalunya, Hungaroring, Interlagos, Melbourne, Mexico City, Monaco, Montreal, Monza, Shanghai, Silverstone, Spa-Francorchamps, Spielberg), CC BY-SA 4.0.
+- Planet Labs, Inc. SkySat images (Bahrain, Baku, Catalunya, Hockenheimring, Hungaroring, Interlagos, Melbourne, Mexico City, Monaco, Montreal, Monza, Paul Ricard, Shanghai, Silverstone, Sochi, Spa-Francorchamps, Spielberg), CC BY-SA 4.0.
 - Austin by Spheroidite, CC0.
 - Marina Bay by Dietmar Rabich, Yas Marina by TravelPhotosNL, Miami by Bassfish22 and Lusail by Dmitry Racer, CC BY-SA 4.0.
 - Suzuka by BWard 1997 and Las Vegas by Nascar9919, CC BY 4.0.
 - Sepang by CK Tan, CC BY 3.0.
-- Zandvoort by Quistnix, CC BY-SA 3.0.
+- Zandvoort by Quistnix and Istanbul by Adbar, CC BY-SA 3.0.
+- Mugello by Anna.Massini and Nürburgring by Wolkenkratzer, CC BY-SA 4.0.
+- Portimão by Vitor Oliveira, CC BY-SA 2.0.
+- Imola by Marpol, public domain.
+- Jeddah (not from Commons): [Sentinel-2 image of 26 November 2026](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_37QED_20261126_0_L2A), rotated (north is to the left), cropped and upscaled. Contains modified Copernicus Sentinel data 2026. Same terms as Madring below.
 - Madring (not from Commons): [Sentinel-2 image of 12 September 2026](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2C_30TVK_20260912_0_L2A), cropped and upscaled. Contains modified Copernicus Sentinel data 2026. Free to reproduce, distribute and adapt under the [Copernicus Sentinel legal notice](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice).
 
 Resized copies of CC BY-SA photos are shared under the same licence.

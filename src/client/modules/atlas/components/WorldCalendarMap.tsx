@@ -9,7 +9,7 @@ import {
   RotateCcw,
 } from "@/components/ui/icons";
 import type { CircuitAtlasEntry, CircuitAtlasResponse } from "@shared/types";
-import { normalizeHexColor } from "@shared/f1-constants";
+import { hasLapData, normalizeHexColor } from "@shared/f1-constants";
 import {
   echarts,
   SLIPSTREAM_ECHARTS_THEME,
@@ -660,14 +660,14 @@ export function WorldCalendarMap({
             <span>{seasonYear} Race calendar map</span>
           </CardTitle>
           <CardDescription className="max-sm:hidden">
-            Select a circuit to see its layout, tyres, contract and pole-lap history. Curved lines show the flights between races.
+            Select a circuit to see its layout{hasLapData(seasonYear) && ", tyres, contract"} and pole-lap history. Curved lines {hasLapData(seasonYear) ? "show the flights between races" : "join one race to the next"}.
           </CardDescription>
         </div>
 
         {/* Tactical Map Controls */}
         <div className="hidden flex-wrap items-center gap-2.5 sm:flex">
           {/* Color Mode Segmented Toggle */}
-          <div
+          {hasLapData(seasonYear) && <div
             role="group"
             aria-label="Pin color mode"
             className="inline-flex items-center rounded-lg border border-white/[0.09] bg-surface-sunken p-0.5"
@@ -696,7 +696,7 @@ export function WorldCalendarMap({
             >
               Winner Team
             </button>
-          </div>
+          </div>}
 
           {/* Flight Arcs Switch */}
           <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-surface-sunken px-2.5 py-1">

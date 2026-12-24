@@ -13,6 +13,7 @@ import type { DhlPitStopRow, SeasonOverviewResponse } from "@shared/types";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { HERO } from "@shared/season-headline";
+import { hasLapData } from "@shared/f1-constants";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Deferred } from "@/components/ui/deferred";
 import { Badge } from "@/components/ui/badge";
@@ -103,7 +104,10 @@ export function SeasonOverviewPage() {
       ? parsedYear
       : selectedSeason;
 
-  const activeTab = parseWorkspaceTab(searchParams.get("tab"));
+  // Stop times start in 2018; older pit lane times are on each race page.
+  const hasPitTab = hasLapData(activeYear);
+  const requestedTab = parseWorkspaceTab(searchParams.get("tab"));
+  const activeTab = requestedTab === "pitstops" && !hasPitTab ? "championship" : requestedTab;
 
   const handleTabChange = useCallback(
     (next: unknown) => {
@@ -160,7 +164,10 @@ export function SeasonOverviewPage() {
         setLoading(false);
       });
 
-    api
+    if (!hasPitTab) {
+      setDhlPitStops([]);
+      setPitStopsLoading(false);
+    } else api
       .getSeasonPitStops(activeYear)
       .then((res) => {
         if (cancelled) return;
@@ -176,7 +183,7 @@ export function SeasonOverviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeYear, retryCount]);
+  }, [activeYear, hasPitTab, retryCount]);
 
   const handleRetry = useCallback(() => {
     setRetryCount((c) => c + 1);
@@ -260,10 +267,12 @@ export function SeasonOverviewPage() {
               <Swords className="h-3.5 w-3.5 text-emerald-400" />
               Teams
             </TabsTrigger>
+            {hasPitTab && (
             <TabsTrigger value="pitstops" className="flex-1 px-1.5 sm:px-3">
               <Wrench className="h-3.5 w-3.5 text-amber-300" />
               Pit stops
             </TabsTrigger>
+            )}
             <TabsTrigger value="calendar" className="flex-1 px-1.5 sm:px-3">
               <Calendar className="h-3.5 w-3.5 text-red-400" />
               Calendar

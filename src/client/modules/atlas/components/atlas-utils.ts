@@ -80,13 +80,16 @@ export function getContractStatusMeta(
 }
 
 export interface RegulationEraMeta {
-  id: "hybrid" | "ground-effect" | "active-aero";
+  id: "classic" | "hybrid" | "ground-effect" | "active-aero";
   label: string;
   shortLabel: string;
   color: string;
 }
 
 export function getRegulationEra(year: number): RegulationEraMeta {
+  if (year <= 2013) {
+    return { id: "classic", label: "Before the hybrid era", shortLabel: "Before 2014", color: "#A1A1AA" };
+  }
   if (year <= 2021) {
     return {
       id: "hybrid",

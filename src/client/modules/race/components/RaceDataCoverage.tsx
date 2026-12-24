@@ -1,3 +1,4 @@
+import { hasLapData } from "@shared/f1-constants";
 import type { RaceSummary } from "@shared/types";
 
 interface RaceDataCoverageProps {
@@ -8,6 +9,7 @@ interface RaceDataCoverageProps {
 
 /** Quiet by default: renders only when a dataset is missing or unknown. */
 export function RaceDataCoverage({ race }: RaceDataCoverageProps) {
+  if (!hasLapData(race.seasonYear)) return null;
   const { tiRaceData, hasPitStops } = race;
   const datasets = [
     { label: "Lap timing", available: tiRaceData?.lapTiming },

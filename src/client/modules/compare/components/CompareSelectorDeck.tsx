@@ -3,10 +3,12 @@ import { AlertTriangle, ArrowLeftRight, Check, Flame, Link2, Sparkles } from "@/
 import type { CrossSeasonCompareResponse } from "@shared/types";
 import { getConstructorColor } from "@shared/f1-constants";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { ReuiSelect, type SelectOption } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
   FEATURED_ERA_DUELS,
+  formatSeasonSpan,
   getEraLabel,
   hexToRgba,
   type CompareSelection,
@@ -66,9 +68,10 @@ export function CompareSelectorDeck({
 }: CompareSelectorDeckProps) {
   const [copied, setCopied] = useState(false);
 
+  // Drivers of the latest season first, then by name.
   const sortedDrivers = useMemo(
     () =>
-      [...availableDrivers].sort((a, b) => a.driverName.localeCompare(b.driverName)),
+      [...availableDrivers].sort((a, b) => Math.max(...b.seasons) - Math.max(...a.seasons) || a.driverName.localeCompare(b.driverName)),
     [availableDrivers],
   );
 
@@ -77,7 +80,7 @@ export function CompareSelectorDeck({
       sortedDrivers.map((d) => ({
         value: d.driverId,
         label: d.driverName,
-        sublabel: `${d.driverCode} · ${d.seasons.length}S`,
+        sublabel: `${d.driverCode} · ${formatSeasonSpan(d.seasons)}`,
         dotColor: getConstructorColor(null, d.latestTeamColor),
       })),
     [sortedDrivers],
@@ -350,8 +353,9 @@ export function CompareSelectorDeck({
           </div>
 
           <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(125px,0.85fr)]">
-            <ReuiSelect
+            <Combobox
               ariaLabel="Select Driver A"
+              searchPlaceholder="Search drivers"
               value={selection.driverA}
               onValueChange={handleDriverAChange}
               options={
@@ -448,8 +452,9 @@ export function CompareSelectorDeck({
           </div>
 
           <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(125px,0.85fr)]">
-            <ReuiSelect
+            <Combobox
               ariaLabel="Select Driver B"
+              searchPlaceholder="Search drivers"
               value={selection.driverB}
               onValueChange={handleDriverBChange}
               options={

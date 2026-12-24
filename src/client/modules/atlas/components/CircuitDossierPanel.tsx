@@ -19,6 +19,7 @@ import {
   Trophy,
   Zap,
 } from "@/components/ui/icons";
+import { hasLapData } from "@shared/f1-constants";
 import type { CircuitAtlasEntry, CircuitEraPolePoint } from "@shared/types";
 import { COMPOUND_COLORS, getTextSafeConstructorColor, normalizeHexColor } from "@shared/f1-constants";
 import type { EChartsOption } from "@/lib/echarts";
@@ -134,6 +135,7 @@ export function CircuitDossierPanel({
   const setRound = useSlipstreamStore((s) => s.setRound);
   const setSession = useSlipstreamStore((s) => s.setSession);
 
+  const lapData = hasLapData(seasonYear);
   const contractMeta = getContractStatusMeta(entry.contract);
   const photo = getCircuitPhoto(entry.circuitId);
   const accentColor = entry.winnerTeamColor
@@ -394,6 +396,7 @@ export function CircuitDossierPanel({
         {
           name: "Pole Benchmark",
           type: "scatter",
+          labelLayout: { hideOverlap: true },
           z: 5,
           data: scatterData,
         },
@@ -509,7 +512,7 @@ export function CircuitDossierPanel({
         <Tabs defaultValue="layout" className="gap-3">
           <TabsList className="flex w-full">
             <TabsTrigger value="layout" className="flex-1 px-2">Layout</TabsTrigger>
-            <TabsTrigger value="contract" className="flex-1 px-2">Contract and tyres</TabsTrigger>
+            {lapData && <TabsTrigger value="contract" className="flex-1 px-2">Contract and tyres</TabsTrigger>}
             <TabsTrigger value="poles" className="flex-1 px-2">Pole history</TabsTrigger>
           </TabsList>
 
@@ -677,7 +680,7 @@ export function CircuitDossierPanel({
                   <span>How pole laps got faster</span>
                 </div>
                 <p className="mt-0.5 text-xs text-zinc-500">
-                  Pole lap time at this circuit, year by year
+                  Pole lap time at this circuit, year by year. {polePoints.length > 9 && "Layouts changed over time, so not every year can be compared."}
                 </p>
               </div>
 
@@ -749,7 +752,7 @@ export function CircuitDossierPanel({
             </Button>
           </Link>
 
-          <Link
+          {lapData && <Link
             to={`/${seasonYear}/race/${entry.round}/telemetry?session=Qualifying`}
             onClick={() => {
               setRound(entry.round);
@@ -767,7 +770,7 @@ export function CircuitDossierPanel({
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
             </Button>
-          </Link>
+          </Link>}
 
         </div>
       </CardContent>

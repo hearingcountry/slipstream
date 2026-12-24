@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { HERO, heroBackground, seasonHeadline, tiAssetUrl } from "@shared/season-headline";
+import { hasLapData } from "@shared/f1-constants";
 import type { SeasonOverviewResponse } from "@shared/types";
 import { buildConstructorAssetMap } from "./season-helpers";
 
@@ -27,6 +28,26 @@ export function SeasonKpiStrip({
   const totalStarts = reliability.reduce((sum, row) => sum + row.finished + row.dnf + row.dsq + row.dns, 0);
   const finishRate = totalStarts > 0 ? (100 * totalFinishes) / totalStarts : null;
 
+  // Seasons before 2018 have no stop times or overtake counts, so those two tiles show who won and who drove.
+  const winners = overview.resultsMatrix.filter((d) => Object.values(d.rounds).some((r) => r.positionNumber === 1));
+  const middleTiles = hasLapData(season.year)
+    ? [
+        {
+          label: "Fastest pit stop",
+          value: pit ? `${pit.durationSec.toFixed(2)}s` : "—",
+          note: pit ? <Link className="rounded-md hover:text-white hover:underline" to={`/${season.year}/race/${pit.round}`}>{pit.driverSurname} · {pit.teamName}</Link> : "No pit timing",
+        },
+        {
+          label: "Overtakes",
+          value: tracked.length ? formatInteger.format(kpis.totalOvertakes) : "—",
+          note: tracked.length ? `across ${tracked.length} races` : "No overtake data",
+        },
+      ]
+    : [
+        { label: "Different winners", value: String(winners.length), note: `in ${completed.length} races` },
+        { label: "Drivers", value: String(new Set(entrants.map((e) => e.driverId)).size), note: `for ${new Set(entrants.map((e) => e.constructorId)).size} constructors` },
+      ];
+
   return (
     <section className="space-y-4">
       {/* Keep this header and the champion banner in step with src/worker/modules/seasons/first-paint.ts. */}
@@ -35,7 +56,7 @@ export function SeasonKpiStrip({
         <p className={HERO.meta}>{meta}</p>
       </div>
 
-      <div className={HERO.grid}>
+      <div className={team ? HERO.grid : HERO.gridSingle}>
       {champion && (
         <Link to={`/drivers/${champion.driverId}`} className={HERO.banner} style={{ background: heroBackground(champion.color) }}>
           {champion.number != null && <span aria-hidden="true" className={HERO.number}>{champion.number}</span>}
@@ -88,16 +109,7 @@ export function SeasonKpiStrip({
             value: poles ? formatInteger.format(poles.poles) : "—",
             note: poles ? <Link className="rounded-md hover:text-white hover:underline" to={`/drivers/${poles.driverId}`}>{poles.name}</Link> : "No qualifying data",
           },
-          {
-            label: "Fastest pit stop",
-            value: pit ? `${pit.durationSec.toFixed(2)}s` : "—",
-            note: pit ? <Link className="rounded-md hover:text-white hover:underline" to={`/${season.year}/race/${pit.round}`}>{pit.driverSurname} · {pit.teamName}</Link> : "No pit timing",
-          },
-          {
-            label: "Overtakes",
-            value: tracked.length ? formatInteger.format(kpis.totalOvertakes) : "—",
-            note: tracked.length ? `across ${tracked.length} races` : "No overtake data",
-          },
+          ...middleTiles,
           {
             label: "Retirements",
             value: completed.length ? formatInteger.format(kpis.totalDnfs) : "—",

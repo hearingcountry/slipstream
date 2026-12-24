@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Activity, ArrowRight, Gauge, MapPin, Timer } from "@/components/ui/icons";
 import type { DriverSeasonProfile, SharedCircuitDuel } from "@shared/types";
-import { getTextSafeConstructorColor } from "@shared/f1-constants";
+import { getTextSafeConstructorColor, hasLapData } from "@shared/f1-constants";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -338,6 +338,9 @@ export function SharedCircuitsDuelTable({
         header: "Lap overlay",
         cell: ({ row }) => {
           const d = row.original;
+          if (!hasLapData(driverA.seasonYear) || !hasLapData(driverB.seasonYear)) {
+            return <span className="text-zinc-500">From 2018</span>;
+          }
           const url = buildTelemetryOverlayUrl(d, driverA, driverB);
           return (
             <Link
@@ -378,8 +381,10 @@ export function SharedCircuitsDuelTable({
             Circuits they both raced
           </CardTitle>
           <CardDescription>
-            Circuits raced in both {driverA.seasonYear} &amp; {driverB.seasonYear} . Pick a circuit
-            to overlay their fastest laps and see who was quicker where.
+            Circuits raced in both {driverA.seasonYear} &amp; {driverB.seasonYear}.{" "}
+            {hasLapData(driverA.seasonYear) && hasLapData(driverB.seasonYear)
+              ? "Pick a circuit to overlay their fastest laps and see who was quicker where."
+              : "Lap overlays need two seasons from 2018 or later."}
           </CardDescription>
         </div>
         <Badge variant="mono" className="text-xs">

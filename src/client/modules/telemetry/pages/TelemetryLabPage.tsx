@@ -31,6 +31,7 @@ import {
   getTextSafeConstructorColor,
   SESSION_ORDER,
   SESSION_SHORT_LABELS,
+  hasLapData,
 } from "@shared/f1-constants";
 import { api } from "@/lib/api";
 import { buildLapStory } from "@/modules/telemetry/lib/lap-story";
@@ -215,7 +216,7 @@ function parseCompareParam(raw: string | null): ParsedCompareEntry[] {
     const r = Number(parts[1]);
     const code = parts[2].trim().toUpperCase();
     const lapRaw = parts.length >= 4 && parts[3].trim() !== "" ? Number(parts[3]) : null;
-    if (!Number.isInteger(y) || y < 2018 || y > 2035) continue;
+    if (!Number.isInteger(y) || !hasLapData(y) || y > 2035) continue;
     if (!Number.isInteger(r) || r < 1 || r > 30) continue;
     if (!code) continue;
     out.push({
@@ -1699,6 +1700,18 @@ export function TelemetryLabPage() {
       </button>
     </div>
   );
+
+  if (!hasLapData(year)) {
+    return (
+      <Card className="mx-auto max-w-xl">
+        <CardContent className="space-y-4 p-8 text-center">
+          <h1 className="font-display text-lg font-semibold text-white">{gpShortTitle} {year}</h1>
+          <p className="text-sm text-zinc-300">Telemetry and lap times start in 2018, so there is nothing to show for this race.</p>
+          <Link to={`/${year}/race/${round}`} className={buttonVariants({ variant: "default" })}>See the race result</Link>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-3">

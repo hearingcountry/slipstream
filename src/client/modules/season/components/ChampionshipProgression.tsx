@@ -18,7 +18,7 @@ import type {
   RaceSummary,
   SeasonOverviewResponse,
 } from "@shared/types";
-import { getConstructorColor } from "@shared/f1-constants";
+import { FIRST_CONSTRUCTORS_SEASON, getConstructorColor, hasLapData } from "@shared/f1-constants";
 import type { ECharts, EChartsOption } from "@/lib/echarts";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -378,6 +378,13 @@ function ChartControlHeader({
   );
 }
 
+/** Round top of the points axis: hundreds today, tens for old seasons where the champion had about 30 points. */
+function pointsAxisMax(rows: readonly { points: number }[]): number {
+  const top = Math.max(1, ...rows.map((row) => row.points));
+  const step = top > 100 ? 100 : 10;
+  return Math.ceil(top / step) * step;
+}
+
 /** Points on a value x-axis, so playback can sit between two rounds. */
 function toXY(values: Array<number | null>): Array<[number, number | null]> {
   return values.map((value, index) => [index, value]);
@@ -400,6 +407,24 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
     driverProgression,
     constructorProgression,
   } = overview;
+
+  // Old rules counted only the best results, and until 1978 only one car per team, so totals can be below the sum of all races.
+  const droppedScores = useMemo(() => {
+    const drivers = new Map<string, number>();
+    const teams = new Map<string, number>();
+    if (!hasLapData(season.year)) {
+      for (const row of overview.resultsMatrix) {
+        const sum = Object.values(row.rounds).reduce((total, cell) => total + cell.points, 0);
+        drivers.set(row.driverId, sum);
+        teams.set(row.constructorId, (teams.get(row.constructorId) ?? 0) + sum);
+      }
+    }
+    return {
+      drivers: driverStandingsFinal.some((row) => (drivers.get(row.driverId) ?? 0) > row.points + 0.01),
+      teams: constructorStandingsFinal.some((row) => (teams.get(row.constructorId) ?? 0) > row.points + 0.01),
+    };
+  }, [season.year, overview.resultsMatrix, driverStandingsFinal, constructorStandingsFinal]);
+  const engineNotes = constructorStandingsFinal.filter((row) => row.note);
 
   const isMobile = useIsMobile();
   const reducedMotion = usePrefersReducedMotion();
@@ -940,7 +965,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       yAxis: {
         type: "value",
         // Fixed to the final total, so the axis stays still during playback.
-        max: Math.max(100, Math.ceil(Math.max(0, ...sortedFinalDrivers.map((e) => e.points)) / 100) * 100),
+        max: pointsAxisMax(sortedFinalDrivers),
         name: "PTS",
         nameTextStyle: {
           color: "#71717a",
@@ -1479,7 +1504,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       yAxis: {
         type: "value",
         // Fixed to the final total, so the axis stays still during playback.
-        max: Math.max(100, Math.ceil(Math.max(0, ...sortedFinalConstructors.map((e) => e.points)) / 100) * 100),
+        max: pointsAxisMax(sortedFinalConstructors),
         name: "PTS",
         nameTextStyle: {
           color: "#71717a",
@@ -1914,7 +1939,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                     <LineStyleBadge lineType={row.original.lineType} color={color} />
                     <ArrowUpRight className="h-2.5 w-2.5 shrink-0 text-zinc-500 opacity-0 transition-opacity group-hover/drv:opacity-100 group-hover/drv:text-red-400" />
                   </div>
-                  <span className="max-w-[132px] truncate text-xs text-zinc-400 group-hover/drv:text-zinc-200 group-hover/drv:underline underline-offset-2">
+                  <span className="max-w-[132px] xl:max-w-[120px] 2xl:max-w-[132px] truncate text-xs text-zinc-400 group-hover/drv:text-zinc-200 group-hover/drv:underline underline-offset-2">
                     {row.original.driverName}
                   </span>
                 </div>
@@ -1947,6 +1972,8 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             },
             {
               id: "gained",
+              // Longer names in old seasons would push the points column out of the side panel.
+              meta: hasLapData(season.year) ? undefined : { className: "xl:hidden 2xl:table-cell" },
               header: () => <span title="Points scored in the last round">+Pts</span>,
               enableSorting: false,
               cell: ({ row }) => <PointsGained delta={driverMove.delta.get(row.original.driverId)} />,
@@ -2060,6 +2087,8 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             },
             {
               id: "gained",
+              // Longer names in old seasons would push the points column out of the side panel.
+              meta: hasLapData(season.year) ? undefined : { className: "xl:hidden 2xl:table-cell" },
               header: () => <span title="Points scored in the last round">+Pts</span>,
               enableSorting: false,
               cell: ({ row }) => (
@@ -2310,10 +2339,21 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               />
             </div>
           </div>
+          {droppedScores.drivers && (
+            <p className="mt-3 text-xs text-zinc-400">
+              The {season.year} rules did not count every result, so a total can be lower than all points a driver scored.
+            </p>
+          )}
         </TabsContent>
 
         {/* Constructors Workspace */}
         <TabsContent value="constructors">
+          {season.year < FIRST_CONSTRUCTORS_SEASON ? (
+            <p className="rounded-xl border border-white/[0.08] bg-surface-raised/95 px-5 py-10 text-center text-sm text-zinc-400">
+              The constructors’ championship started in {FIRST_CONSTRUCTORS_SEASON}, so {season.year} has no team standings.
+            </p>
+          ) : (
+          <>
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
             <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 p-3 sm:p-4 xl:col-span-8">
               <ChartControlHeader
@@ -2416,6 +2456,18 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               />
             </div>
           </div>
+          {(droppedScores.teams || engineNotes.length > 0) && (
+            <div className="mt-3 space-y-1 text-xs text-zinc-400">
+              {droppedScores.teams && <p>The {season.year} rules did not count every result, so a total can be lower than all points the team’s drivers scored.</p>}
+              {engineNotes.map((row) => (
+                <p key={row.constructorId}>
+                  <span className="font-semibold text-zinc-200">{row.teamName}:</span> {row.note}
+                </p>
+              ))}
+            </div>
+          )}
+          </>
+          )}
         </TabsContent>
       </Tabs>
     </section>

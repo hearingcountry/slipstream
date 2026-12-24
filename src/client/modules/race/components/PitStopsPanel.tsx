@@ -4,7 +4,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { EChartsOption } from "@/lib/echarts";
 import { Award, Clock, Wrench } from "@/components/ui/icons";
 import type { DhlPitStopRow, FiaPitStopRow } from "@shared/types";
-import { getConstructorColor } from "@shared/f1-constants";
+import { getConstructorColor, hasLapData } from "@shared/f1-constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
@@ -414,7 +414,7 @@ export function PitStopsPanel({
         accessorKey: "lap",
         header: "Lap",
         cell: ({ row }) =>
-          row.original.lap >= 1 ? (
+          hasLapData(year) && row.original.lap >= 1 ? (
             <ReplayLapLink lap={row.original.lap}>L{row.original.lap}</ReplayLapLink>
           ) : (
             <span className="font-mono tabular-nums text-zinc-400">L{row.original.lap}</span>
@@ -467,12 +467,14 @@ export function PitStopsPanel({
             )}
           </div>
           <CardDescription>
-            Compare stationary crew wheels-off execution (DHL) against full pit-entry to pit-exit lane timings (FIA).
+            {hasLapData(year)
+              ? "Compare stationary crew wheels-off execution (DHL) against full pit-entry to pit-exit lane timings (FIA)."
+              : "FIA time from pit entry to pit exit. Times of the stop itself start in 2018."}
           </CardDescription>
         </div>
 
         {/* Full-Width Segmented Switcher */}
-        {hasAny && (
+        {hasAny && hasLapData(year) && (
           <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs">
             <button
               type="button"
@@ -513,7 +515,9 @@ export function PitStopsPanel({
       <CardContent className="space-y-5">
         {!hasAny ? (
           <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
-            No official DHL or FIA pit stop timings recorded for this Grand Prix yet.
+            {hasLapData(year)
+              ? "No official DHL or FIA pit stop timings recorded for this Grand Prix yet."
+              : "No pit stop times on record for this race."}
           </div>
         ) : activeView === "dhl" ? (
           <div className="space-y-4">

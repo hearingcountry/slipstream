@@ -176,8 +176,9 @@ export default function RadioArchivePage() {
             placeholder="Try “box box” or “puncture”"
             className="min-h-11 w-full rounded-lg border border-input bg-popover px-3 text-base text-foreground placeholder:text-zinc-400 sm:text-sm" />
         </label>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <ReuiSelect ariaLabel="Season" value={year} onValueChange={(value) => setFilter("year", value)} options={seasonOptions} className="min-h-11 flex-1 sm:w-36" />
+          <ReuiSelect ariaLabel="Session" value={session} onValueChange={(value) => setFilter("session", value)} options={SESSION_OPTIONS} className="min-h-11 flex-1 sm:w-36" />
           <Combobox ariaLabel="Driver" value={driver} onValueChange={(value) => setFilter("driver", value)} options={driverOptions} searchPlaceholder="Find a driver" className="flex-1 sm:min-h-11 sm:w-48" />
           <Button type="submit" className="min-h-11"><Search aria-hidden="true" className="size-4" />Search</Button>
         </div>

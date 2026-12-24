@@ -121,6 +121,7 @@ def main():
     print(f"{len(records)} done, {len(todo)} to transcribe.", flush=True)
     failed = 0
     if todo:
+        import av
         from faster_whisper import WhisperModel
 
         model = WhisperModel(args.model, device=args.device, download_root=str(cache / "models"))
@@ -131,10 +132,15 @@ def main():
                 if path is None:
                     failed += 1
                     continue
-                segments, _ = model.transcribe(
-                    str(path), language="en", beam_size=5, vad_filter=True,
-                    condition_on_previous_text=False, initial_prompt=f"{PROMPT} {args.names}".strip(),
-                )
+                try:
+                    segments, _ = model.transcribe(
+                        str(path), language="en", beam_size=5, vad_filter=True,
+                        condition_on_previous_text=False, initial_prompt=f"{PROMPT} {args.names}".strip(),
+                    )
+                except av.error.InvalidDataError as error:  # a few upstream files are not valid audio
+                    print(f"{name}: {error}", file=sys.stderr, flush=True)
+                    failed += 1
+                    continue
                 text = " ".join(" ".join(s.text for s in segments if keep(s)).split())
                 records[name] = (text, session)
                 log.write(json.dumps({"clip": name, "session": session, "text": text}, ensure_ascii=False) + "\n")

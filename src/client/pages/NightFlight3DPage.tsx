@@ -20,6 +20,7 @@ import type {
   TiCornersRaw,
   TiTelemetryPayload,
 } from "@shared/types";
+import { hasLapData } from "@shared/f1-constants";
 import { api } from "@/lib/api";
 import {
   buildLapOnCircuit,
@@ -564,6 +565,11 @@ export function NightFlight3DPage() {
     setIsPaused(true);
     setIsRecording(false);
 
+    if (!hasLapData(activeYear)) {
+      setError("The 3D laps are built from telemetry, which starts in 2018.");
+      return;
+    }
+
     async function loadNightFlightRound() {
       // 1. Fetch Season Calendar & Race Detail in parallel
       const [racesResult, detailResult] = await Promise.allSettled([
@@ -784,7 +790,7 @@ export function NightFlight3DPage() {
   useEffect(() => {
     let cancelled = false;
     api.getSeasons().then(({ seasons }) => {
-      if (!cancelled) setSeasonYears(seasons.map((s) => s.year));
+      if (!cancelled) setSeasonYears(seasons.map((s) => s.year).filter(hasLapData));
     }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
@@ -1255,24 +1261,24 @@ export function NightFlight3DPage() {
             </div>
 
             <p className="text-[11px] font-bold text-red-400/90">
-              TELEMETRY LINK INTERRUPTED · {activeYear} R{activeRound}
+              {hasLapData(activeYear) ? "TELEMETRY LINK INTERRUPTED" : "NO TELEMETRY"} · {activeYear} R{activeRound}
             </p>
             <h1 className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-white">
-              Unable to Load 3D Studio
+              {hasLapData(activeYear) ? "Unable to Load 3D Studio" : "3D starts in 2018"}
             </h1>
             <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-zinc-400">
               {error}
             </p>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-              <button
+              {hasLapData(activeYear) && <button
                 type="button"
                 onClick={() => setReloadNonce((n) => n + 1)}
                 className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 font-display text-xs font-bold text-white transition hover:border-white/35 hover:bg-white/18 cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Retry Load</span>
-              </button>
+              </button>}
 
               {latestAvailableRound != null && latestAvailableRound !== activeRound && (
                 <button

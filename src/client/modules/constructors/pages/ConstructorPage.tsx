@@ -157,11 +157,11 @@ export default function ConstructorPage() {
         const lineup = [...new Set((overview?.entrants ?? []).filter((item) => item.constructorId === entry.constructorId).map((item) => item.driverCode))];
         return <Link key={entry.constructorId} to={`/constructors/${encodeURIComponent(entry.constructorId)}?year=${year}`}
           className={`group overflow-hidden rounded-2xl border border-border bg-card hover:border-white/30 ${NOTCH}`}>
-          <div className="relative flex aspect-video items-center justify-center overflow-hidden border-b-4"
+          <div className={`relative flex items-center justify-center overflow-hidden border-b-4 ${photo || hasLapData(year) ? "aspect-video" : "h-14"}`}
             style={{ borderColor: entry.teamColor, backgroundImage: `linear-gradient(135deg, ${entry.teamColor}55, transparent)` }}>
             {photo
               ? <img src={photo.small} alt="" loading="lazy" className="size-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105" />
-              : <div className="w-4/5"><TeamCarRender year={year} teamName={entry.teamName} carImagePath={entry.carImagePath} mark={false} /></div>}
+              : hasLapData(year) && <div className="w-4/5"><TeamCarRender year={year} teamName={entry.teamName} carImagePath={entry.carImagePath} mark={false} /></div>}
             {rank && <span className="absolute left-3 top-2 text-4xl font-bold italic text-white [text-shadow:0_2px_8px_#000]">P{rank.position}</span>}
           </div>
           <div className="space-y-2 p-4 pb-6">

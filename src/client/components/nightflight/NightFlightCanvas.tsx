@@ -339,6 +339,9 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     };
 
     const updateCamera = (car: CarPose | null, camMode: NightFlightCameraMode, dt: number, nowMs: number) => {
+      // Depth steps grow with distance and shrink with the near plane: at 0.25 m the ground flickers through the road from the air
+      const near = camMode === "orbit" || !car ? clamp(camera.position.distanceTo(controls.target) * 0.02, 0.5, 20) : camMode === "heli" ? 1.5 : 0.25;
+      if (Math.abs(camera.near / near - 1) > 0.1) { camera.near = near; camera.updateProjectionMatrix(); }
       if (camMode === "orbit" || !car) {
         controls.enabled = true;
         controls.autoRotate = !stateRef.current.isPaused && nowMs >= rt.orbitAutoAfterMs;
@@ -513,12 +516,14 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       }
     };
 
+    let lastView: NightFlightCameraMode | null = null;
     let elapsedSec = 0, lastFrameMs = performance.now(), lastSnapshotMs = 0, contextLost = false;
 
     const stepAndRender = (dt: number, nowMs: number, forceSnapshot: boolean, advanceTime: boolean) => {
       if (contextLost) return;
       const s = stateRef.current;
       const camMode = resolveCamMode();
+      let view = camMode;
       if (advanceTime && !s.isPaused) elapsedSec += dt;
       rt.track?.updateUniforms(elapsedSec);
       sky.update(elapsedSec);
@@ -588,6 +593,15 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         });
         place(primaryLap, sampled, true);
 
+        if (s.circuit.tunnel) {
+          // A helicopter cannot see into a tunnel: cut to the chase camera until the car is out again
+          const [from, to] = s.circuit.tunnel, m = (u: number) => (sampled.progress - u) * s.circuit.totalLengthM;
+          if (camMode === "heli" && m(from) > 4 && m(to) < 14) view = "chase";
+          // The eye opens up in the dark, so the exit glares white and settles once outside
+          const dark = view === "orbit" || view === "heli" ? 0 : THREE.MathUtils.smoothstep(m(from), 0, 30) * (1 - THREE.MathUtils.smoothstep(m(to), 0, 45));
+          renderer.toneMappingExposure = ATMO_CONFIG[s.atmosphere].exp * (1 + (s.atmosphere === "midnight" ? 0 : 0.75) * dark);
+        }
+
         const inRunUp = rt.playbackTimeSec < 0;
         s.rivals.forEach((lap, i) => {
           const ghost = rt.ghosts.get(lap.key);
@@ -637,10 +651,11 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         }
       }
 
-      updateCamera(activeCar, camMode, dt, nowMs);
-      updateSun(activeCar, camMode);
+      if (view !== lastView) { rt.snapCamera = true; lastView = view; }
+      updateCamera(activeCar, view, dt, nowMs);
+      updateSun(activeCar, view);
       composer.render();
-      drawOverlay(camMode, activeCar, tags, showSeason ? tags.length : 4);
+      drawOverlay(view, activeCar, tags, showSeason ? tags.length : 4);
       if (snapshot) { lastSnapshotMs = nowMs; s.onSnapshot(snapshot); }
     };
 

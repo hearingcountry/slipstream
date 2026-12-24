@@ -48,6 +48,15 @@ export interface SampledDriverState3D extends TelemetrySample3D {
 
 const SPLINE_FRAME_COUNT = 420;
 const TRACK_HALF_WIDTH_M = 6.75; // 13.5m FIA F1 circuit ribbon width
+/** Circuits far from that width. Monaco measures 8 to 15 m, 10 m in the middle, and its hairpin is too tight for 13.5 m. */
+const HALF_WIDTH_BY_CIRCUIT: Record<string, number> = { monaco: 5.4 };
+/** Lap progress at the two portals. */
+const TUNNELS: Record<string, [from: number, to: number]> = { monaco: [0.446, 0.557] };
+/** Pit lanes of the two circuits below as [metres from the line, metres to the right]: only 2026 has a trace, and that one wanders over the track. */
+const PIT_LANES: Record<string, Array<[s: number, lat: number]>> = {
+  monaco: [[-318, 9], [-290, 11.8], [125, 11.8], [160, 10.6], [184, 8.2]],
+  "marina-bay": [[-215, -9.8], [-170, -11], [-116, -15], [-58, -17.5], [0, -16.5], [104, -15], [232, -15.3], [300, -13.5], [370, -11], [430, -9.8]],
+};
 const DECIMETER_TO_METER = 0.1;
 const Z_SMOOTH_RADIUS = 6;
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
@@ -796,7 +805,8 @@ export function buildNightFlightData({ raceDetail, lapsBundle, cornersRaw, pole 
     zScale,
   };
 
-  const primaryLap = pole ? buildDriverLap(pole, frames, totalLengthM, origin) : null;
+  const trackHalfWidthM = HALF_WIDTH_BY_CIRCUIT[raceDetail.race.circuitId] ?? TRACK_HALF_WIDTH_M;
+  const primaryLap = pole ? buildDriverLap(pole, frames, totalLengthM, origin, trackHalfWidthM) : null;
 
   // 5. Map speedHintKph & maxSpeedKph from pole telemetry (or curvature physics fallback)
   let maxSpeedKph = 0;
@@ -866,7 +876,8 @@ export function buildNightFlightData({ raceDetail, lapsBundle, cornersRaw, pole 
   applyBanking(frames, corners, raceDetail.race.circuitId);
 
   // 8. Build Pit Lane 3D coordinates (pitLanePoints)
-  const pitLanePoints = buildPitLanePoints(frames, cornersRaw, origin, boundsRadius);
+  const knownPit = PIT_LANES[raceDetail.race.circuitId];
+  const pitLanePoints = knownPit ? layPitLane(knownPit, frames, totalLengthM) : buildPitLanePoints(frames, cornersRaw, origin, boundsRadius);
 
   // 9. Build Straight Mode / DRS Zones & longestStraight
   const straightZones = buildStraightZones(
@@ -893,7 +904,8 @@ export function buildNightFlightData({ raceDetail, lapsBundle, cornersRaw, pole 
   const circuit: BuiltCircuit3D = {
     frames,
     totalLengthM: Math.round(totalLengthM * 10) / 10,
-    trackHalfWidthM: TRACK_HALF_WIDTH_M,
+    trackHalfWidthM,
+    tunnel: TUNNELS[raceDetail.race.circuitId],
     sectorBoundaries,
     corners,
     pitLanePoints,
@@ -925,7 +937,7 @@ const NO_SHIFT = { dx: 0, dz: 0 };
 export function buildLapOnCircuit(
   input: NightFlightDriverPayloadInput, circuit: BuiltCircuit3D, reference: NightFlightDriverLap | null, shift = NO_SHIFT,
 ): NightFlightDriverLap {
-  const lap = buildDriverLap(input, circuit.frames, circuit.totalLengthM, circuit.origin, shift);
+  const lap = buildDriverLap(input, circuit.frames, circuit.totalLengthM, circuit.origin, circuit.trackHalfWidthM, shift);
   return reference ? { ...lap, samples: pinToSectors(lap, reference, circuit.frames, circuit.totalLengthM) } : lap;
 }
 
@@ -934,6 +946,7 @@ function buildDriverLap(
   frames: SplineFrame3D[],
   totalLengthM: number,
   origin: BuiltCircuit3D["origin"],
+  halfWidthM: number,
   shift = NO_SHIFT,
 ): NightFlightDriverLap {
   const rows = projectTelemetry(payload.tel, frames, totalLengthM, origin, shift, entry.season);
@@ -961,7 +974,7 @@ function buildDriverLap(
 
   const gearRatios = measureGearRatios(samples);
   const before = previousLap ? extractRunUp(previousLap.tel, samples[0], frames, totalLengthM, origin, shift, entry.season) : [];
-  const driven = alignGears(smoothLapMotion([...before, ...samples], frames, totalLengthM, targetLapTime), gearRatios);
+  const driven = alignGears(smoothLapMotion([...before, ...samples], frames, totalLengthM, targetLapTime, halfWidthM), gearRatios);
   const line = driven.findIndex((s) => s.timeSec >= 0);
   return {
     ...entry,
@@ -1123,6 +1136,7 @@ export function smoothLapMotion(
   frames: SplineFrame3D[],
   totalLengthM: number,
   lapTimeSec: number,
+  halfWidthM = TRACK_HALF_WIDTH_M,
 ): TelemetrySample3D[] {
   if (samples.length < 4 || frames.length < 4) return samples;
 
@@ -1158,7 +1172,7 @@ export function smoothLapMotion(
   const along = driven.map((d) => (d - atLine) * scale);
   const drift = smoothLinearGaussian(gps.map((g, i) => g - along[i]), 90, 35);
   const smoothLat = smoothLinearGaussian(lat, 12, 4);
-  const maxLat = TRACK_HALF_WIDTH_M - 1.2;
+  const maxLat = halfWidthM - 1.2;
   let prev = Number.NEGATIVE_INFINITY;
   return rows.map((row, i) => {
     const fromLine = clamp(Math.min(Math.abs(i - lead), total - i) / 40, 0, 1);
@@ -1531,6 +1545,16 @@ function buildCircuitCorners(
       apexSpeedKph,
     };
   });
+}
+
+function layPitLane(path: Array<[s: number, lat: number]>, frames: SplineFrame3D[], totalLengthM: number): Array<[number, number, number]> {
+  const out: Array<[number, number, number]> = [];
+  for (let s = path[0][0], k = 1; s <= path[path.length - 1][0]; s += 6) {
+    while (path[k][0] < s) k++;
+    const [a, b] = [path[k - 1], path[k]], t = (s - a[0]) / (b[0] - a[0]), lat = lerp(a[1], b[1], t * t * (3 - 2 * t)), f = frameAt(frames, totalLengthM, wrap01(s / totalLengthM));
+    out.push([f.pos[0] + f.right[0] * lat, f.pos[1], f.pos[2] + f.right[2] * lat]);
+  }
+  return out;
 }
 
 function buildPitLanePoints(

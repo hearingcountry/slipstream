@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
-import { C, clamp, groundUniforms, makeBox, makeCanvasTex, makeHoardingTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
+import { C, clamp, cutaway, groundUniforms, makeBox, makeCanvasTex, makeHoardingTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
 import { facadeTextures } from "./nightflight-buildings";
 import { fbm, smooth } from "./nightflight-noise";
 import { buildForest } from "./nightflight-vegetation";
@@ -596,21 +596,6 @@ const build: Venue["build"] = (kit: VenueKit) => {
     g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
     return g;
-  };
-  /** Seen from above, the roof dissolves around the camera, so the helicopter still sees its car. */
-  const cutaway = (mat: THREE.MeshStandardMaterial) => {
-    mat.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWPos;").replace("#include <begin_vertex>", `#include <begin_vertex>
-        vec4 wp4 = vec4(position, 1.0);
-        #ifdef USE_INSTANCING
-          wp4 = instanceMatrix * wp4;
-        #endif
-        vWPos = (modelMatrix * wp4).xyz;`);
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWPos;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-        if (cameraPosition.y > vWPos.y + 4.0 && distance(cameraPosition, vWPos) < 92.0 + 3.0 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;`);
-    };
-    mat.customProgramCacheKey = () => "monaco-cutaway";
-    return mat;
   };
   const [tIn, tOut] = TUNNEL, inL = (u: number) => -wallAt(u, 0) - 1, inR = (u: number) => wallAt(u, 1) + 0.9, H = 6.4;
   {

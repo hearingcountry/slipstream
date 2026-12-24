@@ -117,6 +117,9 @@ export function dropShortRuns(on: Uint8Array, min: number): Uint8Array {
   return out;
 }
 
+/** From the edge of the road to the wall inside a tunnel. */
+export const TUNNEL_VERGE_M = 1.1;
+
 /** Per-side verge layout: wide run-off outside corners, squeezed wherever another piece of track or the pit lane is close. */
 export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [left: TracksideSide, right: TracksideSide] {
   const { frames, trackHalfWidthM: hw, totalLengthM: len, pitLanePoints: pit } = circuit, n = frames.length, step = len / n;
@@ -173,12 +176,21 @@ export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [lef
     for (let i = 0; i < n; i++) if (w[i] < hw + 0.95) { gap[i] = 1; w[i] = Math.max(w[i], hw + 0.2); }
     dropShortRuns(gap.map((g) => 1 - g), 18 / step).forEach((v, i) => { gap[i] = 1 - v; });
     const e = smooth(smooth(edge, 2, "min"), 2);
-    for (let i = 0; i < n; i++) e[i] = Math.max(e[i], hw + 0.3);
-    return {
+    for (let i = 0; i < n; i++) e[i] = Math.max(Math.min(e[i], foldLimit(frames, i, side < 0 ? 0 : 1)), hw + 0.3);
+    const trackside: TracksideSide = {
       wall: w, edge: e, gap, runoff: smooth(runoff, 3),
       kerb: smooth(smooth(inward.map((v, i) => Math.max(v, runoff[i] > 0.8 ? 1 : 0)), 2, "max"), 2),
       pit: smooth(pitNear.map((v) => (v > 0 ? 1 : 0)), 3),
     };
+    // A tunnel brings its own walls at one steady width; the barriers outside close in on it over the last 20 m
+    const tunnel = circuit.tunnel;
+    if (tunnel) for (let i = 0; i < n; i++) {
+      const m = Math.min(frames[i].progress - tunnel[0], tunnel[1] - frames[i].progress) * len, t = clamp(1 + m / 20, 0, 1), k = t * t * (3 - 2 * t);
+      w[i] += (hw + TUNNEL_VERGE_M - w[i]) * k; e[i] += (hw + TUNNEL_VERGE_M + 0.3 - e[i]) * k;
+      if (m > 0) gap[i] = 1;
+      trackside.runoff[i] *= 1 - k; trackside.kerb[i] *= 1 - k;
+    }
+    return trackside;
   };
   return [build(-1), build(1)];
 }
@@ -231,6 +243,17 @@ export function bankRise(bank: number | undefined, lat: number, hw: number, fall
   return Math.tan(bank) * Math.max(-hw, Math.min(hw, lat)) * (fall > 0 ? Math.max(0, 1 - out / fall) : 1);
 }
 
+/** The point a tight corner turns about, in metres to one side: anything built further in than this folds over itself. */
+function foldLimit(frames: SplineFrame3D[], i: number, side: 0 | 1): number {
+  const n = frames.length;
+  let limit = Infinity;
+  for (let k = i + n - 5; k <= i + n + 5; k++) {
+    const a = frames[(k + n - 2) % n], b = frames[(k + 2) % n], right = a.tangent[0] * b.tangent[2] - a.tangent[2] * b.tangent[0];
+    if (right * (side ? 1 : -1) > 0.01) limit = Math.min(limit, (0.92 * Math.hypot(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2])) / Math.abs(right));
+  }
+  return limit;
+}
+
 function extrudeClosedRibbon(
   circuit: BuiltCircuit3D,
   yOffset: number,
@@ -272,7 +295,7 @@ export function extrudeDualWallProfile(
   circuit: BuiltCircuit3D,
   offsets: { left: Float32Array; right: Float32Array },
   profilePts: Array<[number, number, number]>,
-  opts: { uvScaleM?: number; mask?: (fi: number, side: 0 | 1) => boolean } = {},
+  opts: { uvScaleM?: number; mask?: (fi: number, side: 0 | 1) => boolean; verge?: [left: TracksideSide, right: TracksideSide] } = {},
 ): THREE.BufferGeometry {
   const { frames, totalLengthM } = circuit, n = frames.length, cols = n + 1;
   const pLen = profilePts.length, stride = pLen * 2;
@@ -285,10 +308,12 @@ export function extrudeDualWallProfile(
     const uVal = opts.uvScaleM ? arcM / opts.uvScaleM : i / n;
     for (const side of [0, 1] as const) {
       const sign = side === 0 ? -1 : 1, baseOff = side === 0 ? offsets.left[fi] : offsets.right[fi];
-      const vBase = i * stride + side * pLen;
+      const vBase = i * stride + side * pLen, limit = foldLimit(frames, fi, side);
+      // On banked corners the verge falls in one plane from the road to its own edge, and what stands on it goes along
+      const fall = Math.max(6, (opts.verge?.[side].edge[fi] ?? 0) - circuit.trackHalfWidthM);
       for (let p = 0; p < pLen; p++) {
-        const [dOut, h, vCoord] = profilePts[p], lat = sign * (baseOff + dOut), vIdx = vBase + p;
-        const rise = h + bankRise(f.bank, lat, circuit.trackHalfWidthM, 6); // on banked corners the verge ribbon rises with the road, so walls and kerbs must too
+        const [dOut, h, vCoord] = profilePts[p], lat = sign * Math.min(baseOff + dOut, limit), vIdx = vBase + p;
+        const rise = h + bankRise(f.bank, lat, circuit.trackHalfWidthM, fall);
         pos[vIdx * 3] = f.pos[0] + f.right[0] * lat + f.up[0] * rise;
         pos[vIdx * 3 + 1] = f.pos[1] + f.right[1] * lat + f.up[1] * rise;
         pos[vIdx * 3 + 2] = f.pos[2] + f.right[2] * lat + f.up[2] * rise;
@@ -311,6 +336,22 @@ export function extrudeDualWallProfile(
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
+}
+
+/** Roofs over the road dissolve around a camera above them, so that the helicopter still sees its car. */
+export function cutaway<T extends THREE.MeshStandardMaterial>(mat: T): T {
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWPos;").replace("#include <begin_vertex>", `#include <begin_vertex>
+      vec4 wp4 = vec4(position, 1.0);
+      #ifdef USE_INSTANCING
+        wp4 = instanceMatrix * wp4;
+      #endif
+      vWPos = (modelMatrix * wp4).xyz;`);
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWPos;").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      if (cameraPosition.y > vWPos.y + 4.0 && distance(cameraPosition, vWPos) < 92.0 + 3.0 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;`);
+  };
+  mat.customProgramCacheKey = () => "cutaway";
+  return mat;
 }
 
 export function mergeGeometries(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
@@ -461,7 +502,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   const kerbRun = ([0, 1] as const).map((side) => dropShortRuns(Uint8Array.from(sides[side].kerb, (v) => +(v > 0.5)), 16 / (fine.totalLengthM / n)));
   const flatHw = new Float32Array(n).fill(hw);
   const kerbMesh = new THREE.Mesh(
-    extrudeDualWallProfile(fine, { left: flatHw, right: flatHw }, [[-0.02, 0.01, 0], [0.14, 0.048, 0.2], [1.08, 0.056, 0.8], [1.25, 0.01, 1]], { uvScaleM: 4, mask: (fi, side) => kerbRun[side][fi] === 1 }),
+    extrudeDualWallProfile(fine, { left: flatHw, right: flatHw }, [[-0.02, 0.01, 0], [0.14, 0.048, 0.2], [1.08, 0.056, 0.8], [1.25, 0.01, 1]], { uvScaleM: 4, verge: sides, mask: (fi, side) => kerbRun[side][fi] === 1 }),
     surfaceMaterial("kerb", uniforms, ["aArcMeters"], /* glsl */ `
       float ph = fract(v_aArcMeters / 2.6), kw = clamp(fwidth(v_aArcMeters / 2.6), 0.005, 0.5);
       float red = smoothstep(0.0, kw, ph) * (1.0 - smoothstep(0.5 - kw, 0.5, ph));
@@ -557,7 +598,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
     if (tex) extraTextures.push(tex);
     const runs = ([0, 1] as const).map((side) => dropShortRuns(Uint8Array.from(frames, (_, fi) => +mask(fi, side)), 18 / (fine.totalLengthM / n)));
     const mesh = new THREE.Mesh(
-      extrudeDualWallProfile(fine, wallOff, profile, { uvScaleM, mask: (fi, side) => runs[side][fi] === 1 }),
+      extrudeDualWallProfile(fine, wallOff, profile, { uvScaleM, verge: sides, mask: (fi, side) => runs[side][fi] === 1 }),
       new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, flatShading: true, side: THREE.DoubleSide, ...params }),
     );
     mesh.castShadow = shadow;
@@ -622,7 +663,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   const straightZonesGroup = buildStraightZonesLayer(circuit, uTime);
   const racingLineMesh = buildRacingLineMesh(fine, uTime);
   racingLineMesh.visible = false;
-  group.add(buildStartFinishAssembly(circuit, gantryMat, metrics.minY - 0.25, extraTextures), pitLaneGroup, straightZonesGroup, racingLineMesh);
+  group.add(buildStartFinishAssembly(circuit, sides, gantryMat, metrics.minY - 0.25, extraTextures), pitLaneGroup, straightZonesGroup, racingLineMesh);
 
   const disposeAll = createDisposer(group, extraTextures);
   return {
@@ -659,6 +700,7 @@ export function makeHoardingTex(): THREE.CanvasTexture | null {
 
 function buildStartFinishAssembly(
   circuit: BuiltCircuit3D,
+  sides: [left: TracksideSide, right: TracksideSide],
   gantryMat: THREE.MeshStandardMaterial,
   floorY: number,
   extraTextures: THREE.Texture[],
@@ -711,7 +753,7 @@ function buildStartFinishAssembly(
 
   // FIA Start/Finish Gantry Bridge (9.2m clearance + 5 crisp red starting light pods)
   const gantry = new THREE.Group();
-  const spanHalf = hw + 5.2, clearH = 9.2, beamH = 1.45, legDrop = Math.max(0.5, f0.pos[1] - floorY);
+  const legL = sides[0].wall[0] + 0.8, legR = sides[1].wall[0] + 0.8, spanHalf = (legL + legR) / 2, clearH = 9.2, beamH = 1.45, legDrop = Math.max(0.5, f0.pos[1] - floorY);
   const legH = clearH + beamH + legDrop, legY = (clearH + beamH - legDrop) * 0.5;
   gantry.add(
     new THREE.Mesh(mergeGeometries([
@@ -748,7 +790,7 @@ function buildStartFinishAssembly(
   gantry.traverse((o) => { o.castShadow = true; });
   const flatFwd = new THREE.Vector3(f0.tangent[0], 0, f0.tangent[2]).normalize();
   const flatLeft = new THREE.Vector3().crossVectors(WORLD_UP, flatFwd).normalize();
-  gantry.position.set(f0.pos[0], f0.pos[1], f0.pos[2]);
+  gantry.position.set(f0.pos[0], f0.pos[1], f0.pos[2]).addScaledVector(flatLeft, (legL - legR) / 2); // both legs right behind their barrier
   gantry.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flatLeft, WORLD_UP, flatFwd));
   sf.add(gantry);
   return sf;

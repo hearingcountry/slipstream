@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import {
-  GLSL_NOISE, computeCircuitMetrics, computeTrackside, densifyCircuit, extrudeDualWallProfile, groundUniforms, makeBox, makeCanvasTex,
+  GLSL_NOISE, computeCircuitMetrics, computeTrackside, cutaway, densifyCircuit, extrudeDualWallProfile, groundUniforms, makeBox, makeCanvasTex,
   makeHoardingTex, mergeGeometries, surfaceMaterial,
 } from "./nightflight-scene-builders";
 import { createTowers, planBox, planRound, type Plan, type TowerLook } from "./nightflight-buildings";
@@ -363,8 +363,22 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
         lights.push({ p: v3(wx, y + 4.2, wz), color: "#ffc68a", size: 1.1 });
       }
     }
+    // Where the lap follows the shore the walk ends behind the barrier instead of running on across the road
+    const pastBarrier = (p: THREE.Vector3) => {
+      const i = nearest(p.x, p.z), f = frames[i], dx = p.x - f.pos[0], dz = p.z - f.pos[2];
+      return Math.hypot(dx, dz) - fineSides[dx * f.right[0] + dz * f.right[2] > 0 ? 1 : 0].edge[i];
+    };
+    const inner2: THREE.Vector3[] = [], back2: THREE.Vector3[] = [];
+    for (let i = 0; i < m; i++) {
+      const parts = Math.max(1, Math.round(inner[i].distanceTo(inner[i + 1]) / 4));
+      for (let k = i ? 1 : 0; k <= parts; k++) {
+        const a = inner[i].clone().lerp(inner[i + 1], k / parts), b = back[i].clone().lerp(back[i + 1], k / parts), full = a.distanceTo(b);
+        if (trackDistance(a.x, a.z) < 50) { let w = 0; while (w < full && pastBarrier(a.clone().lerp(b, w / full)) > 0.6) w += 0.5; b.lerpVectors(a, b, Math.min(1, w / full)); }
+        inner2.push(a); back2.push(b);
+      }
+    }
     const strip = (a: THREE.Vector3[], b: THREE.Vector3[]) => loft(orient > 0 ? [b, a] : [a, b]);
-    const wall = new THREE.Mesh(mergeGeometries([strip(foot, lip), strip(lip, top), strip(top, inner)]), std(0x9b978d, 0.9, 0, { side: THREE.DoubleSide })), walk = new THREE.Mesh(strip(inner, back), paving);
+    const wall = new THREE.Mesh(mergeGeometries([strip(foot, lip), strip(lip, top), strip(top, inner)]), std(0x9b978d, 0.9, 0, { side: THREE.DoubleSide })), walk = new THREE.Mesh(strip(inner2, back2), paving);
     wall.receiveShadow = walk.receiveShadow = true;
     group.add(wall, walk);
     // Few triangles: one mesh each costs less than a draw call per block
@@ -592,7 +606,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     };
     deckRoad([[1500, 9, -560], [950, 13, -690], [720, 14, -640], [560, 14, -575], [440, 14, -470], [385, 14, -330], [373, 14, -180], [373, 14, 20], [376, 14, 215], [390, 17, 350], [420, 18, 460], [500, 15, 580], [560, 12, 720], [540, 10, 900], [430, 9, 1150], [300, 8, 1500]], 26, 2.4, 48);
     deckRoad([[330, 0.4, 226], [330, 4, 300], [332, 5, 380], [334, 4, 460], [338, 0.4, 540]], 20, 1.6, 40);
-    add(decks, std(0xb7b4ac, 0.9, 0, { side: THREE.DoubleSide })); add(tarmac, std(0x44464a, 0.95, 0, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40 })); add(lines, std(0xb9b9b2, 0.9, 0, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -80 }));
+    add(decks, cutaway(std(0xb7b4ac, 0.9, 0, { side: THREE.DoubleSide }))); add(tarmac, cutaway(std(0x44464a, 0.95, 0, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40 }))); add(lines, cutaway(std(0xb9b9b2, 0.9, 0, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -80 })));
 
     // Double helix footbridge
     const helix = new THREE.CatmullRomCurve3([V(276, street + 1, 232), V(272, street + 2.6, 300), V(240, street + 3, 370), V(196, street + 1, 441)]), length = helix.getLength(), N = Math.round(length / 1.1), walk: THREE.Vector3[][] = [];
@@ -746,7 +760,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   function buildDomes() {
     const shells: THREE.BufferGeometry[] = [], spikes: THREE.Matrix4[] = [], glow = std(0x5c5d4c, 0.25, 0.4, { emissive: 0xffdc9a });
     onNight.push((k) => { glow.emissiveIntensity = k * 0.1; });
-    for (const [x, z, rx, rz, h, a] of [[-288, 143, 46, 36, 27, 20], [-232, 72, 46, 34, 27, 40]]) {
+    for (const [x, z, rx, rz, h, a] of [[-300, 152, 44, 33, 27, 20], [-240, 92, 40, 32, 26, 40]]) {
       const [cx, cz] = map.toWorld(x, z), turn = rad(a), base = street + 9, local = new THREE.Matrix4().makeRotationY(turn).setPosition(cx, base, cz);
       shells.push(new THREE.SphereGeometry(1, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2).scale(rx, h, rz).applyMatrix4(local));
       block(planRound(cx, cz, rx * 0.95, rz * 0.95, 36, 0, turn), street - 2, base, "glass", { tint: "#b6aa92", lit: 0.95 });

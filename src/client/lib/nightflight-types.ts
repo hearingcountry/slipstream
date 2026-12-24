@@ -124,6 +124,8 @@ export interface BuiltCircuit3D {
   frames: SplineFrame3D[];
   totalLengthM: number;
   trackHalfWidthM: number;
+  /** Lap progress in and out of the road tunnel, where there is one. */
+  tunnel?: [from: number, to: number];
   sectorBoundaries: [number, number]; // [s1EndProgress, s2EndProgress]
   corners: CircuitCorner3D[];
   pitLanePoints: Array<[number, number, number]>;

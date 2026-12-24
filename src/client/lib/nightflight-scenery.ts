@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { BuiltCircuit3D, NightFlightAtmosphere } from "./nightflight-types";
 import {
-  C, WORLD_UP, clamp, computeCircuitMetrics, computeTrackside, createDisposer, groundUniforms, makeBox, makeCanvasTex,
+  C, WORLD_UP, bankRise, clamp, computeCircuitMetrics, computeTrackside, createDisposer, densifyCircuit, groundUniforms, makeBox, makeCanvasTex,
   makeHoardingTex, mergeGeometries, surfaceMaterial,
   type TracksideSide,
 } from "./nightflight-scene-builders";
@@ -117,7 +117,9 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
   const { frames, pitLanePoints: pit, trackHalfWidthM: hw } = circuit, n = frames.length;
   const { cx, cz, minY, radius } = computeCircuitMetrics(circuit);
   const rand = mulberry(Math.round(circuit.totalLengthM * 10)), textures: THREE.Texture[] = [], uTime = { value: 0 };
-  const sides = computeTrackside(circuit, sc.street);
+  // The very barriers the track mesh gets, read at every third of its frames
+  const fine = densifyCircuit(circuit, 3), fineSides = computeTrackside(fine, sc.street), third = <T extends Float32Array | Uint8Array>(a: T) => a.filter((_, i) => i % 3 === 0) as T;
+  const sides = fineSides.map((s) => ({ wall: third(s.wall), edge: third(s.edge), gap: third(s.gap), runoff: third(s.runoff), kerb: third(s.kerb), pit: third(s.pit) })) as unknown as [TracksideSide, TracksideSide];
   const keep = <T extends THREE.Texture | null>(t: T): T => { if (t) textures.push(t); return t; };
 
   // --- Terrain height: follows the nearest track, rolls away into hills, drops below the waterline on one side ---
@@ -160,6 +162,11 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     const edge = 0.74 - sc.treeCount / 17000;
     return { wood: wooded ? smooth(edge, edge + 0.05, fbm(x / 170 + 40, z / 170)) : 0, conifer: share && smooth(0.62 - share * 0.35, 0.66 - share * 0.35, fbm(x / 210 + 9, z / 210 + 70)) };
   };
+  const slot = (list: number[], v: number) => {
+    let a = 0, b = list.length - 2;
+    while (a < b) { const m = (a + b + 1) >> 1; if (list[m] <= v) a = m; else b = m - 1; }
+    return a;
+  };
   const xs = axis(cx), zs = axis(cz), nx = xs.length, tIdx: number[] = [];
   const tPos = new Float32Array(nx * zs.length * 3), far = new Float32Array(nx * zs.length), aWood = new Float32Array(nx * zs.length), aPaved = new Float32Array(nx * zs.length);
   zs.forEach((z, j) => xs.forEach((x, i) => {
@@ -167,6 +174,14 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     tPos.set([x, g.h, z], v * 3); far[v] = g.d; aWood[v] = cover.wood; aPaved[v] = cover.paved ?? 0;
     if (i < nx - 1 && j < zs.length - 1) tIdx.push(v, v + nx, v + 1, v + 1, v + nx, v + nx + 1);
   }));
+  // The grid is far coarser than the road: any cell under the road or its verge sinks until its flat triangles clear them
+  fine.frames.forEach((f, i) => {
+    for (let k = -4; k <= 4; k++) {
+      const edge = (k < 0 ? fineSides[0] : fineSides[1]).edge[i], lat = (edge * k) / 4, x = f.pos[0] + f.right[0] * lat, z = f.pos[2] + f.right[2] * lat;
+      const top = f.pos[1] + f.right[1] * lat + bankRise(f.bank, lat, hw, Math.max(6, edge - hw)) - 0.6, v = slot(zs, z) * nx + slot(xs, x);
+      for (const c of [v, v + 1, v + nx, v + nx + 1]) if (tPos[c * 3 + 1] > top) tPos[c * 3 + 1] = top;
+    }
+  });
   const terrainGeo = new THREE.BufferGeometry();
   terrainGeo.setAttribute("position", new THREE.BufferAttribute(tPos, 3));
   terrainGeo.setAttribute("aFar", new THREE.BufferAttribute(far, 1));
@@ -222,11 +237,6 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
   terrain.receiveShadow = true;
   group.add(terrain);
   /** Height and distance to the track read off the terrain mesh itself, so what stands on it neither floats nor sinks. */
-  const slot = (list: number[], v: number) => {
-    let a = 0, b = list.length - 2;
-    while (a < b) { const m = (a + b + 1) >> 1; if (list[m] <= v) a = m; else b = m - 1; }
-    return a;
-  };
   const onMesh = (x: number, z: number) => {
     const i = slot(xs, x), j = slot(zs, z), u = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1), w = clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1), v = j * nx + i;
     const lerp = (get: (k: number) => number) => (u + w < 1

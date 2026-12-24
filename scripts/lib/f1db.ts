@@ -8,6 +8,7 @@ import {
   getGithubHeaders,
   mapWithConcurrency,
 } from "./http.ts";
+import type { F1dbConstructorChronology, F1dbSeasonConstructor } from "./constructor-history.ts";
 
 export interface F1dbReleaseAsset {
   name: string;
@@ -26,6 +27,11 @@ export interface F1dbConstructor {
   name: string;
   fullName: string;
   countryId: string | null;
+  totalChampionshipWins: number;
+  totalRaceWins: number;
+  totalPodiums: number;
+  totalPolePositions: number;
+  totalRaceStarts: number;
 }
 
 export interface F1dbDriver {
@@ -270,6 +276,10 @@ export interface F1dbFastestLap {
 export interface F1dbDataset {
   tag: string;
   constructors: F1dbConstructor[];
+  /** Every constructor since 1950, including ones not in this season. */
+  constructorNames: Map<string, string>;
+  constructorSeasons: F1dbSeasonConstructor[];
+  constructorChronology: F1dbConstructorChronology[];
   drivers: F1dbDriver[];
   circuits: F1dbCircuit[];
   grandsPrix: F1dbGrandPrix[];
@@ -575,9 +585,8 @@ export async function loadF1dbForSeason(
     usedDriverIds.add(fl.driverId);
   }
 
-  const constructors = readJsonFile<F1dbConstructor>(dataDir, "f1db-constructors.json").filter(
-    (c) => usedConstructorIds.has(c.id),
-  );
+  const allConstructors = readJsonFile<F1dbConstructor>(dataDir, "f1db-constructors.json");
+  const constructors = allConstructors.filter((c) => usedConstructorIds.has(c.id));
   const drivers = readJsonFile<F1dbDriver>(dataDir, "f1db-drivers.json").filter((d) =>
     usedDriverIds.has(d.id),
   );
@@ -595,6 +604,9 @@ export async function loadF1dbForSeason(
   return {
     tag,
     constructors,
+    constructorNames: new Map(allConstructors.map((c) => [c.id, c.name])),
+    constructorSeasons: readJsonFile<F1dbSeasonConstructor>(dataDir, "f1db-seasons-constructors.json"),
+    constructorChronology: readJsonFile<F1dbConstructorChronology>(dataDir, "f1db-constructors-chronology.json"),
     drivers,
     circuits,
     grandsPrix,

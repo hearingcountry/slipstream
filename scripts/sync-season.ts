@@ -10,6 +10,7 @@ import {
   type F1dbRaceResult,
   type F1dbStartingGridPosition,
 } from "./lib/f1db.ts";
+import { buildConstructorHistory } from "./lib/constructor-history.ts";
 import { loadDhlPitStopsForSeason } from "./lib/pitstops-dhl.ts";
 import {
   buildInsertChunks,
@@ -558,7 +559,8 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
 
   const constructorRows: SqlPrimitive[][] = f1db.constructors.map((c) => {
     const colorHex = getConstructorColor(c.id, tiTeamColorByConstructor.get(c.id));
-    return [c.id, c.name, c.fullName, c.countryId, colorHex];
+    const history = buildConstructorHistory(c, f1db.constructorSeasons, f1db.constructorChronology, f1db.constructorNames);
+    return [c.id, c.name, c.fullName, c.countryId, colorHex, JSON.stringify(history)];
   });
 
   const driverRows: SqlPrimitive[][] = f1db.drivers.map((d) => {
@@ -929,7 +931,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
     "",
     ...buildInsertChunks(
       "constructors",
-      ["id", "name", "full_name", "country_id", "color_hex"],
+      ["id", "name", "full_name", "country_id", "color_hex", "history_json"],
       constructorRows,
       { chunkSize: 25 },
     ),

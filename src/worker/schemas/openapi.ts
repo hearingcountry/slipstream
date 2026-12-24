@@ -1020,6 +1020,52 @@ export const CircuitRacesResponseSchema = z
   })
   .openapi("CircuitRacesResponse");
 
+export const ConstructorIdParamSchema = z.object({
+  constructorId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .regex(/^[a-z0-9-]+$/, "Constructor ID must be lowercase alphanumeric with hyphens")
+    .openapi({
+      param: { name: "constructorId", in: "path", description: "Canonical f1db constructor ID (e.g. ferrari, alpine)" },
+      example: "alpine",
+    }),
+});
+
+export const ConstructorHistoryResponseSchema = z
+  .object({
+    constructorId: z.string(),
+    countryId: z.string().nullable(),
+    history: z
+      .object({
+        totals: z.object({
+          championships: z.number(),
+          wins: z.number(),
+          podiums: z.number(),
+          poles: z.number(),
+          starts: z.number(),
+        }),
+        firstYear: z.number().int().nullable(),
+        lineage: z.array(z.object({
+          constructorId: z.string(),
+          name: z.string(),
+          yearFrom: z.number().int(),
+          yearTo: z.number().int().nullable(),
+        })),
+        seasons: z.array(z.object({
+          year: z.number().int(),
+          constructorId: z.string(),
+          name: z.string(),
+          position: z.number().int().nullable(),
+          points: z.number(),
+          wins: z.number().int(),
+        })),
+      })
+      .nullable(),
+  })
+  .openapi("ConstructorHistoryResponse");
+
 export const DriverSeasonProfileSchema = z
   .object({
     driverId: z.string(),

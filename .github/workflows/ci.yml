@@ -27,4 +27,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm check:3d
+      - run: pnpm check:constructors
+      - run: pnpm check:boundaries
       - run: pnpm build

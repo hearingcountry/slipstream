@@ -662,6 +662,31 @@ export interface CrossSeasonCompareResponse {
   }>;
 }
 
+/** Stored as JSON on the constructors table by the season sync. Source: F1DB. */
+export interface ConstructorHistory {
+  /** All-time totals under this name only. */
+  totals: { championships: number; wins: number; podiums: number; poles: number; starts: number };
+  firstYear: number | null;
+  /** The names this team has raced under, oldest first. Empty when it never changed name. */
+  lineage: Array<{ constructorId: string; name: string; yearFrom: number; yearTo: number | null }>;
+  /** One row per season across the lineage. Position is null when unclassified or excluded. */
+  seasons: Array<{
+    year: number;
+    constructorId: string;
+    name: string;
+    position: number | null;
+    points: number;
+    wins: number;
+  }>;
+}
+
+export interface ConstructorHistoryResponse {
+  constructorId: string;
+  countryId: string | null;
+  /** Null until a season sync has filled it. */
+  history: ConstructorHistory | null;
+}
+
 export interface DriverDossierResponse {
   driver: {
     driverId: string;

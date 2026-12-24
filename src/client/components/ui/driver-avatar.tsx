@@ -133,6 +133,8 @@ interface TeamCarRenderProps {
   className?: string;
   /** Hide the Slipstream signature (used inside an already marked surface). */
   mark?: boolean;
+  /** Source width to request: about 2x the CSS pixels. */
+  width?: number;
 }
 
 export function TeamCarRender({
@@ -141,6 +143,7 @@ export function TeamCarRender({
   carImagePath,
   className,
   mark = true,
+  width = 480,
 }: TeamCarRenderProps) {
   const [failed, setFailed] = useState(false);
 
@@ -153,7 +156,7 @@ export function TeamCarRender({
   return (
     <span className="relative inline-block">
       <img
-        src={api.getTiAssetUrl(year, carImagePath, 480)}
+        src={api.getTiAssetUrl(year, carImagePath, width)}
         alt={`${teamName} ${year} car`}
         loading="lazy"
         decoding="async"

@@ -16,7 +16,7 @@ src/
       atlas/                   world atlas and circuits
       compare/                 era compare
       drivers/                 driver dossier
-      constructors/            constructor page
+      constructors/            constructor list, team pages and team history
     components/
       ui/ charts/ brand/       shared UI, chart wrapper, logo
       nightflight/             3D circuit (see "Known exceptions")

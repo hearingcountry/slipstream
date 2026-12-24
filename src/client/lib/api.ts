@@ -2,6 +2,7 @@ import { tiAssetUrl } from "@shared/season-headline";
 import type {
   CircuitAtlasResponse,
   CircuitRacesResponse,
+  ConstructorHistoryResponse,
   CrossSeasonCompareResponse,
   DhlPitStopRow,
   DriverDossierResponse,
@@ -123,6 +124,9 @@ export const api = {
 
   getCircuitRaces: (circuitId: string) =>
     fetchJson<CircuitRacesResponse>(`/api/v1/circuits/${encodeURIComponent(circuitId)}/races`),
+
+  getConstructorHistory: (constructorId: string) =>
+    fetchJson<ConstructorHistoryResponse>(`/api/v1/constructors/${encodeURIComponent(constructorId)}/history`),
 
   compareDrivers: (params: {
     driverA?: string;

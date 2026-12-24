@@ -22,6 +22,8 @@ Session telemetry and extra datasets, such as circuit shapes, are fetched on dem
 - The importer reads the public TracingInsights repository tree for lap timing, per-lap telemetry files and team radio. An indexed file can still cover only some drivers or laps. If the index cannot be read, coverage shows as unknown.
 - The pit-stop indicator uses FIA or DHL records already in D1.
 
+- Constructor pages show all-time totals, former team names and championship positions since 1950. The season sync computes them from F1DB and stores them in `constructors.history_json`. Run the migrations and `pnpm run sync --archive` once to fill every team. Until then the pages leave those parts out.
+
 ## Optional radio transcripts
 
 Race Weekend → Results & Feed can show an English automatic transcript when the clip filename matches the public dataset. It covers clips from 2018 to 2021 and 2023 to 2025. Audio still plays for unmatched clips when the upstream recording exists.

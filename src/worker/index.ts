@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { seasonFirstPaint } from "./modules/seasons/first-paint";
 import { atlasRoutes } from "./modules/atlas/routes";
 import { compareRoutes } from "./modules/compare/routes";
+import { constructorsRoutes } from "./modules/constructors/routes";
 import { racesRoutes } from "./modules/races/routes";
 import { seasonsRoutes } from "./modules/seasons/routes";
 import { telemetryRoutes } from "./modules/telemetry/routes";
@@ -69,6 +70,7 @@ app.route("/api/v1", racesRoutes);
 app.route("/api/v1", telemetryRoutes);
 app.route("/api/v1", compareRoutes);
 app.route("/api/v1", atlasRoutes);
+app.route("/api/v1", constructorsRoutes);
 
 // Clean JSON 404 handler for unknown API routes
 app.notFound((c) => {

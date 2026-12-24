@@ -2,27 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
-import type { SeasonOverviewResponse, SeasonSummary } from "@shared/types";
+import type { ConstructorHistoryResponse, SeasonOverviewResponse, SeasonSummary } from "@shared/types";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
-import { getTeamPhoto, type CreditedPhoto } from "@/lib/photos";
-import { PhotoCredit } from "@/components/ui/photo-credit";
+import { getTeamPhoto } from "@/lib/photos";
 import { ReuiSelect } from "@/components/ui/select";
-
-// Cut bottom-right corner; dropped on keyboard focus so the outline stays visible.
-const NOTCH = "[clip-path:polygon(0_0,100%_0,100%_calc(100%-28px),calc(100%-28px)_100%,0_100%)] focus-visible:[clip-path:none]";
-
-function Hero({ photo, color, car, children }: { photo: CreditedPhoto | null; color: string; car: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className={`relative flex flex-col overflow-hidden rounded-2xl bg-surface-raised sm:min-h-[420px] sm:justify-end ${NOTCH}`}
-      style={{ backgroundImage: `linear-gradient(120deg, ${color}55, transparent 60%)` }}>
-      {photo
-        ? <img src={photo.large} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="100vw" alt="" className="aspect-video w-full object-cover sm:absolute sm:inset-0 sm:aspect-auto sm:h-full" />
-        : <div className="px-5 pt-5 sm:absolute sm:right-4 sm:top-6 sm:w-2/3 sm:max-w-xl sm:p-0">{car}</div>}
-      <div className="absolute inset-0 hidden bg-gradient-to-t from-black via-black/60 to-transparent sm:block" />
-      <div className="relative w-full border-b-4 p-5 sm:p-8" style={{ borderColor: color }}>{children}</div>
-    </section>
-  );
-}
+import { formatCountryName } from "@/modules/compare";
+import { AllTimeStrip } from "../components/AllTimeStrip";
+import { ConstructorHero, NOTCH } from "../components/ConstructorHero";
+import { PointsSplit } from "../components/PointsSplit";
+import { TeamHistory } from "../components/TeamHistory";
 
 export default function ConstructorPage() {
   const { constructorId } = useParams();
@@ -53,6 +41,18 @@ export default function ConstructorPage() {
     return () => { current = false; };
   }, [year]);
 
+  // undefined while loading; null when the team has no stored history (hides those parts).
+  const [record, setRecord] = useState<ConstructorHistoryResponse | null | undefined>();
+  useEffect(() => {
+    if (!constructorId) return;
+    let current = true;
+    setRecord(undefined);
+    api.getConstructorHistory(constructorId)
+      .then((value) => { if (current) setRecord(value); })
+      .catch(() => { if (current) setRecord(null); });
+    return () => { current = false; };
+  }, [constructorId]);
+
   const teams = useMemo(() => {
     if (!overview) return [];
     const entries = new Map(overview.entrants.map((entry) => [entry.constructorId, entry]));
@@ -64,7 +64,8 @@ export default function ConstructorPage() {
         a.teamName.localeCompare(b.teamName),
     );
   }, [overview]);
-  const team = teams.find((entry) => entry.constructorId === constructorId);  const standing = overview?.constructorStandingsFinal.find((entry) => entry.constructorId === constructorId);
+  const team = teams.find((entry) => entry.constructorId === constructorId);
+  const standing = overview?.constructorStandingsFinal.find((entry) => entry.constructorId === constructorId);
   const drivers = [...new Map((overview?.entrants ?? [])
     .filter((entry) => entry.constructorId === constructorId)
     .map((entry) => [entry.driverId, entry])).values()];
@@ -107,6 +108,7 @@ export default function ConstructorPage() {
   const visible = teams.filter((entry) => entry.teamName.toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()));
   const heroTeam = constructorId ? team : teams[0];
   const heroPhoto = heroTeam ? getTeamPhoto(year, heroTeam.constructorId) : null;
+  const teamName = team?.teamName ?? standing?.teamName ?? "Constructor";
   const leaderPoints = standings[0]?.points || 1;
 
   return <div className="space-y-6">
@@ -124,13 +126,20 @@ export default function ConstructorPage() {
         />
       </div>
     </div>
-    <Hero photo={heroPhoto} color={heroTeam?.teamColor ?? "#e10600"}
-      car={heroTeam && <TeamCarRender year={year} teamName={heroTeam.teamName} carImagePath={heroTeam.carImagePath} />}>
-      <p className="text-sm font-medium text-zinc-300">{year} championship</p>
-      <h1 className="mt-1 text-4xl font-bold tracking-tight text-white sm:text-6xl">{constructorId ? (team?.teamName ?? standing?.teamName ?? "Constructor") : "Constructors"}</h1>
-      {summary && <p className="mt-3 max-w-2xl text-base leading-snug text-zinc-100 sm:text-lg">{summary}</p>}
-      {heroPhoto && <div className="mt-3"><PhotoCredit photo={heroPhoto} /></div>}
-    </Hero>
+    <ConstructorHero
+      photo={heroPhoto}
+      color={heroTeam?.teamColor ?? "#e10600"}
+      car={heroTeam && <TeamCarRender year={year} teamName={heroTeam.teamName} carImagePath={heroTeam.carImagePath} width={1280} />}
+      backdrop={constructorId ? (standing ? `P${standing.position}` : String(year)) : String(year)}
+      eyebrow={constructorId
+        ? [`${year} championship`, formatCountryName(record?.countryId)].filter(Boolean).join(" · ")
+        : `${year} championship`}
+      title={constructorId ? teamName : "Constructors"}
+      summary={summary}
+      footer={constructorId
+        ? (record === undefined || record?.history) && <AllTimeStrip name={teamName} history={record?.history ?? undefined} />
+        : standings.some((row) => row.points > 0) && <PointsSplit year={year} standings={standings} colorOf={(id) => teams.find((entry) => entry.constructorId === id)?.teamColor ?? "#71717a"} />}
+    />
     {loading && <p role="status" className="text-muted-foreground">Loading constructors…</p>}
     {error && <p role="alert" className="text-red-300">Could not load this season. Reload the page to try again.</p>}
     {!loading && !error && !constructorId && <>
@@ -193,6 +202,7 @@ export default function ConstructorPage() {
           </dl>
         </section>
       </div>
+      {record?.history && <TeamHistory history={record.history} teamName={teamName} color={team?.teamColor ?? "#a1a1aa"} />}
       <section className="rounded-xl border border-border bg-card p-5">
         <h2 className="font-semibold text-white">Grand Prix victories</h2>
         {wins.length ? <ul className="mt-3 divide-y divide-border">{wins.map((race) => <li key={race.round}><Link to={`/${year}/race/${race.round}`} className="flex justify-between gap-3 py-3 text-sm hover:text-white"><span>{race.shortName}</span><span className="text-muted-foreground">{race.winnerDriverName}</span></Link></li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">No Grand Prix victories recorded this season.</p>}

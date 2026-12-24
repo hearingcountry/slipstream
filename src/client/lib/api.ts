@@ -8,6 +8,7 @@ import type {
   DriverDossierResponse,
   RaceDetailResponse,
   RadioSearchResponse,
+  SearchHit,
   RaceSummary,
   SeasonOverviewResponse,
   SeasonSummary,
@@ -117,6 +118,8 @@ export const api = {
     fetchJson<TiTeamRadioRaw>(
       `/api/v1/seasons/${year}/races/${round}/${encodeURIComponent(session)}/radio?transcripts=1`,
     ),
+
+  search: (q: string) => fetchJson<{ hits: SearchHit[] }>(`/api/v1/search?${new URLSearchParams({ q })}`),
 
   searchRadio: (params: { q?: string; year?: string; driver?: string; page?: number }) => {
     const sp = new URLSearchParams();

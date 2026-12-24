@@ -1,5 +1,5 @@
 import { createRoute } from "@hono/zod-openapi";
-import { getConstructorColor } from "@shared/f1-constants";
+import { FIRST_TELEMETRY_SEASON, getConstructorColor } from "@shared/f1-constants";
 import type {
   CircuitAtlasEntry,
   CircuitAtlasResponse,
@@ -13,7 +13,7 @@ import {
   formatZodError,
   GeoJsonFeatureCollectionSchema,
 } from "../../schemas/openapi";
-import { pickQualiLapTime } from "../../services/db-queries";
+import { coWinnerSql, pickQualiLapTime } from "../../services/db-queries";
 import {
   CONTRACTS_ATTRIBUTION,
   fetchBacingerCircuitGeoJsonCached,
@@ -207,9 +207,9 @@ atlasRoutes.get("/atlas", async (c) => {
            ci.direction,
            ci.latitude,
            ci.longitude,
-           ci.svg_markup,
-           COALESCE(wd.code, wd.abbreviation) AS winner_driver_code,
-           wd.full_name AS winner_driver_name,
+           COALESCE(r.circuit_svg, ci.svg_markup) AS svg_markup,
+           COALESCE(wd.code, wd.abbreviation) || ${coWinnerSql("code")} AS winner_driver_code,
+           wd.full_name || ${coWinnerSql("full_name")} AS winner_driver_name,
            r.winner_constructor_id,
            wc.color_hex AS winner_team_color,
            COALESCE(pd.code, pd.abbreviation) AS pole_driver_code
@@ -227,7 +227,7 @@ atlasRoutes.get("/atlas", async (c) => {
            r.season_year,
            r.round,
            COALESCE(pd.code, pd.abbreviation) AS pole_driver_code,
-           COALESCE(wd.code, wd.abbreviation) AS winner_driver_code,
+           COALESCE(wd.code, wd.abbreviation) || ${coWinnerSql("code")} AS winner_driver_code,
            r.winner_constructor_id,
            wc.color_hex AS winner_team_color
          FROM races r
@@ -263,12 +263,17 @@ atlasRoutes.get("/atlas", async (c) => {
       ).bind(year),
       c.env.DB.prepare(
         `SELECT DISTINCT season_year, constructor_id, team_color
-         FROM season_entrants`,
-      ),
+         FROM season_entrants
+         WHERE season_year IN (
+           SELECT season_year FROM races
+           WHERE circuit_id IN (SELECT circuit_id FROM races WHERE season_year = ?)
+         )`,
+      ).bind(year),
     ]),
-    loadCircuitContracts(c).catch(() => null),
+    // Contracts are about today's calendar, so they say nothing about an old season.
+    year >= FIRST_TELEMETRY_SEASON ? loadCircuitContracts(c).catch(() => null) : null,
     loadBacingerLocations(c).catch(() => null),
-    loadPirelliAllocations(c).catch(() => null),
+    year >= FIRST_TELEMETRY_SEASON ? loadPirelliAllocations(c).catch(() => null) : null,
   ]);
 
   const [seasonRes, racesRes, eraHistoryRes, eraPolesRes, colorsRes] = dbResults;

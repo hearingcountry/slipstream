@@ -1,5 +1,5 @@
 import { createRoute } from "@hono/zod-openapi";
-import { getConstructorColor } from "@shared/f1-constants";
+import { FIRST_TELEMETRY_SEASON, getConstructorColor } from "@shared/f1-constants";
 import type { CircuitSeasonRaceOption } from "@shared/types";
 import {
   CircuitIdParamSchema,
@@ -11,6 +11,7 @@ import {
 } from "../../schemas/openapi";
 import {
   buildTeamMetaMap,
+  coWinnerSql,
   D1_CACHE_CONTROL,
   DHL_PIT_STOPS_SELECT_SQL,
   type DhlPitStopDbRow,
@@ -167,7 +168,7 @@ racesRoutes.openapi(getRaceDetailRoute, async (c) => {
          ORDER BY dotd.position ASC`,
       ).bind(year, round),
     ]),
-    loadPirelliAllocations(c).catch(() => null),
+    year >= FIRST_TELEMETRY_SEASON ? loadPirelliAllocations(c).catch(() => null) : null,
   ]);
 
   const [
@@ -304,8 +305,8 @@ racesRoutes.openapi(getCircuitRacesRoute, async (c) => {
          r.ti_event_name,
          r.ti_sessions_json,
          COALESCE(pd.code, pd.abbreviation) AS pole_driver_code,
-         COALESCE(wd.code, wd.abbreviation) AS winner_driver_code,
-         wd.full_name AS winner_driver_name,
+         COALESCE(wd.code, wd.abbreviation) || ${coWinnerSql("code")} AS winner_driver_code,
+         wd.full_name || ${coWinnerSql("full_name")} AS winner_driver_name,
          r.winner_constructor_id,
          wc.color_hex AS winner_team_color,
          r.fastest_lap_time

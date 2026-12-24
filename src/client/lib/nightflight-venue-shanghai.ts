@@ -201,8 +201,9 @@ function buildShanghai(kit: VenueKit): ReturnType<Venue["build"]> {
   for (let tries = 0; tries < 1200 && sheds.length < 32; tries++) {
     const a = rand() * Math.PI * 2, r = 180 + rand() * (radius - 40), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     const g = ground(x, z).h;
-    if (g < water + 1 || !clear(x, z, 14, 24)) continue;
-    const w = 16 + rand() * 26, d = 12 + rand() * 18, h = 6 + rand() * 12, t = rand() * Math.PI * 2;
+    const w = 16 + rand() * 26, d = 12 + rand() * 18, r2 = Math.hypot(w, d) / 2 + 2;
+    if (g < water + 1 || !clear(x, z, r2, r2 + 8)) continue;
+    const h = 6 + rand() * 12, t = rand() * Math.PI * 2;
     sheds.push(facing(x, g, z, Math.cos(t), Math.sin(t), w, h, d));
     shedTint.push(tints[Math.floor(rand() * tints.length)]);
     claim(x, z, 14);

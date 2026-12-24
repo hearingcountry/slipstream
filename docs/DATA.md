@@ -112,7 +112,7 @@ The [Sync Formula 1 data workflow](../.github/workflows/sync-data.yml) runs twic
 - Circuit boundaries and world map shapes: [F1 circuits](https://github.com/bacinger/f1-circuits) and [World Atlas](https://github.com/topojson/world-atlas)
 - Circuit contracts and tyre compound data: [Circuit Contracts](https://github.com/TracingInsights/circuit-contracts), [ARIS](https://github.com/AnassNadeem/ARIS) and [F1-StratLab](https://github.com/VforVitorio/F1-StratLab)
 - 3D cars, derived from models by CarlosCG31 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908) and [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1)
-- 3D skies and ground textures from [Poly Haven, CC0](https://polyhaven.com/license). Engine sounds based on recordings by [wandererscapes](https://freesound.org/s/410894/) (V6 hybrid, CC0), [Ears68](https://freesound.org/s/181187/) (V8, CC0) and [Edvvc](https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg) (V10, CC BY-SA 3.0)
+- 3D skies and ground textures from [Poly Haven, CC0](https://polyhaven.com/license). The V6 uses the [Vegas GP 2026 Replay motor sample bank](https://github.com/osadavc/vegas-gp-2026-replay/blob/7da92b44b1f327f29b22460ae425ff1f592a145b/docs/SOUND.md). The fallback V6, V8 and V10 voices use measurements from recordings by [wandererscapes](https://freesound.org/s/410894/) (CC0), [Ears68](https://freesound.org/s/181187/) (CC0) and [Edvvc](https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg) (CC BY-SA 3.0).
 
 ### Sources we checked and do not use
 

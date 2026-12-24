@@ -21,7 +21,7 @@ export interface NightFlightSky {
 export function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene): NightFlightSky {
   const uniforms = {
     uTime: { value: 0 }, uMap: { value: null as THREE.Texture | null }, uPhoto: { value: 0 }, uGain: { value: 1 },
-    uZenith: { value: C("#02040a") }, uHorizon: { value: C("#101a2c") }, uGround: { value: C("#0b0e14") }, uStars: { value: 1 },
+    uZenith: { value: C("#02040a") }, uHorizon: { value: C("#101a2c") }, uGround: { value: C("#0b0e14") }, uStars: { value: 1 }, uLamps: { value: 0 },
   };
   const dome = new THREE.Mesh(
     new THREE.SphereGeometry(1, 64, 48),
@@ -37,23 +37,26 @@ export function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene): Ni
       `,
       fragmentShader: /* glsl */ `
         precision highp float;
-        uniform float uTime, uPhoto, uGain, uStars; uniform sampler2D uMap; uniform vec3 uZenith, uHorizon, uGround;
+        uniform float uTime, uPhoto, uGain, uStars, uLamps; uniform sampler2D uMap; uniform vec3 uZenith, uHorizon, uGround;
         varying vec3 vDir; varying float vU;
         ${GLSL_NOISE}
         void main() {
           vec3 dir = normalize(vDir); float elev = dir.y;
           vec3 col = mix(uHorizon, uZenith, smoothstep(0.0, 0.55, elev));
-          if (uPhoto > 0.5) col = texture2D(uMap, vec2(vU, clamp(asin(clamp(elev, 0.0, 1.0)) / 1.5707963, 0.004, 0.996))).rgb * uGain;
+          if (uPhoto > 0.5) col = texture2D(uMap, vec2(vU, clamp(asin(clamp(elev, 0.0, 1.0)) / 1.5707963, 0.004, 0.996))).rgb;
+          if (uPhoto > 0.5) col = pow(col, vec3(1.22, 1.24, 1.2)) * uGain; // The photo is flat: bright clouds and deep blue need the range back
           if (uStars > 0.5 && elev > 0.04) {
             vec2 suv = vec2(atan(dir.z, dir.x) * 46.0, asin(clamp(elev, -1.0, 1.0)) * 92.0);
             vec2 cell = floor(suv), f = fract(suv) - vec2(0.5);
             float rnd = hash21(cell);
             if (rnd > 0.978) {
               vec2 j = vec2(hash21(cell + vec2(17.3, 5.1)), hash21(cell + vec2(43.1, 19.7))) - vec2(0.5);
-              col += vec3(0.85, 0.9, 1.0) * smoothstep(0.13, 0.015, length(f - j * 0.48)) * (0.78 + 0.22 * sin(uTime * (1.2 + rnd * 2.4) + rnd * 60.0)) * smoothstep(0.04, 0.28, elev) * 0.5;
+              col += vec3(0.85, 0.9, 1.0) * (1.0 - smoothstep(0.015, 0.13, length(f - j * 0.48))) * (0.78 + 0.22 * sin(uTime * (1.2 + rnd * 2.4) + rnd * 60.0)) * smoothstep(0.04, 0.28, elev) * 0.3;
             }
           }
-          col = mix(col, uGround, smoothstep(0.0, -0.08, elev));
+          // Rows of floodlights, only in the baked light: they give cars, rails and windows something to reflect at night
+          if (uLamps > 0.5) col += vec3(1.0, 0.97, 0.92) * 0.3 * smoothstep(0.28, 0.34, elev) * (1.0 - smoothstep(0.4, 0.46, elev)) * smoothstep(0.1, 0.8, sin(atan(dir.z, dir.x) * 7.0));
+          col = mix(uGround, col, smoothstep(-0.08, 0.0, elev));
           gl_FragColor = vec4(col, 1.0);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -77,16 +80,18 @@ export function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene): Ni
     const photo = photos.get(a) ?? null, key = `${a}${photo ? "-photo" : ""}`;
     uniforms.uMap.value = photo;
     uniforms.uPhoto.value = photo ? 1 : 0;
-    uniforms.uGain.value = a === "daylight" ? 1.35 : 1.15;
+    uniforms.uGain.value = a === "daylight" ? 1.6 : 1.3;
     uniforms.uStars.value = a === "midnight" ? 1 : 0;
-    uniforms.uZenith.value.set(a === "midnight" ? "#02040a" : a === "dusk" ? "#3b3f6b" : "#3f7fc4");
-    uniforms.uHorizon.value.set(a === "midnight" ? "#131d30" : a === "dusk" ? "#c98d6d" : "#bcd4e6");
+    uniforms.uZenith.value.set(a === "midnight" ? "#050608" : a === "dusk" ? "#3b3f6b" : "#3f7fc4");
+    uniforms.uHorizon.value.set(a === "midnight" ? "#14151b" : a === "dusk" ? "#c98d6d" : "#bcd4e6");
     uniforms.uGround.value.set(GROUND_BOUNCE[a]);
     let light = lights.get(key);
     if (!light) {
       const bake = new THREE.Scene();
       bake.add(dome);
+      uniforms.uLamps.value = a === "midnight" ? 1 : 0;
       light = pmrem.fromScene(bake, 0, 0.1, 100);
+      uniforms.uLamps.value = 0;
       scene.add(dome);
       lights.set(key, light);
     }

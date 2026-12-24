@@ -21,7 +21,9 @@ by Formula 1, the FIA or any team.
 
 ## Engine sounds
 
-The engine sound is synthesised in the browser; no recording is shipped. The overtone levels of each engine were measured from these trackside recordings.
+The V6 uses the original motor sample bank from [Vegas GP 2026 Replay by osadavc](https://github.com/osadavc/vegas-gp-2026-replay/blob/7da92b44b1f327f29b22460ae425ff1f592a145b/docs/SOUND.md). The unmodified `motors.bin` in `public/audio/vegas-replay/` contains crank-angle textures derived from Vegas onboards, Bahrain practice starts, and Spa trackside recordings. Slipstream reads those textures in sync with its own telemetry.
+
+The V8, V10 and the fallback V6 are synthesised in the browser. Their overtone levels were measured from these recordings.
 
 - V6 hybrid: "[Monza track side.wav](https://freesound.org/s/410894/)" by wandererscapes, CC0.
 - V8: "[F-1raceCar-IdleAndRaceStartDemo.wav](https://freesound.org/s/181187/)" by Ears68, CC0.

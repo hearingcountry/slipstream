@@ -4,13 +4,13 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { NightFlightAudioEngine } from "@/lib/nightflight-audio";
 import {
   createGhostCarVisual, createRealF1CarVisual, preloadF1CarModels, type F1CarVisual, type GhostCarVisual,
 } from "@/lib/nightflight-car";
 import { buildTrackMeshes } from "@/lib/nightflight-scene-builders";
 import { buildNightEnvironment, sceneryFor } from "@/lib/nightflight-scenery";
+import { INVALID_GLSL, LensPass } from "@/lib/nightflight-lens";
 import { SUN_DIR, createSky } from "@/lib/nightflight-sky";
 import {
   crankRpm, findNextCorner, lapTimeAtProgress, runUpSec, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
@@ -63,16 +63,16 @@ interface AtmospherePreset {
 
 const ATMO_CONFIG: Record<NightFlightAtmosphere, AtmospherePreset> = {
   midnight: {
-    fog: 0x0b1220, fogD: 0.00022, envInt: 1.4, bloomStr: 0.3, exp: 1.15,
-    hSky: 0x9db8e8, hGnd: 0x1a2030, hInt: 0.5, kCol: 0xe8efff, kInt: 2.1,
+    fog: 0x0b0c11, fogD: 0.00022, envInt: 1.4, bloomStr: 0.2, exp: 1.0,
+    hSky: 0xb4bccb, hGnd: 0x22222a, hInt: 0.4, kCol: 0xf2f3ff, kInt: 2.1,
   },
   dusk: {
     fog: 0xa58478, fogD: 0.0002, envInt: 0.85, bloomStr: 0.2, exp: 1.0,
     hSky: 0xf2c3a4, hGnd: 0x3a3040, hInt: 0.35, kCol: 0xffb676, kInt: 2.9,
   },
   daylight: {
-    fog: 0xc3d6e2, fogD: 0.00017, envInt: 0.75, bloomStr: 0.05, exp: 0.86,
-    hSky: 0xdcecff, hGnd: 0x7c7a62, hInt: 0.35, kCol: 0xfff0d8, kInt: 3.6,
+    fog: 0xbfd2e4, fogD: 0.00017, envInt: 0.75, bloomStr: 0.05, exp: 0.94,
+    hSky: 0xdcecff, hGnd: 0x7c7a62, hInt: 0.3, kCol: 0xffecd0, kInt: 4.1,
   },
 };
 
@@ -83,7 +83,7 @@ interface CarEntry {
 interface CarPose {
   pos: [number, number, number]; tangent: [number, number, number];
   right: [number, number, number]; up: [number, number, number];
-  speedKph: number; lateralG: number;
+  speedKph: number; lateralG: number; longG: number; progress: number;
 }
 interface OverlayTag {
   label: string; speedKph: number; color: string;
@@ -202,16 +202,33 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     scene.add(hemiLight, keyLight, keyLight.target, carsRoot);
 
     // The composer renders off-screen, so canvas antialias does nothing: fences and trees need MSAA here
-    const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w0 * pr0, h0 * pr0, { type: THREE.HalfFloatType, samples: 4 }));
+    const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w0 * pr0, h0 * pr0, {
+      type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(w0 * pr0, h0 * pr0, THREE.UnsignedIntType),
+    }));
     composer.setPixelRatio(pr0);
     composer.setSize(w0, h0);
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(w0 * 0.5)), Math.max(1, Math.floor(h0 * 0.5))),
       0.22, 0.32, 0.94,
     );
+    // One invalid pixel (a bad normal on a far mesh) would spread through the bloom and black out the whole picture
+    const bright = bloomPass.materialHighPassFilter;
+    bright.fragmentShader = bright.fragmentShader.replace(/(vec4 texel = texture2D\( tDiffuse, vUv \);)/, `$1 if (${INVALID_GLSL("dot(texel, texel)")}) texel = vec4(0.0);`);
+    // Bloom adds light to the scene but must leave the lens pass's car mask in alpha intact.
+    bloomPass.blendMaterial.blending = THREE.CustomBlending;
+    bloomPass.blendMaterial.blendSrc = THREE.OneFactor;
+    bloomPass.blendMaterial.blendDst = THREE.OneFactor;
+    bloomPass.blendMaterial.blendSrcAlpha = THREE.ZeroFactor;
+    bloomPass.blendMaterial.blendDstAlpha = THREE.OneFactor;
     composer.addPass(new RenderPass(scene, camera));
     composer.addPass(bloomPass);
-    composer.addPass(new OutputPass());
+    const lens = new LensPass();
+    composer.addPass(lens);
+    scene.add(lens.carMask);
+    // The depth is copied out for the blur only, and once: the bloom draws into the same target afterwards
+    scene.onAfterRender = () => { composer.readBuffer.resolveDepthBuffer = false; };
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let blurOn = !window.matchMedia("(pointer: coarse)").matches; // Phones and tablets keep their milliseconds
 
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
@@ -253,6 +270,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       hemiLight.color.setHex(c.hSky); hemiLight.groundColor.setHex(c.hGnd); hemiLight.intensity = c.hInt * dim;
       keyLight.color.setHex(c.kCol); keyLight.intensity = c.kInt * dim;
       sky.applyAtmosphere(a);
+      lens.setGrade(a);
       renderer.shadowMap.needsUpdate = true;
       rt.env?.applyAtmosphere(a);
     };
@@ -339,6 +357,9 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     };
 
     const updateCamera = (car: CarPose | null, camMode: NightFlightCameraMode, dt: number, nowMs: number) => {
+      // Depth steps grow with distance and shrink with the near plane: at 0.25 m the ground flickers through the road from the air
+      const near = camMode === "orbit" || !car ? clamp(camera.position.distanceTo(controls.target) * 0.02, 0.5, 20) : camMode === "heli" ? 1.5 : 0.25;
+      if (Math.abs(camera.near / near - 1) > 0.1) { camera.near = near; camera.updateProjectionMatrix(); }
       if (camMode === "orbit" || !car) {
         controls.enabled = true;
         controls.autoRotate = !stateRef.current.isPaused && nowMs >= rt.orbitAutoAfterMs;
@@ -367,8 +388,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       if (camMode === "tcam" || camMode === "cockpit") {
         // Rigid chassis mount eliminates high-speed 340 km/h lag into halo/airbox bodywork
         const isTcam = camMode === "tcam";
-        vGoalPos.copy(vPos).addScaledVector(vUp, isTcam ? 1.48 : 0.96).addScaledVector(vFwd, isTcam ? -0.42 : 0.14);
-        vGoalLook.copy(vPos).addScaledVector(vFwd, isTcam ? 45 : 42).addScaledVector(vUp, isTcam ? 0.62 : 0.72);
+        vGoalPos.copy(vPos).addScaledVector(vUp, isTcam ? 1.35 : 0.77).addScaledVector(vFwd, isTcam ? -0.15 : 0.14);
+        vGoalLook.copy(vPos).addScaledVector(vFwd, isTcam ? 45 : 42).addScaledVector(vUp, isTcam ? -9 : 0.2);
         vDir.copy(vGoalLook).sub(vGoalPos).normalize();
         if (rt.lookYaw !== 0) vDir.applyQuaternion(qYaw.setFromAxisAngle(vUp, rt.lookYaw));
         if (rt.lookPitch !== 0) vDir.applyQuaternion(qPitch.setFromAxisAngle(vRight, rt.lookPitch));
@@ -377,7 +398,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         const maxRoll = isTcam ? 0.0611 : 0.0436; // ±3.5° T-Cam / ±2.5° Cockpit
         const bankRoll = clamp(-car.lateralG * (isTcam ? 0.014 : 0.01), -maxRoll, maxRoll);
         vCamUp.copy(vUp).applyQuaternion(qRoll.setFromAxisAngle(vFwd, bankRoll)).normalize();
-        const targetFov = isTcam ? lerp(56, 68, speedNorm) : lerp(62, 72, speedNorm);
+        const targetFov = isTcam ? lerp(60, 67, speedNorm) : lerp(66, 72, speedNorm);
 
         camera.position.copy(vGoalPos);
         if (rt.snapCamera) {
@@ -397,29 +418,31 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
       // External broadcast cameras ("chase" & "heli") damp relative offsets so framing stays tight at top speed
       const isChase = camMode === "chase";
+      let reach = 0;
       if (isChase) {
         // Steps back for a rival on the gearbox, who would otherwise be behind the lens
-        const back = Math.min(rivalTailM, 14) * (1 - THREE.MathUtils.smoothstep(rivalTailM, 14, 26));
-        vGoalOffset.copy(vFwd).multiplyScalar(-8.2 - back).addScaledVector(vUp, 2.85 + back * 0.12)
-          .addScaledVector(vRight, clamp(-car.lateralG * 0.22, -0.85, 0.85));
-        vGoalLookOffset.copy(vFwd).multiplyScalar(12).addScaledVector(vUp, cssH < 500 ? -1.9 : -0.4); // Keeps the car above the telemetry dock
+        // and on upright screens, where the car would fill the width; closes up a little under braking
+        const back = Math.min(rivalTailM, 14) * (1 - THREE.MathUtils.smoothstep(rivalTailM, 14, 26)) + Math.max(0, 3.6 / camera.aspect - 4);
+        reach = 6 + 0.25 * speedNorm + back + clamp(car.longG * 0.08, -0.4, 0.12);
+        vGoalOffset.copy(vFwd).multiplyScalar(-reach).addScaledVector(vUp, 1.7 + back * 0.2);
+        vGoalLookOffset.copy(vFwd).multiplyScalar(5.5).addScaledVector(vUp, cssH < 500 ? -0.1 : 0.72); // Keeps the car above the telemetry dock
       } else {
         // A rival behind would slip under the dock: climb and aim between the two until the gap is too big for one picture
         const tail = Math.min(rivalTailM, 45) * (1 - THREE.MathUtils.smoothstep(rivalTailM, 45, 75));
-        vGoalOffset.copy(vFwd).multiplyScalar(-28 - tail * 0.7).addScaledVector(vUp, 30 + tail * 0.7).addScaledVector(vRight, 14);
-        vGoalLookOffset.copy(vFwd).multiplyScalar(4 - tail * 0.6).addScaledVector(vUp, 0.8); // The car sits in the middle, clear of the dock and the play button
+        vGoalOffset.copy(vFwd).multiplyScalar(-36 - tail * 0.7).addScaledVector(vUp, 25 + tail * 0.7).addScaledVector(vRight, 15);
+        vGoalLookOffset.copy(vFwd).multiplyScalar(8 - tail * 0.6).addScaledVector(vUp, 0.8); // The car sits in the middle, clear of the dock and the play button
       }
       if (rt.lookYaw !== 0) vGoalOffset.applyQuaternion(qYaw.setFromAxisAngle(WORLD_UP, rt.lookYaw));
       if (rt.lookPitch !== 0) vGoalOffset.y = Math.max(isChase ? 1.2 : 8.0, vGoalOffset.y + rt.lookPitch * (isChase ? 5.5 : 16));
 
-      const targetFov = isChase ? lerp(48, 56, speedNorm) : 44;
+      const targetFov = isChase ? lerp(50, 57, speedNorm) : 44;
       if (rt.snapCamera) {
         vSmoothOffset.copy(vGoalOffset); vSmoothLookOffset.copy(vGoalLookOffset);
         camera.up.copy(WORLD_UP); camera.fov = targetFov;
         camera.updateProjectionMatrix(); rt.snapCamera = false;
       } else {
-        vSmoothOffset.lerp(vGoalOffset, 1 - Math.exp(-(isChase ? 8.5 : 4.6) * dt));
-        vSmoothLookOffset.lerp(vGoalLookOffset, 1 - Math.exp(-(isChase ? 11.0 : 7.0) * dt));
+        vSmoothOffset.lerp(vGoalOffset, 1 - Math.exp(-(isChase ? 5 : 2.6) * dt));
+        vSmoothLookOffset.lerp(vGoalLookOffset, 1 - Math.exp(-(isChase ? 9 : 4) * dt));
         camera.up.lerp(WORLD_UP, 1 - Math.exp(-8 * dt)).normalize();
         if (Math.abs(camera.fov - targetFov) > 0.03) {
           camera.fov = lerp(camera.fov, targetFov, 1 - Math.exp(-7 * dt));
@@ -427,6 +450,18 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         }
       }
       camera.position.copy(vPos).add(vSmoothOffset);
+      if (isChase && rt.lookYaw === 0) {
+        // Stays between the walls: over the road where the car just was, and round the bend with it when it hangs far back
+        const { circuit } = stateRef.current, f = sampleFrameAtProgress(circuit, car.progress - reach / circuit.totalLengthM);
+        vDir.set(...f.pos).sub(camera.position);
+        const lat = -vDir.dot(vRight.set(...f.right)), room = circuit.trackHalfWidthM - 0.3;
+        camera.position.addScaledVector(vRight, clamp(lat, -room, room) - lat).addScaledVector(vFwd.set(...f.tangent), vDir.dot(vFwd) * THREE.MathUtils.smoothstep(reach, 8, 13));
+        camera.position.y = Math.max(camera.position.y, f.pos[1] + 0.9);
+        if (!calm.matches) {
+          const shake = 0.004 * speedNorm * speedNorm, t = rt.playbackTimeSec;
+          camera.position.y += Math.sin(t * 63) * shake; camera.position.addScaledVector(vRight, Math.sin(t * 47) * shake * 0.7);
+        }
+      }
       camera.lookAt(vGoalLook.copy(vPos).add(vSmoothLookOffset));
     };
 
@@ -513,12 +548,15 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       }
     };
 
+    let lastView: NightFlightCameraMode | null = null;
     let elapsedSec = 0, lastFrameMs = performance.now(), lastSnapshotMs = 0, contextLost = false;
 
     const stepAndRender = (dt: number, nowMs: number, forceSnapshot: boolean, advanceTime: boolean) => {
       if (contextLost) return;
       const s = stateRef.current;
       const camMode = resolveCamMode();
+      let view = camMode, cut = !advanceTime || s.isPaused;
+      let tunnel = 0;
       if (advanceTime && !s.isPaused) elapsedSec += dt;
       rt.track?.updateUniforms(elapsedSec);
       sky.update(elapsedSec);
@@ -532,7 +570,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       if (advanceTime && !s.isPaused && primaryLap) {
         rt.playbackTimeSec += dt * s.playbackSpeed;
         if (rt.playbackTimeSec >= totalLapSec) {
-          rt.playbackTimeSec += startSec - totalLapSec;
+          rt.playbackTimeSec += startSec - totalLapSec; cut = true;
           rt.resetAllTrails();
           if (startSec < 0) rt.snapCamera = true; // Jumps back to the run-up; without one the next lap follows on
         }
@@ -579,14 +617,20 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         primarySample = sampled;
         activeCar = {
           pos: [sampled.x, sampled.y, sampled.z], tangent: sampled.tangent,
-          right: sampled.right, up: sampled.up, speedKph: sampled.speed, lateralG: params.lateralG,
+          right: sampled.right, up: sampled.up, speedKph: sampled.speed, progress: sampled.progress,
+          lateralG: params.lateralG, longG: params.longitudinalG,
         };
-        audio.update({
-          speedKph: sampled.speed, rpm: crankRpm(primaryLap.gearRatios, sampled), gear: sampled.gear,
-          throttle: sampled.throttle, brake: sampled.brake,
-          ersBoosting: false, isPlaying: !s.isPaused,
-        });
         place(primaryLap, sampled, true);
+
+        if (s.circuit.tunnel) {
+          // A helicopter cannot see into a tunnel: cut to the chase camera until the car is out again
+          const [from, to] = s.circuit.tunnel, m = (u: number) => (sampled.progress - u) * s.circuit.totalLengthM;
+          if (camMode === "heli" && m(from) > 4 && m(to) < 14) view = "chase";
+          tunnel = THREE.MathUtils.smoothstep(Math.min(m(from), -m(to)), -8, 16);
+          // The eye opens up in the dark, so the exit glares white and settles once outside
+          const dark = view === "orbit" || view === "heli" ? 0 : THREE.MathUtils.smoothstep(m(from), 0, 30) * (1 - THREE.MathUtils.smoothstep(m(to), 0, 45));
+          renderer.toneMappingExposure = ATMO_CONFIG[s.atmosphere].exp * (1 + (s.atmosphere === "midnight" ? 0 : 0.75) * dark);
+        }
 
         const inRunUp = rt.playbackTimeSec < 0;
         s.rivals.forEach((lap, i) => {
@@ -637,10 +681,20 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         }
       }
 
-      updateCamera(activeCar, camMode, dt, nowMs);
-      updateSun(activeCar, camMode);
+      if (view !== lastView) { rt.snapCamera = true; lastView = view; }
+      cut ||= rt.snapCamera || view === "orbit" || !activeCar || !blurOn || calm.matches;
+      updateCamera(activeCar, view, dt, nowMs);
+      if (activeCar && primarySample && primaryLap && audio.getMode() !== "off") {
+        audio.update({
+          speedKph: primarySample.speed, rpm: crankRpm(primaryLap.gearRatios, primarySample), gear: primarySample.gear,
+          throttle: primarySample.throttle, brake: primarySample.brake,
+          camera: view, tunnel, team: primaryLap.teamName, ersBoosting: false, isPlaying: !s.isPaused,
+        });
+      }
+      updateSun(activeCar, view);
+      composer.readBuffer.resolveDepthBuffer = lens.expose(camera, cut ? 0 : dt, cut ? [] : carsRoot.children.filter((o) => o instanceof THREE.Group && o.visible));
       composer.render();
-      drawOverlay(camMode, activeCar, tags, showSeason ? tags.length : 4);
+      drawOverlay(view, activeCar, tags, showSeason ? tags.length : 4);
       if (snapshot) { lastSnapshotMs = nowMs; s.onSnapshot(snapshot); }
     };
 
@@ -772,14 +826,15 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     let rafId = 0, slowMs = 0, slowFrames = 0;
     const loop = (nowMs: number) => {
       rafId = window.requestAnimationFrame(loop);
-      // Below ~52 fps for 60 frames (a steady 60 Hz display averages 16.7 ms, so it must not trip): drop to 2x MSAA; below ~45 fps: trade resolution for smoothness (gaps over 250 ms are tab switches or loading)
+      // Below ~52 fps for 60 frames (a steady 60 Hz display averages 16.7 ms, so it must not trip): drop the motion blur, then to 2x MSAA; below ~45 fps: trade resolution for smoothness (gaps over 250 ms are tab switches or loading)
       // shortcut: quality never climbs back until the page reloads, add recovery if short GPU spikes prove common
       const gapMs = nowMs - lastFrameMs;
       if (gapMs < 250 && quality > 0.5) {
         slowMs += gapMs; slowFrames++;
         if (slowFrames === 60) {
           const mean = slowMs / 60, rts = [composer.renderTarget1, composer.renderTarget2];
-          if (mean > 19 && rts[0].samples > 2) {
+          if (mean > 19 && blurOn) blurOn = false;
+          else if (mean > 19 && rts[0].samples > 2) {
             // Cheapest first: 2x instead of 4x MSAA saves about 3 ms at 1440x810 on integrated GPUs, and costs less than a smaller picture
             for (const t of rts) { t.samples = 2; t.dispose(); }
           } else if (mean > 22) { quality = Math.max(0.5, quality * 0.8); resize(cssW, cssH); }
@@ -804,7 +859,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       engineRefObj.current = null;
       runtimeRef.current = null;
       sky.dispose(); keyLight.shadow.dispose();
-      audio.dispose(); controls.dispose(); bloomPass.dispose(); composer.dispose(); renderer.dispose();
+      audio.dispose(); controls.dispose(); bloomPass.dispose(); lens.dispose(); composer.dispose(); renderer.dispose();
     };
   }, []);
 

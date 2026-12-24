@@ -100,7 +100,7 @@ export const zandvoort: Venue = {
 };
 
 function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, ground, claim, facing, instance, keep, rand, clear } = kit;
+  const { circuit, arch, ground, claim, facing, instance, keep, rand, clear, settle } = kit;
   const fine = densifyCircuit(circuit, 3), sides = computeTrackside(fine, false), n = fine.frames.length;
   const A = anchors(circuit), L = circuit.totalLengthM;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
@@ -142,7 +142,9 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
 
   /** A grandstand: rows step up and back from the barrier, orange seats, crowd on the rows. Local +z faces the track. */
   const stand = (p: number, side: Side, beyond: number, len: number, rows: number, seats: THREE.Material, roof: boolean) => {
-    const s = spot(p, side, beyond), at = facing(s.x, s.y, s.z, s.inX, s.inZ), going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise;
+    const going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise, s = settle(spot(p, side, beyond), len / 2, depth + 2);
+    if (!s) return;
+    const at = facing(s.x, s.y, s.z, s.inX, s.inZ);
     for (let a = -len / 2; a <= len / 2; a += 9) for (let b = -2; b <= depth + 6; b += 8) claim(s.x - s.inX * b - s.inZ * a, s.z - s.inZ * b + s.inX * a, 8);
     put(concrete, makeBox(len, 6, depth + 1, 0, -3, -depth / 2), at); // base sunk into the ground, so it does not float on the dune slope
     put(fascia, makeBox(len, 1.1, 0.3, 0, 0.55, 0.25), at);

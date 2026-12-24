@@ -102,7 +102,7 @@ export const catalunya: Venue = {
 };
 
 function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, ground, claim, rand, keep } = kit;
+  const { circuit, arch, ground, claim, rand, keep, front } = kit;
   const fine = densifyCircuit(circuit, 3), n = fine.frames.length, stepM = circuit.totalLengthM / n;
   const { pitSide, straight, t3, t9, out3, out9 } = layout(circuit), hw = circuit.trackHalfWidthM;
   const span = (from: number, to: number) => ({ a: Math.round(wrap(from) * n), count: Math.max(2, Math.round(wrap(to - from) * n)) });
@@ -151,9 +151,9 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
     roughness: 0.85, side: THREE.DoubleSide,
   });
 
-  /** Terraced concrete stand, its rear `depth` metres from the barrier, with an optional roof. */
-  const stand = (from: number, to: number, side: Side, depth: number, height: number, roof: boolean) => {
-    const gap = hw + 15, gapAt = () => gap; // run-off, barrier, then the stand
+  /** Terraced concrete stand, its front `beyond` metres behind the barrier, with an optional roof. */
+  const stand = (from: number, to: number, side: Side, depth: number, height: number, roof: boolean, beyond = 6) => {
+    const gapAt = (i: number) => front[side < 0 ? 0 : 1][i] + beyond;
     const tiers = Math.max(3, Math.round(height / 1.4)), step = depth / tiers, rise = height / tiers;
     const terraces: Array<[number, number]> = [[0, 0]];
     for (let k = 1; k <= tiers; k++) terraces.push([(k - 1) * step, k * rise], [k * step, k * rise]);
@@ -163,9 +163,9 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
     ribbon(from, to, side, gapAt, [[depth, 0], [depth + 0.8, 0], [depth + 0.8, top], [depth, top]], concrete);
     if (roof) ribbon(from, to, side, gapAt, [[-1, height + 3], [depth + 4, height + 3], [depth + 4, height + 3.6], [-1, height + 3.6]], white);
     const { a, count } = span(from, to);
-    for (let r = 0; r <= count; r += 6) {
-      const f = fine.frames[(a + r) % n];
-      for (const u of [0, depth]) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 4);
+    for (let r = 0; r <= count; r += 2) {
+      const f = fine.frames[(a + r) % n], gap = gapAt((a + r) % n);
+      for (let u = -4; u <= depth + 6; u += 8) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 4);
     }
   };
 
@@ -196,8 +196,8 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
     const mid = fine.frames[near].progress, hw1 = 215 / circuit.totalLengthM; // the building and the stand are about 430 m long
 
     // Main grandstand across from the pit lane: two tiers with a long white roof
-    stand(mid - hw1 * 1.1, mid + hw1 * 1.1, flip(pitSide), 18, 14, true);
-    stand(mid - hw1 * 0.55, mid + hw1 * 0.55, flip(pitSide), 8, 5, false); // lower stand in front, a different seat band
+    stand(mid - hw1 * 1.1, mid + hw1 * 1.1, flip(pitSide), 18, 14, true, 14);
+    stand(mid - hw1 * 0.55, mid + hw1 * 0.55, flip(pitSide), 8, 5, false, 4); // lower stand in front, a different seat band
 
     // Pit building: one long hall between the lane and the wall. Concrete base, glass band, deep white overhang, teal sign band.
     const gapAt = (i: number) => laneAt(i) + 6, depth = 14, from = mid - hw1, to = mid + hw1;
@@ -241,7 +241,7 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
   if (Number.isFinite(t3)) stand(t3 - 0.01, t3 + 0.01, out3, 7, 5, false);
 
   // Turn 9: the run-off is wide, so it gets a grass-and-earth bank instead of seats
-  if (Number.isFinite(t9)) ribbon(t9 - 0.012, t9 + 0.012, out9, () => hw + 8, [[0, 0], [6, 0.5], [10, 2.8], [14, 3.2], [20, 0]], earth);
+  if (Number.isFinite(t9)) ribbon(t9 - 0.012, t9 + 0.012, out9, (i) => front[out9 < 0 ? 0 : 1][i] + 2, [[0, 0], [6, 0.5], [10, 2.8], [14, 3.2], [20, 0]], earth);
 
   return { skip: ["pit", "stands", "masts", "bridges"] };
 }

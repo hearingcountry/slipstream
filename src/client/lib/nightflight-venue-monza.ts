@@ -103,9 +103,10 @@ export const monza: Venue = {
 };
 
 function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, ground, claim, rand, keep } = kit;
+  const { circuit, arch, ground, claim, rand, keep, front } = kit;
   const fine = densifyCircuit(circuit, 3), n = fine.frames.length, L = layout(circuit);
-  const gap = circuit.trackHalfWidthM + 15; // from the centreline: run-off, then the barrier, then the stand
+  /** From the centreline to the front of whatever stands behind the barrier. */
+  const gapAt = (i: number, side: Side) => front[side < 0 ? 0 : 1][i] + 6;
   const SEAT = ["#a8362c", "#2f4a5e", "#d9d6cc", "#6b7f4a"];
   const seatMat = new THREE.MeshStandardMaterial({
     map: keep(makeCanvasTex(64, 256, (ctx) => {
@@ -120,11 +121,11 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
   const concrete = new THREE.MeshStandardMaterial({ color: 0xbdb8ab, roughness: 0.9, side: THREE.DoubleSide });
   const roofMat = new THREE.MeshStandardMaterial({ color: 0xd6d4cc, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide });
 
-  /** A ribbon along the lap, `gap` metres out on `side`; each profile point is (metres outward, metres up) from that line. */
+  /** A ribbon along the lap behind the barrier on `side`; each profile point is (metres outward, metres up) from that line. */
   const ribbon = (a: number, count: number, side: Side, prof: Array<[number, number]>, mat: THREE.Material) => {
     const cols = prof.length, pos: number[] = [], uv: number[] = [], idx: number[] = [], len = circuit.totalLengthM / n;
     for (let r = 0; r <= count; r++) {
-      const f = fine.frames[(a + r) % n], ox = f.right[0] * side, oz = f.right[2] * side;
+      const i = (a + r) % n, f = fine.frames[i], ox = f.right[0] * side, oz = f.right[2] * side, gap = gapAt(i, side);
       const base = ground(f.pos[0] + ox * gap, f.pos[2] + oz * gap).h; // sit on the terrain, not the track
       prof.forEach(([u, v], j) => {
         pos.push(f.pos[0] + ox * (gap + u), base + v, f.pos[2] + oz * (gap + u));
@@ -156,9 +157,9 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
     const top = s.height + (s.roof ? 3 : 1.5);
     ribbon(a, count, side, [[s.depth, 0], [s.depth + 0.8, 0], [s.depth + 0.8, top], [s.depth, top]], concrete);
     if (s.roof) ribbon(a, count, side, [[-1, s.height + 3], [s.depth + 4, s.height + 3], [s.depth + 4, s.height + 3.6], [-1, s.height + 3.6]], roofMat);
-    for (let r = 0; r <= count; r += 6) {
-      const f = fine.frames[(a + r) % n];
-      for (const u of [0, s.depth]) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 4);
+    for (let r = 0; r <= count; r += 2) {
+      const f = fine.frames[(a + r) % n], gap = gapAt((a + r) % n, side);
+      for (let u = -4; u <= s.depth + 6; u += 8) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 4);
     }
   }
 // The old high-speed banking: the concrete wall of the 1955-69 oval still stands in the woods behind Curva Grande and
@@ -182,7 +183,7 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
     // Concave ramp, steeper towards the lip (about 30 degrees at the top), with a low back wall
     ribbon(a, count, side, [[44, -1], [50, 0.8], [58, 4], [66, 8.8], [73, 14.5], [77, 19.5], [78.2, 19.5], [78.2, -1]], banking);
     for (let r = 0; r <= count; r += 5) {
-      const f = fine.frames[(a + r) % n];
+      const f = fine.frames[(a + r) % n], gap = gapAt((a + r) % n, side);
       for (const u of [46, 58, 70]) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 9);
     }
   }

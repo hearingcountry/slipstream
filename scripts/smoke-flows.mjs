@@ -65,11 +65,55 @@ async function radioFlow(page) {
   return `${count} results, all highlighted`;
 }
 
+async function replayPauseFlow(page, path, control, timelineLabel) {
+  await page.goto(`${BASE}${path}`);
+  const play = page.getByRole("button", { name: `Play ${control}`, exact: true }).first();
+  const pause = page.getByRole("button", { name: `Pause ${control}`, exact: true }).first();
+  const timeline = page.getByRole("slider", { name: timelineLabel, exact: true }).first();
+  const position = () => timeline.evaluate((element) =>
+    element instanceof HTMLInputElement ? element.value : element.getAttribute("aria-valuetext"),
+  );
+
+  await play.click();
+  await pause.evaluate((button) => {
+    // Simulate a browser translator replacing the original text node.
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const label = walker.currentNode;
+      if (label.textContent.trim() !== "Pause") continue;
+      const translated = document.createElement("font");
+      translated.textContent = "Jeda";
+      label.replaceWith(translated);
+      return;
+    }
+    throw new Error("Could not find the Pause label");
+  });
+  await pause.click();
+  await play.waitFor();
+  assert.equal((await play.innerText()).trim(), "Play");
+  const pausedAt = await position();
+  assert.notEqual(pausedAt, null, "the replay timeline is still rendered");
+  await page.waitForTimeout(750);
+  assert.equal(await position(), pausedAt, "the replay timeline stays paused");
+
+  await play.click();
+  await pause.waitFor();
+  const slider = await timeline.elementHandle();
+  await page.waitForFunction(({ element, pausedAt }) =>
+    (element instanceof HTMLInputElement ? element.value : element.getAttribute("aria-valuetext")) !== pausedAt,
+    { element: slider, pausedAt },
+  );
+  assert.equal(await page.getByText("Dashboard recovery", { exact: true }).count(), 0);
+  return "pauses and resumes after the Pause label is replaced";
+}
+
 const flows = [
   ["focus", focusFlow],
   ["replay link", replayFlow],
   ["season switch", seasonFlow],
   ["radio search", radioFlow],
+  ["season pause", (page) => replayPauseFlow(page, "/2025", "season playback", "Scrub championship round")],
+  ["race pause", (page) => replayPauseFlow(page, "/2025/race/8?session=Race&tab=replay", "race replay", "Race replay timeline scrubber")],
 ];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });

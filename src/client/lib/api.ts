@@ -121,7 +121,7 @@ export const api = {
 
   search: (q: string) => fetchJson<{ hits: SearchHit[] }>(`/api/v1/search?${new URLSearchParams({ q })}`),
 
-  searchRadio: (params: { q?: string; year?: string; driver?: string; page?: number }) => {
+  searchRadio: (params: { q?: string; year?: string; driver?: string; session?: string; page?: number }) => {
     const sp = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) if (value) sp.set(key, String(value));
     return fetchJson<RadioSearchResponse>(`/api/v1/radio/search?${sp}`);

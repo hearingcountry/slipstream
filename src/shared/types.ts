@@ -523,6 +523,8 @@ export interface RadioSearchClip {
   seasonYear: number;
   round: number | null;
   raceName: string | null;
+  /** TracingInsights session name, e.g. "Qualifying". */
+  session: string;
   /** Local date of the recording, YYYY-MM-DD. */
   date: string;
   driverId: string | null;

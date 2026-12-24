@@ -63,7 +63,9 @@ This adds about 94,000 rows and 20 MB. Cloudflare also counts index writes, whic
 
 ## Optional radio transcripts
 
-Race Weekend → Radio & race control and the Radio archive (`/radio`) show English automatic transcripts. The public dataset covers clips from 2018 to 2021 and 2023 to 2025. Audio still plays for clips without a transcript when the upstream recording exists. There is no upstream race radio for 2022 or for the first four rounds of 2026.
+Race Weekend → Radio & race control and the Radio archive (`/radio`) show English automatic transcripts. The public dataset covers race clips from 2018 to 2021 and 2023 to 2025. We transcribe the other race clips, qualifying and the sprint sessions ourselves (see below). Practice clips have audio on the race page but no transcripts. Audio still plays for clips without a transcript when the upstream recording exists.
+
+There is no radio before 2018, for all of 2022, or for the races in the first four rounds of 2026. The upstream archive has no clips for them, and neither does OpenF1.
 
 ```sh
 python -m pip install curl_cffi pyarrow fsspec aiohttp
@@ -76,19 +78,22 @@ pnpm exec wrangler d1 execute slipstream-db --local --file .cache/seeds/radio_tr
 - For a deployment, run the remote migrations and load the SQL with `--remote` instead of `--local`.
 - This import runs on its own. The scheduled season sync does not touch it.
 
-### Transcribe newer races
+### Transcribe the missing clips
 
-The public dataset stops in 2025. `scripts/transcribe-radio.py` runs [Whisper](https://github.com/openai/whisper) on your own machine for the clips it does not cover, and marks those rows with `source = 'whisper'`. It never replaces a transcript from the public dataset. An NVIDIA GPU is much faster, but a CPU works.
+The public dataset stops in 2025 and only has races. `scripts/transcribe-radio.py` runs [Whisper](https://github.com/openai/whisper) on your own machine for the clips it does not cover, and marks those rows with `source = 'whisper'`. It never replaces a transcript from the public dataset. An NVIDIA GPU is much faster, but a CPU works.
 
 ```sh
 python -m pip install faster-whisper "av<17"
 python scripts/transcribe-radio.py --season 2026 --names "Max, Kimi, Lando, Oscar, Charles, Lewis"
+pnpm db:migrate:local
 pnpm exec wrangler d1 execute slipstream-db --local --file .cache/seeds/radio_whisper_2026.sql
 ```
 
 - Run it again after a race. It only works on new clips.
+- It reads race clips by default. For other sessions add `--session Qualifying --session Sprint --session "Sprint Qualifying" --session "Sprint Shootout"`. The names are the TracingInsights folder names. In 2021 "Sprint Qualifying" is the sprint race itself.
+- `--skip` takes a text file of clip names that already have a transcript.
 - `--names` lists the first names of the drivers, so Whisper spells them correctly.
-- Expect mistakes. The audio is noisy, and the page says that transcripts are automatic.
+- Expect mistakes. The audio is noisy, and the page says that transcripts are automatic. The script leaves out beeps, static and other text that Whisper made up from noise.
 
 ## Scheduled sync on GitHub
 
@@ -115,6 +120,12 @@ The [Sync Formula 1 data workflow](../.github/workflows/sync-data.yml) runs twic
 | --- | --- |
 | [OpenF1](https://github.com/br-g/openf1) | CC BY-NC-SA 4.0: no commercial use, and derived data must keep that licence. TracingInsights already covers the same radio clips. |
 | [Jolpica F1](https://github.com/jolpica/jolpica-f1) | CC BY-NC-SA 4.0 data. F1DB has the same results under CC BY 4.0. |
+| [F1 live timing archive](https://livetiming.formula1.com/static/) | The original home of the clips. It now asks for a login (HTTP 401), so we do not use it. [F1Archive](https://github.com/KohanMathers/F1Archive) reports that it refuses every 2022 recording. |
+| [RaceFans team radio transcripts](https://www.racefans.net/category/regular-features/team-radio-transcripts/) (from 2014) | The best text source before 2018, but copyrighted: its terms prohibit reproduction. |
+| [Formula Dream radio archive](https://www.formuladream.app/f1-interactive/tools/team-radio) | No licence published. It covers the same seasons as TracingInsights and also has no 2022. |
+| Hugging Face copies of `MikCil/f1-team-radio`, and [pitwall-f1-radio-analysis](https://huggingface.co/datasets/rogerdemello/pitwall-f1-radio-analysis) | The same clips as the dataset we use. |
+| [Swear Words in the 2024 Hungarian Grand Prix](https://zenodo.org/records/17265611) (Zenodo) | CC BY-NC-SA 4.0, one race we already have. |
+| Formula 1 videos, YouTube and [Internet Archive uploads](https://archive.org/details/f1-team-radio) of radio | Broadcast recordings with no licence. |
 | TracingInsights `DDocs`, `sponsors`, `fantasy`, `PenaltyPoints` | No licence published. |
 
 See [NOTICE.md](../NOTICE.md) for third-party terms.

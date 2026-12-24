@@ -959,6 +959,8 @@ export const RadioSearchQuerySchema = z.object({
   year: z.coerce.number().int().min(1950).max(2100).optional().openapi({ example: 2024 }),
   driver: z.string().regex(/^[a-z0-9-]{1,80}$/).optional()
     .openapi({ description: "Canonical f1db driver ID", example: "lewis-hamilton" }),
+  session: z.enum(["Race", "Qualifying", "Sprint"]).optional()
+    .openapi({ description: "Sprint includes the qualifying session for the sprint" }),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
@@ -972,6 +974,7 @@ export const RadioSearchResponseSchema = z
       seasonYear: z.number().int(),
       round: z.number().int().nullable(),
       raceName: z.string().nullable(),
+      session: z.string(),
       date: z.string(),
       driverId: z.string().nullable(),
       driverCode: z.string().nullable(),

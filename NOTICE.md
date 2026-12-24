@@ -48,7 +48,7 @@ Exact source files are listed in `src/client/lib/photos.ts`. These photos are no
 
 ## Circuit photos
 
-`src/client/assets/circuits/` holds resized, cropped copies from Wikimedia Commons:
+`src/client/assets/circuits/` holds resized, cropped copies from Wikimedia Commons, except Madring:
 
 - Planet Labs, Inc. SkySat images (Baku, Catalunya, Hungaroring, Interlagos, Melbourne, Mexico City, Monaco, Montreal, Monza, Shanghai, Silverstone, Spa-Francorchamps, Spielberg), CC BY-SA 4.0.
 - Austin by Spheroidite, CC0.
@@ -56,6 +56,7 @@ Exact source files are listed in `src/client/lib/photos.ts`. These photos are no
 - Suzuka by BWard 1997 and Las Vegas by Nascar9919, CC BY 4.0.
 - Sepang by CK Tan, CC BY 3.0.
 - Zandvoort by Quistnix, CC BY-SA 3.0.
+- Madring (not from Commons): [Sentinel-2 image of 12 September 2026](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2C_30TVK_20260912_0_L2A), cropped and upscaled. Contains modified Copernicus Sentinel data 2026. Free to reproduce, distribute and adapt under the [Copernicus Sentinel legal notice](https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice).
 
 Resized copies of CC BY-SA photos are shared under the same licence.
 

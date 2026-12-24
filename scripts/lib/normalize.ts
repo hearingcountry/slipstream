@@ -363,10 +363,14 @@ export function buildInsertChunks(
   table: string,
   columns: readonly string[],
   rows: ReadonlyArray<readonly SqlPrimitive[]>,
-  options: { orReplace?: boolean; chunkSize?: number } = {},
+  options: { orReplace?: boolean; orIgnore?: boolean; chunkSize?: number } = {},
 ): string[] {
   if (rows.length === 0) return [];
-  const verb = options.orReplace === false ? "INSERT INTO" : "INSERT OR REPLACE INTO";
+  const verb = options.orIgnore
+    ? "INSERT OR IGNORE INTO"
+    : options.orReplace === false
+      ? "INSERT INTO"
+      : "INSERT OR REPLACE INTO";
   const chunkSize = options.chunkSize ?? 25;
   const colList = columns.join(", ");
   const statements: string[] = [];

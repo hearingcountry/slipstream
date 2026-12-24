@@ -84,7 +84,8 @@ const TOWERS: Array<[x: number, z: number, w: number, d: number, h: number, look
 const waterY = (circuit: BuiltCircuit3D) => computeCircuitMetrics(circuit).minY - 1;
 
 function shape(x: number, z: number, h: number, d: number, circuit: BuiltCircuit3D): number {
-  const y = waterY(circuit), dry = Math.max(h, y + 2.4); // no stray ponds outside the lake: the land never dips to the waterline
+  // No stray ponds outside the lake: the land never dips to the waterline. Not beside the track, whose low end (T13-T14) it would bury.
+  const y = waterY(circuit), dry = Math.max(h, y + 2.4 * smooth(20, 60, d));
   return dry + (y - 2.5 - dry) * smooth(0, 34, lakeDepth(circuit, x, z, d));
 }
 

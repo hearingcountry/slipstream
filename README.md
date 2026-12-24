@@ -6,7 +6,7 @@
 
 **Language:** English · [Bahasa Indonesia](README.id.md)
 
-Slipstream is an unofficial Formula 1 dashboard for the **2018 to 2026** seasons. It shows standings, race results, lap telemetry, pit stops and circuits.
+Slipstream is an unofficial Formula 1 dashboard for the **1950 to 2026** seasons. It shows standings, race results, lap telemetry, pit stops and circuits. Lap times, telemetry, radio and 3D start in 2018.
 
 **[Open the live dashboard](https://slipstream.dicky-suryananda.workers.dev/2026)**
 
@@ -31,7 +31,7 @@ Slipstream is an unofficial Formula 1 dashboard for the **2018 to 2026** seasons
 | Race Weekend | `/2026/race/1` | Results, pit stops, tyres, overtakes, radio, and a replay |
 | Telemetry Lab | `/2026/race/1/telemetry` | Compare two laps. **Story** explains it in plain English. **Pro** shows the charts |
 | Constructors | `/constructors` | Teams, standings, drivers, race wins and team history since 1950 |
-| Radio archive | `/radio` | Search race team radio by phrase, driver and season, and play the clips |
+| Radio archive | `/radio` | Search team radio from races, qualifying and sprints by phrase, driver and season, and play the clips |
 | Era Compare | `/compare` | Compare drivers and teams across seasons |
 | World Atlas | `/atlas` | Circuits, calendars and pole times |
 | Driver Dossier | `/drivers/<id>` | A driver's career, seasons, teammates and results |
@@ -61,9 +61,10 @@ Open <http://localhost:5173/2026>.
 | `pnpm typecheck` | Check TypeScript types |
 | `pnpm check:boundaries` | Check the module rules |
 | `pnpm check:story`, `check:standings`, `check:data`, `check:3d` | Run logic and data checks |
+| `pnpm check:historic` | Check seasons before 2018 against F1DB |
 | `pnpm audit:ui` | Check layout and errors on the main pages |
 | `pnpm smoke` | Run three browser flows |
-| `pnpm run sync --archive` | Import all seasons, 2018 to 2026 |
+| `pnpm run sync --archive` | Import all seasons, 1950 to 2026 |
 | `pnpm run sync --season 2026` | Refresh one season |
 | `pnpm db:migrate:local` | Apply database migrations locally |
 | `pnpm run deploy` | Build and deploy to Cloudflare |
@@ -84,7 +85,7 @@ migrations/           database migrations
 
 ## Data
 
-Season data comes from public sources and is stored in Cloudflare D1. A GitHub workflow refreshes it twice a day. Some data, such as radio transcripts and historical gaps, is partial. The pages say so when it is missing. See [docs/DATA.md](docs/DATA.md) for the refresh steps and the full list of sources.
+Season data comes from public sources and is stored in Cloudflare D1. A GitHub workflow refreshes it twice a day. Seasons before 2018 have results, qualifying and standings only, plus pit stops from 1994. Some data, such as radio transcripts, is partial. The pages say so when it is missing. See [docs/DATA.md](docs/DATA.md) for the refresh steps and the full list of sources.
 
 ## Deploy to Cloudflare
 

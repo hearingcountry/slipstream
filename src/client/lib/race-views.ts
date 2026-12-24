@@ -9,6 +9,7 @@ import {
   Trophy,
   type AppIconComponent,
 } from "@/components/ui/icons";
+import { FIRST_PIT_STOP_SEASON, hasLapData } from "@shared/f1-constants";
 
 /** The views of the Race Weekend page. The sidebar sub-list and the in-page tab bar both read this. */
 export const RACE_VIEWS = [
@@ -26,7 +27,15 @@ export type RaceViewId = (typeof RACE_VIEWS)[number]["id"];
 
 export const DEFAULT_RACE_VIEW: RaceViewId = "result";
 
-/** Unknown values and the legacy `results-feed` fall back to the default view. */
-export function parseRaceView(raw: string | null): RaceViewId {
-  return RACE_VIEWS.find((v) => v.id === raw)?.id ?? DEFAULT_RACE_VIEW;
+/** The views a season has data for. Before 2018 that is the result and, from 1994, pit stops. */
+export function raceViewsFor(year: number): readonly { id: RaceViewId; label: string; icon: AppIconComponent; color: string }[] {
+  if (hasLapData(year)) return RACE_VIEWS;
+  return RACE_VIEWS.filter((v) => v.id === "result" || (v.id === "overtakes-pits" && year >= FIRST_PIT_STOP_SEASON)).map(
+    (v) => (v.id === "overtakes-pits" ? { ...v, label: "Pit stops" } : v),
+  );
+}
+
+/** Unknown values, views without data and the legacy `results-feed` fall back to the default view. */
+export function parseRaceView(raw: string | null, year: number): RaceViewId {
+  return raceViewsFor(year).find((v) => v.id === raw)?.id ?? DEFAULT_RACE_VIEW;
 }

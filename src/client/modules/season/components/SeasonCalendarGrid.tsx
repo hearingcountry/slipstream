@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/icons";
 import type { EntrantInfo, RaceSummary } from "@shared/types";
 import { RaceDataCoverage } from "@/modules/race";
-import { getConstructorColor } from "@shared/f1-constants";
+import { getConstructorColor, hasLapData } from "@shared/f1-constants";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Badge } from "@/components/ui/badge";
@@ -76,7 +76,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
             </h2>
           </div>
           <p className="text-xs text-zinc-400">
-            All {races.length} Championship Grands Prix with track layouts, winners, and direct race & telemetry deep-links
+            All {races.length} Championship Grands Prix with track layouts, {hasLapData(year) ? "winners, and direct race & telemetry deep-links" : "winners and links to each race"}
           </p>
         </div>
 
@@ -145,6 +145,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
 
             // Coverage is only worth a line when a finished race lacks a dataset; unknown (null) is not a gap.
             const hasGap =
+              hasLapData(year) &&
               hasWinner &&
               [race.tiRaceData?.lapTiming, race.tiRaceData?.telemetry, race.tiRaceData?.teamRadio, race.hasPitStops].some(
                 (v) => v === false,
@@ -283,7 +284,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                             </span>
                             {race.winnerDriverName && (
                               <span className="truncate text-xs text-zinc-300 group-hover/win:text-white">
-                                {getSurname(race.winnerDriverName)}
+                                {race.winnerDriverName.includes(" / ") ? race.winnerDriverName : (winnerAsset?.lastName ?? getSurname(race.winnerDriverName))}
                               </span>
                             )}
                           </Link>
@@ -311,7 +312,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                             </span>
                             {race.winnerDriverName && (
                               <span className="truncate text-xs text-zinc-300">
-                                {getSurname(race.winnerDriverName)}
+                                {race.winnerDriverName.includes(" / ") ? race.winnerDriverName : (winnerAsset?.lastName ?? getSurname(race.winnerDriverName))}
                               </span>
                             )}
                           </div>
@@ -321,7 +322,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                           Scheduled
                         </span>
                       )}
-                      {hasWinner && (
+                      {hasWinner && hasLapData(year) && (
                         <Link
                           to={`/${year}/race/${race.round}/telemetry`}
                           onClick={() => setRound(race.round)}

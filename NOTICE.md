@@ -7,9 +7,9 @@ own terms. Redistributing a build or database snapshot means following them.
 | Material | Source | License |
 | --- | --- | --- |
 | Championship data, results, FIA pit stops, circuit SVGs | [F1DB](https://github.com/f1db/f1db) | CC BY 4.0 |
-| Lap timing, telemetry, weather, race control, radio, imagery | [TracingInsights](https://github.com/TracingInsights/2026) | Apache 2.0 |
+| Lap timing, telemetry, weather, race control, radio, imagery | [TracingInsights](https://github.com/TracingInsights/2026) season repositories | Apache 2.0 or MIT, depending on the season |
 | DHL pit-stop timings | [TracingInsights PitStops](https://github.com/TracingInsights-Archive/PitStops) | MIT |
-| Team-radio transcripts | [MikCil/f1-team-radio](https://huggingface.co/datasets/MikCil/f1-team-radio); clips it does not cover are transcribed with [Whisper](https://github.com/openai/whisper) | CC BY 4.0; Whisper is MIT |
+| Team-radio transcripts | [MikCil/f1-team-radio](https://huggingface.co/datasets/MikCil/f1-team-radio); clips it does not cover, including qualifying and sprints, are transcribed with [Whisper](https://github.com/openai/whisper) | CC BY 4.0; Whisper is MIT |
 | 3D car models in `public/models/` | CarlosCG31 on Sketchfab: [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908), [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1) | CC BY 4.0 |
 | 3D skies, trees and ground textures in `public/textures/` | [Poly Haven](https://polyhaven.com) | CC0 |
 | Engine sound measurements in `src/client/lib/nightflight-engine-synth.ts` | see [Engine sounds](#engine-sounds) | CC0, CC BY-SA 3.0 |
@@ -39,12 +39,48 @@ Building and shoreline positions around the Marina Bay circuit were checked agai
 
 ## Team photos
 
-`src/client/assets/teams/` holds resized, cropped copies of photos from Wikimedia Commons:
+`src/client/assets/teams/<year>/` holds resized, cropped copies of photos from Wikimedia Commons. File names on Commons are in quotes:
 
-- 2026 Chinese GP series (Alpine, Aston Martin, Cadillac, Ferrari, Haas, McLaren, Mercedes, Racing Bulls, Red Bull, Williams) by Liauzh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- "FIA F1 Austria 2026 Nr. 5 Bortoleto (3)" (Audi) by Lukas Raich, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The resized copy is shared under the same licence.
+- Lukas Raich, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  - 2018: Mercedes "FIA F1 Austria 2018 Bottas car"; Red Bull "FIA F1 Austria 2018 Nr. 33 Verstappen"; Sauber "FIA F1 Austria 2018 Nr. 16 Leclerc".
+  - 2019: Ferrari "FIA F1 Austria 2019 beide Ferrari"; Williams "FIA F1 Austria 2019 Nr. 88 Kubica 1".
+  - 2021: Alfa Romeo "FIA F1 Austria 2021 Nr. 7 Räikkönen (side)"; Alpine "FIA F1 Austria 2021 Nr. 14 Alonso"; Haas "FIA F1 Austria 2021 Nr. 47 Schumacher"; Red Bull "FIA F1 Austria 2021 Nr. 33 Verstappen".
+  - 2022: Alfa Romeo "FIA F1 Austria 2022 Nr. 77 Bottas"; AlphaTauri "FIA F1 Austria 2022 Nr. 10 Gasly"; Alpine "FIA F1 Austria 2022 Nr. 14 Alonso"; Aston Martin "FIA F1 Austria 2022 Nr. 18 Stroll"; Ferrari "FIA F1 Austria 2022 Nr. 55 Sainz (1)"; Haas "FIA F1 Austria 2022 Nr. 20 Magnussen"; McLaren "FIA F1 Austria 2022 Nr. 3 Ricciardo"; Mercedes "FIA F1 Austria 2022 Nr. 63 Russell"; Red Bull "FIA F1 Austria 2022 Nr. 1 Verstappen"; Williams "FIA F1 Austria 2022 Nr. 6 Latifi".
+  - 2023: Alfa Romeo "FIA F1 Austria 2023 Nr. 24 (1)"; AlphaTauri "FIA F1 Austria 2023 Nr. 21 (1)"; Alpine "FIA F1 Austria 2023 Nr. 10 (1)"; Aston Martin "FIA F1 Austria 2023 Nr. 14 (1)"; Ferrari "FIA F1 Austria 2023 Nr. 16 (1)"; Haas "FIA F1 Austria 2023 Nr. 20 (1)"; McLaren "FIA F1 Austria 2023 Nr. 81 (1)"; Mercedes "FIA F1 Austria 2023 Nr. 44 (1)"; Red Bull "FIA F1 Austria 2023 Nr. 1 (1)"; Williams "FIA F1 Austria 2023 Nr. 23 (1)".
+  - 2024: Alpine "FIA F1 Austria 2024 Nr. 31 Ocon"; Ferrari "FIA F1 Austria 2024 Nr. 55 Sainz"; Haas "FIA F1 Austria 2024 Nr. 20 Magnussen".
+  - 2026: Audi "FIA F1 Austria 2026 Nr. 5 Bortoleto (3)".
+- Jen Ross, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/):
+  - 2020: Alfa Romeo "2020 F1 Pre-Season Testing Catalonia (49629597546)"; Ferrari "2020 F1 Pre-Season Testing Catalonia (49629830792)"; McLaren "Carlos Sainz, 2020 pre-season testing"; Racing Point "2020 F1 Pre-Season Testing Catalonia (49629872137)"; Red Bull "Max Verstappen, 2020 pre-season testing".
+  - 2021: AlphaTauri "Alpha Tauri F1 Team Garage, British GP, Silverstone 2021 (51349286631)"; Aston Martin "2021 British Grand Prix (51349506563)"; Ferrari "2021 British Grand Prix (51349542978)"; McLaren "2021 British Grand Prix (51349530123)"; Mercedes "Mercedes F1 Team Garage, British GP, Silverstone 2021 (51348557562)"; Williams "2021 British Grand Prix (51348536677)".
+- Alberto-g-rovi, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/):
+  - 2018: Ferrari "Sebastian Vettel-Test Days 2018 (5)"; Force India "Sergio Pérez-Test Days 2018 Circuit Barcelona (3)"; Haas "Kevin Magnussen-Test Days 2018 Circuit Barcelona (2)"; McLaren "Stoffel Vandoorne-Test Days 2018 Circuit Barcelona (3)"; Renault "Niko Hulkenberg-Test Days 2018 Circuit Barcelona (2)"; Toro Rosso "Pierre Gasly-Test Days 2018 Circuit Barcelona (4)"; Williams "Sergey SirotkinTest Days 2018 Circuit Barcelona (2)".
+  - 2019: McLaren "Carlos Sainz-Mclaren-2019 (1)"; Racing Point "Sergio Perez-Racing Poin UK-2019 (1)"; Red Bull "Max Verstappen-Red Bull-2019 (5)".
+  - 2020: Haas "Romain Grosjean-Haas VF-20 (1)".
+- Liauzh, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  - 2019: Renault "Daniel Ricciardo, 2019 Chinese GP".
+  - 2024: Aston Martin "AMR24 2024 Chinese GP"; Kick Sauber "Bottas & Zhou on the grid - Sprint race, Chinese GP 2024"; McLaren "McLaren MCL38"; RB "RB VCARB01 2024 Chinese GP".
+  - 2025: Aston Martin "2025 Japan GP - Aston Martin - AMR25 - Thursday"; Ferrari "2025 Japan GP - Ferrari - SF-25 - Thursday"; Kick Sauber "2025 Japan GP - Sauber - Nico Hulkenberg - FP1"; McLaren "2025 Japan GP - McLaren - MCL39 - Thursday"; Mercedes "2025 Japan GP - Mercedes - W16 - Thursday".
+- Liauzh, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+  - 2026: Alpine "2026 Chinese GP - Alpine - Pierre Gasly - Qualifying"; Aston Martin "2026 Chinese GP - Aston Martin - Fernando Alonso - Qualifying"; Ferrari "2026 Chinese GP - Ferrari - Lewis Hamilton - Qualifying"; Haas "2026 Chinese GP - Haas - Oliver Bearman - Qualifying"; Mercedes "2026 Chinese GP - Mercedes - George Russell - Qualifying"; Racing Bulls "2026 Chinese GP - Racing Bulls - Arvid Lindblad - Qualifying"; Red Bull "2026 Chinese GP - Red Bull - Max Verstappen - Qualifying"; Williams "2026 Chinese GP - Williams - Alex Albon - Qualifying".
+- Jen_ross83, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+  - 2025: Alpine "FIA F1 Imola 2025 No. 43 Colapinto (2)"; Haas "FIA F1 Imola 2025 No. 31 Ocon"; Racing Bulls "FIA F1 Imola 2025 No. 30 Lawson (3)"; Red Bull "FIA F1 Imola 2025 No. 1 Verstappen (2)"; Williams "FIA F1 Imola 2025 No. 55 Sainz".
+- Eustace Bagge, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  - 2020: AlphaTauri "Daniil Kvyat 2020 Tuscan Grand Prix - race day"; Mercedes "Valtteri Bottas 2020 Tuscan Grand Prix - race day"; Renault "Daniel Ricciardo 2020 Tuscan Grand Prix 2 (cropped)"; Williams "George Russell 2020 Tuscan Grand Prix - race day".
+- Steffen Prößdorf, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  - 2024: Mercedes "2024-08-25 Motorsport, Formel 1, Großer Preis der Niederlande 2024 STP 3628 by Stepro"; Red Bull "2024-08-25 Motorsport, Formel 1, Großer Preis der Niederlande 2024 STP 3630 by Stepro".
+  - 2026: Cadillac "2026-08-21 Motorsport, Formel 1, Großer Preis der Niederlande 2026 STP 2069"; McLaren "2026-08-23 Motorsport, Formel 1, Großer Preis der Niederlande 2026 STP 2889".
+- Artes Max from Spain, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/):
+  - 2019: Alfa Romeo "Alfa Romeo C38 Antonio Giovinazzi ITA ALFA ROMEO RACING (46388731925)".
+- Steve Melnyk, [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/):
+  - 2019: Haas "2019 Canadian Grand Prix Magnussen (48089395876)".
+- emperornie, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/):
+  - 2019: Mercedes "2019 Chinese Grand Prix Mercedes team (47606621861)".
+- Renzopaso, [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/):
+  - 2019: Toro Rosso "2019 Formula One tests Barcelona, Kvyat (32341574547)".
+- JazzyJoeyD, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  - 2024: Williams "Williams Racing 2024".
 
-Exact source files are listed in `src/client/lib/photos.ts`. These photos are not covered by the MIT licence.
+`src/client/lib/team-photos.ts` holds the same list and builds the link shown on each team page. Resized copies of CC BY-SA photos are shared under the same licence. These photos are not covered by the MIT licence.
 
 ## Circuit photos
 

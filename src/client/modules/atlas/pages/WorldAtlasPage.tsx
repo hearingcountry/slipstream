@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Route,
 } from "@/components/ui/icons";
+import { hasLapData } from "@shared/f1-constants";
 import type { CircuitAtlasResponse } from "@shared/types";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -140,7 +141,10 @@ export function WorldAtlasPage() {
 
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const lastSelectedCircuitIdRef = useRef<string | null>(requestedCircuitParam);
-  const [colorMode, setColorMode] = useState<MapColorMode>("contract");
+  const lapData = hasLapData(year);
+  const [pickedColorMode, setColorMode] = useState<MapColorMode>("contract");
+  // Contracts, tyres and the circuit outlines describe recent seasons only.
+  const colorMode = lapData ? pickedColorMode : "winner";
 
   // 1. Fetch World Atlas dataset for active season
   useEffect(() => {
@@ -168,6 +172,7 @@ export function WorldAtlasPage() {
 
   // 2. Fetch real circuit GeoJSON once (non-blocking; graceful SVG fallback)
   useEffect(() => {
+    if (!lapData) return;
     let cancelled = false;
     setGeoJsonLoading(true);
 
@@ -188,7 +193,7 @@ export function WorldAtlasPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [lapData]);
 
   // Keep selectedRound valid across season changes (preserving matching circuit venue when possible)
   const sortedCircuits = useMemo(() => {
@@ -345,7 +350,7 @@ export function WorldAtlasPage() {
           <p className="max-w-2xl pt-1 text-sm leading-snug text-zinc-300">
             {`${atlas.totalRounds} races in ${atlas.seasonYear}${
               kpiStats.sprintCount > 0 ? `, ${kpiStats.sprintCount} with a sprint` : ""
-            }. The teams and cars travel about ${Math.round(atlas.totalFlightDistanceKm).toLocaleString("en-US")} km between them. Select a circuit to see its layout, tyres and pole-lap history.`}
+            }. The teams and cars travel about ${Math.round(atlas.totalFlightDistanceKm).toLocaleString("en-US")} km between them. Select a circuit to see its layout${lapData ? ", tyres" : ""} and pole-lap history.`}
           </p>
         </div>
 
@@ -439,7 +444,7 @@ export function WorldAtlasPage() {
           {/* 2. Total Air-Freight Distance */}
           <AtlasKpiTile
             accentColor="#38BDF8"
-            label="Travel distance (air freight)"
+            label={lapData ? "Travel distance (air freight)" : "Distance between races"}
             className="max-sm:hidden"
             icon={<Plane className="h-3.5 w-3.5 text-sky-400" />}
           >
@@ -465,7 +470,7 @@ export function WorldAtlasPage() {
           {/* 3. Longest Flight Leg */}
           <AtlasKpiTile
             accentColor="#A855F7"
-            label="Longest Flight Leg"
+            label={lapData ? "Longest Flight Leg" : "Longest trip"}
             icon={<Route className="h-3.5 w-3.5 text-purple-400" />}
           >
             {kpiStats.longestLeg ? (
@@ -501,7 +506,14 @@ export function WorldAtlasPage() {
             )}
           </AtlasKpiTile>
 
-          {/* 4. Contracts Expiring / New */}
+          {/* 4. Contracts Expiring / New; older seasons show the countries visited */}
+          {!lapData ? (
+            <AtlasKpiTile accentColor="#22D3EE" label="Countries" icon={<Globe2 className="h-3.5 w-3.5 text-cyan-400" />}>
+              <span className="font-mono text-2xl font-bold leading-none tabular-nums text-white">
+                {new Set(atlas.circuits.map((c) => c.countryId)).size}
+              </span>
+            </AtlasKpiTile>
+          ) : (
           <AtlasKpiTile
             accentColor={kpiStats.finalYearCount > 0 ? "#F59E0B" : "#22D3EE"}
             label="Race contracts"
@@ -536,6 +548,7 @@ export function WorldAtlasPage() {
                 : `${kpiStats.trackedContracts} of ${atlas.totalRounds} circuits with a current contract`}
             </p>
           </AtlasKpiTile>
+          )}
         </section>
       </NumberFlowGroup>
 
@@ -569,8 +582,8 @@ export function WorldAtlasPage() {
               <CircuitDossierPanel
                 seasonYear={atlas.seasonYear}
                 entry={selectedCircuit}
-                geoJson={geoJson}
-                geoJsonLoading={geoJsonLoading}
+                geoJson={lapData ? geoJson : null}
+                geoJsonLoading={lapData && geoJsonLoading}
                 contractsAttribution={atlas.contractsAttribution}
               />
             </div>

@@ -2,7 +2,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ArrowUpRight, Grid3X3 } from "@/components/ui/icons";
 import type { EntrantInfo, RaceSummary, SeasonMatrixDriver } from "@shared/types";
-import { getConstructorColor } from "@shared/f1-constants";
+import { getConstructorColor, hasLapData } from "@shared/f1-constants";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { SimpleTooltip } from "@/components/ui/tooltip";
@@ -22,6 +22,14 @@ interface SeasonResultsMatrixProps {
   entrants: EntrantInfo[];
 }
 
+const NOT_STARTED: Record<string, string> = {
+  DNS: "Did Not Start",
+  DNQ: "Did Not Qualify",
+  DNPQ: "Did Not Pre-Qualify",
+  DNP: "Did Not Practice",
+  WD: "Withdrawn",
+};
+
 type MatrixRoundCell = SeasonMatrixDriver["rounds"][number];
 
 function classifyMatteTile(cell: MatrixRoundCell): {
@@ -39,11 +47,12 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     };
   }
 
-  if (rawText === "DNS" || rawText === "DNQ" || rawText === "WD" || rawText === "DNP") {
+  const notStarted = NOT_STARTED[rawText];
+  if (notStarted) {
     return {
-      label: rawText,
+      label: rawText === "DNPQ" ? "DNQ" : rawText,
       className: "bg-zinc-500/12 text-zinc-400 font-medium text-xs",
-      statusLabel: rawText === "DNS" ? "Did Not Start (DNS)" : rawText,
+      statusLabel: `${notStarted} (${rawText})`,
     };
   }
 
@@ -71,8 +80,9 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     };
   }
 
-  // 3-step emerald luminance ramp for points finishes (P4-P5 / P6-P8 / P9-P10)
-  if (cell.positionNumber != null && cell.positionNumber >= 4 && cell.positionNumber <= 5) {
+  // 3-step emerald luminance ramp for points finishes (P4-P5 / P6-P8 / P9-P10). Before 2010 fewer places scored.
+  const scored = cell.points > 0;
+  if (scored && cell.positionNumber != null && cell.positionNumber >= 4 && cell.positionNumber <= 5) {
     return {
       label: String(cell.positionNumber),
       className: "bg-emerald-500/22 text-emerald-200 font-semibold",
@@ -80,7 +90,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     };
   }
 
-  if (cell.positionNumber != null && cell.positionNumber >= 6 && cell.positionNumber <= 8) {
+  if (scored && cell.positionNumber != null && cell.positionNumber >= 6 && cell.positionNumber <= 8) {
     return {
       label: String(cell.positionNumber),
       className: "bg-emerald-500/13 text-emerald-300/90 font-medium",
@@ -88,7 +98,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     };
   }
 
-  if (cell.positionNumber != null && cell.positionNumber >= 9 && cell.positionNumber <= 10) {
+  if (scored && cell.positionNumber != null && cell.positionNumber >= 9 && cell.positionNumber <= 10) {
     return {
       label: String(cell.positionNumber),
       className: "bg-emerald-500/7 text-emerald-400/80 font-medium",
@@ -96,8 +106,8 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     };
   }
 
-  // Whisper-quiet no-fill for P11+
-  if (cell.positionNumber != null && cell.positionNumber > 10) {
+  // Whisper-quiet no-fill for finishes without points
+  if (cell.positionNumber != null) {
     return {
       label: String(cell.positionNumber),
       className: "bg-transparent text-zinc-500 hover:bg-white/[0.04] hover:text-zinc-300",
@@ -119,6 +129,7 @@ interface MatrixRowProps {
   sortedRaces: RaceSummary[];
   driverImagePath?: string | null;
   headshotUrl?: string | null;
+  lastName?: string;
   onCellClick: (round: number) => void;
 }
 
@@ -128,6 +139,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
   sortedRaces,
   driverImagePath,
   headshotUrl,
+  lastName,
   onCellClick,
 }: MatrixRowProps) {
   const teamColor = getConstructorColor(driver.constructorId, driver.teamColor);
@@ -160,7 +172,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
               {driver.driverCode}
             </span>
             <span className="hidden max-w-[82px] truncate text-xs text-zinc-400 underline-offset-2 group-hover/drv:text-zinc-200 group-hover/drv:underline sm:inline">
-              {getSurname(driver.driverName)}
+              {lastName ?? getSurname(driver.driverName)}
             </span>
           </Link>
         </div>
@@ -376,7 +388,7 @@ export function SeasonResultsMatrix({
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded-[3px] bg-emerald-500/45" aria-hidden="true" />
-              Points (P4–P10)
+              {hasLapData(year) ? "Points (P4–P10)" : "Points (P4 and below)"}
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded-[3px] border border-white/20" aria-hidden="true" />
@@ -447,6 +459,7 @@ export function SeasonResultsMatrix({
                       sortedRaces={sortedRaces}
                       driverImagePath={asset?.driverImagePath}
                       headshotUrl={asset?.headshotUrl}
+                      lastName={asset?.lastName}
                       onCellClick={handleNavigateRound}
                     />
                   );

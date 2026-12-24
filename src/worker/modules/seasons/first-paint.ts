@@ -27,7 +27,7 @@ function renderFirstPaint(year: number, overview: SeasonOverviewResponse): strin
   const teamBanner = team
     ? `<div class="${HERO.teamBanner}" style="background:${escapeHtml(heroBackground(team.color))}">${span(HERO.label, team.label)}<h2 class="${HERO.teamName}">${escapeHtml(team.name)}</h2><div class="min-h-0 flex-1"></div><p class="${HERO.teamStats}"><span><b class="${HERO.points}">${team.points}</b> points</span>${span("", team.wins)}</p></div>`
     : "";
-  return `<div class="lg:pl-[var(--sidebar-w,248px)]"><div class="h-14 border-b border-border"></div><div class="mx-auto w-full max-w-[1520px] px-3 py-4 sm:px-5 sm:py-5"><div id="first-paint" data-year="${year}" class="space-y-4"><div class="${HERO.header}"><h1 class="${HERO.title}">${escapeHtml(title)}</h1><p class="${HERO.meta}">${escapeHtml(meta)}</p></div><div class="${HERO.grid}"><div class="${HERO.banner}" style="background:${escapeHtml(heroBackground(champion.color))}">${banner}</div>${teamBanner}</div></div></div></div>`;
+  return `<div class="lg:pl-[var(--sidebar-w,248px)]"><div class="h-14 border-b border-border"></div><div class="mx-auto w-full max-w-[1520px] px-3 py-4 sm:px-5 sm:py-5"><div id="first-paint" data-year="${year}" class="space-y-4"><div class="${HERO.header}"><h1 class="${HERO.title}">${escapeHtml(title)}</h1><p class="${HERO.meta}">${escapeHtml(meta)}</p></div><div class="${team ? HERO.grid : HERO.gridSingle}"><div class="${HERO.banner}" style="background:${escapeHtml(heroBackground(champion.color))}">${banner}</div>${teamBanner}</div></div></div></div>`;
 }
 
 /**

@@ -295,7 +295,8 @@ export async function resolveTiSeasonContext(
     .bind(year)
     .first<SeasonTiDbRow>();
 
-  if (!row) return null;
+  // Seasons before 2018 have no upstream repository.
+  if (!row?.ti_repo) return null;
 
   const ctx: TiRepoContext = {
     year: row.year,

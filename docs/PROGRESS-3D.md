@@ -126,3 +126,13 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Yang sudah masuk (hasil piksel sama): pohon melewati fetch atlas kedua ketika bobotnya nol dan lookup langit pantul yang dikalikan nol; terrain melewati derau bobot-nol; bayangan 120 bingkai. Selisih diukur A/B dalam satu halaman: sekitar 1,3 ms di Circuit Monza, 0,3 ms di Chase.
 - Dicoba dan dibuang: target render `R11F_G11F_B10F` (setengah byte per sampel) menghasilkan layar hitam di build ini.
 - Belum diselesaikan: target 60 fps dengan p99 di bawah 20 ms di Monza. Sisa ide: LOD kartu pohon di Circuit (lebih sedikit instance jauh), pencahayaan per vertex untuk kartu, bake derau terrain, pohon tanpa menerima bayangan (mengubah tampilan).
+
+## Duel lintas musim, kamera heli, dan ancang-ancang kualifikasi (24 Desember 2026, cabang `feat/3d-duels`)
+
+- [x] Tiga mode baru: Teammates, Seasons, Poles. Semua bisa dibagikan lewat URL (`?driver=VER&vs=2024-VER`).
+- [x] Kamera awal heli di desktop dan HP, halaman terbuka dalam keadaan jeda dengan tombol "Play lap".
+- [x] Lap kualifikasi mulai 10 detik sebelum garis, dari telemetri lap sebelumnya. Kalau tidak ada, mulai di garis seperti dulu.
+- Penyelarasan diukur pada 1.252 pasang lap pole di 29 sirkuit (2018 sampai 2026): layout sama menyimpang paling jauh 25 m, layout yang berubah minimal 75 m, batasnya 50 m. Setelah digeser, median jarak ke tengah lintasan 0,1 sampai 0,4 m (2018 dan 2019: 1 sampai 3 m karena GPS lebih kasar).
+- Waktu bingkai build produksi 1440x810: lama 6,6 sampai 7,5 ms, baru 6,4 sampai 7,1 ms.
+- Ikut diperbaiki: jalan Melbourne T13 ke T14 yang tertimbun rumput, kolam cahaya Lusail yang terpotong lurus, dan tombol panah kanan yang macet di tikungan yang sama.
+- Belum diperiksa: HP sungguhan (hanya emulasi 390x844 di Chrome desktop). Selisih langsung di antara garis sektor bergantung pada GPS, jadi bisa meleset beberapa perseratus detik.

@@ -1,13 +1,13 @@
 import type { CSSProperties, ReactNode } from "react";
 import { PhotoCredit } from "@/components/ui/photo-credit";
-import type { CreditedPhoto } from "@/lib/photos";
+import type { getTeamPhoto } from "@/lib/team-photos";
 import { cn } from "@/lib/utils";
 
 /** Cut bottom-right corner; dropped on keyboard focus so the outline stays visible. */
 export const NOTCH = "[clip-path:polygon(0_0,100%_0,100%_calc(100%-28px),calc(100%-28px)_100%,0_100%)] focus-visible:[clip-path:none]";
 
 interface ConstructorHeroProps {
-  photo: CreditedPhoto | null;
+  photo: ReturnType<typeof getTeamPhoto>;
   color: string;
   car: ReactNode;
   /** Oversized backdrop text: the season on the list page, the position on a team page. */
@@ -28,8 +28,9 @@ export function ConstructorHero({ photo, color, car, backdrop, eyebrow, title, s
       {photo ? (
         <>
           <img src={photo.large} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="100vw" alt=""
-            className="aspect-video w-full object-cover sm:absolute sm:inset-0 sm:-z-10 sm:aspect-auto sm:h-full" />
-          <div className="absolute inset-0 -z-10 hidden bg-gradient-to-t from-black via-black/60 to-transparent sm:block" />
+            style={{ objectPosition: `50% ${photo.focusY}%` }}
+            className="absolute inset-x-0 top-0 -z-10 aspect-[4/3] w-full object-cover [mask-image:linear-gradient(#000_65%,transparent)] sm:aspect-auto sm:h-[calc(100%-4rem)] sm:[mask-image:linear-gradient(#000_80%,transparent)]" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-black/20" />
         </>
       ) : (
         <>
@@ -42,15 +43,19 @@ export function ConstructorHero({ photo, color, car, backdrop, eyebrow, title, s
           <div className="px-5 pb-1 pt-14 sm:absolute sm:right-6 sm:top-20 sm:w-[54%] sm:max-w-2xl sm:p-0 [&>span]:block [&_img]:drop-shadow-[0_22px_18px_rgba(0,0,0,0.65)]">{car}</div>
         </>
       )}
-      <div className="p-5 sm:flex sm:min-h-[380px] sm:flex-col sm:justify-end sm:p-8">
+      {/* The scrim belongs to the text, so it stays dark behind every line however tall the text gets.
+          Wide screens have room beside the text, so there the right side stays lighter. */}
+      <div className={cn("p-5 sm:p-8", photo
+        ? "mt-[34%] bg-[linear-gradient(to_top,rgb(0_0_0/0.92)_35%,rgb(0_0_0/0.6)_calc(100%-6rem),transparent)] pt-24 sm:mt-64 sm:pt-24 xl:bg-[radial-gradient(ellipse_88%_100%_at_bottom_left,rgb(0_0_0/0.85),rgb(0_0_0/0.66)_80%,transparent),linear-gradient(to_top,rgb(0_0_0/0.75),transparent_60%)]"
+        : "sm:flex sm:min-h-[380px] sm:flex-col sm:justify-end")}>
         <div className={cn(!photo && "sm:max-w-[44%]")}>
           <p className="text-sm font-medium text-zinc-200">{eyebrow}</p>
           <h1 className="mt-1 text-balance text-4xl font-bold tracking-tight text-white sm:text-5xl xl:text-6xl">{title}</h1>
           {summary && <p className="mt-3 max-w-2xl text-pretty text-base leading-snug text-zinc-100 sm:text-lg">{summary}</p>}
-          {photo && <PhotoCredit photo={photo} className="mt-3" />}
+          {photo && <PhotoCredit photo={photo} className="mt-3 text-zinc-300" />}
         </div>
       </div>
-      {footer && <div className="border-t border-white/10 bg-black/45 px-5 py-4 sm:px-8">{footer}</div>}
+      {footer && <div className={cn("border-t border-white/10 px-5 py-4 sm:px-8", photo ? "bg-black/80" : "bg-black/45")}>{footer}</div>}
     </section>
   );
 }

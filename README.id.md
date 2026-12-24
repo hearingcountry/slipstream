@@ -6,7 +6,7 @@
 
 **Bahasa:** [English](README.md) · Bahasa Indonesia
 
-Slipstream adalah dashboard Formula 1 tidak resmi untuk musim **2018 sampai 2026**. Dashboard ini menampilkan klasemen, hasil balapan, telemetri lap, pit stop, dan sirkuit.
+Slipstream adalah dashboard Formula 1 tidak resmi untuk musim **1950 sampai 2026**. Dashboard ini menampilkan klasemen, hasil balapan, telemetri lap, pit stop, dan sirkuit. Waktu lap, telemetri, radio, dan 3D mulai dari 2018.
 
 **[Buka dashboard langsung](https://slipstream.dicky-suryananda.workers.dev/2026)**
 
@@ -31,7 +31,7 @@ Slipstream adalah dashboard Formula 1 tidak resmi untuk musim **2018 sampai 2026
 | Akhir Pekan Balapan | `/2026/race/1` | Hasil, pit stop, ban, overtake, radio, dan replay |
 | Telemetry Lab | `/2026/race/1/telemetry` | Bandingkan dua lap. **Story** menjelaskannya dengan bahasa sederhana. **Pro** menampilkan grafiknya |
 | Konstruktor | `/constructors` | Tim, klasemen, pembalap, kemenangan balapan, dan sejarah tim sejak 1950 |
-| Arsip Radio | `/radio` | Cari radio tim saat balapan menurut kata, pembalap, dan musim, lalu putar klipnya |
+| Arsip Radio | `/radio` | Cari radio tim dari balapan, kualifikasi, dan sprint menurut kata, pembalap, dan musim, lalu putar klipnya |
 | Era Compare | `/compare` | Bandingkan pembalap dan tim lintas musim |
 | World Atlas | `/atlas` | Sirkuit, kalender, dan waktu pole |
 | Driver Dossier | `/drivers/<id>` | Karier pembalap, musim, rekan setim, dan hasil |
@@ -61,9 +61,10 @@ Buka <http://localhost:5173/2026>.
 | `pnpm typecheck` | Mengecek tipe TypeScript |
 | `pnpm check:boundaries` | Mengecek aturan antar modul |
 | `pnpm check:story`, `check:standings`, `check:data`, `check:3d` | Menjalankan cek logika dan data |
+| `pnpm check:historic` | Mencocokkan musim sebelum 2018 dengan F1DB |
 | `pnpm audit:ui` | Mengecek tata letak dan error di halaman utama |
 | `pnpm smoke` | Menjalankan tiga alur di browser |
-| `pnpm run sync --archive` | Mengimpor semua musim, 2018 sampai 2026 |
+| `pnpm run sync --archive` | Mengimpor semua musim, 1950 sampai 2026 |
 | `pnpm run sync --season 2026` | Memperbarui satu musim |
 | `pnpm db:migrate:local` | Menjalankan migrasi database secara lokal |
 | `pnpm run deploy` | Membangun dan mengunggah ke Cloudflare |
@@ -84,7 +85,7 @@ migrations/           migrasi database
 
 ## Data
 
-Data musim berasal dari sumber publik dan disimpan di Cloudflare D1. Workflow GitHub memperbaruinya dua kali sehari. Beberapa data, seperti transkrip radio dan selisih historis, tidak lengkap. Halaman akan memberi tahu jika datanya tidak ada. Langkah pembaruan dan daftar sumber lengkap ada di [docs/DATA.md](docs/DATA.md).
+Data musim berasal dari sumber publik dan disimpan di Cloudflare D1. Workflow GitHub memperbaruinya dua kali sehari. Musim sebelum 2018 hanya punya hasil balapan, kualifikasi, dan klasemen, ditambah pit stop mulai 1994. Beberapa data, seperti transkrip radio, tidak lengkap. Halaman akan memberi tahu jika datanya tidak ada. Langkah pembaruan dan daftar sumber lengkap ada di [docs/DATA.md](docs/DATA.md).
 
 ## Deploy ke Cloudflare
 

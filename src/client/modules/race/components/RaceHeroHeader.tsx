@@ -16,6 +16,7 @@ import {
   Thermometer,
   Zap,
 } from "@/components/ui/icons";
+import { hasLapData } from "@shared/f1-constants";
 import type { PirelliAllocationInfo, RaceSummary } from "@shared/types";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -71,12 +72,13 @@ export function RaceHeroHeader({
   driverMap,
   pirelliAllocation,
 }: RaceHeroHeaderProps) {
+  const lapData = hasLapData(year);
   const orderedSessions = useMemo(
     () =>
       sortSessionsChronologically(
-        race.tiSessions.length > 0 ? race.tiSessions : ["Race"],
+        race.tiSessions.length > 0 ? race.tiSessions : lapData ? ["Race"] : [],
       ),
-    [race.tiSessions],
+    [race.tiSessions, lapData],
   );
 
   const normalizedCircuitSvg = useMemo(
@@ -232,7 +234,7 @@ export function RaceHeroHeader({
               })()}
 
               {/* Weather arrives with the session data, so phones keep its line reserved. */}
-              {!hasWeather && (
+              {!hasWeather && lapData && (
                 <span className="min-h-5 basis-full text-zinc-500 sm:hidden">
                   {sessionLoading ? "Loading weather…" : "No weather data"}
                 </span>
@@ -299,6 +301,7 @@ export function RaceHeroHeader({
               </div>
             )}
 
+            {lapData && (
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-none sm:flex-row sm:items-center sm:gap-2">
               <Link
                 to={`/${year}/race/${round}/telemetry?session=${encodeURIComponent(activeSession)}`}
@@ -323,17 +326,21 @@ export function RaceHeroHeader({
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </Link>
             </div>
+            )}
           </div>
         </div>
 
         <div className="max-sm:hidden empty:hidden"><RaceDataCoverage race={race} /></div>
 
         {/* Session Switcher Bar */}
+        {(lapData || photo) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
           <div className="flex items-center gap-1.5 max-sm:w-full max-sm:overflow-x-auto sm:flex-wrap">
+            {lapData && (
             <span className="mr-1 hidden sm:inline text-xs font-semibold text-zinc-500">
               Session
             </span>
+            )}
             {orderedSessions.map((sessionName) => {
               const isActive = sessionName === activeSession;
               const displayLabel =
@@ -372,7 +379,7 @@ export function RaceHeroHeader({
             })}
           </div>
 
-          {photo && <PhotoCredit photo={photo} className="max-sm:w-full sm:ml-auto" />}
+          {photo && <PhotoCredit photo={photo} recent={!lapData} className="max-sm:w-full sm:ml-auto" />}
 
           {sessionLoading && (
             <div className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
@@ -381,6 +388,7 @@ export function RaceHeroHeader({
             </div>
           )}
         </div>
+        )}
       </div>
     </section>
   );

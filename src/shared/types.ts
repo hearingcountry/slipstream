@@ -13,6 +13,14 @@ export interface SeasonSummary {
   syncedAt: string;
 }
 
+export interface SearchHit {
+  type: "Driver" | "Constructor" | "Race";
+  label: string;
+  detail: string;
+  /** Path of the page in the app. */
+  to: string;
+}
+
 export interface EntrantInfo {
   seasonYear: number;
   driverId: string;
@@ -104,6 +112,8 @@ export interface RaceResultRow {
   positionsGained: number | null;
   fastestLap: boolean;
   fastestLapTime: string | null;
+  /** Shared car or second car (until 1964). */
+  note?: string;
 }
 
 export interface QualifyingResultRow {
@@ -149,6 +159,8 @@ export interface ConstructorStandingRound {
   teamColor: string;
   points: number;
   wins: number;
+  /** Other entries of the same chassis with another engine (until 1985). */
+  note?: string;
 }
 
 export interface DhlPitStopRow {
@@ -511,6 +523,8 @@ export interface RadioSearchClip {
   seasonYear: number;
   round: number | null;
   raceName: string | null;
+  /** TracingInsights session name, e.g. "Qualifying". */
+  session: string;
   /** Local date of the recording, YYYY-MM-DD. */
   date: string;
   driverId: string | null;

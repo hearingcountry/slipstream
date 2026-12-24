@@ -8,6 +8,7 @@ import type {
   DriverDossierResponse,
   RaceDetailResponse,
   RadioSearchResponse,
+  SearchHit,
   RaceSummary,
   SeasonOverviewResponse,
   SeasonSummary,
@@ -118,7 +119,9 @@ export const api = {
       `/api/v1/seasons/${year}/races/${round}/${encodeURIComponent(session)}/radio?transcripts=1`,
     ),
 
-  searchRadio: (params: { q?: string; year?: string; driver?: string; page?: number }) => {
+  search: (q: string) => fetchJson<{ hits: SearchHit[] }>(`/api/v1/search?${new URLSearchParams({ q })}`),
+
+  searchRadio: (params: { q?: string; year?: string; driver?: string; session?: string; page?: number }) => {
     const sp = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) if (value) sp.set(key, String(value));
     return fetchJson<RadioSearchResponse>(`/api/v1/radio/search?${sp}`);

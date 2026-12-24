@@ -1,4 +1,4 @@
-import { getTeamPhoto } from "@/lib/photos";
+import { getTeamPhoto } from "@/lib/team-photos";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -28,7 +28,7 @@ import type {
   DriverDossierResponse,
   DriverSeasonProfile,
 } from "@shared/types";
-import { getConstructorColor } from "@shared/f1-constants";
+import { getConstructorColor, hasLapData } from "@shared/f1-constants";
 import { api } from "@/lib/api";
 import type { EChartsOption } from "@/lib/echarts";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
@@ -39,7 +39,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
-import { ReuiSelect, type SelectOption } from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
+import type { SelectOption } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
@@ -47,6 +48,7 @@ import {
   formatCountryName,
   formatDateOfBirth,
   formatPointsValue,
+  formatSeasonSpan,
   getEraLabel,
   hexToRgba,
 } from "@/modules/compare";
@@ -175,6 +177,7 @@ export function DriverDossierPage() {
   const [retryCount, setRetryCount] = useState(0);
   const [circuitFilter, setCircuitFilter] = useState("");
   const [showAllCircuits, setShowAllCircuits] = useState(false);
+  const [showAllSeasons, setShowAllSeasons] = useState(false);
   const [availableDrivers, setAvailableDrivers] = useState<AvailableDriver[]>([]);
 
   useEffect(() => {
@@ -249,12 +252,12 @@ export function DriverDossierPage() {
   const driverSwitchOptions = useMemo<SelectOption[]>(() => {
     if (availableDrivers.length === 0) return [];
     const sorted = [...availableDrivers].sort((a, b) =>
-      a.driverName.localeCompare(b.driverName),
+      Math.max(...b.seasons) - Math.max(...a.seasons) || a.driverName.localeCompare(b.driverName),
     );
     const opts: SelectOption[] = sorted.map((d) => ({
       value: d.driverId,
       label: d.driverName,
-      sublabel: `${d.driverCode} · ${d.seasons.length}S`,
+      sublabel: `${d.driverCode} · ${formatSeasonSpan(d.seasons)}`,
       dotColor: getConstructorColor(null, d.latestTeamColor),
     }));
     if (dossier && !opts.some((o) => o.value === dossier.driver.driverId)) {
@@ -286,7 +289,8 @@ export function DriverDossierPage() {
     }
     const rivalId =
       id === "max-verstappen" ? "lando-norris" : "max-verstappen";
-    return `/compare?driverA=${encodeURIComponent(id)}&yearA=${latestSeason.seasonYear}&driverB=${encodeURIComponent(rivalId)}&yearB=${latestSeason.seasonYear}`;
+    const rivalYear = hasLapData(latestSeason.seasonYear) ? latestSeason.seasonYear : 2025;
+    return `/compare?driverA=${encodeURIComponent(id)}&yearA=${latestSeason.seasonYear}&driverB=${encodeURIComponent(rivalId)}&yearB=${rivalYear}`;
   }, [dossier, latestSeason, prevSeason, seasonsAsc.length]);
 
   const trajectoryOption = useMemo<EChartsOption>(() => {
@@ -317,7 +321,7 @@ export function DriverDossierPage() {
     const positions = seasonsAsc.map((s) => s.finalPosition);
     const validPositions = positions.filter((p): p is number => p != null && p > 0);
     const maxPos = validPositions.length > 0 ? Math.max(...validPositions) : 20;
-    const posAxisMax = Math.min(24, Math.max(10, Math.ceil((maxPos + 1) / 2) * 2));
+    const posAxisMax = Math.max(10, Math.ceil((maxPos + 1) / 2) * 2);
 
     const positionData = seasonsAsc.map((s) => {
       const teamCol = getConstructorColor(s.constructorId, s.teamColor);
@@ -437,6 +441,7 @@ export function DriverDossierPage() {
           yAxisIndex: 0,
           barMaxWidth: 46,
           data: pointsData,
+          labelLayout: { hideOverlap: true },
           label: {
             show: true,
             position: "insideBottom",
@@ -708,7 +713,7 @@ export function DriverDossierPage() {
               </h1>
               <p className="max-w-md text-xs text-zinc-400">
                 {isNotFound
-                  ? `No telemetry or career records exist for driver ID "${driverId}" across synced seasons.`
+                  ? `There is no driver with the ID "${driverId}".`
                   : error ?? "An unexpected error occurred while fetching driver career statistics."}
               </p>
             </div>
@@ -748,6 +753,7 @@ export function DriverDossierPage() {
   const { driver, careerTotals } = dossier;
   const countryName = formatCountryName(driver.nationalityCountryId);
   const dobInfo = formatDateOfBirth(driver.dateOfBirth);
+  const isCurrent = latestSeason != null && latestSeason.seasonYear >= new Date().getUTCFullYear();
   const firstYear = seasonsAsc[0]?.seasonYear;
   const lastYear = latestSeason?.seasonYear;
   const careerTotalsLabel =
@@ -769,13 +775,16 @@ export function DriverDossierPage() {
         ? "in the one season we have"
         : `across the ${careerTotals.seasonsSynced} seasons we have`;
     const now = latestSeason
-      ? ` In ${latestSeason.seasonYear} ${first} drives for ${latestSeason.teamName}${
+      ? ` In ${latestSeason.seasonYear} ${first} ${isCurrent ? "drives" : "drove"} for ${latestSeason.teamName}${
           latestSeason.finalPosition ? ` and finished P${latestSeason.finalPosition} in the championship` : ""
         }.`
       : "";
     return `${first} has ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " and " : ""}${parts[parts.length - 1]} from ${plural(careerTotals.starts, "start")} ${span}.${now}`;
   })();
   const circuitsWonCount = dossier.circuitStats.filter((c) => c.wins > 0).length;
+
+  // A 20-season career is a very long scroll on a phone: start with the latest six.
+  const hiddenSeasons = isMobile && !showAllSeasons && seasonsAsc.length > 9 ? seasonsAsc.length - 6 : 0;
 
   const timelineGridClass =
     seasonsAsc.length <= 2
@@ -809,12 +818,12 @@ export function DriverDossierPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {driverSwitchOptions.length > 0 && (
-            <ReuiSelect
+            <Combobox
               ariaLabel="Switch driver dossier"
+              searchPlaceholder="Search drivers"
               value={driver.driverId}
               onValueChange={handleQuickSwitchDriver}
               options={driverSwitchOptions}
-              align="end"
               className="h-8 min-h-[32px] sm:h-7 sm:min-h-0 w-[195px] sm:w-[225px] text-xs"
             />
           )}
@@ -846,7 +855,7 @@ export function DriverDossierPage() {
 
         {teamPhoto && latestSeason && (
           <img src={teamPhoto.large} srcSet={`${teamPhoto.small} 640w, ${teamPhoto.large} 1280w`} sizes="100vw"
-            alt={`${latestSeason.teamName} ${latestSeason.seasonYear} car`} className="aspect-video w-full object-cover sm:aspect-auto sm:h-64" />
+            alt={`${latestSeason.teamName}, ${latestSeason.seasonYear} season`} className="aspect-video w-full object-cover sm:aspect-auto sm:h-64" />
         )}
 
         <CardContent className="relative space-y-5 p-4 sm:p-6">
@@ -920,7 +929,7 @@ export function DriverDossierPage() {
                     <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
                       <Calendar className="h-3.5 w-3.5 text-zinc-500" />
                       {dobInfo.formatted}
-                      {dobInfo.age != null ? ` (Age ${dobInfo.age})` : ""}
+                      {isCurrent && dobInfo.age != null ? ` (Age ${dobInfo.age})` : ""}
                     </span>
                   )}
                 </div>
@@ -957,13 +966,15 @@ export function DriverDossierPage() {
                 </span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-              <Link
-                to={`/radio?driver=${encodeURIComponent(driver.driverId)}`}
-                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-white/15 bg-surface-raised px-4 text-xs font-semibold text-zinc-100 hover:border-white/30 hover:text-white"
-              >
-                <Radio className="h-4 w-4" />
-                Team radio
-              </Link>
+              {latestSeason && hasLapData(latestSeason.seasonYear) && (
+                <Link
+                  to={`/radio?driver=${encodeURIComponent(driver.driverId)}`}
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-white/15 bg-surface-raised px-4 text-xs font-semibold text-zinc-100 hover:border-white/30 hover:text-white"
+                >
+                  <Radio className="h-4 w-4" />
+                  Team radio
+                </Link>
+              )}
             </div>
           </div>
 
@@ -1052,8 +1063,13 @@ export function DriverDossierPage() {
           </span>
         </div>
 
+        {hiddenSeasons > 0 && (
+          <Button variant="secondary" className="min-h-12 w-full" onClick={() => setShowAllSeasons(true)}>
+            Show {hiddenSeasons} earlier seasons
+          </Button>
+        )}
         <div className={cn("grid gap-3", timelineGridClass)}>
-          {seasonsAsc.map((s) => {
+          {seasonsAsc.slice(hiddenSeasons).map((s) => {
             const teamCol = getConstructorColor(s.constructorId, s.teamColor);
             const isChamp = s.finalPosition === 1;
             const canQuickCompare =
@@ -1128,8 +1144,8 @@ export function DriverDossierPage() {
                       </div>
                     </div>
 
-                    {/* Season Car Livery */}
-                    <div className="mt-3 flex h-11 items-center justify-center rounded-lg border border-white/[0.05] bg-surface-sunken/75 px-2">
+                    {/* Season Car Livery (car images start in 2018) */}
+                    {hasLapData(s.seasonYear) && <div className="mt-3 flex h-11 items-center justify-center rounded-lg border border-white/[0.05] bg-surface-sunken/75 px-2">
                       {s.carImagePath ? (
                         <TeamCarRender
                           key={`${s.seasonYear}-${s.constructorId}`}
@@ -1144,7 +1160,7 @@ export function DriverDossierPage() {
                           style={{ backgroundColor: teamCol }}
                         />
                       )}
-                    </div>
+                    </div>}
                   </div>
 
                   {/* Season Stats Grid */}

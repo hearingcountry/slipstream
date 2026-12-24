@@ -11,7 +11,8 @@ import type {
 } from "@shared/types";
 import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
-import { DEFAULT_RACE_VIEW, RACE_VIEWS, parseRaceView } from "@/lib/race-views";
+import { DEFAULT_RACE_VIEW, parseRaceView, raceViewsFor } from "@/lib/race-views";
+import { FIRST_PIT_STOP_SEASON, hasLapData } from "@shared/f1-constants";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -105,7 +106,8 @@ export function RaceExplorerPage() {
   const [sessionLoading, setSessionLoading] = useState(false);
   const [lapsUnavailableMsg, setLapsUnavailableMsg] = useState<string | null>(null);
 
-  const activeTab = parseRaceView(searchParams.get("tab"));
+  const lapData = hasLapData(year);
+  const activeTab = parseRaceView(searchParams.get("tab"), year);
 
   // Eight tabs do not fit on a phone: keep the open one in view, also when arriving from a link.
   const tabScroller = useRef<HTMLDivElement>(null);
@@ -117,7 +119,7 @@ export function RaceExplorerPage() {
 
   const handleTabChange = useCallback(
     (next: unknown) => {
-      const resolved = parseRaceView(typeof next === "string" ? next : null);
+      const resolved = parseRaceView(typeof next === "string" ? next : null, year);
       setSearchParams(
         (prev) => {
           const updated = new URLSearchParams(prev);
@@ -131,7 +133,7 @@ export function RaceExplorerPage() {
         { replace: true },
       );
     },
-    [setSearchParams],
+    [setSearchParams, year],
   );
 
   // Shared Tab 1 Strategy Highlight State (synced across PositionTraceChart & TyreStrategyChart)
@@ -182,12 +184,13 @@ export function RaceExplorerPage() {
   const urlSession = searchParams.get("session");
 
   const activeSession = useMemo(() => {
+    if (!lapData) return "Race";
     if (availableSessions.length === 0) return selectedSession || "Race";
     if (urlSession && availableSessions.includes(urlSession)) return urlSession;
     if (availableSessions.includes(selectedSession)) return selectedSession;
     if (availableSessions.includes("Race")) return "Race";
     return availableSessions[availableSessions.length - 1];
-  }, [availableSessions, selectedSession, urlSession]);
+  }, [availableSessions, selectedSession, urlSession, lapData]);
 
   // Keep store aligned when fallback session differs on a weekend without the previous session
   useEffect(() => {
@@ -241,8 +244,9 @@ export function RaceExplorerPage() {
       setRcm(null);
       setRadio(null);
       setSessionLoading(false);
+      // Older seasons get one plain sentence below instead of a warning.
       setLapsUnavailableMsg(
-        "Session telemetry is not yet published for this Grand Prix.",
+        lapData ? "Session telemetry is not yet published for this Grand Prix." : null,
       );
       return;
     }
@@ -437,6 +441,7 @@ export function RaceExplorerPage() {
     );
   }
 
+  const raceViews = raceViewsFor(year);
   const eventNameForAssets = sessionBundle?.eventName ?? raceDetail.race.tiEventName;
 
   return (
@@ -479,6 +484,14 @@ export function RaceExplorerPage() {
         </div>
       )}
 
+      {!lapData && (
+        <p className="text-sm text-zinc-400">
+          {year < FIRST_PIT_STOP_SEASON
+            ? "This page shows results and qualifying only. Pit stop times start in 1994, and lap times, telemetry, tyres, weather and radio start in 2018."
+            : "This page shows results, qualifying and pit stops. Lap times, telemetry, tyres, weather and radio start in 2018."}
+        </p>
+      )}
+
       {lapsUnavailableMsg && !sessionLoading && (
         <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.08] px-4 py-2.5 text-xs text-amber-200">
           <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" />
@@ -488,10 +501,11 @@ export function RaceExplorerPage() {
 
       {/* In-page tabs synced with ?tab=. From lg up the sidebar lists the same views, so the bar stays for phones and the collapsed rail. */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
+        {raceViews.length > 1 && (
         <div className="sticky top-14 z-30 -mx-3 border-y border-white/[0.06] bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5 lg:in-data-[sidebar=open]:hidden">
           <div ref={tabScroller} className="flex w-full overflow-x-auto">
             <TabsList className="min-w-full shrink-0 flex-nowrap justify-start">
-              {RACE_VIEWS.map(({ id, label, icon: Icon, color }) => (
+              {raceViews.map(({ id, label, icon: Icon, color }) => (
                 <TabsTrigger key={id} value={id} className="shrink-0 whitespace-nowrap">
                   <Icon className={`h-3.5 w-3.5 ${color}`} />
                   {label}
@@ -500,6 +514,7 @@ export function RaceExplorerPage() {
             </TabsList>
           </div>
         </div>
+        )}
 
         {/* Result: classification, driver of the day, Race/Qualifying switch */}
         <TabsContent value="result">
@@ -617,6 +632,7 @@ export function RaceExplorerPage() {
 
         {/* Tab 3: Overtakes & Pits (Hotspot Mini-Map + Made/Lost/Net + Segmented Pit Stops) */}
         <TabsContent value="overtakes-pits" className="space-y-5">
+          {lapData && (
           <OvertakesPanel
             parsedOvertakes={parsedOvertakes}
             corners={corners}
@@ -627,6 +643,7 @@ export function RaceExplorerPage() {
             activeSession={activeSession}
             loading={sessionLoading}
           />
+          )}
 
           <PitStopsPanel
             pitStopsDhl={raceDetail.pitStopsDhl}

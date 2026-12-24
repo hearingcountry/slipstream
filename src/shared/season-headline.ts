@@ -1,6 +1,7 @@
+import { FIRST_CONSTRUCTORS_SEASON } from "./f1-constants";
 import type { SeasonOverviewResponse } from "./types";
 
-const formatPoints = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+const formatPoints = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 
 /** Same-origin URL of a TracingInsights image, optionally resized by the Worker. */
 export function tiAssetUrl(year: number, relativePath: string, width?: number): string {
@@ -15,6 +16,8 @@ export const HERO = {
   meta: "text-sm text-muted-foreground",
   // Both banners keep one fixed height. Phones put them side by side so the tab bar stays near the first screen; sm stacks, lg goes side by side.
   grid: "grid grid-cols-2 gap-3 sm:grid-cols-1 sm:gap-4 lg:grid-cols-2",
+  // Before 1958 there is no constructors' banner, so the champion takes the full width.
+  gridSingle: "grid",
   banner: "group @container relative isolate flex h-[22rem] flex-col justify-end overflow-hidden rounded-2xl p-5 text-white sm:h-[24rem] sm:p-8",
   teamBanner: "group @container relative isolate flex h-[22rem] flex-col overflow-hidden rounded-2xl p-5 text-white sm:h-[24rem] sm:p-8",
   teamName: "mt-1 text-[12cqi] leading-[0.95] font-extrabold tracking-[-0.04em] uppercase sm:text-[8cqi] lg:text-[9cqi]",
@@ -50,7 +53,9 @@ export function seasonHeadline({ season, races, entrants, kpis, driverStandingsF
     completed,
     isComplete,
     title: `${season.year} season`,
-    meta: isComplete ? `Final after ${season.totalRounds} rounds` : `After ${completed.length} of ${season.totalRounds} rounds`,
+    meta: isComplete
+      ? `Final after ${season.totalRounds} rounds${season.year < FIRST_CONSTRUCTORS_SEASON ? ` · No constructors’ title before ${FIRST_CONSTRUCTORS_SEASON}` : ""}`
+      : `After ${completed.length} of ${season.totalRounds} rounds`,
     champion: leader && {
       driverId: leader.driverId,
       color: leader.teamColor,

@@ -14,6 +14,9 @@ import type {
 
 export const D1_CACHE_CONTROL = "public, max-age=300, s-maxage=3600";
 
+/** Entered but did not start. EX is an exclusion before the race; a disqualified starter is DSQ. */
+export const NON_START_CODES = new Set(["DNS", "DNQ", "DNPQ", "DNP", "EX", "WD", "W"]);
+
 export interface TeamMeta {
   teamName: string;
   teamColor: string;
@@ -117,6 +120,7 @@ export interface ConstructorStandingDbRow {
   team_color: string | null;
   points: number;
   wins: number;
+  note: string | null;
 }
 
 export interface RaceResultDbRow {
@@ -146,6 +150,7 @@ export interface RaceResultDbRow {
   positions_gained: number | null;
   fastest_lap: number;
   fastest_lap_time: string | null;
+  note: string | null;
 }
 
 export interface QualifyingResultDbRow {
@@ -232,6 +237,13 @@ LEFT JOIN drivers d ON d.id = s.champion_driver_id
 LEFT JOIN constructors c ON c.id = s.champion_constructor_id
 `;
 
+/** " / <other winner>" for the three shared wins (1951, 1956, 1957), else an empty string. Needs `races r`. */
+export const coWinnerSql = (column: "code" | "full_name"): string => `COALESCE((
+    SELECT ' / ' || cd.${column} FROM race_results cw INNER JOIN drivers cd ON cd.id = cw.driver_id
+    WHERE cw.season_year = r.season_year AND cw.round = r.round AND cw.session_type = 'race'
+      AND cw.position_number = 1 AND cw.driver_id <> r.winner_driver_id
+  ), '')`;
+
 export function buildRaceSummarySelectSql(includeSvg = true): string {
   return `
 SELECT
@@ -266,8 +278,8 @@ SELECT
   )) AS has_pit_stops,
   r.overtakes_count,
   r.winner_driver_id,
-  COALESCE(wd.code, wd.abbreviation) AS winner_driver_code,
-  wd.full_name AS winner_driver_name,
+  COALESCE(wd.code, wd.abbreviation) || ${coWinnerSql("code")} AS winner_driver_code,
+  wd.full_name || ${coWinnerSql("full_name")} AS winner_driver_name,
   r.winner_constructor_id,
   wc.color_hex AS winner_team_color,
   r.pole_driver_id,
@@ -275,7 +287,7 @@ SELECT
   r.fastest_lap_driver_id,
   COALESCE(fd.code, fd.abbreviation) AS fastest_lap_driver_code,
   r.fastest_lap_time,
-  ${includeSvg ? "ci.svg_markup" : "NULL"} AS circuit_svg
+  ${includeSvg ? "COALESCE(r.circuit_svg, ci.svg_markup)" : "NULL"} AS circuit_svg
 FROM races r
 LEFT JOIN circuits ci ON ci.id = r.circuit_id
 LEFT JOIN drivers wd ON wd.id = r.winner_driver_id
@@ -315,7 +327,8 @@ SELECT
   rr.grid_penalty_positions,
   rr.positions_gained,
   rr.fastest_lap,
-  rr.fastest_lap_time
+  rr.fastest_lap_time,
+  rr.note
 FROM race_results rr
 LEFT JOIN drivers d ON d.id = rr.driver_id
 LEFT JOIN constructors c ON c.id = rr.constructor_id
@@ -380,7 +393,8 @@ SELECT
   c.name AS team_name,
   c.color_hex AS team_color,
   cs.points,
-  cs.wins
+  cs.wins,
+  cs.note
 FROM constructor_standings cs
 LEFT JOIN constructors c ON c.id = cs.constructor_id
 WHERE cs.season_year = ?
@@ -594,6 +608,7 @@ export function mapConstructorStanding(
     teamColor: resolveTeamColor(row.constructor_id, row.team_color, teamMeta),
     points: row.points,
     wins: row.wins,
+    ...(row.note ? { note: row.note } : {}),
   };
 }
 
@@ -649,6 +664,7 @@ export function mapRaceResult(
     positionsGained: row.positions_gained,
     fastestLap: Boolean(row.fastest_lap),
     fastestLapTime: row.fastest_lap_time,
+    ...(row.note ? { note: row.note } : {}),
   };
 }
 

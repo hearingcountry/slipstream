@@ -423,6 +423,7 @@ export const RaceResultRowSchema = z
     positionsGained: z.number().int().nullable(),
     fastestLap: z.boolean(),
     fastestLapTime: z.string().nullable(),
+    note: z.string().optional(),
   })
   .openapi("RaceResultRow");
 
@@ -474,6 +475,7 @@ export const ConstructorStandingRoundSchema = z
     teamColor: z.string(),
     points: z.number(),
     wins: z.number().int(),
+    note: z.string().optional(),
   })
   .openapi("ConstructorStandingRound");
 
@@ -937,11 +939,28 @@ export const TiRcmRawSchema = z
   .passthrough()
   .openapi("TiRcmRaw");
 
+export const SearchQuerySchema = z.object({
+  q: z.string().trim().min(2).max(80).openapi({ description: "Words to find", example: "monaco 1988" }),
+});
+
+export const SearchResponseSchema = z
+  .object({
+    hits: z.array(z.object({
+      type: z.enum(["Driver", "Constructor", "Race"]),
+      label: z.string(),
+      detail: z.string(),
+      to: z.string(),
+    })),
+  })
+  .openapi("SearchResponse");
+
 export const RadioSearchQuerySchema = z.object({
   q: z.string().trim().min(2).max(80).optional().openapi({ description: "Phrase to find", example: "box box" }),
   year: z.coerce.number().int().min(1950).max(2100).optional().openapi({ example: 2024 }),
   driver: z.string().regex(/^[a-z0-9-]{1,80}$/).optional()
     .openapi({ description: "Canonical f1db driver ID", example: "lewis-hamilton" }),
+  session: z.enum(["Race", "Qualifying", "Sprint"]).optional()
+    .openapi({ description: "Sprint includes the qualifying session for the sprint" }),
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
@@ -955,6 +974,7 @@ export const RadioSearchResponseSchema = z
       seasonYear: z.number().int(),
       round: z.number().int().nullable(),
       raceName: z.string().nullable(),
+      session: z.string(),
       date: z.string(),
       driverId: z.string().nullable(),
       driverCode: z.string().nullable(),

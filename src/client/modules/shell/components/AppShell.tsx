@@ -18,8 +18,10 @@ import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { GlobalSearch } from "@/modules/shell/components/GlobalSearch";
 import { Sidebar } from "@/modules/shell/components/Sidebar";
+import { Combobox } from "@/components/ui/combobox";
 import { ReuiSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { hasLapData } from "@shared/f1-constants";
 import { RACE_VIEWS, parseRaceView } from "@/lib/race-views";
 
 interface AppShellProps {
@@ -92,7 +94,8 @@ export function AppShell({ children }: AppShellProps) {
       ? seasons.map((s) => ({
           value: String(s.year),
           label: `${s.year} Season`,
-          sublabel: `${s.totalRounds}R`,
+          sublabel: `${s.totalRounds} rounds${s.championDriverName ? ` · ${s.championDriverName}` : ""}`,
+          keywords: `${Math.floor(s.year / 10) * 10}s`,
         }))
       : [{ value: String(selectedSeason), label: `${selectedSeason} Season` }];
 
@@ -134,7 +137,8 @@ export function AppShell({ children }: AppShellProps) {
         .getSeasonRaces(nextYear, false)
         .then((res) => (res.races.find((r) => r.circuitId === circuitId)?.round ?? latestPlayedRound(res.races) ?? 1))
         .catch(() => 1)
-        .then((round) => navigate(`/${nextYear}/race/${round}${routeSuffix}${query}`));
+        // Telemetry and 3D have no older seasons, so those pages move to the race itself.
+        .then((round) => navigate(`/${nextYear}/race/${round}${hasLapData(nextYear) ? routeSuffix : ""}${query}`));
       return;
     }
     setSeason(nextYear);
@@ -161,7 +165,7 @@ export function AppShell({ children }: AppShellProps) {
     let title: string;
     if (isTelemetryRoute) title = `Telemetry · ${gp}`;
     else if (isRaceRoute) {
-      const view = RACE_VIEWS.find((v) => v.id === parseRaceView(query.get("tab")));
+      const view = RACE_VIEWS.find((v) => v.id === parseRaceView(query.get("tab"), year));
       title = `${gp} · ${view?.label}`;
     } else if (isAtlasRoute) title = `World atlas ${year}`;
     else if (isCompareRoute) title = "Era compare";
@@ -173,7 +177,7 @@ export function AppShell({ children }: AppShellProps) {
   }, [cleanPath, location.search, routeSuffix, routeRound, races, selectedSeason, isTelemetryRoute, isRaceRoute, isAtlasRoute, isCompareRoute, isDriverRoute, isConstructorRoute, isRadioRoute]);
 
   const menuItems = [
-    { to: `/${selectedSeason}/race/${activeRound}/3d`, label: "3D circuit", icon: Route },
+    ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/3d`, label: "3D circuit", icon: Route }] : []),
     { to: `/constructors?year=${selectedSeason}`, label: "Constructors", icon: Building2 },
     { to: "/compare", label: "Era compare", icon: GitCompareArrows },
     { to: "/radio", label: "Radio archive", icon: Radio },
@@ -227,9 +231,9 @@ export function AppShell({ children }: AppShellProps) {
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <GlobalSearch year={selectedSeason} />
               {showSeasonSelector && (
-                <ReuiSelect
+                <Combobox
                   ariaLabel="Select season"
-                  align="end"
+                  searchPlaceholder="Year, 1980s or champion"
                   value={String(selectedSeason)}
                   onValueChange={handleSeasonChange}
                   options={seasonOptions}
@@ -283,7 +287,7 @@ export function AppShell({ children }: AppShellProps) {
             {[
               { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute && !isRadioRoute },
               { to: `/${selectedSeason}/race/${activeRound}?session=Race`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
-              { to: `/${selectedSeason}/race/${activeRound}/telemetry?session=Race`, label: "Telemetry", icon: Activity, active: isTelemetryRoute },
+              ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/telemetry?session=Race`, label: "Telemetry", icon: Activity, active: isTelemetryRoute }] : []),
               { to: `/atlas?year=${selectedSeason}`, label: "Atlas", icon: Globe2, active: isAtlasRoute },
             ].map(({ to, label, icon: Icon, active }) => (
               <Link key={label} to={to} aria-current={active ? "page" : undefined}
@@ -311,6 +315,27 @@ export function AppShell({ children }: AppShellProps) {
               </span>
               <span>·</span>
               <span>Unofficial motorsport telemetry &amp; analytics dashboard.</span>
+              <span>·</span>
+              <span>
+                Created by Dicky Surya:{" "}
+                <a
+                  href="https://github.com/hearingcountry"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-9 items-center text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                >
+                  GitHub
+                </a>
+                ,{" "}
+                <a
+                  href="https://x.com/talkwithdicky"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-9 items-center text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                >
+                  X (Twitter)
+                </a>
+              </span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <span>

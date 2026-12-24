@@ -335,7 +335,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
               if (dot.isPrimary) {
                 return (
                   <g
-                    key={`mm-pri-${dot.driverCode}`}
+                    key={`mm-pri-${dot.key}`}
                     transform={`translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`}
                   >
                     {/* Team ambient glow */}
@@ -362,7 +362,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
 
               return (
                 <g
-                  key={`mm-riv-${dot.driverCode}`}
+                  key={`mm-riv-${dot.key}`}
                   transform={`translate(${cx.toFixed(1)}, ${cy.toFixed(1)})`}
                 >
                   <circle r={5.4} fill={fill} opacity={0.22} />

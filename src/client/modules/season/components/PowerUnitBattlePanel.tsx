@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Cpu } from "@/components/ui/icons";
 import type { PowerUnitSummary, SeasonOverviewResponse } from "@shared/types";
-import { getConstructorColor, getPowerUnitColor } from "@shared/f1-constants";
+import { getConstructorColor, getPowerUnitColor, hasLapData } from "@shared/f1-constants";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import {
@@ -14,141 +14,11 @@ interface PowerUnitBattlePanelProps {
   overview: SeasonOverviewResponse;
 }
 
-/**
- * Fallback derivation from overview entrants + standings + reliability + races
- * when the API response does not yet carry a precomputed `powerUnitSummary`.
- */
-function deriveFallbackPowerUnits(overview: SeasonOverviewResponse): PowerUnitSummary[] {
-  const engineByConstructor = new Map<string, string>();
-  const teamMetaByConstructor = new Map<string, { teamName: string; teamColor: string }>();
-  const constructorByDriver = new Map<string, string>();
-
-  for (const e of overview.entrants) {
-    if (e.engineManufacturer?.trim()) {
-      engineByConstructor.set(e.constructorId, e.engineManufacturer.trim());
-    }
-    if (!teamMetaByConstructor.has(e.constructorId)) {
-      teamMetaByConstructor.set(e.constructorId, {
-        teamName: e.teamName,
-        teamColor: getConstructorColor(e.constructorId, e.teamColor),
-      });
-    }
-    if (!constructorByDriver.has(e.driverId)) {
-      constructorByDriver.set(e.driverId, e.constructorId);
-    }
-  }
-
-  if (engineByConstructor.size === 0) return [];
-
-  const standingsByConstructor = new Map(
-    overview.constructorStandingsFinal.map((c) => [c.constructorId, c]),
-  );
-  const relByConstructor = new Map(
-    overview.reliability.map((r) => [r.constructorId, r]),
-  );
-
-  // Poles per constructor from races
-  const polesByConstructor = new Map<string, number>();
-  for (const race of overview.races) {
-    if (!race.poleDriverId) continue;
-    const cid = constructorByDriver.get(race.poleDriverId);
-    if (cid) {
-      polesByConstructor.set(cid, (polesByConstructor.get(cid) ?? 0) + 1);
-    }
-  }
-
-  // Podiums per constructor from resultsMatrix
-  const podiumsByConstructor = new Map<string, number>();
-  for (const drv of overview.resultsMatrix) {
-    for (const cell of Object.values(drv.rounds)) {
-      if (cell.positionNumber != null && cell.positionNumber >= 1 && cell.positionNumber <= 3) {
-        podiumsByConstructor.set(
-          drv.constructorId,
-          (podiumsByConstructor.get(drv.constructorId) ?? 0) + 1,
-        );
-      }
-    }
-  }
-
-  // Approximate race laps per constructor (finished starts * avg race laps)
-  const avgRaceLaps = (() => {
-    const lapVals = overview.races
-      .map((r) => r.laps ?? r.scheduledLaps)
-      .filter((v): v is number => v != null && v > 0);
-    if (lapVals.length === 0) return 0;
-    return Math.round(lapVals.reduce((s, v) => s + v, 0) / lapVals.length);
-  })();
-
-  const buckets = new Map<string, PowerUnitSummary>();
-
-  for (const [constructorId, engineName] of engineByConstructor.entries()) {
-    const meta = teamMetaByConstructor.get(constructorId);
-    const standing = standingsByConstructor.get(constructorId);
-    const rel = relByConstructor.get(constructorId);
-
-    const teamName = standing?.teamName ?? meta?.teamName ?? constructorId;
-    const teamColor = getConstructorColor(
-      constructorId,
-      standing?.teamColor ?? meta?.teamColor,
-    );
-
-    let bucket = buckets.get(engineName);
-    if (!bucket) {
-      bucket = {
-        engineManufacturer: engineName,
-        color: getPowerUnitColor(engineName),
-        teams: [],
-        points: 0,
-        wins: 0,
-        poles: 0,
-        podiums: 0,
-        totalLaps: 0,
-        finishedStarts: 0,
-        totalStarts: 0,
-        completionRate: 0,
-      };
-      buckets.set(engineName, bucket);
-    }
-
-    bucket.teams.push({ constructorId, teamName, teamColor });
-    bucket.points += standing?.points ?? 0;
-    bucket.wins += standing?.wins ?? 0;
-    bucket.poles += polesByConstructor.get(constructorId) ?? 0;
-    bucket.podiums += podiumsByConstructor.get(constructorId) ?? 0;
-
-    if (rel) {
-      const starts = rel.finished + rel.dnf + rel.dsq + rel.dns;
-      bucket.finishedStarts += rel.finished;
-      bucket.totalStarts += starts;
-      bucket.totalLaps += rel.finished * avgRaceLaps;
-    }
-  }
-
-  return Array.from(buckets.values())
-    .map((pu) => ({
-      ...pu,
-      completionRate:
-        pu.totalStarts > 0
-          ? Math.round((pu.finishedStarts / pu.totalStarts) * 1000) / 10
-          : 0,
-    }))
-    .sort((a, b) => {
-      if (b.points !== a.points) return b.points - a.points;
-      if (b.wins !== a.wins) return b.wins - a.wins;
-      return b.completionRate - a.completionRate;
-    });
-}
-
 export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
   const { season, powerUnitSummary } = overview;
 
   const suppliers = useMemo<PowerUnitSummary[]>(() => {
-    const source =
-      powerUnitSummary && powerUnitSummary.length > 0
-        ? powerUnitSummary
-        : deriveFallbackPowerUnits(overview);
-
-    return [...source]
+    return [...(powerUnitSummary ?? [])]
       .map((pu) => ({
         ...pu,
         color:
@@ -161,10 +31,14 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
         if (b.wins !== a.wins) return b.wins - a.wins;
         return b.completionRate - a.completionRate;
       });
-  }, [powerUnitSummary, overview]);
+  }, [powerUnitSummary]);
 
   if (suppliers.length === 0) {
-    return null;
+    return hasLapData(season.year) ? null : (
+      <p className="text-sm text-zinc-400">
+        Some teams used more than one make of engine in {season.year}, so there are no engine totals.
+      </p>
+    );
   }
 
   const gridColsClass =
@@ -182,7 +56,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
           <div className="flex items-center gap-2">
             <Cpu className="h-4 w-4 text-emerald-400" />
             <h2 className="font-display text-base font-bold tracking-tight text-white">
-              Power Unit Manufacturer Battle
+              {hasLapData(season.year) ? "Power Unit Manufacturer Battle" : "Engine manufacturers"}
             </h2>
           </div>
           <p className="text-xs text-zinc-400">
@@ -190,7 +64,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
           </p>
         </div>
         <Badge variant="mono" className="text-xs">
-          {suppliers.length} PU Suppliers · {season.year}
+          {suppliers.length} {hasLapData(season.year) ? "PU Suppliers" : "engine makes"} · {season.year}
         </Badge>
       </div>
 

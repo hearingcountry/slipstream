@@ -6,6 +6,7 @@ import { compareRoutes } from "./modules/compare/routes";
 import { constructorsRoutes } from "./modules/constructors/routes";
 import { racesRoutes } from "./modules/races/routes";
 import { radioRoutes } from "./modules/radio/routes";
+import { searchRoutes } from "./modules/search/routes";
 import { seasonsRoutes } from "./modules/seasons/routes";
 import { telemetryRoutes } from "./modules/telemetry/routes";
 import { createOpenAPIApp, HealthResponseSchema } from "./schemas/openapi";
@@ -73,6 +74,7 @@ app.route("/api/v1", compareRoutes);
 app.route("/api/v1", atlasRoutes);
 app.route("/api/v1", constructorsRoutes);
 app.route("/api/v1", radioRoutes);
+app.route("/api/v1", searchRoutes);
 
 // Clean JSON 404 handler for unknown API routes
 app.notFound((c) => {

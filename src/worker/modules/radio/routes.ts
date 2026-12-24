@@ -115,6 +115,8 @@ radioRoutes.openapi(searchRadioRoute, async (c) => {
     if (!clip) return [];
     const race = clip.raceDates.map((date) => raceByDate.get(date)).find(Boolean);
     const entrant = entrantByNumber.get(`${row.season_year}:${clip.driverNumber}`);
+    // Upstream files the 2018 Australian GP under racing numbers instead of driver codes.
+    const folder = race?.season_year === 2018 && race.round === 1 ? clip.driverNumber : entrant?.driver_code;
     return [{
       id: `${row.season_year}/${row.clip_file}`,
       seasonYear: row.season_year,
@@ -128,8 +130,8 @@ radioRoutes.openapi(searchRadioRoute, async (c) => {
       teamColor: entrant ? resolveTeamColor(entrant.constructor_id, entrant.team_color) : null,
       transcript: row.transcript,
       source: row.source,
-      audioPath: race?.ti_event_name && entrant
-        ? `${race.ti_event_name}/${row.session}/${entrant.driver_code}/radio/${row.clip_file.replace(/\.MP3$/, ".mp3")}`
+      audioPath: race?.ti_event_name && folder
+        ? `${race.ti_event_name}/${row.session}/${folder}/radio/${row.clip_file.replace(/\.MP3$/, ".mp3")}`
         : null,
     }];
   });

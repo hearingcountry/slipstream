@@ -31,7 +31,7 @@ Slipstream is an unofficial Formula 1 dashboard for the **2018 to 2026** seasons
 | Race Weekend | `/2026/race/1` | Results, pit stops, tyres, overtakes, radio, and a replay |
 | Telemetry Lab | `/2026/race/1/telemetry` | Compare two laps. **Story** explains it in plain English. **Pro** shows the charts |
 | Constructors | `/constructors` | Teams, standings, drivers, race wins and team history since 1950 |
-| Radio archive | `/radio` | Search race team radio by phrase, driver and season, and play the clips |
+| Radio archive | `/radio` | Search team radio from races, qualifying and sprints by phrase, driver and season, and play the clips |
 | Era Compare | `/compare` | Compare drivers and teams across seasons |
 | World Atlas | `/atlas` | Circuits, calendars and pole times |
 | Driver Dossier | `/drivers/<id>` | A driver's career, seasons, teammates and results |

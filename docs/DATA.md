@@ -7,13 +7,50 @@ This page covers how data gets into Slipstream, how it is refreshed, and who pro
 The importer downloads F1DB releases, finds TracingInsights sessions, and merges DHL pit-stop data. It writes `.cache/seeds/seed_<year>.sql` and replaces that season's snapshot in D1.
 
 ```sh
-pnpm run sync --archive                        # all seasons, 2018 to 2026
+pnpm run sync --archive                        # all seasons, 1950 to 2026
 pnpm run sync --season 2026                    # one season
 pnpm run sync --season 2026 --force-refresh    # check for a new upstream release
 pnpm run sync --season 2026 --skip-d1          # write the SQL only
 ```
 
+For a season before 2018 the importer reads F1DB only. It does not call TracingInsights or DHL.
+
 Session telemetry and extra datasets, such as circuit shapes, are fetched on demand by the Worker. Upstream publishing and cache expiry decide when a change shows up. A season sync updates D1 on its own. You do not need to redeploy the frontend.
+
+## Seasons before 2018
+
+| Seasons | What you get |
+| --- | --- |
+| 1950 to 1957 | Results, qualifying, grids, fastest laps and drivers' standings. There was no constructors' title. |
+| 1958 to 1993 | The same, plus constructors' standings |
+| 1994 to 2017 | The same, plus FIA pit-lane times. F1DB has none for two races in 1994 and one in 1997. |
+| 2018 to now | Everything: lap times, telemetry, tyres, weather, race control, radio, DHL stops, driver and car images, 3D |
+
+Pages for old seasons leave out what does not exist and say when it starts. A few things work differently:
+
+- **Shared cars.** Until 1964 drivers could swap or share a car, so F1DB can list a driver twice in one race. We keep one row per driver with the best finish, add up the points, and explain the rest in `race_results.note`. Three races have two winners: France 1951, Argentina 1956 and Britain 1957.
+- **Dropped scores.** Until 1990 only a driver's best results counted. Standings use F1DB's official totals, so they can be lower than the sum of the race points.
+- **Chassis and engine.** Until 1985 the same chassis with another engine was a separate entry, such as Cooper-Climax and Cooper-Maserati. We show the best entry of each constructor and name the others in `constructor_standings.note`.
+- **Driver codes.** F1DB codes repeat: Graham Hill and Phil Hill are both HIL. The importer gives each driver a code that nobody else has in the same season. Drivers of 2018 or later keep theirs. `drivers.abbreviation` holds the original.
+- **Qualifying.** Before 2006 there is one time per driver.
+- **Circuit layouts.** `races.circuit_svg` holds the layout used that year. Circuit photos are recent.
+- **Team colours.** Well-known teams have their own colour. Others get a fixed one made from their name.
+
+`pnpm check:historic` tests these rules. When `.cache` has the seeds and the F1DB release, it also compares champions, starts, wins, podiums and fastest laps of every season with F1DB.
+
+### Load old seasons into a live database
+
+Do this before you deploy a Worker that uses migration `0008`. Go from newest to oldest, so a driver or team keeps its latest details.
+
+```sh
+pnpm db:migrate:remote
+pnpm run sync --archive --skip-d1
+for year in $(seq 2017 -1 1950); do
+  pnpm exec wrangler d1 execute slipstream-db --remote --yes --file ".cache/seeds/seed_$year.sql"
+done
+```
+
+This adds about 94,000 rows and 20 MB. Cloudflare also counts index writes, which makes about 360,000 row writes. The free D1 plan allows 100,000 a day, so there you need several days or a paid plan.
 
 ## Coverage
 

@@ -4,7 +4,7 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { getCircuitPhoto } from "@/lib/photos";
 import { buttonVariants } from "@/components/ui/button";
-import { getTextSafeConstructorColor } from "@shared/f1-constants";
+import { getTextSafeConstructorColor, hasLapData } from "@shared/f1-constants";
 import { cn } from "@/lib/utils";
 import type { SeasonOverviewResponse } from "@shared/types";
 import { buildDriverAssetMaps, formatShortGpName } from "./season-helpers";
@@ -45,6 +45,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
       grid: result.gridPosition,
     }));
 
+  const label = race.round >= season.totalRounds ? "Final race" : "Latest race";
   const winner = podium[0];
   const gpName = formatShortGpName(race.shortName);
   if (compact) {
@@ -54,7 +55,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
         className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 text-sm text-zinc-400 sm:hidden"
       >
         <span className="min-w-0 truncate">
-          Latest race · <span className="font-semibold text-white">R{race.round} {gpName}</span>
+          {label} · <span className="font-semibold text-white">R{race.round} {gpName}</span>
         </span>
         <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
       </Link>
@@ -105,7 +106,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
             <span className="absolute inset-x-0 top-0 -bottom-px -z-10 bg-linear-to-t from-card from-5% via-card/50 to-transparent" />
           </>
         )}
-        <span className="text-sm font-medium text-zinc-200">Latest race · Round {race.round}</span>
+        <span className="text-sm font-medium text-zinc-200">{label} · Round {race.round}</span>
         <h2 id="latest-60-title" className="inline-flex items-center gap-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">
           {gpName}
           <ArrowRight aria-hidden="true" className="size-6" />
@@ -154,7 +155,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
         </dl>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2.5">
+      {hasLapData(season.year) && <div className="mt-4 flex flex-wrap gap-2.5">
         <Link
           to={`/${season.year}/race/${race.round}/telemetry?session=Race`}
           className={cn(buttonVariants({ variant: "default" }), "min-h-11 gap-2")}
@@ -163,7 +164,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
           Compare the fastest laps
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
-      </div>
+      </div>}
       {photo && <div className="mt-4"><PhotoCredit photo={photo} /></div>}
       </div>
     </section>

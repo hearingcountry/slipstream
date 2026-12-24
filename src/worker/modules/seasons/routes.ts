@@ -39,6 +39,7 @@ import {
   mapEntrant,
   mapRaceSummary,
   mapSeasonSummary,
+  NON_START_CODES,
   type QualifyingResultDbRow,
   RACE_RESULTS_SELECT_SQL,
   RACE_SUMMARY_SELECT_SQL,
@@ -60,9 +61,7 @@ import {
 
 const OVERVIEW_EDGE_CACHE_CONTROL = "public, max-age=300, s-maxage=300";
 
-export const overviewCachePath = (year: number) => `/__ti_cache/seasons/${year}/overview-v2`;
-
-const NON_START_CODES = new Set(["DNS", "DNQ", "DNPQ", "WD", "W"]);
+export const overviewCachePath = (year: number) => `/__ti_cache/seasons/${year}/overview-v3`;
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -644,6 +643,8 @@ function computeReliability(
     }
 
     const posText = row.position_text.trim().toUpperCase();
+    // Cars that never made the grid say nothing about reliability.
+    if (posText !== "DNS" && NON_START_CODES.has(posText)) continue;
     const reason = (row.reason_retired ?? "").trim();
 
     if (posText === "DSQ" || posText === "EX" || reason.toLowerCase().includes("disqualif")) {
@@ -682,14 +683,16 @@ function computePowerUnitSummary(
   entrants: readonly EntrantInfo[],
   constructorStandingsFinal: readonly ConstructorStandingRound[],
   raceOnlyRows: readonly RaceResultDbRow[],
-  qualiRows: readonly QualifyingResultDbRow[],
+  poleRows: readonly QualifyingResultDbRow[],
   reliability: SeasonOverviewResponse["reliability"],
   teamMeta: Map<string, TeamMeta>,
 ): PowerUnitSummary[] {
   const engineByConstructor = new Map<string, string>();
   for (const e of entrants) {
     const mfr = e.engineManufacturer?.trim();
-    if (mfr && mfr.toLowerCase() !== "none" && !engineByConstructor.has(e.constructorId)) {
+    if (mfr && mfr.toLowerCase() !== "none") {
+      // Results do not say which engine a car had, so a team with two makes cannot be split fairly.
+      if ((engineByConstructor.get(e.constructorId) ?? mfr) !== mfr || mfr.includes(" / ")) return [];
       engineByConstructor.set(e.constructorId, mfr);
     }
   }
@@ -748,8 +751,7 @@ function computePowerUnitSummary(
     bucket.wins += cs.wins;
   }
 
-  for (const q of qualiRows) {
-    if (q.position_number !== 1) continue;
+  for (const q of poleRows) {
     const engineManufacturer = engineByConstructor.get(q.constructor_id);
     if (!engineManufacturer) continue;
     const bucket = getOrCreateBucket(engineManufacturer);
@@ -961,7 +963,9 @@ seasonsRoutes.get("/seasons/:year/overview", async (c) => {
       }
     : null;
 
-  // KPI: Most Poles (qualifying session_type='qualifying', position_number=1)
+  // KPI: Most Poles. A grid penalty can move pole away from the fastest qualifier.
+  const poleByRound = new Map(races.map((r) => [r.round, r.poleDriverId]));
+  const poleRows = qualiRows.filter((q) => poleByRound.get(q.round) === q.driver_id);
   const wdcRankByDriver = new Map<string, number>();
   driverStandingsFinal.forEach((d) => wdcRankByDriver.set(d.driverId, d.position));
 
@@ -977,8 +981,7 @@ seasonsRoutes.get("/seasons/:year/overview", async (c) => {
     }
   >();
 
-  for (const q of qualiRows) {
-    if (q.position_number !== 1) continue;
+  for (const q of poleRows) {
     const existing = poleCounts.get(q.driver_id);
     if (!existing) {
       poleCounts.set(q.driver_id, {
@@ -1059,7 +1062,7 @@ seasonsRoutes.get("/seasons/:year/overview", async (c) => {
     entrants,
     constructorStandingsFinal,
     raceOnlyRows,
-    qualiRows,
+    poleRows,
     reliability,
     teamMeta,
   );

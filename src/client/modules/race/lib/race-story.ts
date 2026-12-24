@@ -23,9 +23,8 @@ export interface RaceStoryInput {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function surname(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  const last = parts[parts.length - 1] ?? name;
-  return /^(jr\.?|sr\.?)$/i.test(last) && parts.length > 2 ? `${parts[parts.length - 2]} ${last}` : last;
+  // Keeps "de Angelis", "von Trips" and "Sainz Jr." whole.
+  return name.trim().match(/\s((?:(?:d[aei]|del|van|von|der|den|la)\s+)*\S+(?:\s+[JS]r\.?)?)$/i)?.[1] ?? name;
 }
 
 function parseLapTime(text: string | null): number | null {
@@ -44,7 +43,8 @@ function margin(second: RaceResultRow | undefined): string | null {
 export function buildRaceStory(input: RaceStoryInput): StoryLine[] {
   const { session, results, pitStops, laps, bands } = input;
   if (session !== "Race" && session !== "Sprint") return [];
-  const winner = results.find((r) => r.positionNumber === 1);
+  // Two drivers can win one race: until 1957 they could share a car.
+  const [winner, ...coWinners] = results.filter((r) => r.positionNumber === 1);
   if (!winner) return [];
   const lines: StoryLine[] = [];
   const noun = session.toLowerCase();
@@ -52,7 +52,7 @@ export function buildRaceStory(input: RaceStoryInput): StoryLine[] {
   // Winner, margin and where they started.
   const grid = winner.gridPosition != null && winner.gridPosition > 0 ? winner.gridPosition : null;
   const gap = margin(results.find((r) => r.positionNumber === 2));
-  let head = `${surname(winner.driverName)} won the ${noun}`;
+  let head = `${[winner, ...coWinners].map((r) => surname(r.driverName)).join(" and ")} won the ${noun}`;
   if (grid === 1) head += " from pole";
   if (gap) head += ` by ${gap}`;
   if (grid != null && grid > 1) head += `, up ${plural(grid - 1, "place")} from P${grid}`;
@@ -68,7 +68,7 @@ export function buildRaceStory(input: RaceStoryInput): StoryLine[] {
   let mover: RaceResultRow | null = null;
   let best = 2; // at least 3 places to be worth a line
   for (const r of results) {
-    if (r === winner || r.positionNumber == null || r.gridPosition == null || r.gridPosition < 1) continue;
+    if (r.positionNumber === 1 || r.positionNumber == null || r.gridPosition == null || r.gridPosition < 1) continue;
     const gained = r.gridPosition - r.positionNumber;
     if (gained > best) {
       best = gained;

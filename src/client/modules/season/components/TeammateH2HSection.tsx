@@ -245,7 +245,7 @@ export function TeammateH2HSection({
                             {driverA.driverCode}
                           </div>
                           <p className="truncate text-xs text-zinc-400 underline-offset-2 group-hover/drvA:text-zinc-200 group-hover/drvA:underline">
-                            {getSurname(driverA.driverName)}
+                            {assetA?.lastName ?? getSurname(driverA.driverName)}
                           </p>
                         </div>
                       </Link>
@@ -264,7 +264,7 @@ export function TeammateH2HSection({
                             {driverB.driverCode}
                           </div>
                           <p className="truncate text-xs text-zinc-400 underline-offset-2 group-hover/drvB:text-zinc-200 group-hover/drvB:underline">
-                            {getSurname(driverB.driverName)}
+                            {assetB?.lastName ?? getSurname(driverB.driverName)}
                           </p>
                         </div>
                         <DriverAvatar

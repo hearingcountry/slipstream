@@ -17,7 +17,7 @@ import type {
   QualifyingResultRow,
   RaceResultRow,
 } from "@shared/types";
-import { getConstructorColor, MINI_SECTOR_COLORS } from "@shared/f1-constants";
+import { getConstructorColor, hasLapData, MINI_SECTOR_COLORS } from "@shared/f1-constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
@@ -409,7 +409,7 @@ export function ClassificationPanel({
           const color = getConstructorColor(r.constructorId, r.teamColor);
           return (
             <div className="group/cell flex items-center gap-2">
-              <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />
+              {hasLapData(year) && <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />}
               <Link
                 to={`/drivers/${r.driverId}`}
                 title={`Open ${r.driverName} Career Dossier`}
@@ -622,6 +622,10 @@ export function ClassificationPanel({
     return cols;
   }, [driverMap, entrantByCode, year, hasAnyMiniSectors, driverTelemetryMap, focus, toggleFocus]);
 
+  const singleQualiTime = !hasLapData(year) && qualifyingResults.every((r) => r.q1Millis == null && r.q2Millis == null && r.q3Millis == null);
+  const hasQualiLaps = qualifyingResults.some((r) => r.laps != null);
+  const raceNotes = raceResults.filter((r) => r.note);
+
   const qualiColumns = useMemo<ColumnDef<QualifyingResultRow, unknown>[]>(() => {
     const cols: ColumnDef<QualifyingResultRow, unknown>[] = [
       {
@@ -652,7 +656,7 @@ export function ClassificationPanel({
           const color = getConstructorColor(r.constructorId, r.teamColor);
           return (
             <div className="group/cell flex items-center gap-2">
-              <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />
+              {hasLapData(year) && <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />}
               <Link
                 to={`/drivers/${r.driverId}`}
                 title={`Open ${r.driverName} Career Dossier`}
@@ -703,6 +707,16 @@ export function ClassificationPanel({
           );
         },
       },
+      // Before 2006 qualifying had one time per driver instead of three parts.
+      ...(singleQualiTime ? [{
+        accessorKey: "bestMillis",
+        header: "Time",
+        cell: ({ row }) => (
+          <span className={cn("font-mono tabular-nums", row.original.positionNumber === 1 ? "font-bold text-purple-300" : "font-semibold text-zinc-100")}>
+            {formatMillisLap(row.original.bestMillis)}
+          </span>
+        ),
+      } satisfies ColumnDef<QualifyingResultRow, unknown>] : [
       {
         accessorKey: "q1Millis",
         header: effectiveSubTab === "sprintQuali" ? "SQ1" : "Q1",
@@ -751,6 +765,7 @@ export function ClassificationPanel({
           </span>
         ),
       },
+      ] satisfies ColumnDef<QualifyingResultRow, unknown>[]),
       {
         accessorKey: "gapMillis",
         header: "Gap",
@@ -843,7 +858,7 @@ export function ClassificationPanel({
       });
     }
 
-    cols.push({
+    if (hasLapData(year) || hasQualiLaps) cols.push({
       accessorKey: "laps",
       header: "Laps",
       cell: ({ row }) => (
@@ -860,6 +875,8 @@ export function ClassificationPanel({
     year,
     effectiveSubTab,
     effectiveQualiSeg,
+    singleQualiTime,
+    hasQualiLaps,
     hasAnyIdealLap,
     hasAnyMiniSectors,
     driverTelemetryMap,
@@ -892,7 +909,7 @@ export function ClassificationPanel({
               )}
             </div>
             <CardDescription>
-              Official results. The coloured strip splits each driver’s best lap into 24 segments: purple is fastest overall, green a personal best.
+              Official results.{hasLapData(year) && " The coloured strip splits each driver’s best lap into 24 segments: purple is fastest overall, green a personal best."}
             </CardDescription>
           </div>
 
@@ -1003,6 +1020,15 @@ export function ClassificationPanel({
                 initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
                 emptyMessage="Official Race classification not yet available."
               />
+              {raceNotes.length > 0 && (
+                <ul aria-label="Notes on shared cars" className="mt-3 space-y-1 text-xs text-zinc-400">
+                  {raceNotes.map((r) => (
+                    <li key={r.driverId}>
+                      <span className="font-semibold text-zinc-200">{r.driverName}:</span> {r.note}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </TabsContent>
 
             <TabsContent value="qualifying" className="space-y-4">

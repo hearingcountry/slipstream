@@ -16,11 +16,10 @@ import {
 } from "../../schemas/openapi";
 import {
   D1_CACHE_CONTROL,
+  NON_START_CODES,
   parseTiSessions,
   pickQualiLapTime,
 } from "../../services/db-queries";
-
-const NON_START_CODES = new Set(["DNS", "DNQ", "DNPQ", "WD", "W"]);
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
@@ -40,6 +39,13 @@ function sanitizeNullableAsset(value: string | null | undefined): string | null 
   const trimmed = value.trim();
   if (!trimmed || trimmed.toLowerCase() === "none") return null;
   return trimmed;
+}
+
+/** Points for a race win, so seasons with different scoring stay comparable. */
+function pointsForWin(year: number): number {
+  if (year >= 2010) return 25;
+  if (year >= 1991) return 10;
+  return year >= 1961 ? 9 : 8;
 }
 
 function isNonStart(positionText: string): boolean {
@@ -151,6 +157,7 @@ interface DriverQualiResultRow {
   q3_text: string | null;
   q3_millis: number | null;
   best_millis: number | null;
+  is_pole: number;
   circuit_id: string;
   circuit_name: string | null;
   country_id: string | null;
@@ -316,10 +323,10 @@ function buildDriverSeasonProfile(params: {
   let qualiSum = 0;
   let qualiCount = 0;
   for (const q of qualiResults) {
+    if (q.is_pole) poles += 1;
     if (q.position_number !== null) {
       qualiSum += q.position_number;
       qualiCount += 1;
-      if (q.position_number === 1) poles += 1;
     }
   }
 
@@ -336,7 +343,7 @@ function buildDriverSeasonProfile(params: {
   const radar = {
     qualiPace: avgQualiPos !== null ? clamp0to100(((22 - avgQualiPos) / 21) * 100) : 0,
     raceFinish: avgFinishPos !== null ? clamp0to100(((22 - avgFinishPos) / 21) * 100) : 0,
-    pointsEfficiency: clamp0to100((pointsPerStart / 25) * 100),
+    pointsEfficiency: clamp0to100((pointsPerStart / pointsForWin(seasonYear)) * 100),
     podiumRate: starts > 0 ? clamp0to100((podiums / starts) * 100) : 0,
     racecraft: avgPositionsGained !== null ? clamp0to100(50 + avgPositionsGained * 10) : 50,
     reliability: clamp0to100(completionRate),
@@ -624,6 +631,7 @@ SELECT
   qr.q3_text,
   qr.q3_millis,
   qr.best_millis,
+  (r.pole_driver_id = qr.driver_id) AS is_pole,
   r.circuit_id,
   ci.name AS circuit_name,
   ci.country_id,
@@ -719,34 +727,20 @@ compareRoutes.openapi(compareDriversRoute, async (c) => {
   const query = c.req.valid("query");
 
   // Fetch all driver-season pairs across synced seasons to build availableDrivers & smart defaults
-  const [entrantsPoolRes, resultsPoolRes] = await c.env.DB.batch([
-    c.env.DB.prepare(
-      `SELECT
-         se.season_year,
-         se.driver_id,
-         se.driver_code,
-         d.full_name AS driver_name,
-         se.constructor_id,
-         COALESCE(se.team_color, c.color_hex) AS team_color
-       FROM season_entrants se
-       LEFT JOIN drivers d ON d.id = se.driver_id
-       LEFT JOIN constructors c ON c.id = se.constructor_id
-       ORDER BY se.season_year DESC`,
-    ),
-    c.env.DB.prepare(
-      `SELECT DISTINCT
-         rr.season_year,
-         rr.driver_id,
-         rr.driver_code,
-         d.full_name AS driver_name,
-         rr.constructor_id,
-         c.color_hex AS team_color
-       FROM race_results rr
-       LEFT JOIN drivers d ON d.id = rr.driver_id
-       LEFT JOIN constructors c ON c.id = rr.constructor_id
-       ORDER BY rr.season_year DESC`,
-    ),
-  ]);
+  // (the season sync writes an entrant row for everyone who has a result)
+  const entrantsPoolRes = await c.env.DB.prepare(
+    `SELECT
+       se.season_year,
+       se.driver_id,
+       se.driver_code,
+       d.full_name AS driver_name,
+       se.constructor_id,
+       COALESCE(se.team_color, c.color_hex) AS team_color
+     FROM season_entrants se
+     LEFT JOIN drivers d ON d.id = se.driver_id
+     LEFT JOIN constructors c ON c.id = se.constructor_id
+     ORDER BY se.season_year DESC`,
+  ).all<AvailableDriverEntrantRow>();
 
   interface DriverPoolAcc {
     driverId: string;
@@ -758,12 +752,8 @@ compareRoutes.openapi(compareDriversRoute, async (c) => {
   }
 
   const poolMap = new Map<string, DriverPoolAcc>();
-  const allPoolRows = [
-    ...(entrantsPoolRes.results as AvailableDriverEntrantRow[]),
-    ...(resultsPoolRes.results as AvailableDriverEntrantRow[]),
-  ];
 
-  for (const row of allPoolRows) {
+  for (const row of entrantsPoolRes.results) {
     const color = getConstructorColor(row.constructor_id, row.team_color);
     const existing = poolMap.get(row.driver_id);
     if (!existing) {
@@ -1019,6 +1009,7 @@ compareRoutes.openapi(getDriverDossierRoute, async (c) => {
            qr.q3_text,
            qr.q3_millis,
            qr.best_millis,
+           (r.pole_driver_id = qr.driver_id) AS is_pole,
            r.circuit_id,
            ci.name AS circuit_name,
            ci.country_id,
@@ -1207,7 +1198,7 @@ compareRoutes.openapi(getDriverDossierRoute, async (c) => {
 
   for (const q of allQualiResults) {
     const acc = getOrCreateCircuit(q.circuit_id, q.circuit_name, q.season_year, q.round);
-    if (q.position_number === 1) {
+    if (q.is_pole) {
       acc.poles += 1;
     }
   }

@@ -2,8 +2,9 @@ import { execSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getConstructorColor, normalizeHexColor } from "../src/shared/f1-constants.ts";
+import { FIRST_TELEMETRY_SEASON, getConstructorColor, normalizeHexColor } from "../src/shared/f1-constants.ts";
 import {
+  circuitSvgKey,
   fetchCircuitSvgs,
   loadF1dbForSeason,
   type F1dbQualifyingResult,
@@ -11,6 +12,13 @@ import {
   type F1dbStartingGridPosition,
 } from "./lib/f1db.ts";
 import { buildConstructorHistory } from "./lib/constructor-history.ts";
+import {
+  buildUniqueDriverCodes,
+  deriveDriverCode,
+  describeEngineEntries,
+  mergeSharedDrives,
+  type MergedRaceResult,
+} from "./lib/historic.ts";
 import { loadDhlPitStopsForSeason } from "./lib/pitstops-dhl.ts";
 import {
   buildInsertChunks,
@@ -26,6 +34,8 @@ import { loadTracingInsightsForSeason, type TiDriverRaw } from "./lib/tracing-in
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, "..");
+const FIRST_SEASON = 1950;
+const LATEST_SEASON = 2026;
 
 interface CliArgs {
   season: number;
@@ -36,7 +46,7 @@ interface CliArgs {
 }
 
 function parseArgs(argv: string[]): CliArgs {
-  let season = 2026;
+  let season = LATEST_SEASON;
   let archive = false;
   let skipD1 = false;
   let remote = false;
@@ -54,14 +64,14 @@ function parseArgs(argv: string[]): CliArgs {
       forceRefresh = true;
     } else if (arg === "--season" && i + 1 < argv.length) {
       const parsed = Number.parseInt(argv[++i], 10);
-      if (!Number.isFinite(parsed) || parsed < 1950 || parsed > 2100) {
+      if (!Number.isFinite(parsed) || parsed < FIRST_SEASON || parsed > 2100) {
         throw new Error(`Invalid --season value: ${argv[i]}`);
       }
       season = parsed;
     } else if (arg.startsWith("--season=")) {
       const val = arg.slice("--season=".length);
       const parsed = Number.parseInt(val, 10);
-      if (!Number.isFinite(parsed) || parsed < 1950 || parsed > 2100) {
+      if (!Number.isFinite(parsed) || parsed < FIRST_SEASON || parsed > 2100) {
         throw new Error(`Invalid --season value: ${val}`);
       }
       season = parsed;
@@ -77,17 +87,6 @@ function parseArgs(argv: string[]): CliArgs {
     throw new Error("Choose either --season or --archive.");
   }
   return { season, archive, skipD1, remote, forceRefresh };
-}
-
-function deriveDriverCode(
-  abbreviation: string | null | undefined,
-  lastName: string,
-): string {
-  if (abbreviation && abbreviation.trim().length > 0) {
-    return abbreviation.trim().toUpperCase();
-  }
-  const clean = normalizeKey(lastName).replace(/\s+/g, "");
-  return clean.slice(0, 3).toUpperCase() || "DRV";
 }
 
 function sanitizeUrl(value: string | null | undefined): string | null {
@@ -182,6 +181,7 @@ function normalizeQualifyingBatch(
 async function syncSeason(season: number, args: CliArgs): Promise<void> {
   const cacheRoot = path.join(ROOT_DIR, ".cache");
   const startTime = Date.now();
+  const historic = season < FIRST_TELEMETRY_SEASON;
 
   console.log(`\n=== Slipstream Season ETL Sync: ${season} ===`);
 
@@ -210,10 +210,12 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
     };
   });
 
-  // Fetch circuit SVGs and TracingInsights metadata in parallel
+  // Fetch circuit SVGs and TracingInsights metadata in parallel (F1DB is the only source before 2018)
   const [circuitSvgs, tiBundle] = await Promise.all([
     fetchCircuitSvgs(f1db.races, cacheRoot, { forceRefresh: args.forceRefresh }),
-    loadTracingInsightsForSeason(season, raceMatchContexts),
+    historic
+      ? { repo: "", releaseTag: "", raceEnrichments: new Map(), driverEntries: [], manifest: null }
+      : loadTracingInsightsForSeason(season, raceMatchContexts),
   ]);
 
   // ---------------------------------------------------------------------------
@@ -304,8 +306,10 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
   }
 
   // Resolve canonical 3-letter driver code per driverId
-  const driverCodeById = new Map<string, string>();
-  for (const d of f1db.drivers) {
+  const driverCodeById = historic
+    ? buildUniqueDriverCodes(f1db.allDrivers, f1db.allEntries)
+    : new Map<string, string>();
+  for (const d of historic ? [] : f1db.drivers) {
     const nameKey = normalizeKey(d.name);
     const tiMatch =
       (d.abbreviation ? tiDriverByCode.get(d.abbreviation.toUpperCase()) : undefined) ??
@@ -316,11 +320,14 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
   }
 
   // Resolve actual driver numbers raced this season per (driverId, constructorId)
-  const racedNumberByPair = new Map<string, number>();
+  // (null when the number changed from race to race, as it did until the 1970s)
+  const racedNumberByPair = new Map<string, number | null>();
   for (const r of [...f1db.raceResults, ...f1db.qualifyingResults, ...f1db.sprintResults]) {
     const num = parseInteger(r.driverNumber);
     if (num !== null) {
-      racedNumberByPair.set(`${r.driverId}|${r.constructorId}`, num);
+      const pair = `${r.driverId}|${r.constructorId}`;
+      const changed = historic && (racedNumberByPair.get(pair) ?? num) !== num;
+      racedNumberByPair.set(pair, changed || racedNumberByPair.get(pair) === null ? null : num);
     }
   }
 
@@ -375,8 +382,11 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
         engineManufacturer: mfrName,
         roundsText: e.roundsText,
       });
-    } else if (!existing.roundsText && e.roundsText) {
-      existing.roundsText = e.roundsText;
+    } else {
+      if (!existing.roundsText && e.roundsText) existing.roundsText = e.roundsText;
+      if (historic && mfrName && !existing.engineManufacturer?.split(" / ").includes(mfrName)) {
+        existing.engineManufacturer = [existing.engineManufacturer, mfrName].filter(Boolean).join(" / ");
+      }
     }
   }
 
@@ -421,12 +431,14 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
   // ---------------------------------------------------------------------------
   // 4. Load DHL Pit Stops (TracingInsights-Archive/PitStops)
   // ---------------------------------------------------------------------------
-  const dhlResult = await loadDhlPitStopsForSeason(
-    season,
-    raceMatchContexts,
-    constructorById,
-    [...driverCandidatesMap.values()],
-  );
+  const dhlResult = historic
+    ? { rows: [], raceFileByRound: new Map<number, string>(), unmatchedDrivers: [], unmatchedTeams: [] }
+    : await loadDhlPitStopsForSeason(
+        season,
+        raceMatchContexts,
+        constructorById,
+        [...driverCandidatesMap.values()],
+      );
 
   if (dhlResult.unmatchedDrivers.length > 0) {
     console.warn(`[dhl] Unmatched drivers: ${dhlResult.unmatchedDrivers.join(", ")}`);
@@ -438,6 +450,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
   // ---------------------------------------------------------------------------
   // 5. Derived Race Summaries, Fastest Laps, Standings Wins, & Champions
   // ---------------------------------------------------------------------------
+  const raceResults = mergeSharedDrives(f1db.raceResults, (id) => driverById.get(id)?.name ?? id);
   const fastestLapByRoundDriver = new Map<string, string>(); // `${round}|${driverId}` -> time
   const fastestLapWinnerByRound = new Map<number, { driverId: string; time: string | null }>();
 
@@ -445,12 +458,14 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
     if (fl.time) {
       fastestLapByRoundDriver.set(`${fl.round}|${fl.driverId}`, fl.time);
     }
-    if (fl.positionNumber === 1 || (!fastestLapWinnerByRound.has(fl.round) && fl.positionDisplayOrder === 1)) {
+    // Shared fastest laps (seven drivers in Britain 1954) keep the first one here and flag all in race_results
+    if (!fastestLapWinnerByRound.has(fl.round) && (fl.positionNumber === 1 || fl.positionDisplayOrder === 1)) {
       fastestLapWinnerByRound.set(fl.round, { driverId: fl.driverId, time: fl.time });
     }
   }
 
-  const raceWinnerByRound = new Map<number, { driverId: string; constructorId: string }>();
+  // Two drivers can share a win (1951, 1956 and 1957)
+  const raceWinnersByRound = new Map<number, MergedRaceResult[]>();
   const poleDriverByRound = new Map<number, string>();
   const driverConstructorByRound = new Map<string, string>(); // `${round}|${driverId}` -> constructorId
   const sprintRounds = new Set<number>([
@@ -458,13 +473,15 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
     ...f1db.sprintQualifyingResults.map((q) => q.round),
   ]);
 
-  for (const r of f1db.raceResults) {
+  for (const r of raceResults) {
     driverConstructorByRound.set(`${r.round}|${r.driverId}`, r.constructorId);
     if (r.positionNumber === 1) {
-      raceWinnerByRound.set(r.round, {
-        driverId: r.driverId,
-        constructorId: r.constructorId,
-      });
+      raceWinnersByRound.set(
+        r.round,
+        [...(raceWinnersByRound.get(r.round) ?? []), r].sort(
+          (a, b) => a.positionDisplayOrder - b.positionDisplayOrder,
+        ),
+      );
     }
     if (r.polePosition) {
       poleDriverByRound.set(r.round, r.driverId);
@@ -491,18 +508,18 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
   // Cumulative wins up through each round
   const roundsSorted = f1db.races.map((r) => r.round).sort((a, b) => a - b);
   const cumulativeDriverWins = new Map<string, number>(); // `${round}|${driverId}` -> wins
-  const cumulativeConstructorWins = new Map<string, number>(); // `${round}|${constructorId}` -> wins
+  const cumulativeConstructorWins = new Map<string, number>(); // `${round}|${constructorId}|${engine}` -> wins
   const runningDriverWins = new Map<string, number>();
   const runningConstructorWins = new Map<string, number>();
 
   for (const round of roundsSorted) {
-    const winner = raceWinnerByRound.get(round);
-    if (winner) {
+    const winners = raceWinnersByRound.get(round) ?? [];
+    for (const winner of winners) {
       runningDriverWins.set(winner.driverId, (runningDriverWins.get(winner.driverId) ?? 0) + 1);
-      runningConstructorWins.set(
-        winner.constructorId,
-        (runningConstructorWins.get(winner.constructorId) ?? 0) + 1,
-      );
+    }
+    if (winners[0]) {
+      const entry = `${winners[0].constructorId}|${winners[0].engineManufacturerId}`;
+      runningConstructorWins.set(entry, (runningConstructorWins.get(entry) ?? 0) + 1);
     }
     for (const [dId, count] of runningDriverWins.entries()) {
       cumulativeDriverWins.set(`${round}|${dId}`, count);
@@ -578,6 +595,9 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
     ];
   });
 
+  const svgByCircuit = new Map(
+    [...f1db.races].reverse().map((r) => [r.circuitId, circuitSvgs.get(circuitSvgKey(r)) ?? null]),
+  );
   const raceByCircuit = new Map(f1db.races.map((r) => [r.circuitId, r]));
   const circuitRows: SqlPrimitive[][] = f1db.circuits.map((c) => {
     const sampleRace = raceByCircuit.get(c.id);
@@ -593,7 +613,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
       c.turns ?? sampleRace?.turns ?? null,
       c.latitude,
       c.longitude,
-      circuitSvgs.get(c.id) ?? null,
+      svgByCircuit.get(c.id) ?? null,
     ];
   });
 
@@ -656,7 +676,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
   const raceRows: SqlPrimitive[][] = f1db.races.map((r) => {
     const gp = gpById.get(r.grandPrixId);
     const ti = tiBundle.raceEnrichments.get(r.round);
-    const winner = raceWinnerByRound.get(r.round);
+    const winner = raceWinnersByRound.get(r.round)?.[0];
     const poleDriverId = poleDriverByRound.get(r.round) ?? null;
     const fl = fastestLapWinnerByRound.get(r.round);
     const hasSprint =
@@ -694,6 +714,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
       poleDriverId,
       fl?.driverId ?? null,
       fl?.time ?? null,
+      ...(historic ? [circuitSvgs.get(circuitSvgKey(r)) ?? null] : []),
     ];
   });
 
@@ -717,11 +738,11 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
 
   // Race + Sprint Results (deduplicated by round, session_type, driver_id)
   const buildRaceResultRows = (
-    rows: readonly F1dbRaceResult[],
+    rows: readonly (F1dbRaceResult & { note?: string | null })[],
     sessionType: "race" | "sprint",
     startingGridMap: ReadonlyMap<string, F1dbStartingGridPosition>,
   ): SqlPrimitive[][] => {
-    const deduped = new Map<string, F1dbRaceResult>();
+    const deduped = new Map<string, F1dbRaceResult & { note?: string | null }>();
     for (const r of rows) {
       const key = `${r.round}|${r.driverId}`;
       const prev = deduped.get(key);
@@ -774,12 +795,13 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
           r.positionsGained,
           isFastestLap ? 1 : 0,
           fastestLapTime,
+          ...(historic ? [r.note ?? null] : []),
         ];
       });
   };
 
   const raceResultRows: SqlPrimitive[][] = [
-    ...buildRaceResultRows(f1db.raceResults, "race", raceStartingGridMap),
+    ...buildRaceResultRows(raceResults, "race", raceStartingGridMap),
     ...buildRaceResultRows(f1db.sprintResults, "sprint", sprintStartingGridMap),
   ];
 
@@ -823,8 +845,10 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
 
   // Constructor standings: deduplicate by (round, constructorId) in case of engine variants, keeping best display order
   const csDeduped = new Map<string, (typeof f1db.constructorStandings)[number]>();
+  const csByConstructor = new Map<string, (typeof f1db.constructorStandings)[number][]>();
   for (const s of f1db.constructorStandings) {
     const key = `${s.round}|${s.constructorId}`;
+    csByConstructor.set(key, [...(csByConstructor.get(key) ?? []), s]);
     const prev = csDeduped.get(key);
     if (!prev || s.positionDisplayOrder < prev.positionDisplayOrder) {
       csDeduped.set(key, s);
@@ -838,7 +862,16 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
       s.positionNumber ?? s.positionDisplayOrder,
       s.constructorId,
       s.points ?? 0,
-      cumulativeConstructorWins.get(`${s.round}|${s.constructorId}`) ?? 0,
+      cumulativeConstructorWins.get(`${s.round}|${s.constructorId}|${s.engineManufacturerId}`) ?? 0,
+      ...(historic
+        ? [
+            describeEngineEntries(
+              s,
+              csByConstructor.get(`${s.round}|${s.constructorId}`)!.filter((other) => other !== s),
+              (id) => engineMfrById.get(id ?? "")?.name ?? "other",
+            ),
+          ]
+        : []),
     ]);
 
   const dhlPitStopRows: SqlPrimitive[][] = dhlResult.rows.map((p) => [
@@ -901,7 +934,9 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
   const sqlParts: string[] = [
     `-- Slipstream Multi-Season Seed for ${season}`,
     `-- Generated at ${syncedAt}`,
-    `-- Sources: f1db (${f1db.tag}), ${tiBundle.repo} (${tiBundle.releaseTag}), TracingInsights-Archive/PitStops`,
+    historic
+      ? `-- Sources: f1db (${f1db.tag})`
+      : `-- Sources: f1db (${f1db.tag}), ${tiBundle.repo} (${tiBundle.releaseTag}), TracingInsights-Archive/PitStops`,
     "",
     `DELETE FROM driver_of_the_day WHERE season_year = ${season};`,
     `DELETE FROM pit_stops_fia WHERE season_year = ${season};`,
@@ -933,7 +968,8 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
       "constructors",
       ["id", "name", "full_name", "country_id", "color_hex", "history_json"],
       constructorRows,
-      { chunkSize: 25 },
+      // An old season must not replace the current colour, code or layout, so its shared rows only fill gaps.
+      { orIgnore: historic, chunkSize: 25 },
     ),
     "",
     ...buildInsertChunks(
@@ -950,7 +986,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
         "date_of_birth",
       ],
       driverRows,
-      { chunkSize: 25 },
+      { orIgnore: historic, chunkSize: 25 },
     ),
     "",
     // Single-row chunks for circuits because each row carries inline SVG markup
@@ -971,7 +1007,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
         "svg_markup",
       ],
       circuitRows,
-      { chunkSize: 1 },
+      { orIgnore: historic, chunkSize: 1 },
     ),
     "",
     ...buildInsertChunks(
@@ -1024,6 +1060,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
         "pole_driver_id",
         "fastest_lap_driver_id",
         "fastest_lap_time",
+        ...(historic ? ["circuit_svg"] : []),
       ],
       raceRows,
       { chunkSize: 15 },
@@ -1056,6 +1093,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
         "positions_gained",
         "fastest_lap",
         "fastest_lap_time",
+        ...(historic ? ["note"] : []),
       ],
       raceResultRows,
       { chunkSize: 25 },
@@ -1106,7 +1144,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
     "",
     ...buildInsertChunks(
       "constructor_standings",
-      ["season_year", "round", "position", "constructor_id", "points", "wins"],
+      ["season_year", "round", "position", "constructor_id", "points", "wins", ...(historic ? ["note"] : [])],
       constructorStandingsRows,
       { chunkSize: 30 },
     ),
@@ -1203,7 +1241,7 @@ async function main(): Promise<void> {
     await syncSeason(args.season, args);
     return;
   }
-  for (let season = 2026; season >= 2018; season--) {
+  for (let season = LATEST_SEASON; season >= FIRST_SEASON; season--) {
     await syncSeason(season, args);
   }
 }

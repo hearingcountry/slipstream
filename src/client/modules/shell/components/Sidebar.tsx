@@ -19,7 +19,8 @@ import {
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import { cn } from "@/lib/utils";
 import { parseDriverFocus } from "@/hooks/useDriverFocus";
-import { DEFAULT_RACE_VIEW, RACE_VIEWS, parseRaceView } from "@/lib/race-views";
+import { hasLapData } from "@shared/f1-constants";
+import { DEFAULT_RACE_VIEW, parseRaceView, raceViewsFor } from "@/lib/race-views";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { RaceSummary } from "@shared/types";
 
@@ -165,7 +166,7 @@ export function Sidebar({
   const raceBase = `/${year}/race/${round}`;
   const query = new URLSearchParams(location.search);
   const session = query.get("session") ?? selectedSession;
-  const activeView = parseRaceView(query.get("tab"));
+  const activeView = parseRaceView(query.get("tab"), year);
   // The shared driver focus rides along when switching views.
   const drivers = parseDriverFocus(query.get("drivers")).join(",");
   const driversParam = drivers ? `&drivers=${drivers}` : "";
@@ -180,7 +181,7 @@ export function Sidebar({
       <NavItem to={`${raceBase}?session=Race`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
       {!collapsed && isRace && (
         <ul aria-label="Race weekend views" className="ml-4 space-y-0.5 border-l border-white/[0.08] pl-2">
-          {RACE_VIEWS.map(({ id, label, icon: Icon, color }) => {
+          {raceViewsFor(year).map(({ id, label, icon: Icon, color }) => {
             const active = id === activeView;
             return (
               <li key={id}>
@@ -197,8 +198,14 @@ export function Sidebar({
           })}
         </ul>
       )}
-      <NavItem to={`${raceBase}/telemetry?session=Race`} label="Telemetry lab" icon={Activity} active={isTelemetry} collapsed={collapsed} />
-      <NavItem to={`${raceBase}/3d`} label="3D circuit" icon={Route} active={is3d} collapsed={collapsed} />
+      {hasLapData(year) ? (
+        <>
+          <NavItem to={`${raceBase}/telemetry?session=Race`} label="Telemetry lab" icon={Activity} active={isTelemetry} collapsed={collapsed} />
+          <NavItem to={`${raceBase}/3d`} label="3D circuit" icon={Route} active={is3d} collapsed={collapsed} />
+        </>
+      ) : (
+        !collapsed && <p className="px-2.5 py-1 text-xs text-zinc-500">Telemetry and 3D start in 2018.</p>
+      )}
     </>
   );
   const exploreItems = (

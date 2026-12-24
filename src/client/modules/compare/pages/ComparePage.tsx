@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { AlertCircle, GitCompareArrows, Loader2, RefreshCw, RotateCcw } from "@/components/ui/icons";
 import type { CrossSeasonCompareResponse } from "@shared/types";
+import { hasLapData } from "@shared/f1-constants";
 import { api } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -177,9 +178,10 @@ export function ComparePage() {
       return `${last} scored ${p.points} points in ${p.seasonYear}${finish}`;
     };
     const shared = data.sharedCircuits.length;
+    const lapByLap = hasLapData(data.driverA.seasonYear) && hasLapData(data.driverB.seasonYear);
     const circuits =
       shared > 0
-        ? ` ${shared} circuit${shared === 1 ? " was" : "s were"} raced in both seasons, so you can compare lap by lap.`
+        ? ` ${shared} circuit${shared === 1 ? " was" : "s were"} raced in both seasons${lapByLap ? ", so you can compare lap by lap" : ""}.`
         : " No circuit was raced in both seasons.";
     if (data.driverA.driverId === data.driverB.driverId) {
       const pos = (p: CrossSeasonCompareResponse["driverA"]) => (p.finalPosition ? ` (P${p.finalPosition})` : "");

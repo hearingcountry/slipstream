@@ -1,4 +1,4 @@
-// Canonical Motorsport Visual Palette (2018-2026 Grids + Pirelli Compounds + Track Status)
+// Canonical Motorsport Visual Palette (team colours since 1950 + Pirelli Compounds + Track Status)
 
 export const CONSTRUCTOR_COLORS: Record<string, string> = {
   // 2026 Grid
@@ -23,7 +23,86 @@ export const CONSTRUCTOR_COLORS: Record<string, string> = {
   renault: "#FFF500",
   "racing-point": "#F596C8",
   "force-india": "#F596C8",
+  // Before 2018: best-known livery, lifted where the real one is too dark for a dark page
+  lotus: "#C9A227", // black and gold
+  "lotus-f1": "#C9A227",
+  "lotus-racing": "#2E9E5B",
+  brabham: "#2FA36B",
+  benetton: "#19B5A5",
+  tyrrell: "#4A7BE0",
+  brm: "#7A9A5B",
+  cooper: "#4E9A5F",
+  ligier: "#4D8DFF",
+  maserati: "#D8434E",
+  matra: "#3F8CFF",
+  vanwall: "#3E9C6C",
+  brawn: "#C8F03C",
+  jordan: "#F2C800",
+  march: "#FF6A3D",
+  wolf: "#C7A24A",
+  honda: "#F2F2F2",
+  "bmw-sauber": "#8FB4E8",
+  shadow: "#9A9AA5",
+  hesketh: "#E8E8F0",
+  stewart: "#E9EEF5",
+  porsche: "#B9C0C8",
+  penske: "#E4574C",
+  eagle: "#4C74D9",
+  bar: "#E6E1D8",
+  toyota: "#F0525A",
+  arrows: "#FF8A1F",
+  fittipaldi: "#F5D21F",
+  prost: "#4169E1",
+  toleman: "#7FB2FF",
+  surtees: "#E5484D",
+  jaguar: "#2E8B57",
+  gordini: "#5AA0FF",
+  "simca-gordini": "#5AA0FF",
+  "talbot-lago": "#6FB1F5",
+  footwork: "#E9E9EE",
+  "leyton-house": "#3FD6C6",
+  onyx: "#5C7CFA",
+  lancia: "#C8323C",
+  minardi: "#FFD23F",
+  marussia: "#E0444C",
+  virgin: "#E0444C",
+  manor: "#5B8DEF",
+  caterham: "#2FA84F",
+  "super-aguri": "#F05A5A",
+  spyker: "#FF7A1A",
+  midland: "#E4574C",
 };
+
+/**
+ * Stable, readable colour for a name without a known one. Lightness stays high enough for text
+ * on the dark page; the hue comes from the name.
+ */
+export function deriveColor(id: string): string {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const hue = hash % 360;
+  const saturation = 0.45 + ((hash >>> 9) % 4) * 0.08;
+  const lightness = 0.62 + ((hash >>> 13) % 3) * 0.05;
+  // HSL to RGB
+  const amplitude = saturation * Math.min(lightness, 1 - lightness);
+  const channel = (n: number) => {
+    const k = (n + hue / 30) % 12;
+    const value = lightness - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(value * 255).toString(16).padStart(2, "0");
+  };
+  return `#${channel(0)}${channel(8)}${channel(4)}`;
+}
+
+/** First season with lap timing, telemetry, radio, tyre data and driver portraits. */
+export const FIRST_TELEMETRY_SEASON = 2018;
+
+/** First season with FIA pit lane times. */
+export const FIRST_PIT_STOP_SEASON = 1994;
+
+/** The constructors' championship was first held in 1958. */
+export const FIRST_CONSTRUCTORS_SEASON = 1958;
+
+export const hasLapData = (year: number): boolean => year >= FIRST_TELEMETRY_SEASON;
 
 export const COMPOUND_COLORS: Record<string, { bg: string; text: string; border: string; short: string }> = {
   // Soft uses a deeper red so the white glyph clears WCAG AA (4.6:1); the
@@ -99,7 +178,7 @@ export function getConstructorColor(constructorId: string | null | undefined, ex
     return normalizeHexColor(explicitHex);
   }
   if (!constructorId) return "#71717a";
-  return CONSTRUCTOR_COLORS[constructorId.toLowerCase()] ?? "#71717a";
+  return CONSTRUCTOR_COLORS[constructorId.toLowerCase()] ?? deriveColor(constructorId.toLowerCase());
 }
 
 export function getPowerUnitColor(engineManufacturer: string | null | undefined): string {
@@ -108,7 +187,7 @@ export function getPowerUnitColor(engineManufacturer: string | null | undefined)
   for (const [k, color] of Object.entries(POWER_UNIT_COLORS)) {
     if (key.includes(k)) return color;
   }
-  return "#94a3b8";
+  return deriveColor(key);
 }
 
 /* -------------------------------------------------------------------------- */

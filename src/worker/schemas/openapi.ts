@@ -423,6 +423,7 @@ export const RaceResultRowSchema = z
     positionsGained: z.number().int().nullable(),
     fastestLap: z.boolean(),
     fastestLapTime: z.string().nullable(),
+    note: z.string().optional(),
   })
   .openapi("RaceResultRow");
 
@@ -474,6 +475,7 @@ export const ConstructorStandingRoundSchema = z
     teamColor: z.string(),
     points: z.number(),
     wins: z.number().int(),
+    note: z.string().optional(),
   })
   .openapi("ConstructorStandingRound");
 
@@ -936,6 +938,21 @@ export const TiRcmRawSchema = z
   })
   .passthrough()
   .openapi("TiRcmRaw");
+
+export const SearchQuerySchema = z.object({
+  q: z.string().trim().min(2).max(80).openapi({ description: "Words to find", example: "monaco 1988" }),
+});
+
+export const SearchResponseSchema = z
+  .object({
+    hits: z.array(z.object({
+      type: z.enum(["Driver", "Constructor", "Race"]),
+      label: z.string(),
+      detail: z.string(),
+      to: z.string(),
+    })),
+  })
+  .openapi("SearchResponse");
 
 export const RadioSearchQuerySchema = z.object({
   q: z.string().trim().min(2).max(80).optional().openapi({ description: "Phrase to find", example: "box box" }),

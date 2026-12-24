@@ -176,7 +176,14 @@ export function getEraLabel(year: number): string {
   if (year >= 2026) return "Active-Aero '26";
   if (year >= 2022) return "Ground-Effect";
   if (year >= 2014) return "Turbo-Hybrid";
-  return "Classic Era";
+  return `${Math.floor(year / 10) * 10}s`;
+}
+
+/** "1950–1958", or one year. Tells two drivers with the same surname apart. */
+export function formatSeasonSpan(seasons: readonly number[]): string {
+  const from = Math.min(...seasons);
+  const to = Math.max(...seasons);
+  return from === to ? String(from) : `${from}–${to}`;
 }
 
 export function formatShortYear(year: number): string {
@@ -220,7 +227,7 @@ export function summarizeQualiDeltas(circuits: SharedCircuitDuel[]) {
 
 export function formatPointsValue(points: number | null | undefined): string {
   if (points == null || !Number.isFinite(points)) return "0";
-  return Number.isInteger(points) ? String(points) : points.toFixed(1);
+  return String(Math.round(points * 100) / 100);
 }
 
 export function formatShortGpLabel(shortName: string): string {

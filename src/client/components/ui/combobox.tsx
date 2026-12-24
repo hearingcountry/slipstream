@@ -17,9 +17,13 @@ interface ComboboxProps {
   placeholder?: string;
   searchPlaceholder?: string;
   className?: string;
+  disabled?: boolean;
   /** Where to render the popup; needed inside a fullscreen element, which hides the rest of the body. */
   container?: React.RefObject<HTMLElement | null>;
 }
+
+/** Rendering all 860 drivers takes most of a second, so long lists show the first rows and rely on search. */
+const MAX_ROWS = 100;
 
 const matches = (option: ComboboxOption, query: string) => {
   const text = `${option.label} ${option.sublabel ?? ""} ${option.keywords ?? ""}`.toLowerCase();
@@ -27,7 +31,7 @@ const matches = (option: ComboboxOption, query: string) => {
 };
 
 export function Combobox({
-  value, onValueChange, options, ariaLabel, placeholder = "Select…", searchPlaceholder = "Search…", className, container,
+  value, onValueChange, options, ariaLabel, placeholder = "Select…", searchPlaceholder = "Search…", className, disabled, container,
 }: ComboboxProps) {
   const selected = options.find((o) => o.value === value) ?? null;
 
@@ -38,12 +42,14 @@ export function Combobox({
       onValueChange={(next) => { if (next) onValueChange(next.value); }}
       isItemEqualToValue={(a, b) => a.value === b.value}
       filter={matches}
+      limit={MAX_ROWS}
       autoHighlight
+      disabled={disabled}
     >
       <BaseCombobox.Trigger
         aria-label={selected ? `${ariaLabel}: ${selected.label}` : ariaLabel}
         className={cn(
-          "inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-popover px-2.5 text-xs font-medium text-zinc-100 hover:border-white/60 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9",
+          "inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-popover px-2.5 text-xs font-medium text-zinc-100 hover:border-white/60 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-45 sm:min-h-9",
           className,
         )}
       >
@@ -89,6 +95,11 @@ export function Combobox({
                 </BaseCombobox.Item>
               )}
             </BaseCombobox.List>
+            {options.length > MAX_ROWS && (
+              <p className="shrink-0 border-t border-white/10 px-3 py-2 text-xs text-zinc-400">
+                Type a name to search all {options.length}.
+              </p>
+            )}
           </BaseCombobox.Popup>
         </BaseCombobox.Positioner>
       </BaseCombobox.Portal>

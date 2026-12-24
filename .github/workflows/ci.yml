@@ -28,6 +28,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm check:3d
       - run: pnpm check:constructors
+      - run: pnpm check:historic
       - run: pnpm check:radio
       - run: pnpm check:boundaries
       - run: pnpm build

@@ -60,6 +60,25 @@ const GP_SHORT_CODE_MAP: Record<string, string> = {
   sakhir: "SKH",
   russia: "RUS",
   russian: "RUS",
+  // Races from before 2018
+  argentina: "ARG",
+  "caesars-palace": "CPL",
+  dallas: "DAL",
+  detroit: "DET",
+  europe: "EUR",
+  india: "IND",
+  indianapolis: "500",
+  korea: "KOR",
+  luxembourg: "LUX",
+  malaysia: "MAL",
+  morocco: "MAR",
+  pacific: "PAC",
+  pescara: "PES",
+  "san-marino": "SMR",
+  "south-africa": "RSA",
+  sweden: "SWE",
+  switzerland: "SUI",
+  "united-states-west": "USW",
 };
 
 /**
@@ -95,7 +114,8 @@ export function getRoundShortCode(
 
 export function formatPoints(points: number | null | undefined): string {
   if (points == null || !Number.isFinite(points)) return "0";
-  return Number.isInteger(points) ? String(points) : points.toFixed(1);
+  // 1954 has points like 42.14, from a point shared by seven drivers.
+  return String(Math.round(points * 100) / 100);
 }
 
 export function formatShortGpName(shortName: string): string {

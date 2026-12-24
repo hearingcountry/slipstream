@@ -1,24 +1,8 @@
 /// <reference types="vite/client" />
-const URLS = import.meta.glob<string>("../assets/{teams,circuits}/*.webp", { eager: true, query: "?url", import: "default" });
+const URLS = import.meta.glob<string>("../assets/circuits/*.webp", { eager: true, query: "?url", import: "default" });
 
 // Self-hosted copies (resized), from Wikimedia Commons unless `source` says otherwise. Keep NOTICE.md in step.
-const china = (file: string) => ({ file, author: "Liauzh", license: "CC BY 4.0" });
-
-type Photo = { file: string; author: string; license: string; source?: string };
-
-const PHOTOS_2026: Record<string, Photo> = {
-  alpine: china("2026 Chinese GP - Alpine - Pierre Gasly - Qualifying.jpg"),
-  "aston-martin": china("2026 Chinese GP - Aston Martin - Fernando Alonso - Qualifying.jpg"),
-  audi: { file: "FIA F1 Austria 2026 Nr. 5 Bortoleto (3).jpg", author: "Lukas Raich", license: "CC BY-SA 4.0" },
-  cadillac: china("2026 Chinese GP - Cadillac - Valtteri Bottas - Qualifying.jpg"),
-  ferrari: china("2026 Chinese GP - Ferrari - Lewis Hamilton - Qualifying.jpg"),
-  haas: china("2026 Chinese GP - Haas - Oliver Bearman - Qualifying.jpg"),
-  mclaren: china("2026 Chinese GP - McLaren - Lando Norris - Qualifying.jpg"),
-  mercedes: china("2026 Chinese GP - Mercedes - George Russell - Qualifying.jpg"),
-  "racing-bulls": china("2026 Chinese GP - Racing Bulls - Arvid Lindblad - Qualifying.jpg"),
-  "red-bull": china("2026 Chinese GP - Red Bull - Max Verstappen - Qualifying.jpg"),
-  williams: china("2026 Chinese GP - Williams - Alex Albon - Qualifying.jpg"),
-};
+export type Photo = { file: string; author: string; license: string; source?: string };
 
 const planet = (file: string) => ({ file, author: "Planet Labs, Inc.", license: "CC BY-SA 4.0" });
 
@@ -68,19 +52,17 @@ const CIRCUIT_PHOTOS: Record<string, Photo> = {
   zandvoort: { file: "Circuit Park Zandvoort aerial photo.jpg", author: "Quistnix", license: "CC BY-SA 3.0" },
 };
 
-function resolve(folder: string, id: string, photo: Photo | undefined) {
-  if (!photo) return null;
-  return {
-    ...photo,
-    small: URLS[`../assets/${folder}/${id}-640.webp`],
-    large: URLS[`../assets/${folder}/${id}-1280.webp`],
-    source: photo.source ?? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(photo.file.replaceAll(" ", "_"))}`,
-  };
+export const credit = (photo: Photo, small: string, large: string) => ({
+  ...photo,
+  small,
+  large,
+  source: photo.source ?? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(photo.file.replaceAll(" ", "_"))}`,
+});
+
+export function getCircuitPhoto(circuitId: string) {
+  const photo = CIRCUIT_PHOTOS[circuitId];
+  const path = `../assets/circuits/${circuitId}`;
+  return photo ? credit(photo, URLS[`${path}-640.webp`], URLS[`${path}-1280.webp`]) : null;
 }
 
-export const getTeamPhoto = (year: number, constructorId: string) =>
-  resolve("teams", constructorId, year === 2026 ? PHOTOS_2026[constructorId] : undefined);
-
-export const getCircuitPhoto = (circuitId: string) => resolve("circuits", circuitId, CIRCUIT_PHOTOS[circuitId]);
-
-export type CreditedPhoto = NonNullable<ReturnType<typeof resolve>>;
+export type CreditedPhoto = ReturnType<typeof credit>;

@@ -1,4 +1,4 @@
-import { getTeamPhoto } from "@/lib/photos";
+import { getTeamPhoto } from "@/lib/team-photos";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -846,7 +846,7 @@ export function DriverDossierPage() {
 
         {teamPhoto && latestSeason && (
           <img src={teamPhoto.large} srcSet={`${teamPhoto.small} 640w, ${teamPhoto.large} 1280w`} sizes="100vw"
-            alt={`${latestSeason.teamName} ${latestSeason.seasonYear} car`} className="aspect-video w-full object-cover sm:aspect-auto sm:h-64" />
+            alt={`${latestSeason.teamName}, ${latestSeason.seasonYear} season`} className="aspect-video w-full object-cover sm:aspect-auto sm:h-64" />
         )}
 
         <CardContent className="relative space-y-5 p-4 sm:p-6">

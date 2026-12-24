@@ -5,6 +5,7 @@ import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { ConstructorHistoryResponse, SeasonOverviewResponse, SeasonSummary } from "@shared/types";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
 import { getTeamPhoto } from "@/lib/team-photos";
+import { FIRST_CONSTRUCTORS_SEASON, hasLapData } from "@shared/f1-constants";
 import { ReuiSelect } from "@/components/ui/select";
 import { formatCountryName } from "@/modules/compare";
 import { AllTimeStrip } from "../components/AllTimeStrip";
@@ -79,6 +80,7 @@ export default function ConstructorPage() {
   );
   const summary = useMemo(() => {
     if (!overview) return null;
+    if (year < FIRST_CONSTRUCTORS_SEASON) return `The constructors’ championship started in ${FIRST_CONSTRUCTORS_SEASON}. In ${year} only drivers could win a title.`;
     if (!constructorId) {
       const [first, second] = standings;
       if (!first) return null;
@@ -164,10 +166,10 @@ export default function ConstructorPage() {
           </div>
           <div className="space-y-2 p-4 pb-6">
             <h2 className="text-xl font-bold text-white">{entry.teamName}</h2>
-            <p className="text-sm text-muted-foreground">{rank ? `${rank.points} points · ${rank.wins} wins` : "Standings unavailable"}</p>
-            <div className="h-1.5 rounded-full bg-white/10" aria-hidden="true">
-              <div className="h-full rounded-full" style={{ width: `${((rank?.points ?? 0) / leaderPoints) * 100}%`, backgroundColor: entry.teamColor }} />
-            </div>
+            <p className="text-sm text-muted-foreground">{rank ? `${rank.points} points · ${rank.wins} wins` : year < FIRST_CONSTRUCTORS_SEASON ? `No constructors’ title before ${FIRST_CONSTRUCTORS_SEASON}` : "Not in the final standings"}</p>
+            {rank && <div className="h-1.5 rounded-full bg-white/10" aria-hidden="true">
+              <div className="h-full rounded-full" style={{ width: `${(rank.points / leaderPoints) * 100}%`, backgroundColor: entry.teamColor }} />
+            </div>}
             <p className="text-xs text-zinc-400">{lineup.join(" · ")}</p>
           </div>
         </Link>;
@@ -195,8 +197,9 @@ export default function ConstructorPage() {
             <div className="flex justify-between gap-3 py-3"><dt className="text-muted-foreground">Finish rate</dt><dd>{reliability ? `${reliability.completionRate.toFixed(1)}% of races started` : "Unavailable"}</dd></div>
             <div className="flex justify-between gap-3 py-3"><dt className="text-muted-foreground">Power unit</dt><dd>{team?.engineManufacturer ?? "Unavailable"}</dd></div>
             <div className="flex justify-between gap-3 py-3"><dt className="text-muted-foreground">Chassis</dt><dd>{team?.chassisName ?? "Unavailable"}</dd></div>
-            <div className="flex justify-between gap-3 py-3"><dt className="text-muted-foreground">Fastest DHL pit stop</dt><dd>{pit ? `${pit.fastestSec.toFixed(2)}s` : "Unavailable"}</dd></div>
+            {hasLapData(year) && <div className="flex justify-between gap-3 py-3"><dt className="text-muted-foreground">Fastest DHL pit stop</dt><dd>{pit ? `${pit.fastestSec.toFixed(2)}s` : "Unavailable"}</dd></div>}
           </dl>
+          {standing?.note && <p className="mt-2 text-sm text-muted-foreground">{standing.note}</p>}
         </section>
       </div>
       {record?.history && <TeamHistory history={record.history} teamName={teamName} color={team?.teamColor ?? "#a1a1aa"} />}

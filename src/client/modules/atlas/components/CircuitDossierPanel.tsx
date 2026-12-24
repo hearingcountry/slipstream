@@ -521,7 +521,7 @@ export function CircuitDossierPanel({
             <img src={photo.large} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="(min-width: 1280px) 420px, 100vw"
               alt={`${entry.name} seen from above or trackside`} loading="lazy" className="aspect-video w-full rounded-lg object-cover" />
           )}
-          {photo && <PhotoCredit photo={photo} />}
+          {photo && <PhotoCredit photo={photo} recent={!hasLapData(seasonYear)} />}
           {/* 2. Real GeoJSON Circuit Vector Preview (with F1DB SVG fallback) */}
           <GeoJsonCircuitPreview
             entry={entry}

@@ -165,7 +165,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>}
-      {photo && <div className="mt-4"><PhotoCredit photo={photo} /></div>}
+      {photo && <div className="mt-4"><PhotoCredit photo={photo} recent={!hasLapData(season.year)} /></div>}
       </div>
     </section>
   );

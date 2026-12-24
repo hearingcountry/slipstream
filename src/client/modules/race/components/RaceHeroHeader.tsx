@@ -379,7 +379,7 @@ export function RaceHeroHeader({
             })}
           </div>
 
-          {photo && <PhotoCredit photo={photo} className="max-sm:w-full sm:ml-auto" />}
+          {photo && <PhotoCredit photo={photo} recent={!lapData} className="max-sm:w-full sm:ml-auto" />}
 
           {sessionLoading && (
             <div className="inline-flex items-center gap-1.5 text-xs text-zinc-400">

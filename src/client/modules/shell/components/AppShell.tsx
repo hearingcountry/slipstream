@@ -311,6 +311,27 @@ export function AppShell({ children }: AppShellProps) {
               </span>
               <span>·</span>
               <span>Unofficial motorsport telemetry &amp; analytics dashboard.</span>
+              <span>·</span>
+              <span>
+                Created by Dicky Surya:{" "}
+                <a
+                  href="https://github.com/hearingcountry"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-9 items-center text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                >
+                  GitHub
+                </a>
+                ,{" "}
+                <a
+                  href="https://x.com/talkwithdicky"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-9 items-center text-zinc-400 underline decoration-white/20 hover:text-zinc-200"
+                >
+                  X (Twitter)
+                </a>
+              </span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <span>

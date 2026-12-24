@@ -56,7 +56,7 @@ pnpm exec wrangler d1 execute slipstream-db --local --file .cache/seeds/radio_wh
 - It reads race clips by default. For other sessions add `--session Qualifying --session Sprint --session "Sprint Qualifying" --session "Sprint Shootout"`. The names are the TracingInsights folder names. In 2021 "Sprint Qualifying" is the sprint race itself.
 - `--skip` takes a text file of clip names that already have a transcript.
 - `--names` lists the first names of the drivers, so Whisper spells them correctly.
-- Expect mistakes. The audio is noisy, and the page says that transcripts are automatic.
+- Expect mistakes. The audio is noisy, and the page says that transcripts are automatic. The script leaves out beeps, static and other text that Whisper made up from noise.
 
 ## Scheduled sync on GitHub
 

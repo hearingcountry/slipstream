@@ -25,6 +25,8 @@ PROMPT = (
 MIN_LOGPROB = -1.0
 MAX_NO_SPEECH = 0.6
 MAX_COMPRESSION = 2.4
+# What it writes for a beep or static when those thresholds pass: a stock phrase alone, or made-up Icelandic.
+NOISE = re.compile(r"(?:(?:beep|bye|thank you|we'll be right back)[.,! ]*)+|.*[þðë].*", re.IGNORECASE)
 
 
 def fetch(url):
@@ -80,8 +82,18 @@ def quote(value):
 
 
 def write_seed(year, records, output):
-    rows = [f"({year}, {quote(n)}, {quote(t)}, 'whisper', {quote(s)})" for n, (t, s) in sorted(records.items()) if t]
+    noise = sorted(n for n, (t, _) in records.items() if NOISE.fullmatch(t))
+    rows = [
+        f"({year}, {quote(n)}, {quote(t)}, 'whisper', {quote(s)})"
+        for n, (t, s) in sorted(records.items()) if t and n not in noise
+    ]
     statements = ["-- Automatic transcripts made with Whisper by scripts/transcribe-radio.py."]
+    if noise:
+        # An older seed may have loaded them.
+        statements.append(
+            f"DELETE FROM radio_transcripts WHERE season_year = {year} AND source = 'whisper'"
+            f" AND clip_file IN ({', '.join(map(quote, noise))});"
+        )
     for start in range(0, len(rows), 25):
         # Never overwrite a transcript that came from the published dataset.
         statements.append(
@@ -137,7 +149,7 @@ def main():
                         str(path), language="en", beam_size=5, vad_filter=True,
                         condition_on_previous_text=False, initial_prompt=f"{PROMPT} {args.names}".strip(),
                     )
-                except av.error.InvalidDataError as error:  # a few upstream files are not valid audio
+                except av.error.FFmpegError as error:  # a few upstream files are not valid audio
                     print(f"{name}: {error}", file=sys.stderr, flush=True)
                     failed += 1
                     continue

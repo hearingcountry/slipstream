@@ -44,6 +44,7 @@ export interface F1dbDriver {
   permanentNumber: string | number | null;
   nationalityCountryId: string | null;
   dateOfBirth: string | null;
+  totalRaceStarts: number;
 }
 
 export interface F1dbCircuit {
@@ -154,6 +155,9 @@ export interface F1dbRaceResult {
   driverNumber: string | number | null;
   driverId: string;
   constructorId: string;
+  engineManufacturerId: string;
+  /** True for a driver who took over another driver's car. */
+  sharedCar: boolean;
   laps: number | null;
   time: string | null;
   timeMillis: number | null;
@@ -281,6 +285,9 @@ export interface F1dbDataset {
   constructorSeasons: F1dbSeasonConstructor[];
   constructorChronology: F1dbConstructorChronology[];
   drivers: F1dbDriver[];
+  /** Every driver and season entry since 1950, to keep driver codes unique within a season. */
+  allDrivers: F1dbDriver[];
+  allEntries: F1dbSeasonEntrantDriver[];
   circuits: F1dbCircuit[];
   grandsPrix: F1dbGrandPrix[];
   chassis: F1dbChassis[];
@@ -533,10 +540,11 @@ export async function loadF1dbForSeason(
     true,
   ).filter((x) => raceIds.has(x.raceId));
 
-  const seasonEntrantsDrivers = readJsonFile<F1dbSeasonEntrantDriver>(
+  const allEntries = readJsonFile<F1dbSeasonEntrantDriver>(
     dataDir,
     "f1db-seasons-entrants-drivers.json",
-  ).filter((x) => x.year === season);
+  );
+  const seasonEntrantsDrivers = allEntries.filter((x) => x.year === season);
   const seasonEntrantsConstructors = readJsonFile<F1dbSeasonEntrantConstructor>(
     dataDir,
     "f1db-seasons-entrants-constructors.json",
@@ -587,9 +595,8 @@ export async function loadF1dbForSeason(
 
   const allConstructors = readJsonFile<F1dbConstructor>(dataDir, "f1db-constructors.json");
   const constructors = allConstructors.filter((c) => usedConstructorIds.has(c.id));
-  const drivers = readJsonFile<F1dbDriver>(dataDir, "f1db-drivers.json").filter((d) =>
-    usedDriverIds.has(d.id),
-  );
+  const allDrivers = readJsonFile<F1dbDriver>(dataDir, "f1db-drivers.json");
+  const drivers = allDrivers.filter((d) => usedDriverIds.has(d.id));
   const circuits = readJsonFile<F1dbCircuit>(dataDir, "f1db-circuits.json").filter((c) =>
     usedCircuitIds.has(c.id),
   );
@@ -608,6 +615,8 @@ export async function loadF1dbForSeason(
     constructorSeasons: readJsonFile<F1dbSeasonConstructor>(dataDir, "f1db-seasons-constructors.json"),
     constructorChronology: readJsonFile<F1dbConstructorChronology>(dataDir, "f1db-constructors-chronology.json"),
     drivers,
+    allDrivers,
+    allEntries,
     circuits,
     grandsPrix,
     chassis,
@@ -632,9 +641,12 @@ export async function loadF1dbForSeason(
   };
 }
 
+export const circuitSvgKey = (race: Pick<F1dbRace, "circuitId" | "circuitLayoutId">): string =>
+  race.circuitLayoutId ?? race.circuitId;
+
 /**
  * Fetches inline white circuit SVGs from f1db/f1db (cached on disk under `.cache/f1db/circuits-svg/`).
- * Prefers `{circuitLayoutId}.svg`, falling back to `{circuitId}.svg`.
+ * Prefers `{circuitLayoutId}.svg`, falling back to `{circuitId}.svg`. Keyed by `circuitSvgKey`.
  */
 export async function fetchCircuitSvgs(
   races: readonly F1dbRace[],
@@ -644,18 +656,10 @@ export async function fetchCircuitSvgs(
   const svgCacheDir = path.join(cacheRoot, "f1db", "circuits-svg");
   fs.mkdirSync(svgCacheDir, { recursive: true });
 
-  // Deduplicate by circuitId -> preferred layoutId for this season
-  const circuitLayoutMap = new Map<string, string | null>();
-  for (const r of races) {
-    if (!circuitLayoutMap.has(r.circuitId)) {
-      circuitLayoutMap.set(r.circuitId, r.circuitLayoutId);
-    }
-  }
-
-  const entries = [...circuitLayoutMap.entries()];
+  const entries = [...new Map(races.map((r) => [circuitSvgKey(r), r])).entries()];
   const result = new Map<string, string>();
 
-  await mapWithConcurrency(entries, 6, async ([circuitId, layoutId]) => {
+  await mapWithConcurrency(entries, 6, async ([svgKey, { circuitId, circuitLayoutId: layoutId }]) => {
     const fileKeys = [layoutId, circuitId, `${circuitId}-1`].filter(
       (x): x is string => Boolean(x && x.trim().length > 0),
     );
@@ -666,7 +670,7 @@ export async function fetchCircuitSvgs(
       if (!options.forceRefresh && fs.existsSync(cachedPath)) {
         const cached = fs.readFileSync(cachedPath, "utf8").trim();
         if (cached.includes("<svg")) {
-          result.set(circuitId, cached);
+          result.set(svgKey, cached);
           return;
         }
       }
@@ -679,7 +683,7 @@ export async function fetchCircuitSvgs(
       if (svg && svg.includes("<svg")) {
         const trimmed = svg.trim();
         fs.writeFileSync(cachedPath, trimmed, "utf8");
-        result.set(circuitId, trimmed);
+        result.set(svgKey, trimmed);
         return;
       }
     }

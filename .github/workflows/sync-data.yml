@@ -38,8 +38,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [[ ! "$SYNC_SEASON" =~ ^20[0-9]{2}$ ]]; then
-            echo "::error::Enter a four-digit season between 2000 and 2099."
+          if [[ ! "$SYNC_SEASON" =~ ^(19[5-9][0-9]|20[0-9]{2})$ ]]; then
+            echo "::error::Enter a four-digit season between 1950 and 2099."
             exit 1
           fi
           pnpm run sync --season "$SYNC_SEASON" --force-refresh --skip-d1

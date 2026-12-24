@@ -1,4 +1,4 @@
-// Smoke flows: three user paths through the race and season UI, each with a real assertion.
+// Smoke flows: user paths through the race, season and radio UI, each with a real assertion.
 // Usage: BASE=http://localhost:5173 node scripts/smoke-flows.mjs
 // Exit code 1 when any flow fails.
 import assert from "node:assert/strict";
@@ -52,10 +52,24 @@ async function seasonFlow(page) {
   return `${url.pathname}${url.search}`;
 }
 
+// (d) Radio archive: a suggested search highlights the phrase in every result and is kept in the URL.
+async function radioFlow(page) {
+  await page.goto(`${BASE}/radio`);
+  await page.getByRole("button", { name: "puncture", exact: true }).click();
+  await page.getByText(/with “puncture”/).waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("q"), "puncture");
+  const rows = page.locator("li", { has: page.getByRole("button", { name: /^Play / }) });
+  const count = await rows.count();
+  assert.ok(count > 0, "the search has results");
+  assert.equal(await rows.filter({ has: page.locator("mark") }).count(), count, "every result highlights the phrase");
+  return `${count} results, all highlighted`;
+}
+
 const flows = [
   ["focus", focusFlow],
   ["replay link", replayFlow],
   ["season switch", seasonFlow],
+  ["radio search", radioFlow],
 ];
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });

@@ -16,6 +16,7 @@ import {
   GitCompareArrows,
   Globe,
   MapPin,
+  Radio,
   RefreshCw,
   Search,
   TrendingUp,
@@ -955,6 +956,13 @@ export function DriverDossierPage() {
                   {seasonsAsc.length >= 2 ? "Compare Seasons" : "Compare Driver"}
                 </span>
                 <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link
+                to={`/radio?driver=${encodeURIComponent(driver.driverId)}`}
+                className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-white/15 bg-surface-raised px-4 text-xs font-semibold text-zinc-100 hover:border-white/30 hover:text-white"
+              >
+                <Radio className="h-4 w-4" />
+                Team radio
               </Link>
             </div>
           </div>

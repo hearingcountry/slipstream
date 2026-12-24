@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
 import { Headphones, Loader2, Mic, Pause, Play, Volume2 } from "@/components/ui/icons";
 import type { TiSessionInfo, TiTeamRadioRaw } from "@shared/types";
 import { COMPOUND_COLORS } from "@shared/f1-constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
+import { TranscriptCredit } from "@/components/ui/transcript-credit";
 import { cn } from "@/lib/utils";
 import {
   formatUtcTimeShort,
@@ -444,14 +446,7 @@ export function TeamRadioPanel({
                     </div>
 
                     {clip.transcript && (
-                      <details className="rounded-lg border border-border bg-background px-3 py-2 text-sm">
-                        <summary className="cursor-pointer font-medium text-zinc-200">Automatic transcript</summary>
-                        <p className="mt-2 break-words text-muted-foreground">{clip.transcript}</p>
-                        <a className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-2"
-                          href="https://huggingface.co/datasets/MikCil/f1-team-radio" target="_blank" rel="noreferrer">
-                          MikCil / F1 Team Radio · CC BY 4.0
-                        </a>
-                      </details>
+                      <p className="break-words text-sm leading-relaxed text-zinc-100">{clip.transcript}</p>
                     )}
 
                     {/* Audio player */}
@@ -521,6 +516,10 @@ export function TeamRadioPanel({
                   </div>
                 );
               })}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <TranscriptCredit sources={radio?.transcriptSources ?? []} />
+              <Link to={`/radio?year=${year}`} className="text-sm text-zinc-300 underline underline-offset-2 hover:text-white">Search all radio</Link>
             </div>
           </>
         )}

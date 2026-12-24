@@ -10,6 +10,7 @@ import {
   GitCompareArrows,
   Globe2,
   PanelLeft,
+  Radio,
   Route,
   Trophy,
   Users,
@@ -155,6 +156,7 @@ export function Sidebar({
   const isCompare = path.startsWith("/compare");
   const isAtlas = path.startsWith("/atlas");
   const isDriver = path.startsWith("/drivers");
+  const isRadio = path === "/radio";
 
   const latest = races
     .filter((race) => race.winnerDriverCode)
@@ -204,6 +206,7 @@ export function Sidebar({
       <NavItem to={`/constructors?year=${year}`} label="Constructors" icon={Building2} active={isConstructors} collapsed={collapsed} />
       <NavItem to="/compare" label="Era compare" icon={GitCompareArrows} active={isCompare} collapsed={collapsed} />
       <NavItem to={`/atlas?year=${year}`} label="World atlas" icon={Globe2} active={isAtlas} collapsed={collapsed} />
+      <NavItem to="/radio" label="Radio archive" icon={Radio} active={isRadio} collapsed={collapsed} />
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
@@ -253,7 +256,7 @@ export function Sidebar({
         ) : (
           <>
             <NavGroup id="race" label="Race" active={isRace || isTelemetry || is3d}>{raceItems}</NavGroup>
-            <NavGroup id="explore" label="Explore" active={isConstructors || isCompare || isAtlas || isDriver}>{exploreItems}</NavGroup>
+            <NavGroup id="explore" label="Explore" active={isConstructors || isCompare || isAtlas || isDriver || isRadio}>{exploreItems}</NavGroup>
           </>
         )}
       </nav>

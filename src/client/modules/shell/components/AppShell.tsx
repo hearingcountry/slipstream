@@ -9,6 +9,7 @@ import {
   Building2,
   Users,
   Menu,
+  Radio,
   Route,
 } from "@/components/ui/icons";
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
@@ -112,7 +113,8 @@ export function AppShell({ children }: AppShellProps) {
   const isCompareRoute = cleanPath === "/compare" || cleanPath.startsWith("/compare/");
   const isDriverRoute = cleanPath === "/drivers" || cleanPath.startsWith("/drivers/");
   const isConstructorRoute = cleanPath === "/constructors" || cleanPath.startsWith("/constructors/");
-  const showSeasonSelector = !isCompareRoute && !isDriverRoute && !isConstructorRoute;
+  const isRadioRoute = cleanPath === "/radio";
+  const showSeasonSelector = !isCompareRoute && !isDriverRoute && !isConstructorRoute && !isRadioRoute;
 
   const routeSuffix = isTelemetryRoute ? "/telemetry" : /\/3d$/.test(cleanPath) ? "/3d" : "";
 
@@ -165,14 +167,16 @@ export function AppShell({ children }: AppShellProps) {
     else if (isCompareRoute) title = "Era compare";
     else if (isDriverRoute) title = "Driver dossier";
     else if (isConstructorRoute) title = `Constructors ${year}`;
+    else if (isRadioRoute) title = "Radio archive";
     else title = `Season ${year}`;
     document.title = `${title} — Slipstream`;
-  }, [cleanPath, location.search, routeSuffix, routeRound, races, selectedSeason, isTelemetryRoute, isRaceRoute, isAtlasRoute, isCompareRoute, isDriverRoute, isConstructorRoute]);
+  }, [cleanPath, location.search, routeSuffix, routeRound, races, selectedSeason, isTelemetryRoute, isRaceRoute, isAtlasRoute, isCompareRoute, isDriverRoute, isConstructorRoute, isRadioRoute]);
 
   const menuItems = [
     { to: `/${selectedSeason}/race/${activeRound}/3d`, label: "3D circuit", icon: Route },
     { to: `/constructors?year=${selectedSeason}`, label: "Constructors", icon: Building2 },
     { to: "/compare", label: "Era compare", icon: GitCompareArrows },
+    { to: "/radio", label: "Radio archive", icon: Radio },
   ];
 
   const activeSection = isTelemetryRoute ? "Telemetry Lab"
@@ -181,6 +185,7 @@ export function AppShell({ children }: AppShellProps) {
     : isCompareRoute ? "Era Compare"
     : isDriverRoute ? "Driver Dossier"
     : isConstructorRoute ? "Constructors"
+    : isRadioRoute ? "Radio Archive"
     : "Season Overview";
 
   const brand = (
@@ -276,7 +281,7 @@ export function AppShell({ children }: AppShellProps) {
         <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
           <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2 py-1.5">
             {[
-              { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute },
+              { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute && !isRadioRoute },
               { to: `/${selectedSeason}/race/${activeRound}?session=Race`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
               { to: `/${selectedSeason}/race/${activeRound}/telemetry?session=Race`, label: "Telemetry", icon: Activity, active: isTelemetryRoute },
               { to: `/atlas?year=${selectedSeason}`, label: "Atlas", icon: Globe2, active: isAtlasRoute },
@@ -287,7 +292,7 @@ export function AppShell({ children }: AppShellProps) {
               </Link>
             ))}
             <button type="button" onClick={() => mobileMenu.current?.showModal()}
-              aria-haspopup="dialog" className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium", isCompareRoute || isDriverRoute || isConstructorRoute ? "bg-accent text-white" : "text-muted-foreground")}>
+              aria-haspopup="dialog" className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium", isCompareRoute || isDriverRoute || isConstructorRoute || isRadioRoute ? "bg-accent text-white" : "text-muted-foreground")}>
               <Menu className="size-5" /><span>More</span>
             </button>
           </div>

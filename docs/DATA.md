@@ -26,7 +26,7 @@ Session telemetry and extra datasets, such as circuit shapes, are fetched on dem
 
 ## Optional radio transcripts
 
-Race Weekend → Results & Feed can show an English automatic transcript when the clip filename matches the public dataset. It covers clips from 2018 to 2021 and 2023 to 2025. Audio still plays for unmatched clips when the upstream recording exists.
+Race Weekend → Radio & race control and the Radio archive (`/radio`) show English automatic transcripts. The public dataset covers clips from 2018 to 2021 and 2023 to 2025. Audio still plays for clips without a transcript when the upstream recording exists. There is no upstream race radio for 2022 or for the first four rounds of 2026.
 
 ```sh
 python -m pip install curl_cffi pyarrow fsspec aiohttp
@@ -38,6 +38,20 @@ pnpm exec wrangler d1 execute slipstream-db --local --file .cache/seeds/radio_tr
 - To import one race, add `--race 2024_Monaco_Grand_Prix`.
 - For a deployment, run the remote migrations and load the SQL with `--remote` instead of `--local`.
 - This import runs on its own. The scheduled season sync does not touch it.
+
+### Transcribe newer races
+
+The public dataset stops in 2025. `scripts/transcribe-radio.py` runs [Whisper](https://github.com/openai/whisper) on your own machine for the clips it does not cover, and marks those rows with `source = 'whisper'`. It never replaces a transcript from the public dataset. An NVIDIA GPU is much faster, but a CPU works.
+
+```sh
+python -m pip install faster-whisper "av<17"
+python scripts/transcribe-radio.py --season 2026 --names "Max, Kimi, Lando, Oscar, Charles, Lewis"
+pnpm exec wrangler d1 execute slipstream-db --local --file .cache/seeds/radio_whisper_2026.sql
+```
+
+- Run it again after a race. It only works on new clips.
+- `--names` lists the first names of the drivers, so Whisper spells them correctly.
+- Expect mistakes. The audio is noisy, and the page says that transcripts are automatic.
 
 ## Scheduled sync on GitHub
 
@@ -57,5 +71,13 @@ The [Sync Formula 1 data workflow](../.github/workflows/sync-data.yml) runs twic
 - Circuit contracts and tyre compound data: [Circuit Contracts](https://github.com/TracingInsights/circuit-contracts), [ARIS](https://github.com/AnassNadeem/ARIS) and [F1-StratLab](https://github.com/VforVitorio/F1-StratLab)
 - 3D cars, derived from models by CarlosCG31 under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908) and [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1)
 - 3D skies and ground textures from [Poly Haven, CC0](https://polyhaven.com/license). Engine sounds based on recordings by [wandererscapes](https://freesound.org/s/410894/) (V6 hybrid, CC0), [Ears68](https://freesound.org/s/181187/) (V8, CC0) and [Edvvc](https://commons.wikimedia.org/wiki/File:Red_Bull-Cosworth_RB1_(2005).ogg) (V10, CC BY-SA 3.0)
+
+### Sources we checked and do not use
+
+| Source | Why not |
+| --- | --- |
+| [OpenF1](https://github.com/br-g/openf1) | CC BY-NC-SA 4.0: no commercial use, and derived data must keep that licence. TracingInsights already covers the same radio clips. |
+| [Jolpica F1](https://github.com/jolpica/jolpica-f1) | CC BY-NC-SA 4.0 data. F1DB has the same results under CC BY 4.0. |
+| TracingInsights `DDocs`, `sponsors`, `fantasy`, `PenaltyPoints` | No licence published. |
 
 See [NOTICE.md](../NOTICE.md) for third-party terms.

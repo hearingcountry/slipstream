@@ -30,7 +30,8 @@ Slipstream adalah dashboard Formula 1 tidak resmi untuk musim **2018 sampai 2026
 | Musim | `/2026` | Juara, balapan terakhir, klasemen, poin per putaran, hasil, kalender |
 | Akhir Pekan Balapan | `/2026/race/1` | Hasil, pit stop, ban, overtake, radio, dan replay |
 | Telemetry Lab | `/2026/race/1/telemetry` | Bandingkan dua lap. **Story** menjelaskannya dengan bahasa sederhana. **Pro** menampilkan grafiknya |
-| Konstruktor | `/constructors` | Tim, klasemen, pembalap, dan kemenangan balapan |
+| Konstruktor | `/constructors` | Tim, klasemen, pembalap, kemenangan balapan, dan sejarah tim sejak 1950 |
+| Arsip Radio | `/radio` | Cari radio tim saat balapan menurut kata, pembalap, dan musim, lalu putar klipnya |
 | Era Compare | `/compare` | Bandingkan pembalap dan tim lintas musim |
 | World Atlas | `/atlas` | Sirkuit, kalender, dan waktu pole |
 | Driver Dossier | `/drivers/<id>` | Karier pembalap, musim, rekan setim, dan hasil |

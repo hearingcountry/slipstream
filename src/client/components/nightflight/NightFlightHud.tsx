@@ -35,6 +35,9 @@ import {
   X,
 } from "@/components/ui/icons";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import { ReuiSelect } from "@/components/ui/select";
+import type { CircuitSeasonRaceOption } from "@shared/types";
+import { lapKey, lapLabel } from "@/lib/nightflight-duel";
 import { battleDelta } from "@/lib/nightflight-track";
 import {
   SECTOR_NEON_HEX,
@@ -44,9 +47,9 @@ import {
   type NightFlightCameraMode,
   type NightFlightDriverLap,
   type NightFlightFrameSnapshot,
+  type NightFlightLapEntry,
   type NightFlightLayers,
   type NightFlightLineup,
-  type NightFlightMode,
 } from "@/lib/nightflight-types";
 import { cn, formatLapTime } from "@/lib/utils";
 import { NightFlightMiniMap } from "./NightFlightMiniMap";
@@ -63,14 +66,24 @@ export interface NightFlightHudProps {
   onSelectRound: (round: number) => void;
   sessionName: string;
   circuit: BuiltCircuit3D;
-  driverLaps: NightFlightDriverLap[];
-  activeDriver: NightFlightDriverLap | null;
+  /** Every classified lap of this session; telemetry loads when one is picked. */
+  entries: NightFlightLapEntry[];
+  activeLap: NightFlightDriverLap | null;
+  /** The driver picked last, while that lap is still loading. */
+  pendingKey: string | null;
   onSelectDriver: (code: string) => void;
   lineup: NightFlightLineup;
   onLineupChange: (lineup: NightFlightLineup) => void;
-  rival: NightFlightDriverLap | null;
-  onSelectRival: (code: string) => void;
-  mode: NightFlightMode;
+  rivals: NightFlightDriverLap[];
+  isDuel: boolean;
+  opponentNote: string | null;
+  isLoadingOpponents: boolean;
+  /** Other seasons at this circuit, and the classified laps of the one now in the duel. */
+  circuitRaces: CircuitSeasonRaceOption[];
+  rivalSeason: number | null;
+  rivalSeasonEntries: NightFlightLapEntry[];
+  /** Takes a lap key such as "2024-VER". */
+  onSelectRival: (key: string) => void;
   cameraMode: NightFlightCameraMode;
   onCameraModeChange: (cam: NightFlightCameraMode) => void;
   /** The race's own light. Only this one is offered. */
@@ -91,6 +104,7 @@ export interface NightFlightHudProps {
   onTopView: () => void;
   onResetView: () => void;
   onSeekProgress: (p: number) => void;
+  onSeekTime: (timeSec: number) => void;
   onJumpCorner: (delta: -1 | 1) => void;
   onToggleFullscreen: () => void;
   isFullscreen: boolean;
@@ -111,10 +125,13 @@ const ICON_BUTTON =
 // 5 emerald -> 5 crimson -> 5 violet, like the lights on the steering wheel
 const RPM_LED_COLORS = Array.from({ length: 15 }, (_, i) => (i < 5 ? "#10b981" : i < 10 ? "#ef4444" : "#a855f7"));
 
-const LINEUP_OPTIONS: ReadonlyArray<{ id: NightFlightLineup; label: string }> = [
-  { id: "solo", label: "Solo" },
-  { id: "battle", label: "Battle" },
-  { id: "all", label: "Top 10" },
+const LINEUP_OPTIONS: ReadonlyArray<{ id: NightFlightLineup; label: string; hint: string }> = [
+  { id: "solo", label: "Solo", hint: "One car" },
+  { id: "battle", label: "Battle", hint: "Against a rival from this session" },
+  { id: "teammates", label: "Teammates", hint: "The two cars of one team" },
+  { id: "seasons", label: "Seasons", hint: "Against a lap from another year" },
+  { id: "poles", label: "Poles", hint: "Pole laps of every season here" },
+  { id: "all", label: "Top 10", hint: "The front of the grid" },
 ];
 
 const ATMOSPHERE_OPTIONS: ReadonlyArray<{ id: NightFlightAtmosphere; label: string; Icon: typeof Moon }> = [
@@ -150,7 +167,8 @@ const LAYER_ITEMS: ReadonlyArray<{ key: keyof NightFlightLayers; label: string; 
 ];
 
 function formatLapHundredths(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00.00";
+  if (!Number.isFinite(seconds)) return "0:00.00";
+  if (seconds < 0) return `-${(-seconds).toFixed(2)}`;
   const mins = Math.floor(seconds / 60);
   const rem = seconds - mins * 60;
   const secs = rem.toFixed(2).padStart(5, "0");
@@ -255,7 +273,7 @@ function Segmented<T extends string>({
   className,
 }: {
   label: string;
-  options: ReadonlyArray<{ id: T; label: string; Icon?: typeof Moon }>;
+  options: ReadonlyArray<{ id: T; label: string; hint?: string; Icon?: typeof Moon }>;
   value: T | null;
   onChange: (id: T) => void;
   isDisabled?: (id: T) => boolean;
@@ -263,15 +281,16 @@ function Segmented<T extends string>({
 }) {
   return (
     <div role="group" aria-label={label} className={cn("flex items-stretch gap-0.5", className)}>
-      {options.map(({ id, label: text, Icon }) => (
+      {options.map(({ id, label: text, hint, Icon }) => (
         <button
           key={id}
           type="button"
+          title={hint}
           aria-pressed={value === id}
           disabled={isDisabled?.(id)}
           onClick={() => onChange(id)}
           className={cn(
-            "inline-flex min-h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 @5xl:min-h-7 @5xl:px-2.5",
+            "inline-flex min-h-8 min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 @5xl:min-h-7 @5xl:px-2.5",
             value === id ? "bg-brand text-white" : "text-zinc-400 hover:bg-white/[0.07] hover:text-white",
           )}
         >
@@ -289,16 +308,17 @@ function Segmented<T extends string>({
 
 interface DriverListProps {
   sessionName: string;
-  driverLaps: NightFlightDriverLap[];
-  activeCode: string;
-  rivalCode: string | null;
+  entries: NightFlightLapEntry[];
+  activeKey: string | null;
+  rivalKey: string | null;
+  pendingKey: string | null;
   onClose: () => void;
   onSelectDriver: (code: string) => void;
-  onSelectRival: (code: string) => void;
+  onSelectRival: (key: string) => void;
 }
 
 const DriverList = memo(function DriverList({
-  sessionName, driverLaps, activeCode, rivalCode, onClose, onSelectDriver, onSelectRival,
+  sessionName, entries, activeKey, rivalKey, pendingKey, onClose, onSelectDriver, onSelectRival,
 }: DriverListProps) {
   return (
     <aside
@@ -313,14 +333,14 @@ const DriverList = memo(function DriverList({
         </button>
       </div>
 
-      {driverLaps.length === 0 ? (
+      {entries.length === 0 ? (
         <p className="px-3 py-4 text-xs text-zinc-400">No lap telemetry for this round yet.</p>
       ) : (
         <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
-          {driverLaps.map((drv) => {
-            const isActive = drv.driverCode === activeCode, isRival = drv.driverCode === rivalCode;
+          {entries.map((drv) => {
+            const isActive = drv.key === activeKey, isRival = drv.key === rivalKey;
             return (
-              <li key={drv.driverCode} className={cn("flex items-center rounded-lg", isActive ? "bg-white/10" : "hover:bg-white/[0.05]")}>
+              <li key={drv.key} className={cn("flex items-center rounded-lg", isActive ? "bg-white/10" : "hover:bg-white/[0.05]")}>
                 <button
                   type="button"
                   aria-pressed={isActive}
@@ -335,14 +355,14 @@ const DriverList = memo(function DriverList({
                     {drv.surname || drv.driverCode}
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-zinc-400" title={`Lap ${drv.lapNumber}: ${formatLapTime(drv.lapTimeSec)}`}>
-                    {drv.gapToPoleSec > 0 ? `+${drv.gapToPoleSec.toFixed(3)}` : formatLapTime(drv.lapTimeSec)}
+                    {drv.key === pendingKey ? "Loading…" : drv.gapToPoleSec > 0 ? `+${drv.gapToPoleSec.toFixed(3)}` : formatLapTime(drv.lapTimeSec)}
                   </span>
                 </button>
                 <button
                   type="button"
                   disabled={isActive}
                   aria-pressed={isRival}
-                  onClick={() => onSelectRival(drv.driverCode)}
+                  onClick={() => onSelectRival(drv.key)}
                   aria-label={`Battle ${drv.driverName}`}
                   title={isActive ? undefined : `Battle ${drv.driverCode}`}
                   className={cn(
@@ -368,22 +388,19 @@ const DriverList = memo(function DriverList({
 const DELTA_W = 240;
 const DELTA_H = 44;
 
-interface BattlePanelProps {
-  driver: NightFlightDriverLap;
-  rival: NightFlightDriverLap | null;
-  driverLaps: NightFlightDriverLap[];
-  onSelectRival: (code: string) => void;
-  onClose: () => void;
-  snapshotStore: SnapshotStore;
-  container: RefObject<HTMLElement | null>;
-}
+/** "VER", or "VER 25" once the two laps come from different seasons. */
+const duelLabels = (driver: NightFlightDriverLap, rival: NightFlightDriverLap) => {
+  const withSeason = driver.season !== rival.season;
+  return [lapLabel(driver, withSeason), lapLabel(rival, withSeason)] as const;
+};
 
 // The live numbers redraw with every snapshot; the header and its opponent picker must not, or the open list jitters
 const BattleLive = memo(function BattleLive({
   driver, rival, snapshotStore,
 }: { driver: NightFlightDriverLap; rival: NightFlightDriverLap; snapshotStore: SnapshotStore }) {
   const snapshot = useStore(snapshotStore);
-  const live = snapshot.rival?.driverCode === rival.driverCode ? snapshot.rival : null;
+  const live = snapshot.rival?.key === rival.key ? snapshot.rival : null;
+  const [driverLabel, rivalLabel] = duelLabels(driver, rival);
 
   const chart = useMemo(() => {
     const delta = battleDelta(driver, rival);
@@ -395,21 +412,30 @@ const BattleLive = memo(function BattleLive({
 
   const sectors = [[driver.s1Sec, rival.s1Sec], [driver.s2Sec, rival.s2Sec], [driver.s3Sec, rival.s3Sec]] as const;
   const ahead = (live?.gapSec ?? 0) >= 0;
-  const leader = ahead ? driver : rival;
 
   return (
     <>
       <div className="mt-1.5 flex items-end justify-between gap-2">
-        <div>
-          <p className={cn("text-xs font-semibold", ahead ? "text-emerald-400" : "text-rose-400")}>{leader.driverCode} ahead by</p>
-          <p className="whitespace-nowrap leading-tight text-zinc-400">
-            <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{live ? Math.abs(live.gapSec).toFixed(2) : "0.00"}</span>
-            <span className="ml-1 text-xs tabular-nums">s · {live ? Math.abs(Math.round(live.gapM)) : 0} m</span>
-          </p>
-        </div>
+        {snapshot.lapTimeSec < 0 ? (
+          <div>
+            <p className="text-xs font-semibold text-zinc-300">Run-up to the line</p>
+            <p className="whitespace-nowrap leading-tight text-zinc-400">
+              <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{(-snapshot.lapTimeSec).toFixed(1)}</span>
+              <span className="ml-1 text-xs">s to go</span>
+            </p>
+          </div>
+        ) : (
+          <div>
+            <p className={cn("text-xs font-semibold", ahead ? "text-emerald-400" : "text-rose-400")}>{ahead ? driverLabel : rivalLabel} ahead by</p>
+            <p className="whitespace-nowrap leading-tight text-zinc-400">
+              <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{live ? Math.abs(live.gapSec).toFixed(2) : "0.00"}</span>
+              <span className="ml-1 text-xs tabular-nums">s · {live ? Math.abs(Math.round(live.gapM)) : 0} m</span>
+            </p>
+          </div>
+        )}
         <dl className="grid grid-cols-[auto_auto] gap-x-2 text-right text-xs tabular-nums text-zinc-400">
-          <dt>{driver.driverCode}</dt><dd className="font-semibold text-white">{Math.round(snapshot.speedKph)} km/h</dd>
-          <dt>{rival.driverCode}</dt><dd className="font-semibold text-white">{live ? Math.round(live.speedKph) : "–"} km/h</dd>
+          <dt className="flex items-center justify-end gap-1.5"><span className="size-2 rounded-full" style={{ backgroundColor: driver.teamColor }} />{driverLabel}</dt><dd className="font-semibold text-white">{Math.round(snapshot.speedKph)} km/h</dd>
+          <dt className="flex items-center justify-end gap-1.5"><span className="size-2 rounded-full" style={{ backgroundColor: rival.teamColor }} />{rivalLabel}</dt><dd className="font-semibold text-white">{live ? Math.round(live.speedKph) : "–"} km/h</dd>
         </dl>
       </div>
 
@@ -417,7 +443,7 @@ const BattleLive = memo(function BattleLive({
         viewBox={`0 0 ${DELTA_W} ${DELTA_H}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`Gap around the lap. Above the middle line ${driver.driverCode} is ahead, below it ${rival.driverCode} is.`}
+        aria-label={`Gap around the lap. Above the middle line ${driverLabel} is ahead, below it ${rivalLabel} is.`}
         className="mt-2 block h-9 w-full short:hidden @5xl:h-12"
       >
         <defs>
@@ -441,7 +467,7 @@ const BattleLive = memo(function BattleLive({
             <div key={i} className="rounded-lg bg-white/[0.05] py-1">
               <dt className="text-[11px] text-zinc-400">Sector {i + 1}</dt>
               <dd className={cn("text-xs font-semibold tabular-nums", diff == null ? "text-zinc-500" : diff >= 0 ? "text-emerald-400" : "text-rose-400")}>
-                {diff == null ? "–" : `${diff >= 0 ? driver.driverCode : rival.driverCode} ${Math.abs(diff).toFixed(3)}`}
+                {diff == null ? "–" : `${diff >= 0 ? driverLabel : rivalLabel} ${Math.abs(diff).toFixed(3)}`}
               </dd>
             </div>
           );
@@ -451,41 +477,109 @@ const BattleLive = memo(function BattleLive({
   );
 });
 
-const BattlePanel = memo(function BattlePanel({
-  driver, rival, driverLaps, onSelectRival, onClose, snapshotStore, container,
-}: BattlePanelProps) {
+interface OpponentPanelProps extends Pick<
+  NightFlightHudProps,
+  "lineup" | "entries" | "rivals" | "isDuel" | "opponentNote" | "isLoadingOpponents" | "circuitRaces" | "rivalSeason" | "rivalSeasonEntries"
+  | "onSelectRival" | "snapshotStore"
+> {
+  driver: NightFlightDriverLap;
+  onClose: () => void;
+  container: RefObject<HTMLElement | null>;
+}
+
+const PICKER = "border-white/12 bg-white/[0.05] text-sm font-semibold";
+const PANEL_TITLE: Partial<Record<NightFlightLineup, string>> = {
+  battle: "Battle", teammates: "Teammates", seasons: "Another season", poles: "Pole laps by season",
+};
+
+/** Who the selected car is up against: a duel with its live gap, or the pole laps of every season. */
+const OpponentPanel = memo(function OpponentPanel({
+  driver, lineup, entries, rivals, isDuel, opponentNote, isLoadingOpponents, circuitRaces, rivalSeason, rivalSeasonEntries,
+  onSelectRival, onClose, snapshotStore, container,
+}: OpponentPanelProps) {
+  const rival = isDuel ? rivals[0] ?? null : null;
+  const isSeasons = lineup === "seasons";
   const options = useMemo<ComboboxOption[]>(
-    () => driverLaps.filter((d) => d !== driver).map((d) => ({
-      value: d.driverCode, label: d.surname || d.driverCode, sublabel: `P${d.rank} · ${d.teamName}`,
+    () => (isSeasons ? rivalSeasonEntries : entries.filter((d) => d.key !== driver.key)).map((d) => ({
+      value: d.key, label: d.surname, sublabel: `P${d.rank} · ${d.teamName}`,
       keywords: `${d.driverCode} ${d.driverName}`, dotColor: d.teamColor,
     })),
-    [driverLaps, driver],
+    [isSeasons, rivalSeasonEntries, entries, driver.key],
   );
+  const seasonOptions = useMemo<ComboboxOption[]>(
+    () => circuitRaces.map((r) => ({ value: String(r.seasonYear), label: String(r.seasonYear), sublabel: r.poleDriverCode ? `Pole ${r.poleDriverCode}` : undefined }))
+      .sort((a, b) => Number(b.value) - Number(a.value)),
+    [circuitRaces],
+  );
+  const poles = useMemo(() => (lineup === "poles" ? [driver, ...rivals].sort((a, b) => a.lapTimeSec - b.lapTimeSec) : []), [lineup, driver, rivals]);
 
   return (
-    <section aria-label="Battle" className={cn(PANEL, "pointer-events-auto w-full p-2.5 short:ml-auto short:w-[300px] @5xl:w-[300px] @5xl:p-3")}>
+    <section
+      aria-label={PANEL_TITLE[lineup]}
+      className={cn(PANEL, "pointer-events-auto w-full p-2.5 short:ml-auto short:w-[300px] @5xl:p-3", isSeasons ? "@5xl:w-[400px]" : "@5xl:w-[300px]")}
+    >
       <div className="flex items-center gap-2">
-        <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-white">
-          <span className="h-4 w-[3px] rounded-full" style={{ backgroundColor: driver.teamColor }} />
-          {driver.driverCode}
-        </span>
-        <span className="shrink-0 text-xs text-zinc-500">vs</span>
-        <Combobox
-          ariaLabel="Opponent"
-          value={rival?.driverCode ?? ""}
-          onValueChange={onSelectRival}
-          options={options}
-          placeholder="Loading rivals…"
-          searchPlaceholder="Search a driver"
-          container={container}
-          className="flex-1 border-white/12 bg-white/[0.05] text-sm font-semibold"
-        />
-        <button type="button" onClick={onClose} aria-label="End battle" title="End battle" className={cn(ICON_BUTTON, "-mr-1")}>
+        {isDuel ? (
+          <>
+            <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-white">
+              <span className="h-4 w-[3px] rounded-full" style={{ backgroundColor: driver.teamColor }} />
+              {lapLabel(driver, isSeasons)}
+            </span>
+            <span className="shrink-0 text-xs text-zinc-500">vs</span>
+            {isSeasons && (
+              <Combobox
+                ariaLabel="Opponent's season"
+                value={rivalSeason == null ? "" : String(rivalSeason)}
+                onValueChange={(year) => onSelectRival(lapKey(Number(year), driver.driverCode))}
+                options={seasonOptions}
+                placeholder="Year"
+                searchPlaceholder="Search a season"
+                container={container}
+                className={cn(PICKER, "w-[5.5rem] shrink-0")}
+              />
+            )}
+            {lineup === "teammates" ? (
+              <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-bold text-white">
+                {rival && <span className="h-4 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: rival.teamColor }} />}
+                <span className="truncate">{rival?.surname ?? ""}</span>
+              </span>
+            ) : (
+              <Combobox
+                ariaLabel="Opponent"
+                value={rival?.key ?? ""}
+                onValueChange={onSelectRival}
+                options={options}
+                placeholder={isLoadingOpponents ? "Loading…" : "Pick a driver"}
+                searchPlaceholder="Search a driver"
+                container={container}
+                className={cn(PICKER, "flex-1")}
+              />
+            )}
+          </>
+        ) : (
+          <p className="flex-1 text-sm font-bold text-white">{PANEL_TITLE[lineup]}</p>
+        )}
+        <button type="button" onClick={onClose} aria-label="Back to one car" title="Back to one car" className={cn(ICON_BUTTON, "-mr-1")}>
           <X className="size-4" />
         </button>
       </div>
 
       {rival && <BattleLive driver={driver} rival={rival} snapshotStore={snapshotStore} />}
+
+      {poles.length > 1 && (
+        <ol className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs tabular-nums @5xl:grid-cols-1">
+          {poles.map((lap) => (
+            <li key={lap.key} className="flex items-center gap-2">
+              <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: lap.teamColor }} />
+              <span className={cn("flex-1 font-semibold", lap === driver ? "text-white" : "text-zinc-300")}>{lapLabel(lap, true)}</span>
+              <span className="text-zinc-400">{formatLapTime(lap.lapTimeSec)}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {(opponentNote || isLoadingOpponents) && (
+        <p role="status" className="mt-1.5 text-xs leading-snug text-zinc-300">{isLoadingOpponents ? "Loading laps…" : opponentNote}</p>
+      )}
     </section>
   );
 });
@@ -497,13 +591,16 @@ const BattlePanel = memo(function BattlePanel({
 interface TelemetryDockProps {
   year: number;
   circuit: BuiltCircuit3D;
-  activeDriver: NightFlightDriverLap | null;
+  activeLap: NightFlightDriverLap | null;
+  /** The other season of a duel is on track too, so the car needs its year. */
+  showSeason: boolean;
   snapshotStore: SnapshotStore;
   isPaused: boolean;
   onTogglePause: () => void;
   playbackSpeed: number;
   onPlaybackSpeedChange: (speed: number) => void;
   onSeekProgress: (p: number) => void;
+  onSeekTime: (timeSec: number) => void;
   onJumpCorner: (delta: -1 | 1) => void;
 }
 
@@ -518,24 +615,35 @@ function PedalBar({ label, value, color }: { label: string; value: number; color
   );
 }
 
+/** Width of the grey stretch before the start line on the progress bar. */
+const RUN_UP_SHARE = 0.1;
+
 const TelemetryDock = memo(function TelemetryDock({
-  year, circuit, activeDriver, snapshotStore, isPaused, onTogglePause, playbackSpeed, onPlaybackSpeedChange, onSeekProgress, onJumpCorner,
+  year, circuit, activeLap, showSeason, snapshotStore, isPaused, onTogglePause, playbackSpeed, onPlaybackSpeedChange, onSeekProgress, onSeekTime,
+  onJumpCorner,
 }: TelemetryDockProps) {
   const snapshot = useStore(snapshotStore);
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
 
   const [s1End, s2End] = useMemo(() => normalizeSectorBoundaries(circuit.sectorBoundaries), [circuit.sectorBoundaries]);
-  const sectorWidths = [s1End, s2End - s1End, 1 - s2End];
+  const { runUpSec, lapTimeSec } = snapshot, inRunUp = lapTimeSec < 0;
+  const runShare = runUpSec > 0 ? RUN_UP_SHARE : 0;
+  const segments = [
+    ...(runShare ? [{ width: runShare, color: "#a1a1aa" }] : []),
+    ...[s1End, s2End - s1End, 1 - s2End].map((w, i) => ({ width: w * (1 - runShare), color: SECTOR_NEON_HEX[(i + 1) as 1 | 2 | 3] })),
+  ];
+  const position = Math.max(0, Math.min(1, inRunUp ? runShare * (1 + lapTimeSec / runUpSec) : runShare + (1 - runShare) * snapshot.progress));
 
-  const seekFromClientX = useCallback(
-    (clientX: number) => {
-      const rect = scrubberRef.current?.getBoundingClientRect();
-      // Stop short of 1: that is the start line again
-      if (rect && rect.width > 0) onSeekProgress(Math.max(0, Math.min(0.999, (clientX - rect.left) / rect.width)));
-    },
-    [onSeekProgress],
-  );
+  const seekTo = (share: number) => {
+    if (share < runShare) onSeekTime(-runUpSec * (1 - Math.max(0, share) / runShare));
+    // Stop short of 1: that is the start line again
+    else onSeekProgress(Math.min(0.999, (share - runShare) / (1 - runShare)));
+  };
+  const seekFromClientX = (clientX: number) => {
+    const rect = scrubberRef.current?.getBoundingClientRect();
+    if (rect && rect.width > 0) seekTo(Math.max(0, (clientX - rect.left) / rect.width));
+  };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     draggingRef.current = true;
@@ -549,19 +657,19 @@ const TelemetryDock = memo(function TelemetryDock({
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const step = e.shiftKey ? 0.05 : 0.015;
-    const target = e.key === "ArrowLeft" ? snapshot.progress - step
-      : e.key === "ArrowRight" ? snapshot.progress + step
+    const target = e.key === "ArrowLeft" ? position - step
+      : e.key === "ArrowRight" ? position + step
       : e.key === "Home" ? 0
       : e.key === "End" ? 0.995
       : null;
     if (target == null) return;
     e.preventDefault();
     e.stopPropagation();
-    onSeekProgress(Math.max(0, Math.min(0.999, target)));
+    seekTo(Math.max(0, target));
   };
 
   const speed = Math.max(0, Math.round(snapshot.speedKph));
-  const progressPct = Math.max(0, Math.min(100, snapshot.progress * 100));
+  const progressPct = position * 100;
   // The lights cover the V6 working band, 5,200 to 12,400 rpm
   const litLeds = Math.max(0, Math.min(15, Math.round(((snapshot.rpm - 5200) / 7200) * 15)));
   const nextSpeed = PLAYBACK_SPEEDS[(PLAYBACK_SPEEDS.findIndex((s) => s === playbackSpeed) + 1) % PLAYBACK_SPEEDS.length];
@@ -608,17 +716,19 @@ const TelemetryDock = memo(function TelemetryDock({
 
         <div className="text-right">
           <p className="flex items-center justify-end gap-1.5 text-xs font-semibold text-white">
-            <span className="size-2 rounded-full" style={{ backgroundColor: activeDriver?.teamColor }} />
-            {activeDriver?.driverCode}
+            <span className="size-2 rounded-full" style={{ backgroundColor: activeLap?.teamColor }} />
+            {activeLap && lapLabel(activeLap, showSeason)}
           </p>
-          <p className="text-base font-bold tabular-nums text-white @2xl:text-lg">{formatLapHundredths(snapshot.lapTimeSec)}</p>
-          <p className="text-[11px] font-semibold" style={{ color: SECTOR_NEON_HEX[snapshot.sector] }}>Sector {snapshot.sector}</p>
+          <p className="text-base font-bold tabular-nums text-white @2xl:text-lg">{formatLapHundredths(lapTimeSec)}</p>
+          <p className="text-[11px] font-semibold" style={{ color: inRunUp ? "#a1a1aa" : SECTOR_NEON_HEX[snapshot.sector] }}>
+            {inRunUp ? "Run-up" : `Sector ${snapshot.sector}`}
+          </p>
         </div>
       </div>
 
       <div className="flex items-center gap-1 border-t border-white/[0.08] px-1.5 @2xl:gap-1.5 @2xl:px-2">
         <button
-          type="button" onClick={onTogglePause} className={ICON_BUTTON}
+          type="button" onClick={onTogglePause} className={cn(ICON_BUTTON, isPaused && "bg-brand text-white hover:bg-brand/85")}
           aria-label={isPaused ? "Play" : "Pause"} title={isPaused ? "Play (Space)" : "Pause (Space)"}
         >
           {isPaused ? <Play className="size-4" /> : <Pause className="size-4" />}
@@ -635,6 +745,7 @@ const TelemetryDock = memo(function TelemetryDock({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progressPct)}
+          aria-valuetext={inRunUp ? "Run-up to the start line" : undefined}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
@@ -643,12 +754,12 @@ const TelemetryDock = memo(function TelemetryDock({
           className="relative mx-1.5 flex h-11 flex-1 cursor-pointer touch-none items-center rounded focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none @5xl:h-9"
         >
           <div className="relative flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full">
-            {sectorWidths.map((w, i) => (
-              <span key={i} className="h-full opacity-40" style={{ width: `${w * 100}%`, backgroundColor: SECTOR_NEON_HEX[(i + 1) as 1 | 2 | 3] }} />
+            {segments.map(({ width, color }, i) => (
+              <span key={i} className="h-full opacity-40" style={{ width: `${width * 100}%`, backgroundColor: color }} />
             ))}
             <div className="absolute inset-0 flex gap-0.5" style={{ clipPath: `inset(0 ${(100 - progressPct).toFixed(2)}% 0 0)` }}>
-              {sectorWidths.map((w, i) => (
-                <span key={i} className="h-full" style={{ width: `${w * 100}%`, backgroundColor: SECTOR_NEON_HEX[(i + 1) as 1 | 2 | 3] }} />
+              {segments.map(({ width, color }, i) => (
+                <span key={i} className="h-full" style={{ width: `${width * 100}%`, backgroundColor: color }} />
               ))}
             </div>
           </div>
@@ -720,27 +831,31 @@ const CircuitBar = memo(function CircuitBar({ circuit, isPaused, onTopView, onRe
 
 const LiveMiniMap = memo(function LiveMiniMap({ circuit, snapshotStore }: { circuit: BuiltCircuit3D; snapshotStore: SnapshotStore }) {
   const snapshot = useStore(snapshotStore);
-  return <NightFlightMiniMap circuit={circuit} carDots={snapshot.carDots} activeSector={snapshot.sector} />;
+  return <NightFlightMiniMap circuit={circuit} carDots={snapshot.carDots} activeSector={snapshot.lapTimeSec < 0 ? undefined : snapshot.sector} />;
 });
 
 // ---------------------------------------------------------------------------
 // Main HUD Component
 // ---------------------------------------------------------------------------
 
-const isPhoneWidth = () => window.innerWidth < 1024;
+// The panels stack under 1024px of page, and the open sidebar takes about 250 more: there the list would cover the car
+const isStacked = () => window.innerWidth < 1280;
 
 export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHudProps) {
   const {
-    year, yearOptions, onSelectYear, round, roundOptions, onSelectRound, sessionName, circuit, driverLaps, activeDriver, onSelectDriver,
-    lineup, onLineupChange, rival, onSelectRival, mode, cameraMode, onCameraModeChange, atmosphere,
+    year, yearOptions, onSelectYear, round, roundOptions, onSelectRound, sessionName, circuit, entries, activeLap, pendingKey, onSelectDriver,
+    lineup, onLineupChange, rivals, isDuel, onSelectRival, cameraMode, onCameraModeChange, atmosphere,
     audioMode, onAudioModeChange, layers, onToggleLayer, isRecording, onToggleRecording, snapshotStore,
     onPrevRound, canPrevRound, onToggleFullscreen, isFullscreen, onExit, rootRef,
   } = props;
 
-  const [listOpen, setListOpen] = useState(() => !isPhoneWidth());
+  const [listOpen, setListOpen] = useState(() => !isStacked());
   const [hudHidden, setHudHidden] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [recSeconds, setRecSeconds] = useState(0);
+  // The big play button is there until the lap has been started once
+  const [hasPlayed, setHasPlayed] = useState(false);
+  if (!props.isPaused && !hasPlayed) setHasPlayed(true);
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -783,17 +898,17 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const hasDrivers = driverLaps.length > 0;
-  const activeCode = activeDriver?.driverCode ?? "";
+  const followsCar = cameraMode !== "orbit";
+  const showSeason = rivals.some((r) => r.season !== activeLap?.season);
   const pickDriver = useCallback((code: string) => {
     onSelectDriver(code);
-    if (isPhoneWidth()) setListOpen(false);
+    if (isStacked()) setListOpen(false);
   }, [onSelectDriver]);
-  const pickRival = useCallback((code: string) => {
-    onSelectRival(code);
-    if (isPhoneWidth()) setListOpen(false);
+  const pickRival = useCallback((key: string) => {
+    onSelectRival(key);
+    if (isStacked()) setListOpen(false);
   }, [onSelectRival]);
-  const endBattle = useCallback(() => onLineupChange("solo"), [onLineupChange]);
+  const backToSolo = useCallback(() => onLineupChange("solo"), [onLineupChange]);
   const closeList = useCallback(() => setListOpen(false), []);
 
   if (hudHidden) {
@@ -806,16 +921,8 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
     );
   }
 
-  const lineupControl = (
-    <Segmented
-      label="Cars on track"
-      options={LINEUP_OPTIONS}
-      value={lineup}
-      onChange={onLineupChange}
-      isDisabled={(id) => id !== "solo" && driverLaps.length < 2}
-      className="flex-1"
-    />
-  );
+  // Seasons and poles compare qualifying laps, which a round without qualifying data cannot do
+  const lineups = LINEUP_OPTIONS.filter((o) => sessionName === "Qualifying" || (o.id !== "seasons" && o.id !== "poles"));
   const driverButton = (
     <button
       type="button"
@@ -825,8 +932,8 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
       className={cn(ICON_BUTTON, "px-3 text-white")}
     >
       <ListOrdered aria-hidden="true" className="hidden size-4 text-zinc-400 @5xl:block" />
-      <span className="size-2 rounded-full" style={{ backgroundColor: activeDriver?.teamColor }} />
-      {activeCode || "Drivers"}
+      <span className="size-2 rounded-full" style={{ backgroundColor: activeLap?.teamColor }} />
+      {activeLap?.driverCode ?? "Drivers"}
       <ChevronDown aria-hidden="true" className="size-3.5 text-zinc-400" />
     </button>
   );
@@ -836,7 +943,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
       {/* Top bar */}
       <div className="flex shrink-0 flex-col gap-2 short:flex-row">
         <header className={cn(PANEL, "pointer-events-auto flex min-w-0 shrink-0 items-center gap-1 p-1 short:flex-1 @5xl:gap-1.5")}>
-          <button type="button" onClick={onExit} aria-label={mode === "onboard" ? "Back to the circuit view" : "Back to the race weekend"} title="Back (Esc)" className={ICON_BUTTON}>
+          <button type="button" onClick={onExit} aria-label="Back to the race weekend" title="Back (Esc)" className={ICON_BUTTON}>
             <ArrowLeft className="size-4" />
             <span className="hidden @5xl:inline">Back</span>
           </button>
@@ -863,7 +970,14 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
             className="h-8 flex-1 border-white/12 bg-white/[0.05] text-[11px] font-semibold @5xl:w-56 @5xl:flex-none"
           />
 
-          <div className="ml-3 hidden w-60 @5xl:flex">{lineupControl}</div>
+          <Segmented
+            label="Cars on track"
+            options={lineups}
+            value={lineup}
+            onChange={onLineupChange}
+            isDisabled={(id) => id !== "solo" && !activeLap}
+            className="hidden @5xl:flex"
+          />
           <div className="hidden flex-1 @5xl:block" />
 
           {isRecording && (
@@ -902,7 +1016,15 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
         {/* Phone and tablet: driver and lineup get their own row */}
         <div className={cn(PANEL, "pointer-events-auto flex shrink-0 items-center gap-1 p-1 short:flex-1 @5xl:hidden")}>
           {driverButton}
-          {lineupControl}
+          <ReuiSelect
+            ariaLabel="Cars on track"
+            value={lineup}
+            onValueChange={(id) => onLineupChange(id as NightFlightLineup)}
+            options={lineups.map((o) => ({ value: o.id, label: o.label, sublabel: o.hint }))}
+            disabled={!activeLap}
+            align="end"
+            className="h-8 min-h-8 flex-1 border-white/12 bg-white/[0.05] text-[11px] font-semibold"
+          />
         </div>
       </div>
 
@@ -911,9 +1033,10 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
         {listOpen ? (
           <DriverList
             sessionName={sessionName}
-            driverLaps={driverLaps}
-            activeCode={activeCode}
-            rivalCode={rival?.driverCode ?? null}
+            entries={entries}
+            activeKey={activeLap?.key ?? null}
+            rivalKey={isDuel ? rivals[0]?.key ?? null : null}
+            pendingKey={pendingKey}
             onClose={closeList}
             onSelectDriver={pickDriver}
             onSelectRival={pickRival}
@@ -921,14 +1044,21 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
         ) : (
           <div className={cn(PANEL, "pointer-events-auto hidden p-1 @5xl:block")}>{driverButton}</div>
         )}
-        {lineup === "battle" && activeDriver && (
+        {(isDuel || lineup === "poles") && activeLap && (
           <div className={cn("w-full @5xl:block @5xl:w-auto", listOpen && "hidden")}>
-            <BattlePanel
-              driver={activeDriver}
-              rival={rival}
-              driverLaps={driverLaps}
+            <OpponentPanel
+              driver={activeLap}
+              lineup={lineup}
+              entries={entries}
+              rivals={rivals}
+              isDuel={isDuel}
+              opponentNote={props.opponentNote}
+              isLoadingOpponents={props.isLoadingOpponents}
+              circuitRaces={props.circuitRaces}
+              rivalSeason={props.rivalSeason}
+              rivalSeasonEntries={props.rivalSeasonEntries}
               onSelectRival={onSelectRival}
-              onClose={endBattle}
+              onClose={backToSolo}
               snapshotStore={snapshotStore}
               container={rootRef}
             />
@@ -936,10 +1066,20 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
         )}
       </div>
 
+      {followsCar && !hasPlayed && (
+        <button
+          type="button"
+          onClick={props.onTogglePause}
+          className="pointer-events-auto inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 self-center rounded-full bg-brand px-6 text-sm font-bold text-white shadow-[0_10px_28px_rgba(0,0,0,0.55)] transition-colors hover:bg-brand/85"
+        >
+          <Play aria-hidden="true" className="size-5" /> Play lap
+        </button>
+      )}
+
       {/* Bottom: camera strip, then telemetry or circuit facts */}
       <div className="flex shrink-0 flex-col items-center gap-2 short:flex-row short:items-end @5xl:flex-row @5xl:items-end @5xl:justify-between">
         <div className="flex w-full flex-col items-end gap-2 short:order-2 short:w-auto @5xl:order-2 @5xl:w-auto">
-          {mode === "onboard" && (
+          {followsCar && (
             <div className="pointer-events-auto hidden @5xl:block short:hidden!">
               <LiveMiniMap circuit={circuit} snapshotStore={snapshotStore} />
             </div>
@@ -950,22 +1090,24 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
               options={CAMERA_OPTIONS}
               value={cameraMode}
               onChange={onCameraModeChange}
-              isDisabled={(id) => id !== "orbit" && !hasDrivers}
+              isDisabled={(id) => id !== "orbit" && !activeLap}
             />
           </div>
         </div>
         <div className="flex w-full min-w-0 justify-center short:order-1 short:flex-1 @5xl:order-1 @5xl:flex-1">
-          {mode === "onboard" ? (
+          {followsCar ? (
             <TelemetryDock
               year={year}
               circuit={circuit}
-              activeDriver={activeDriver}
+              activeLap={activeLap}
+              showSeason={showSeason}
               snapshotStore={snapshotStore}
               isPaused={props.isPaused}
               onTogglePause={props.onTogglePause}
               playbackSpeed={props.playbackSpeed}
               onPlaybackSpeedChange={props.onPlaybackSpeedChange}
               onSeekProgress={props.onSeekProgress}
+              onSeekTime={props.onSeekTime}
               onJumpCorner={props.onJumpCorner}
             />
           ) : (

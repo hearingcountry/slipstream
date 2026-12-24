@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from "@/components/ui/icons";
 import type {
+  CircuitSeasonRaceOption,
   EntrantInfo,
   QualifyingResultRow,
   RaceDetailResponse,
@@ -21,25 +22,30 @@ import type {
 } from "@shared/types";
 import { api } from "@/lib/api";
 import {
+  buildLapOnCircuit,
   buildNightFlightData,
+  extractSurname,
   type NightFlightDriverPayloadInput,
 } from "@/lib/nightflight-track";
+import {
+  LINEUP_WORD, cameraParam, fitLapToCircuit, lapKey, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam,
+} from "@/lib/nightflight-duel";
 import { lightFor } from "@/lib/nightflight-light";
 import {
   DEFAULT_NIGHT_FLIGHT_LAYERS,
   SECTOR_NEON_HEX,
   type BuiltCircuit3D,
-  type NightFlightAtmosphere,
   type NightFlightAudioMode,
   type NightFlightCameraMode,
   type NightFlightDriverLap,
   type NightFlightEngineHandle,
   type NightFlightFrameSnapshot,
+  type NightFlightLapEntry,
   type NightFlightLayers,
   type NightFlightLineup,
-  type NightFlightMode,
 } from "@/lib/nightflight-types";
 import {
+  assignDistinctDriverColors,
   parseSessionDriverLaps,
   resolveTeamColor,
   type DriverLapGroup,
@@ -56,22 +62,26 @@ import { NightFlightHud, type SnapshotStore } from "@/components/nightflight/Nig
 
 type LoadStage = "geometry" | "telemetry" | "shaders" | "ready";
 
-interface DriverTelemetryCandidate {
-  rank: number;
-  driverId: string | null;
-  driverCode: string;
-  driverNumber: string | null;
-  driverName: string;
-  teamName: string;
-  teamColor: string;
-  lapNumber: number;
-  lapTimeSec: number;
-  gapToPoleSec: number;
-  s1Sec: number | null;
-  s2Sec: number | null;
-  s3Sec: number | null;
-  compound: string | null;
+/** A round that is ready to drive: its track, its classified laps, and every lap loaded so far. */
+interface Scene {
+  circuitId: string;
+  circuit: BuiltCircuit3D;
+  poleLap: NightFlightDriverLap | null;
+  entries: NightFlightLapEntry[];
+  laps: Map<string, Promise<LapResult>>;
 }
+
+/** A lap that can be shown, or the plain sentence that says why not. */
+type LapResult = { lap: NightFlightDriverLap; problem?: undefined } | { lap: null; problem: string };
+
+interface Opponents {
+  lineup: NightFlightLineup;
+  laps: NightFlightDriverLap[];
+  note: string | null;
+  isLoading: boolean;
+}
+
+const NO_OPPONENTS: Opponents = { lineup: "solo", laps: [], note: null, isLoading: false };
 
 interface ToastState {
   message: string;
@@ -102,19 +112,8 @@ const STAGE_ORDER: Record<LoadStage, number> = {
   ready: 3,
 };
 
-const MAX_TOP_DRIVERS = 10;
-
-function parseModeParam(raw: string | null): NightFlightMode {
-  const normalized = raw?.trim().toLowerCase();
-  if (normalized === "onboard" || normalized === "track") {
-    return normalized;
-  }
-  return "track";
-}
-
-function defaultCameraForMode(mode: NightFlightMode): NightFlightCameraMode {
-  return mode === "onboard" ? "chase" : "orbit";
-}
+const TOP_COUNT = 10;
+const RUN_UP_TIMEOUT_MS = 4000;
 
 function pickBestTelemetrySession(tiSessions: string[] | null | undefined): string {
   const sessions = tiSessions ?? [];
@@ -184,11 +183,11 @@ function numberText(v: number | string | null | undefined): string | null {
   return s === "" ? null : s;
 }
 
-function extractTop10Candidates(
+function extractLapEntries(
   raceDetail: RaceDetailResponse,
   lapsBundle: SessionLapsBundleResponse | null,
   sessionName: string,
-): DriverTelemetryCandidate[] {
+): NightFlightLapEntry[] {
   if (!lapsBundle) return [];
 
   const groups = parseSessionDriverLaps(lapsBundle);
@@ -212,12 +211,11 @@ function extractTop10Candidates(
     .slice()
     .sort((a, b) => a.positionDisplayOrder - b.positionDisplayOrder);
 
-  const rawCandidates: Array<Omit<DriverTelemetryCandidate, "rank" | "gapToPoleSec">> = [];
+  const rawCandidates: Array<Omit<NightFlightLapEntry, "key" | "season" | "round" | "session" | "rank" | "gapToPoleSec" | "surname">> = [];
   const seenCodes = new Set<string>();
 
   // 1. Primary ordering from official Qualifying / Sprint Qualifying classification
   for (const qRow of sortedQuali) {
-    if (rawCandidates.length >= MAX_TOP_DRIVERS) break;
     const code = qRow.driverCode.trim().toUpperCase();
     if (!code || seenCodes.has(code)) continue;
 
@@ -262,9 +260,8 @@ function extractTop10Candidates(
     });
   }
 
-  // 2. Fill remaining slots (or full top 10 for Race / un-classified sessions) directly from lapsBundle
+  // 2. Add whoever the classification misses (everyone in Race / un-classified sessions) directly from lapsBundle
   for (const group of groups) {
-    if (rawCandidates.length >= MAX_TOP_DRIVERS) break;
     const code = group.driverCode.toUpperCase();
     if (!code || seenCodes.has(code)) continue;
 
@@ -297,22 +294,79 @@ function extractTop10Candidates(
   if (rawCandidates.length === 0) return [];
 
   const poleTimeSec = rawCandidates[0].lapTimeSec;
+  const season = raceDetail.season.year;
   return rawCandidates.map((c, idx) => ({
     ...c,
+    key: lapKey(season, c.driverCode),
+    surname: extractSurname(c.driverName, c.driverCode),
+    season,
+    round: raceDetail.race.round,
+    session: sessionName,
     rank: idx + 1,
     gapToPoleSec: idx === 0 ? 0 : Math.max(0, c.lapTimeSec - poleTimeSec),
   }));
 }
 
+/** The lap's telemetry, and for a flying lap the one before it, whose end is the run-up to the line. */
+async function fetchLap(entry: NightFlightLapEntry): Promise<NightFlightDriverPayloadInput | null> {
+  const get = (lapNumber: number) =>
+    api.getLapTelemetry(entry.season, entry.round, entry.session, entry.driverCode, lapNumber).catch(() => null);
+  const hasRunUp = entry.lapNumber > 1 && /Qualifying|Shootout/.test(entry.session);
+  const [payload, previousLap] = await Promise.all([
+    get(entry.lapNumber),
+    // A nicety: a slow one must not hold up the lap itself
+    hasRunUp ? Promise.race([get(entry.lapNumber - 1), new Promise<null>((r) => setTimeout(r, RUN_UP_TIMEOUT_MS, null))]) : null,
+  ]);
+  return isUsableTelemetryPayload(payload)
+    ? { ...entry, payload, previousLap: isUsableTelemetryPayload(previousLap) ? previousLap : null }
+    : null;
+}
+
+async function loadLap(scene: Scene, entry: NightFlightLapEntry, pageSeason: number): Promise<LapResult> {
+  const cached = scene.laps.get(entry.key);
+  if (cached) return cached;
+  const load = fetchLap(entry).then((input): LapResult => {
+    if (!input) {
+      scene.laps.delete(entry.key); // Worth another try later
+      return { lap: null, problem: `No lap telemetry for ${entry.driverName} in ${entry.season}.` };
+    }
+    if (entry.season === pageSeason) return { lap: buildLapOnCircuit(input, scene.circuit, scene.poleLap) };
+    const fit = fitLapToCircuit(input.payload.tel, scene.circuit);
+    if (fit.verdict === "layout") {
+      return { lap: null, problem: `The track had a different layout in ${entry.season}, so that lap cannot race one from ${pageSeason}.` };
+    }
+    if (fit.verdict === "gaps") return { lap: null, problem: `The ${entry.season} lap has gaps in its position data, so it cannot be shown.` };
+    return { lap: buildLapOnCircuit(input, scene.circuit, scene.poleLap, fit) };
+  });
+  scene.laps.set(entry.key, load);
+  return load;
+}
+
+/** Everyone's best qualifying lap in another season's race at this circuit; the API layer caches both requests. */
+async function loadSeasonEntries(race: CircuitSeasonRaceOption): Promise<NightFlightLapEntry[]> {
+  const [detail, laps] = await Promise.all([
+    api.getRaceDetail(race.seasonYear, race.round),
+    api.getSessionLaps(race.seasonYear, race.round, "Qualifying"),
+  ]);
+  return extractLapEntries(detail, laps, "Qualifying");
+}
+
+const isWet = (lap: NightFlightLapEntry) => lap.compound === "INTERMEDIATE" || lap.compound === "WET";
+
+function wetNote(laps: NightFlightLapEntry[]): string | null {
+  const wet = [...new Set(laps.filter(isWet).map((l) => l.season))].sort((a, b) => b - a);
+  return wet.length > 0 ? `Wet track in ${wet.join(" and ")}, so ${wet.length > 1 ? "those laps are" : "that lap is"} slower.` : null;
+}
+
 const EMPTY_SNAPSHOT: NightFlightFrameSnapshot = {
-  mode: "track", lapTimeSec: 0, totalLapSec: 90, progress: 0, speedKph: 0, throttle: 0, brake: 0, gear: 0, rpm: 0,
+  lapTimeSec: 0, totalLapSec: 90, runUpSec: 0, progress: 0, speedKph: 0, throttle: 0, brake: 0, gear: 0, rpm: 0,
   drsActive: false, sector: 1, s1TimeSec: null, s2TimeSec: null, nextCorner: null, carDots: [], rival: null,
 };
 
 /** The driver one place ahead on the grid; for pole, whoever came second. */
-function neighbourOf(laps: NightFlightDriverLap[], code: string): NightFlightDriverLap | null {
-  const i = laps.findIndex((l) => l.driverCode === code);
-  return laps[i > 0 ? i - 1 : 1] ?? null;
+function neighbourOf<T extends { key: string }>(entries: T[], key: string): T | null {
+  const i = entries.findIndex((l) => l.key === key);
+  return entries[i > 0 ? i - 1 : 1] ?? null;
 }
 
 function formatCircuitLocation(race: RaceSummary | undefined): string {
@@ -387,14 +441,24 @@ export function NightFlight3DPage() {
     }
   }, [activeYear, activeRound]);
 
-  // Mode & Camera state (seeded from optional `?mode=track|onboard`)
-  const urlModeParam = searchParams.get("mode");
-  const initialMode = parseModeParam(urlModeParam);
-  const [mode, setMode] = useState<NightFlightMode>(initialMode);
-  const [cameraMode, setCameraMode] = useState<NightFlightCameraMode>(() =>
-    defaultCameraForMode(initialMode),
+  // Camera, driver and opponents live in the URL, so any view can be shared
+  const cameraChoice = parseCameraParam(searchParams.get("mode"));
+  const wantedDriver = parseDriverParam(searchParams.get("driver"));
+  const { lineup, season: vsSeason, code: vsCode } = useMemo(
+    () => parseVsParam(searchParams.get("vs"), activeYear), [searchParams, activeYear],
   );
-  const prevUrlModeRef = useRef<string | null>(urlModeParam);
+  const setSearchParamsRef = useRef(setSearchParams);
+  setSearchParamsRef.current = setSearchParams;
+  const updateParams = useCallback((patch: Partial<Record<"mode" | "driver" | "vs", string | null>>) => {
+    setSearchParamsRef.current((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [name, value] of Object.entries(patch)) {
+        if (value == null) next.delete(name);
+        else next.set(name, value);
+      }
+      return next;
+    }, { replace: true });
+  }, []);
 
   const [audioMode, setAudioMode] = useState<NightFlightAudioMode>("off");
   const [layers, setLayers] = useState<NightFlightLayers>(() => ({
@@ -413,16 +477,18 @@ export function NightFlight3DPage() {
   // The race's own light; the circuit decides it, so the viewer cannot pick another.
   const atmosphere = lightFor(raceDetail?.race.circuitId ?? "");
   const [sessionName, setSessionName] = useState<string>("Qualifying");
-  const [circuit, setCircuit] = useState<BuiltCircuit3D | null>(null);
-  const [driverLaps, setDriverLaps] = useState<NightFlightDriverLap[]>([]);
-  const [activeDriverCode, setActiveDriverCode] = useState<string>("");
-  const [lineup, setLineup] = useState<NightFlightLineup>("solo");
-  const [rivalCode, setRivalCode] = useState("");
+  const [scene, setScene] = useState<Scene | null>(null);
+  const [activeLap, setActiveLap] = useState<NightFlightDriverLap | null>(null);
+  const [opponents, setOpponents] = useState<Opponents>(NO_OPPONENTS);
+  const [circuitRaces, setCircuitRaces] = useState<CircuitSeasonRaceOption[]>([]);
+  const [rivalSeasonEntries, setRivalSeasonEntries] = useState<NightFlightLapEntry[]>([]);
+  const circuit = scene?.circuit ?? null;
+  // Without a car to follow only the overview makes sense
+  const cameraMode: NightFlightCameraMode = activeLap ? cameraChoice : "orbit";
   const [snapshotStore] = useState<SnapshotStore>(() => createStore(() => EMPTY_SNAPSHOT));
 
-  // Loading, background hydration, error & toast state
+  // Loading, error & toast state
   const [loadStage, setLoadStage] = useState<LoadStage>("geometry");
-  const [hydratingRivals, setHydratingRivals] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -430,8 +496,8 @@ export function NightFlight3DPage() {
   // Imperative handles & mutable refs
   const rootRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<NightFlightEngineHandle | null>(null);
-  const modeRef = useRef<NightFlightMode>(mode);
-  modeRef.current = mode;
+  const wantedDriverRef = useRef<string | null>(null);
+  wantedDriverRef.current = wantedDriver ?? (lineup === "seasons" ? vsCode : null);
 
   const stoppingRecordRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
@@ -454,17 +520,6 @@ export function NightFlight3DPage() {
       }
     };
   }, []);
-
-  // Respond to external URL `?mode=` changes (e.g., deep links or browser history)
-  useEffect(() => {
-    if (urlModeParam !== prevUrlModeRef.current) {
-      prevUrlModeRef.current = urlModeParam;
-      const nextMode = parseModeParam(urlModeParam);
-      modeRef.current = nextMode;
-      setMode(nextMode);
-      setCameraMode(defaultCameraForMode(nextMode));
-    }
-  }, [urlModeParam]);
 
   // Keep fullscreen state synchronized with browser Fullscreen API
   useEffect(() => {
@@ -493,7 +548,7 @@ export function NightFlight3DPage() {
   }, [activeYear, activeRound, raceDetail?.race.shortName]);
 
   // ==========================================================================
-  // Two-Stage Progressive Real Telemetry Loader
+  // Loader: the track from the pole lap, and the first car to show
   // ==========================================================================
 
   useEffect(() => {
@@ -501,10 +556,10 @@ export function NightFlight3DPage() {
 
     setError(null);
     setLoadStage("geometry");
-    setHydratingRivals(false);
-    setCircuit(null);
-    setDriverLaps([]);
-    setActiveDriverCode("");
+    setScene(null);
+    setActiveLap(null);
+    setOpponents(NO_OPPONENTS);
+    setCircuitRaces([]);
     snapshotStore.setState(EMPTY_SNAPSHOT);
     setIsPaused(true);
     setIsRecording(false);
@@ -564,138 +619,29 @@ export function NightFlight3DPage() {
         }
       }
 
-      const candidates = extractTop10Candidates(detail, lapsBundle, bestSession);
+      const entries = extractLapEntries(detail, lapsBundle, bestSession);
 
-      // 3. Stage 1 (Doherty Threshold < 1s): Fetch Pole Sitter (P1) immediately
+      // 3. The pole lap draws the track (or the next best one with telemetry); fetch the wanted driver along with it
       setLoadStage("telemetry");
-
-      let polePayload: NightFlightDriverPayloadInput | null = null;
-      let rivalCandidates: DriverTelemetryCandidate[] = [];
-
-      if (candidates.length > 0) {
-        const pole = candidates[0];
-        try {
-          const telPayload = await api.getLapTelemetry(
-            activeYear,
-            activeRound,
-            bestSession,
-            pole.driverCode,
-            pole.lapNumber,
-          );
-          if (cancelled) return;
-          if (isUsableTelemetryPayload(telPayload)) {
-            polePayload = { ...pole, payload: telPayload };
-            rivalCandidates = candidates.slice(1);
-          }
-        } catch {
-          if (cancelled) return;
-        }
-      }
-
-      // Fast Path: Pole telemetry succeeded -> Build 3D Circuit immediately, hydrate P2-P10 in background!
-      if (polePayload) {
-        setLoadStage("shaders");
-
-        const stage1 = buildNightFlightData({
-          raceDetail: detail,
-          lapsBundle,
-          cornersRaw,
-          driverPayloads: [polePayload],
-        });
-
-        const initialActiveCode = stage1.driverLaps[0]?.driverCode ?? polePayload.driverCode;
-        setCircuit(stage1.circuit);
-        setDriverLaps(stage1.driverLaps);
-        setActiveDriverCode(initialActiveCode);
-        setLoadStage("ready");
-
-        // Stage 2: Seamlessly hydrate P2-P10 in parallel without rebuilding circuit or resetting camera
-        if (rivalCandidates.length > 0) {
-          setHydratingRivals(true);
-          const rivalResults = await Promise.allSettled(
-            rivalCandidates.map((c) =>
-              api.getLapTelemetry(
-                activeYear,
-                activeRound,
-                bestSession,
-                c.driverCode,
-                c.lapNumber,
-              ),
-            ),
-          );
-
-          if (cancelled) return;
-
-          const hydratedPayloads: NightFlightDriverPayloadInput[] = [polePayload];
-          for (let i = 0; i < rivalCandidates.length; i++) {
-            const res = rivalResults[i];
-            if (res.status === "fulfilled" && isUsableTelemetryPayload(res.value)) {
-              hydratedPayloads.push({
-                ...rivalCandidates[i],
-                payload: res.value,
-              });
-            }
-          }
-
-          if (hydratedPayloads.length > 1) {
-            const stage2 = buildNightFlightData({
-              raceDetail: detail,
-              lapsBundle,
-              cornersRaw,
-              driverPayloads: hydratedPayloads,
-            });
-
-            if (cancelled) return;
-
-            setDriverLaps(stage2.driverLaps);
-          }
-
-          setHydratingRivals(false);
-        }
-
-        return;
-      }
-
-      // Fallback Path: P1 failed or no candidates — try P2..P10 in parallel, or build circuit from cornersRaw
-      let fallbackPayloads: NightFlightDriverPayloadInput[] = [];
-      if (candidates.length > 1) {
-        const rest = candidates.slice(1);
-        const restResults = await Promise.allSettled(
-          rest.map((c) =>
-            api.getLapTelemetry(
-              activeYear,
-              activeRound,
-              bestSession,
-              c.driverCode,
-              c.lapNumber,
-            ),
-          ),
-        );
+      const wanted = entries.find((e) => e.driverCode === wantedDriverRef.current);
+      const wantedInput = wanted ? fetchLap(wanted) : null;
+      let pole: NightFlightDriverPayloadInput | null = null;
+      for (const entry of entries.slice(0, TOP_COUNT)) {
+        pole = await (entry === wanted ? wantedInput : fetchLap(entry));
         if (cancelled) return;
-
-        fallbackPayloads = [];
-        for (let i = 0; i < rest.length; i++) {
-          const res = restResults[i];
-          if (res.status === "fulfilled" && isUsableTelemetryPayload(res.value)) {
-            fallbackPayloads.push({ ...rest[i], payload: res.value });
-          }
-        }
+        if (pole) break;
       }
-
-      setLoadStage("shaders");
-      const built = buildNightFlightData({
-        raceDetail: detail,
-        lapsBundle,
-        cornersRaw,
-        driverPayloads: fallbackPayloads,
-      });
-
+      await wantedInput;
       if (cancelled) return;
 
-      const primaryCode = built.driverLaps[0]?.driverCode ?? "";
-      setCircuit(built.circuit);
-      setDriverLaps(built.driverLaps);
-      setActiveDriverCode(primaryCode);
+      setLoadStage("shaders");
+      const built = buildNightFlightData({ raceDetail: detail, lapsBundle, cornersRaw, pole });
+      const next: Scene = { ...built, circuitId: detail.race.circuitId, entries, laps: new Map() };
+      if (built.poleLap) next.laps.set(built.poleLap.key, Promise.resolve({ lap: built.poleLap }));
+      const first = wanted && built.poleLap ? await loadLap(next, wanted, activeYear) : null;
+      if (cancelled) return;
+      setScene(next);
+      setActiveLap(first?.lap ?? built.poleLap);
       setLoadStage("ready");
     }
 
@@ -711,6 +657,104 @@ export function NightFlight3DPage() {
     };
   }, [activeYear, activeRound, reloadNonce, snapshotStore]);
 
+  // The selected driver: the shown car stays until the wanted lap has arrived
+  const activeEntry = useMemo(() => {
+    const code = wantedDriver ?? (lineup === "seasons" ? vsCode : null);
+    return scene?.entries.find((e) => e.driverCode === code) ?? scene?.poleLap ?? null;
+  }, [scene, wantedDriver, lineup, vsCode]);
+  useEffect(() => {
+    if (!scene?.poleLap || !activeEntry) return;
+    let cancelled = false;
+    void loadLap(scene, activeEntry, activeYear).then((result) => {
+      if (cancelled) return;
+      if (result.lap) { setActiveLap(result.lap); return; }
+      showToast(result.problem, "info");
+      updateParams({ driver: activeLap?.driverCode ?? null });
+    });
+    return () => { cancelled = true; };
+    // activeLap is only the car to fall back to, a change of it needs no new load
+  }, [scene, activeEntry, activeYear]);
+
+  // The other cars: each lineup loads only the laps it puts on track
+  useEffect(() => {
+    if (!scene || !activeLap || lineup === "solo") { setOpponents(NO_OPPONENTS); return; }
+    let cancelled = false;
+    const show = (laps: NightFlightDriverLap[], ...notes: Array<string | false | null | undefined>) => {
+      if (!cancelled) setOpponents({ lineup, laps, note: notes.filter(Boolean).join(" ") || null, isLoading: false });
+    };
+    const load = (entry: NightFlightLapEntry) => loadLap(scene, entry, activeYear);
+    const isActive = (e: NightFlightLapEntry) => e.key === activeLap.key;
+
+    async function loadOpponents(scene: Scene, activeLap: NightFlightDriverLap) {
+      if (lineup === "all") {
+        const results = await Promise.all(scene.entries.slice(0, TOP_COUNT).filter((e) => !isActive(e)).map(load));
+        return show(results.flatMap((r) => r.lap ?? []));
+      }
+      if (lineup === "battle" || lineup === "teammates") {
+        const others = scene.entries.filter((e) => !isActive(e));
+        const entry = lineup === "teammates"
+          ? others.find((e) => e.teamName === activeLap.teamName)
+          : others.find((e) => e.driverCode === vsCode) ?? neighbourOf(scene.entries, activeLap.key);
+        if (!entry) return show([], lineup === "teammates" ? `${activeLap.driverName}'s teammate set no lap here.` : "Nobody else set a lap here.");
+        const { lap, problem } = await load(entry);
+        return show(lap ? [lap] : [], problem);
+      }
+
+      if (activeLap.session !== "Qualifying") return show([], "Laps of other seasons need qualifying data, and this round has none.");
+      const { races } = await api.getCircuitRaces(scene.circuitId);
+      const seasons = orderSeasons(races.filter((r) => r.tiSessions.includes("Qualifying")), activeYear);
+      if (cancelled) return;
+      setCircuitRaces(seasons);
+
+      if (lineup === "poles") {
+        const results = await Promise.all(seasons.map(async (race) => {
+          const [pole] = await loadSeasonEntries(race).catch(() => []);
+          return { season: race.seasonYear, lap: pole ? (await load(pole)).lap : null };
+        }));
+        const laps = results.flatMap((r) => r.lap ?? []).sort((a, b) => b.season - a.season);
+        const missing = results.filter((r) => !r.lap).map((r) => r.season).sort((a, b) => b - a);
+        return show(laps, missing.length > 0 && `Left out: ${missing.join(", ")} (different layout or incomplete data).`, wetNote([activeLap, ...laps]));
+      }
+
+      if (vsSeason != null) {
+        const race = seasons.find((r) => r.seasonYear === vsSeason);
+        const entries = race ? await loadSeasonEntries(race) : [];
+        if (cancelled) return;
+        setRivalSeasonEntries(entries);
+        const entry = entries.find((e) => e.driverCode === vsCode);
+        if (!entry) return show([], race ? `${vsCode} set no lap here in ${vsSeason}.` : `There is no qualifying data here for ${vsSeason}.`);
+        const { lap, problem } = await load(entry);
+        return show(lap ? [lap] : [], problem, lap && wetNote([activeLap, lap]));
+      }
+
+      // No lap named: the same driver in the nearest season that can be compared, else that season's pole
+      let nearestPole: string | null = null;
+      for (const race of seasons) {
+        const entries = await loadSeasonEntries(race).catch(() => []);
+        const same = entries.find((e) => e.driverCode === activeLap.driverCode);
+        const candidate: NightFlightLapEntry | undefined = same ?? (nearestPole ? undefined : entries[0]);
+        const found: NightFlightDriverLap | null = candidate ? (await load(candidate)).lap : null;
+        if (cancelled) return;
+        if (found && same) return updateParams({ vs: found.key, driver: activeLap.driverCode });
+        if (found) nearestPole = found.key;
+      }
+      if (nearestPole) return updateParams({ vs: nearestPole, driver: activeLap.driverCode });
+      show([], "No other season has a lap that can be compared here.");
+    }
+
+    setOpponents((prev) => ({ lineup, laps: prev.lineup === lineup ? prev.laps : [], note: null, isLoading: true }));
+    loadOpponents(scene, activeLap).catch(() => show([], "Could not load the other laps. Try again."));
+    return () => { cancelled = true; };
+  }, [scene, activeLap, activeYear, lineup, vsSeason, vsCode, updateParams]);
+
+  const rivals = useMemo(() => {
+    const laps = opponents.lineup === lineup ? opponents.laps.filter((l) => l.key !== activeLap?.key) : [];
+    if (!activeLap || lineup === "all") return laps;
+    // Teammates and one driver's own older laps share a team colour, which would make them impossible to tell apart
+    return assignDistinctDriverColors([activeLap, ...laps]).slice(1).map((c, i) => ({ ...laps[i], teamColor: c.traceColor }));
+  }, [opponents, lineup, activeLap]);
+  const isDuel = lineup === "battle" || lineup === "teammates" || lineup === "seasons";
+
   // ==========================================================================
   // Navigation & Control Handlers
   // ==========================================================================
@@ -724,13 +768,18 @@ export function NightFlight3DPage() {
     return activeRound > 1 ? activeRound - 1 : null;
   }, [seasonRaces, activeRound]);
 
-  const navigateToRound = useCallback(
-    (targetRound: number) => {
-      const modeSuffix = modeRef.current !== "track" ? `?mode=${modeRef.current}` : "";
-      navigate(`/${activeYear}/race/${targetRound}/3d${modeSuffix}`);
+  // Another race keeps the camera and the kind of lineup, not the drivers
+  const openRound = useCallback(
+    (year: number, round: number) => {
+      const view = new URLSearchParams();
+      const mode = cameraParam(cameraChoice), vs = LINEUP_WORD[lineup];
+      if (mode) view.set("mode", mode);
+      if (vs) view.set("vs", vs);
+      navigate({ pathname: `/${year}/race/${round}/3d`, search: view.toString() });
     },
-    [activeYear, navigate],
+    [cameraChoice, lineup, navigate],
   );
+  const navigateToRound = useCallback((round: number) => openRound(activeYear, round), [activeYear, openRound]);
 
   useEffect(() => {
     let cancelled = false;
@@ -747,14 +796,12 @@ export function NightFlight3DPage() {
         const { races } = await api.getSeasonRaces(year, false);
         const rounds = races.map((r) => r.round).sort((a, b) => a - b);
         if (rounds.length === 0) return;
-        const target = rounds.includes(activeRound) ? activeRound : rounds[0];
-        const modeSuffix = modeRef.current !== "track" ? `?mode=${modeRef.current}` : "";
-        navigate(`/${year}/race/${target}/3d${modeSuffix}`);
+        openRound(year, rounds.includes(activeRound) ? activeRound : rounds[0]);
       } catch {
         // Keep the current season when the other one cannot be loaded
       }
     },
-    [activeRound, navigate],
+    [activeRound, openRound],
   );
 
   const handlePrevRound = useCallback(() => {
@@ -763,46 +810,8 @@ export function NightFlight3DPage() {
     }
   }, [prevRoundTarget, navigateToRound]);
 
-  const handleModeChange = useCallback(
-    (nextMode: NightFlightMode, targetCam?: NightFlightCameraMode) => {
-      modeRef.current = nextMode;
-      setMode(nextMode);
-      setCameraMode(targetCam ?? defaultCameraForMode(nextMode));
-      prevUrlModeRef.current = nextMode === "track" ? null : nextMode;
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (nextMode === "track") {
-            next.delete("mode");
-          } else {
-            next.set("mode", nextMode);
-          }
-          return next;
-        },
-        { replace: true },
-      );
-    },
-    [setSearchParams],
-  );
-
   const handleCameraModeChange = useCallback(
-    (cam: NightFlightCameraMode) => {
-      if (cam === "orbit") {
-        if (modeRef.current !== "track") {
-          handleModeChange("track", "orbit");
-        } else {
-          setCameraMode("orbit");
-        }
-        return;
-      }
-      if (driverLaps.length === 0) return;
-      if (modeRef.current !== "onboard") {
-        handleModeChange("onboard", cam);
-      } else {
-        setCameraMode(cam);
-      }
-    },
-    [driverLaps.length, handleModeChange],
+    (camera: NightFlightCameraMode) => updateParams({ mode: cameraParam(camera) }), [updateParams],
   );
 
   // Test hook for playbook-3d/tools/shot.mjs: seek, read the lap length and switch the camera from a script.
@@ -814,42 +823,24 @@ export function NightFlight3DPage() {
     };
   });
 
-  const handleExit = useCallback(() => {
-    if (modeRef.current !== "track") {
-      handleModeChange("track");
-      return;
-    }
-    navigate(`/${activeYear}/race/${activeRound}`);
-  }, [activeYear, activeRound, handleModeChange, navigate]);
+  const handleExit = useCallback(() => navigate(`/${activeYear}/race/${activeRound}`), [activeYear, activeRound, navigate]);
 
-  const activeDriver = driverLaps.find((d) => d.driverCode === activeDriverCode) ?? driverLaps[0] ?? null;
-  const rival = useMemo(() => {
-    if (lineup !== "battle" || !activeDriver) return null;
-    const picked = driverLaps.find((d) => d.driverCode === rivalCode);
-    return picked && picked !== activeDriver ? picked : neighbourOf(driverLaps, activeDriver.driverCode);
-  }, [lineup, activeDriver, driverLaps, rivalCode]);
-  const visibleRivalCodes = useMemo(
-    () => new Set(lineup === "all" ? driverLaps.map((d) => d.driverCode) : rival ? [rival.driverCode] : []),
-    [lineup, driverLaps, rival],
-  );
-
-  // Choosing the opponent as the driver swaps the two
-  const handleSelectDriver = useCallback((code: string) => {
-    if (rival && code === rival.driverCode && activeDriver) setRivalCode(activeDriver.driverCode);
-    setActiveDriverCode(code);
-    if (modeRef.current === "track") handleModeChange("onboard", "chase");
-  }, [rival, activeDriver, handleModeChange]);
-
-  const handleLineupChange = useCallback((next: NightFlightLineup) => {
-    setLineup(next);
-    // Cars are specks from the overview, so a battle starts from behind them
-    if (next === "battle" && modeRef.current === "track") handleModeChange("onboard", "chase");
-  }, [handleModeChange]);
-
-  const handleSelectRival = useCallback((code: string) => {
-    setRivalCode(code);
-    handleLineupChange("battle");
-  }, [handleLineupChange]);
+  // Cars are specks from the overview, so picking one goes to the helicopter
+  const closeUp = cameraChoice === "orbit" ? { mode: null } : {};
+  const activeCode = activeLap?.driverCode ?? null;
+  const handleSelectDriver = (code: string) => {
+    const vs = lineup === "seasons" ? { vs: LINEUP_WORD.seasons }
+      // Choosing the opponent as the driver swaps the two
+      : lineup === "battle" && activeCode && rivals[0]?.driverCode === code ? { vs: lapKey(activeYear, activeCode) } : {};
+    updateParams({ driver: code, ...vs, ...closeUp });
+  };
+  const handleLineupChange = (next: NightFlightLineup) => updateParams({
+    vs: LINEUP_WORD[next],
+    // Pole laps race this season's pole; every other lineup keeps the car on screen
+    driver: next === "poles" ? null : activeCode,
+    ...(next === "solo" || next === "all" ? {} : closeUp),
+  });
+  const handleSelectRival = (key: string) => updateParams({ vs: key, driver: activeCode, ...closeUp });
 
   const handleSnapshot = useCallback((next: NightFlightFrameSnapshot) => snapshotStore.setState(next), [snapshotStore]);
 
@@ -871,6 +862,10 @@ export function NightFlight3DPage() {
 
   const handleSeekProgress = useCallback((progress: number) => {
     engineRef.current?.seekToProgress(progress);
+  }, []);
+
+  const handleSeekTime = useCallback((timeSec: number) => {
+    engineRef.current?.seekToTime(timeSec);
   }, []);
 
   const handleJumpCorner = useCallback((delta: -1 | 1) => {
@@ -965,7 +960,7 @@ export function NightFlight3DPage() {
       const key = event.key;
       const lower = key.toLowerCase();
 
-      // Escape: exit onboard -> track, or from track -> race weekend
+      // Escape: back to the race weekend
       if (key === "Escape") {
         event.preventDefault();
         handleExit();
@@ -981,9 +976,9 @@ export function NightFlight3DPage() {
         return;
       }
 
-      // ArrowLeft / ArrowRight: jump corners in Onboard mode
+      // ArrowLeft / ArrowRight: jump corners while following a car
       if (key === "ArrowLeft" || key === "ArrowRight") {
-        if (mode === "onboard") {
+        if (cameraMode !== "orbit") {
           event.preventDefault();
           engineRef.current?.jumpCorner(key === "ArrowLeft" ? -1 : 1);
         }
@@ -992,19 +987,12 @@ export function NightFlight3DPage() {
 
       if (event.repeat) return;
 
-      // C: cycle onboard camera presets (chase -> tcam -> cockpit -> heli)
+      // C: next camera on the car (chase -> tcam -> cockpit -> heli); from the overview it starts at chase
       if (lower === "c") {
-        if (mode === "onboard") {
+        if (activeLap) {
           event.preventDefault();
-          setCameraMode((prev) => {
-            const curIdx = CAMERA_CYCLE_ORDER.indexOf(
-              prev as Exclude<NightFlightCameraMode, "orbit">,
-            );
-            return CAMERA_CYCLE_ORDER[(curIdx + 1) % CAMERA_CYCLE_ORDER.length];
-          });
-        } else if (driverLaps.length > 0) {
-          event.preventDefault();
-          handleModeChange("onboard", "chase");
+          const next = CAMERA_CYCLE_ORDER.indexOf(cameraMode as Exclude<NightFlightCameraMode, "orbit">) + 1;
+          handleCameraModeChange(CAMERA_CYCLE_ORDER[next % CAMERA_CYCLE_ORDER.length]);
         }
         return;
       }
@@ -1016,15 +1004,15 @@ export function NightFlight3DPage() {
         return;
       }
 
-      // T: Top View in Circuit mode
-      if (lower === "t" && mode === "track") {
+      // T: top view in the overview
+      if (lower === "t" && cameraMode === "orbit") {
         event.preventDefault();
         engineRef.current?.setTopView();
         return;
       }
 
-      // R: Reset Orbit View in Circuit mode
-      if (lower === "r" && mode === "track") {
+      // R: reset the overview
+      if (lower === "r" && cameraMode === "orbit") {
         event.preventDefault();
         engineRef.current?.resetOrbitView();
         return;
@@ -1039,7 +1027,7 @@ export function NightFlight3DPage() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mode, driverLaps.length, handleExit, handleModeChange]);
+  }, [cameraMode, activeLap, handleExit, handleCameraModeChange]);
 
   // ==========================================================================
   // Derived HUD Labels
@@ -1315,18 +1303,15 @@ export function NightFlight3DPage() {
           <NightFlightCanvas
             circuitId={raceDetail?.race.circuitId ?? ""}
             circuit={circuit}
-            driverLaps={driverLaps}
-            activeDriverCode={activeDriverCode}
-            visibleRivalCodes={visibleRivalCodes}
-            seasonYear={activeYear}
-            mode={mode}
+            activeLap={activeLap}
+            rivals={rivals}
+            isDuel={isDuel}
             cameraMode={cameraMode}
             atmosphere={atmosphere}
             audioMode={audioMode}
             layers={layers}
             isPaused={isPaused}
             playbackSpeed={playbackSpeed}
-            battleRivalCode={rival?.driverCode ?? null}
             onSnapshot={handleSnapshot}
             onRecordingStateChange={setIsRecording}
             engineRef={engineRef}
@@ -1341,14 +1326,20 @@ export function NightFlight3DPage() {
             onSelectRound={navigateToRound}
             sessionName={sessionName}
             circuit={circuit}
-            driverLaps={driverLaps}
-            activeDriver={activeDriver}
+            entries={scene?.entries ?? []}
+            activeLap={activeLap}
+            pendingKey={activeEntry && activeEntry.key !== activeLap?.key ? activeEntry.key : null}
             onSelectDriver={handleSelectDriver}
             lineup={lineup}
             onLineupChange={handleLineupChange}
-            rival={rival}
+            rivals={rivals}
+            isDuel={isDuel}
+            opponentNote={opponents.note}
+            isLoadingOpponents={opponents.isLoading}
+            circuitRaces={circuitRaces}
+            rivalSeason={vsSeason}
+            rivalSeasonEntries={rivalSeasonEntries}
             onSelectRival={handleSelectRival}
-            mode={mode}
             cameraMode={cameraMode}
             onCameraModeChange={handleCameraModeChange}
             atmosphere={atmosphere}
@@ -1368,6 +1359,7 @@ export function NightFlight3DPage() {
             onTopView={handleTopView}
             onResetView={handleResetView}
             onSeekProgress={handleSeekProgress}
+            onSeekTime={handleSeekTime}
             onJumpCorner={handleJumpCorner}
             onToggleFullscreen={handleToggleFullscreen}
             isFullscreen={isFullscreen}
@@ -1376,7 +1368,7 @@ export function NightFlight3DPage() {
           />
 
           {/* Subtle Circuit Diorama notice when an un-run/legacy race has no car telemetry yet */}
-          {!hydratingRivals && driverLaps.length === 0 && (
+          {!activeLap && (
             <div className="pointer-events-none absolute top-[124px] left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-lg border border-amber-400/30 bg-surface-sunken/92 px-3 py-1.5 text-xs font-medium text-amber-200 @5xl:top-[76px]">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
               <span>Circuit only: no lap telemetry for this round yet</span>

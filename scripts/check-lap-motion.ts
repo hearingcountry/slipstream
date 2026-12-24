@@ -25,7 +25,7 @@ function lap(lapTimeSec: number): NightFlightDriverLap {
       throttle: 50, brake: 0, gear: 5, rpm: 10000, drs: false, lateralM: 0,
     };
   });
-  return { lapTimeSec, samples: smoothLapMotion(raw, frames, LEN, lapTimeSec) } as NightFlightDriverLap;
+  return { lapTimeSec, samples: smoothLapMotion(raw, frames, LEN, lapTimeSec), runUp: [] } as NightFlightDriverLap;
 }
 
 const a = lap(90), b = lap(90.4), dt = 1 / 60;

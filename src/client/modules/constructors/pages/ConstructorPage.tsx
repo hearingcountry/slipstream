@@ -4,7 +4,7 @@ import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { ConstructorHistoryResponse, SeasonOverviewResponse, SeasonSummary } from "@shared/types";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
-import { getTeamPhoto } from "@/lib/photos";
+import { getTeamPhoto } from "@/lib/team-photos";
 import { ReuiSelect } from "@/components/ui/select";
 import { formatCountryName } from "@/modules/compare";
 import { AllTimeStrip } from "../components/AllTimeStrip";
@@ -175,14 +175,10 @@ export default function ConstructorPage() {
       </div>
       {teams.length === 0 && <p className="text-muted-foreground">No constructors available for this season.</p>}
       {teams.length > 0 && visible.length === 0 && <p className="text-muted-foreground">No constructors match your search.</p>}
-      {year === 2026 && <p className="text-xs text-zinc-400">Team photos from Wikimedia Commons, cropped. Credits are on each team page and in <a className="underline" href="https://github.com/hearingcountry/slipstream/blob/main/NOTICE.md" target="_blank" rel="noreferrer">NOTICE.md</a>.</p>}
+      {teams.some((entry) => getTeamPhoto(year, entry.constructorId)) && <p className="text-xs text-zinc-400">Team photos from Wikimedia Commons, cropped. Credits are on each team page and in <a className="underline" href="https://github.com/hearingcountry/slipstream/blob/main/NOTICE.md" target="_blank" rel="noreferrer">NOTICE.md</a>.</p>}
     </>}
     {!loading && !error && constructorId && !team && !standing && <p className="text-muted-foreground">This constructor has no data for {year}. Choose another season.</p>}
     {!loading && !error && constructorId && (team || standing) && <>
-      <section aria-label="Championship statistics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[["Position", standing ? `P${standing.position}` : "—"], ["Points", standing?.points ?? "—"], ["Wins", standing?.wins ?? "—"], ["Finish rate", reliability ? `${reliability.completionRate.toFixed(1)}%` : "—"]].map(([label,value]) =>
-          <div key={label} className="rounded-xl border border-border border-t-4 bg-card p-4" style={{ borderTopColor: team?.teamColor }}><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-4xl font-bold text-white">{value}</p></div>)}
-      </section>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="font-semibold text-white">Drivers</h2>
@@ -196,6 +192,7 @@ export default function ConstructorPage() {
         <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="font-semibold text-white">Season details</h2>
           <dl className="mt-3 divide-y divide-border text-sm">
+            <div className="flex justify-between gap-3 py-3"><dt className="text-muted-foreground">Finish rate</dt><dd>{reliability ? `${reliability.completionRate.toFixed(1)}% of races started` : "Unavailable"}</dd></div>
             <div className="flex justify-between gap-3 py-3"><dt className="text-muted-foreground">Power unit</dt><dd>{team?.engineManufacturer ?? "Unavailable"}</dd></div>
             <div className="flex justify-between gap-3 py-3"><dt className="text-muted-foreground">Chassis</dt><dd>{team?.chassisName ?? "Unavailable"}</dd></div>
             <div className="flex justify-between gap-3 py-3"><dt className="text-muted-foreground">Fastest DHL pit stop</dt><dd>{pit ? `${pit.fastestSec.toFixed(2)}s` : "Unavailable"}</dd></div>

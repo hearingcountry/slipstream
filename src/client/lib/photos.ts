@@ -1,10 +1,10 @@
 /// <reference types="vite/client" />
 const URLS = import.meta.glob<string>("../assets/{teams,circuits}/*.webp", { eager: true, query: "?url", import: "default" });
 
-// Self-hosted copies (resized) of Wikimedia Commons photos. Keep NOTICE.md in step.
+// Self-hosted copies (resized), from Wikimedia Commons unless `source` says otherwise. Keep NOTICE.md in step.
 const china = (file: string) => ({ file, author: "Liauzh", license: "CC BY 4.0" });
 
-type Photo = { file: string; author: string; license: string };
+type Photo = { file: string; author: string; license: string; source?: string };
 
 const PHOTOS_2026: Record<string, Photo> = {
   alpine: china("2026 Chinese GP - Alpine - Pierre Gasly - Qualifying.jpg"),
@@ -31,6 +31,12 @@ const CIRCUIT_PHOTOS: Record<string, Photo> = {
   "las-vegas": { file: "2024 Las Vegas Grand Prix at the Sphere - Saturday, November 23, Orbi.jpg", author: "Nascar9919", license: "CC BY 4.0" },
   lusail: { file: "WTCC 2016, Qatar.jpg", author: "Dmitry Racer", license: "CC BY-SA 4.0" },
   "marina-bay": { file: "Singapore (SG), Marina Bay Street Circuit, F1 Pit Building -- 2019 -- 4478.jpg", author: "Dietmar Rabich", license: "CC BY-SA 4.0" },
+  madring: {
+    file: "S2C_30TVK_20260912_0_L2A",
+    author: "Contains modified Copernicus Sentinel data 2026",
+    license: "Copernicus Sentinel terms",
+    source: "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2C_30TVK_20260912_0_L2A",
+  },
   melbourne: planet("Melbourne Grand Prix Circuit, March 22, 2018 SkySat (cropped).jpg"),
   "mexico-city": planet("Autódromo Hermanos Rodríguez, June 4, 2018 SkySat.jpg"),
   miami: { file: "Miami Grand Prix startfinish.jpg", author: "Bassfish22", license: "CC BY-SA 4.0" },
@@ -53,7 +59,7 @@ function resolve(folder: string, id: string, photo: Photo | undefined) {
     ...photo,
     small: URLS[`../assets/${folder}/${id}-640.webp`],
     large: URLS[`../assets/${folder}/${id}-1280.webp`],
-    source: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(photo.file.replaceAll(" ", "_"))}`,
+    source: photo.source ?? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(photo.file.replaceAll(" ", "_"))}`,
   };
 }
 

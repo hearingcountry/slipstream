@@ -17,6 +17,7 @@ src/
       compare/                 era compare
       drivers/                 driver dossier
       constructors/            constructor list, team pages and team history
+      radio/                   radio archive search
     components/
       ui/ charts/ brand/       shared UI, chart wrapper, logo
       nightflight/             3D circuit (see "Known exceptions")

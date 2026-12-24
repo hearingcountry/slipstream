@@ -16,6 +16,7 @@ const WorldAtlasPage = lazy(() => import("@/modules/atlas/pages").then((m) => ({
 const NightFlight3DPage = lazy(() => import("@/pages/NightFlight3DPage"));
 const ConstructorPage = lazy(() => import("@/modules/constructors/pages").then((m) => ({ default: m.ConstructorPage })));
 const DriverDossierPage = lazy(() => import("@/modules/drivers/pages").then((m) => ({ default: m.DriverDossierPage })));
+const RadioArchivePage = lazy(() => import("@/modules/radio/pages").then((m) => ({ default: m.RadioArchivePage })));
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -121,6 +122,7 @@ export function App() {
             <Route path="/" element={<><FirstPaint year={2026} /><Navigate to="/2026" replace /></>} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="/atlas" element={<WorldAtlasPage />} />
+            <Route path="/radio" element={<RadioArchivePage />} />
             <Route path="/night-flight" element={<NightFlight3DPage />} />
             <Route path="/constructors" element={<ConstructorPage />} />
             <Route path="/constructors/:constructorId" element={<ConstructorPage />} />

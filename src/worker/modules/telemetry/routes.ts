@@ -398,19 +398,19 @@ telemetryRoutes.get("/seasons/:year/races/:round/:session/radio", async (c) => {
     for (let offset = 0; offset < keys.length; offset += 80) {
       const batch = keys.slice(offset, offset + 80);
       statements.push(c.env.DB.prepare(
-        `SELECT clip_file, transcript FROM radio_transcripts
+        `SELECT clip_file, transcript, source FROM radio_transcripts
          WHERE season_year = ? AND clip_file IN (${batch.map(() => "?").join(", ")})`,
       ).bind(Number(c.req.param("year")), ...batch));
     }
-    const results = await c.env.DB.batch<{ clip_file: string; transcript: string }>(statements);
-    const transcripts = Object.fromEntries(results.flatMap(({ results: rows }) =>
-      rows.map(({ clip_file, transcript }) => [clip_file, transcript]),
-    ));
+    const results = await c.env.DB.batch<{ clip_file: string; transcript: string; source: string }>(statements);
+    const rows = results.flatMap((result) => result.results);
+    const transcripts = Object.fromEntries(rows.map(({ clip_file, transcript }) => [clip_file, transcript]));
+    const transcriptSources = [...new Set(rows.map((row) => row.source))].sort();
     void response.body.cancel().catch(() => {});
     const headers = new Headers(response.headers);
     headers.delete("Content-Length");
     headers.set("Cache-Control", "public, max-age=300");
-    return new Response(JSON.stringify({ ...radio, transcripts }), { headers });
+    return new Response(JSON.stringify({ ...radio, transcripts, transcriptSources }), { headers });
   } catch (error) {
     // Preserve radio playback if the optional transcript index or upstream JSON fails.
     console.warn("[radio] Transcript lookup unavailable", error);

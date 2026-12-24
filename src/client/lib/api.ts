@@ -7,6 +7,7 @@ import type {
   DhlPitStopRow,
   DriverDossierResponse,
   RaceDetailResponse,
+  RadioSearchResponse,
   RaceSummary,
   SeasonOverviewResponse,
   SeasonSummary,
@@ -116,6 +117,12 @@ export const api = {
     fetchJson<TiTeamRadioRaw>(
       `/api/v1/seasons/${year}/races/${round}/${encodeURIComponent(session)}/radio?transcripts=1`,
     ),
+
+  searchRadio: (params: { q?: string; year?: string; driver?: string; page?: number }) => {
+    const sp = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) if (value) sp.set(key, String(value));
+    return fetchJson<RadioSearchResponse>(`/api/v1/radio/search?${sp}`);
+  },
 
   getLapTelemetry: (year: number, round: number, session: string, driver: string, lap: number) =>
     fetchJson<TiTelemetryPayload>(

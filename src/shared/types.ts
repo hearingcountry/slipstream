@@ -506,8 +506,34 @@ export interface TiRcmRaw {
   lap: Array<number | string | null>;
 }
 
+export interface RadioSearchClip {
+  id: string;
+  seasonYear: number;
+  round: number | null;
+  raceName: string | null;
+  /** Local date of the recording, YYYY-MM-DD. */
+  date: string;
+  driverId: string | null;
+  driverCode: string | null;
+  driverName: string | null;
+  teamColor: string | null;
+  transcript: string;
+  /** "mikcil" (published dataset) or "whisper" (made by this project). */
+  source: string;
+  audioPath: string | null;
+}
+
+export interface RadioSearchResponse {
+  total: number;
+  page: number;
+  pageSize: number;
+  clips: RadioSearchClip[];
+}
+
 export interface TiTeamRadioRaw {
   transcripts?: Record<string, string>;
+  /** Where this session's transcripts come from: "mikcil", "whisper" or both. */
+  transcriptSources?: string[];
   /** Columnar format used by real TracingInsights/2026 team_radio.json */
   drv?: string[];
   dNum?: Array<string | number>;

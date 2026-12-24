@@ -937,9 +937,40 @@ export const TiRcmRawSchema = z
   .passthrough()
   .openapi("TiRcmRaw");
 
+export const RadioSearchQuerySchema = z.object({
+  q: z.string().trim().min(2).max(80).optional().openapi({ description: "Phrase to find", example: "box box" }),
+  year: z.coerce.number().int().min(1950).max(2100).optional().openapi({ example: 2024 }),
+  driver: z.string().regex(/^[a-z0-9-]{1,80}$/).optional()
+    .openapi({ description: "Canonical f1db driver ID", example: "lewis-hamilton" }),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+
+export const RadioSearchResponseSchema = z
+  .object({
+    total: z.number().int(),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+    clips: z.array(z.object({
+      id: z.string(),
+      seasonYear: z.number().int(),
+      round: z.number().int().nullable(),
+      raceName: z.string().nullable(),
+      date: z.string(),
+      driverId: z.string().nullable(),
+      driverCode: z.string().nullable(),
+      driverName: z.string().nullable(),
+      teamColor: z.string().nullable(),
+      transcript: z.string(),
+      source: z.string(),
+      audioPath: z.string().nullable(),
+    })),
+  })
+  .openapi("RadioSearchResponse");
+
 export const TiTeamRadioRawSchema = z
   .object({
     transcripts: z.record(z.string(), z.string()).optional(),
+    transcriptSources: z.array(z.string()).optional(),
     drv: z.array(z.string()).optional(),
     dNum: z.array(z.union([z.string(), z.number()])).optional(),
     date: z.array(z.string()).optional(),

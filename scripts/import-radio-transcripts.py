@@ -94,7 +94,7 @@ def main():
         batch = ",\n".join(values[start:start + 25])
         statements.append(
             "INSERT INTO radio_transcripts (season_year, clip_file, transcript) VALUES\n"
-            f"{batch}\nON CONFLICT (season_year, clip_file) DO UPDATE SET transcript = excluded.transcript;"
+            f"{batch}\nON CONFLICT (season_year, clip_file) DO UPDATE SET transcript = excluded.transcript, source = 'mikcil';"
         )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text("\n\n".join(statements) + "\n", encoding="utf-8")

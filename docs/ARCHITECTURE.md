@@ -28,6 +28,7 @@ src/
     modules/<name>/            one folder per API area
       routes.ts                the routes for that area
     modules/seasons/first-paint.ts  server-rendered champion banner
+    modules/search/            global search over every season
     services/                  data access and upstream readers (shared)
     schemas/                   OpenAPI schemas (shared)
   shared/                      types and constants used by both client and worker

@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
-import { C, clamp, cutaway, groundUniforms, makeBox, makeCanvasTex, makeHoardingTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
+import { C, clamp, computeTrackside, densifyCircuit, groundUniforms, makeBox, makeCanvasTex, makeHoardingTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
 import { facadeTextures } from "./nightflight-buildings";
 import { fbm, smooth } from "./nightflight-noise";
 import { buildForest } from "./nightflight-vegetation";
 import { buildWater } from "./nightflight-water";
+import { buildTunnel } from "./nightflight-venue-monaco-tunnel";
+import { buildLandmarks } from "./nightflight-venue-monaco-landmarks";
 
 // ============================================================================
 // Monte Carlo. Landmarks are drawn on one hand-made map (metres, x east, z south);
@@ -19,7 +21,6 @@ const MAP_CORNERS: Record<number, P2> = {
   10: [-23, -52], 11: [-67, -36], 12: [-290, -5], 13: [-323, 134], 14: [-307, 159], 15: [-282, 289], 16: [-293, 308], 17: [-278, 380], 18: [-201, 460], 19: [-276, 474],
 };
 const ROCK: P2[] = [[-470, 640], [-400, 596], [-300, 578], [-200, 566], [-60, 552], [60, 546], [150, 543], [210, 550], [226, 582], [150, 650], [50, 700], [-100, 735], [-300, 755], [-460, 770], [-520, 720]];
-const TUNNEL: P2 = [0.452, 0.563]; // lap progress in and out
 const QUAY_Y = 1.1;
 
 interface Layout {
@@ -28,6 +29,8 @@ interface Layout {
   shore: (x: number, z: number) => { s: number; quay: boolean };
   rock: (x: number, z: number) => number; // positive inside the headland
   trackY: (x: number, z: number) => number;
+  /** What to add to ground of height h so that the town's slope starts at the tunnel's roof instead of at its road. */
+  bank: (x: number, z: number, h: number) => number;
   coast: Array<{ p: P2; quay: boolean }>;
 }
 
@@ -67,16 +70,20 @@ function layoutOf(circuit: BuiltCircuit3D): Layout {
     const off = 17 + 9 * room;
     front.push({ p: [f.pos[0] - f.right[0] * off, f.pos[2] - f.right[2] * off], quay: true });
   }
+  // The sea comes close to the tunnel, so that it can be seen through its open side
+  const gallery: Layout["coast"] = [];
+  for (let u = 0.545; u > 0.455; u -= 0.004) { const f = sampleFrame(circuit.frames, u); gallery.push({ p: [f.pos[0] - f.right[0] * 30, f.pos[2] - f.right[2] * 30], quay: true }); }
   const coast = [
     ...natural([[-9500, 5200], [-4200, 2900], [-3000, 2350], [-2400, 1750], [-1700, 1320], [-1150, 1040], [-800, 920], [-660, 850], [-480, 800], [-300, 768], [-100, 748], [60, 712], [170, 650], [240, 580]]),
     ...built([[226, 520], [100, 503], [-60, 498], [-176, 498]]), ...front,
-    ...built([[-20, -10], [60, -15], [125, -28], [210, -50], [300, -78], [338, -98], [392, -122], [412, -165], [402, -212], [428, -255], [434, -310], [432, -350], [447, -392], [436, -430], [432, -470]]),
+    ...built([[-20, -10], [60, -15], [125, -28], [165, -45]]), ...gallery, ...built([[418, -392], [436, -430], [432, -470]]),
     ...natural([[450, -520], [500, -590], [600, -665], [760, -740], [1000, -840], [1400, -1000], [2200, -1500], [3400, -2200], [5000, -2100], [5600, -1500], [6200, -2600], [9500, -5200]]),
   ];
   const sea: P2[] = [...coast.map((c) => c.p), [9500, 9500], [-9500, 9500]], rockPoly = ROCK.map(([x, z]) => to(x, z));
   const fx = Float64Array.from(circuit.frames, (f) => f.pos[0]), fy = Float64Array.from(circuit.frames, (f) => f.pos[1]), fz = Float64Array.from(circuit.frames, (f) => f.pos[2]);
   // Flat arrays: the terrain and the building rows ask for the shore some hundred thousand times
   const sx = Float64Array.from(sea, (p) => p[0]), sz = Float64Array.from(sea, (p) => p[1]), m = sea.length;
+  const [tIn, tOut] = circuit.tunnel!, cover = circuit.frames.filter((f) => f.progress >= tIn && f.progress <= tOut);
   const layout: Layout = {
     to, coast,
     shore: (x, z) => {
@@ -108,6 +115,13 @@ function layoutOf(circuit: BuiltCircuit3D): Layout {
       }
       return Math.min(sum / w, cap);
     },
+    bank: (x, z, h) => {
+      let best = Infinity, f = cover[0];
+      for (const c of cover) { const d2 = (c.pos[0] - x) ** 2 + (c.pos[2] - z) ** 2; if (d2 < best) { best = d2; f = c; } }
+      const dx = x - f.pos[0], dz = z - f.pos[2], l = dx * f.right[0] + dz * f.right[2], s = dx * f.tangent[0] + dz * f.tangent[2];
+      const k = smooth(10, 19, l) * smooth(110, 80, l) * smooth(-20, -2, s) * smooth(26, 6, s);
+      return k * (f.pos[1] + Math.min(17, 7 + Math.max(0, l - 20) * 0.17) - h);
+    },
   };
   layouts.set(circuit, layout);
   return layout;
@@ -126,6 +140,7 @@ function shape(x: number, z: number, _h: number, d: number, circuit: BuiltCircui
   let h = road + (hill - road) * smooth(30, 230, d);
   const r = L.rock(x, z);
   if (r > -60) h += (5 - h) * smooth(-60, -10, r);
+  if (d < 115) h = Math.max(h, h + L.bank(x, z, h));
   if (quay) h = Math.min(h, quayTop(h, s)) - 0.8 * smooth(105, 82, s);
   return h + (-11 - h) * smooth(quay ? 26 : 34, quay ? 6 : -4, s);
 }
@@ -326,11 +341,13 @@ function yacht(len: number, decks: number): { body: THREE.BufferGeometry; glass:
 const build: Venue["build"] = (kit: VenueKit) => {
   const { circuit, sides, group, arch, rand, uTime, ground, clear, facing, instance, keep, sc, seaY } = kit, { frames, trackHalfWidthM: hw } = circuit, n = frames.length;
   const L = layoutOf(circuit), len = circuit.totalLengthM, any = <T,>(list: T[]) => list[Math.floor(rand() * list.length)];
-  const wallAt = (u: number, side: 0 | 1) => { const i = (((u % 1) + 1) % 1) * n, a = Math.floor(i) % n, w = sides[side].wall; return w[a] + (w[(a + 1) % n] - w[a]) * (i % 1); };
+  // The track mesh has three times the frames: what stands beside the road has to follow those, or it cuts the corners
+  const fine = densifyCircuit(circuit, 3), fineSides = computeTrackside(fine, sc.street), N = fine.frames.length;
+  const wallAt = (u: number, side: 0 | 1) => { const i = (((u % 1) + 1) % 1) * N, a = Math.floor(i) % N, w = fineSides[side].wall; return w[a] + (w[(a + 1) % N] - w[a]) * (i % 1); };
   const at = (u: number) => Math.floor((((u % 1) + 1) % 1) * n) % n;
   /** World point beside the track: `off` metres past the barrier on one side, plus the direction away from the track. */
   const beside = (u: number, side: 0 | 1, off: number) => {
-    const f = sampleFrame(frames, u), s = side ? 1 : -1, l = (wallAt(u, side) + off) * s;
+    const f = sampleFrame(fine.frames, u), s = side ? 1 : -1, l = (wallAt(u, side) + off) * s;
     return { x: f.pos[0] + f.right[0] * l, y: f.pos[1], z: f.pos[2] + f.right[2] * l, ox: f.right[0] * s, oz: f.right[2] * s };
   };
   const flat = (color: number, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...more });
@@ -445,8 +462,12 @@ const build: Venue["build"] = (kit: VenueKit) => {
   {
     const off = new THREE.Vector3(), goal = new THREE.Vector3(), aim = (u: number, out: THREE.Vector3) => { const f = sampleFrame(frames, u); out.set(14 * f.right[0] - 28 * f.tangent[0], 30, 14 * f.right[2] - 28 * f.tangent[2]); return f; };
     aim(0.9, off);
-    for (let u = 0.9; u < 1.91; u += 3 / len) {
-      const f = aim(u, goal);
+    for (let u = 0.9, cut = false; u < 1.91; u += 3 / len) {
+      const f = aim(u, goal), under = (u % 1) - circuit.tunnel![0] > 4 / len && (u % 1) - circuit.tunnel![1] < 14 / len;
+      // Under the roof the picture comes from the chase camera; the helicopter starts afresh behind the exit
+      if (under || cut) off.copy(goal);
+      cut = under;
+      if (under) continue;
       off.lerp(goal, 1 - Math.exp((-4.6 * 3) / Math.max(12, f.speedHintKph / 3.6)));
       for (let t = 0.1; t <= 1.12; t += 0.05) {
         const k = key(f.pos[0] + off.x * t, f.pos[2] + off.z * t), y = f.pos[1] + off.y * t - 2;
@@ -494,38 +515,9 @@ const build: Venue["build"] = (kit: VenueKit) => {
   let casinoAt: THREE.Matrix4 | null = null;
   const plant = (list: THREE.Matrix4[], x: number, y: number, z: number, size: number) => { const a = rand() * 6.28; list.push(facing(x, y - 0.1, z, Math.sin(a), Math.cos(a), size, size * (0.9 + rand() * 0.25), size)); };
 
-  // Casino: long Belle Epoque palace with twin towers and green copper roofs, facing its square
-  const squareY = frames[at(circuit.corners.find((c) => c.number === 4)?.progress ?? 0.266)].pos[1], [sqX, sqZ] = L.to(182, -318);
-  {
-    const [x, z] = L.to(236, -290), l = Math.hypot(sqX - x, sqZ - z), dx = (sqX - x) / l, dz = (sqZ - z) / l, copper = "#a3bcab", ivory = "#fff6df", gold = "#d9b45a", w = 70;
-    const parts: Part[] = [[walls(w, 14, 28), "#ffffff"], [walls(28, 17.5, 34), "#ffffff"]], add = (hex: string, g: THREE.BufferGeometry) => parts.push(tag(g, hex));
-    const mansard = (mw: number, h: number, d: number, y: number, mx = 0, mz = 0) => new THREE.CylinderGeometry(0.5, 0.7072, 1, 4, 1).rotateY(Math.PI / 4).scale(mw, h, d).translate(mx, y + h / 2, mz);
-    add("#fbf4e4", makeBox(w + 7, 40, 35, 0, -20.4, 0));
-    // Garden terraces step down towards the sea
-    for (let k = 0; k < 3; k++) {
-      const y = -7 * k - 0.4, tw = w + 6 + k * 3, tz = -20 - k * 7;
-      if (k < 2) add("#fbf4e4", makeBox(tw, 30, 7.4, 0, y - 15, tz)); else parts.push([walls(tw, 21, 7.4).translate(0, y - 21, tz), "#ffffff"]); add("#fff6df", makeBox(tw + 0.6, 0.4, 0.5, 0, y + 0.95, tz - 3.5)); add("#fff6df", makeBox(tw, 0.35, 7.6, 0, y - 0.05, tz));
-      add("#5d7d3c", makeBox(tw * 0.42, 0.7, 3.4, -tw * 0.25, y + 0.3, tz + 0.6)); add("#5d7d3c", makeBox(tw * 0.42, 0.7, 3.4, tw * 0.25, y + 0.3, tz + 0.6));
-      for (let c = -8; c <= 8; c++) { add("#fff6df", makeBox(0.3, 0.9, 0.3, (c * tw) / 17, y + 0.5, tz - 3.5)); if (k < 2) add("#6d6350", makeBox(tw / 26, 3, 0.2, (c * tw) / 17.5, y - 2.6, tz - 3.72)); }
-    } add(ivory, makeBox(w + 1.2, 1, 29.2, 0, 14.2, 0)); add(ivory, makeBox(29.2, 1, 35.2, 0, 17.8, 0)); add(copper, mansard(w, 5, 27, 14.6)); add(copper, mansard(28, 6, 33, 18.2));
-    for (const s of [-1, 1]) {
-      parts.push([walls(7, 24.5, 7).translate(s * 15, 0, 16), "#ffffff"]);
-      add(ivory, makeBox(8.2, 0.8, 8.2, s * 15, 24.7, 16)); add(ivory, makeBox(5.4, 4, 5.4, s * 15, 27, 16));
-      add(copper, new THREE.SphereGeometry(3.7, 12, 8, 0, 7, 0, 1.6).scale(1, 1.25, 1).translate(s * 15, 28.8, 16)); add(gold, new THREE.ConeGeometry(0.4, 4, 6).translate(s * 15, 35, 16));
-      for (const c of [4.2, 9]) add(ivory, new THREE.CylinderGeometry(0.6, 0.7, 13, 10).translate(s * c, 6.5, 18.6));
-    }
-    add(ivory, makeBox(23, 1.6, 4, 0, 13.6, 18)); add(gold, new THREE.CylinderGeometry(2.1, 2.1, 0.5, 20).rotateX(Math.PI / 2).translate(0, 19.6, 17.8)); add("#fbfaf4", new THREE.CylinderGeometry(1.7, 1.7, 0.6, 20).rotateX(Math.PI / 2).translate(0, 19.6, 17.9));
-    add("#5a4634", makeBox(3.4, 5, 0.3, 0, 2.6, 17.15)); add("#e8dcc4", makeBox(26, 0.9, 8, 0, 0.2, 20)); add("#b03a2e", makeBox(4, 0.08, 9, 0, 0.7, 20.6));
-    casinoAt = facing(x, squareY, z, dx, dz);
-    instance(bake(parts), facade.belle, [casinoAt], arch, [C("#f3e2c0")]);
-    claim(x, z, dx, dz, w + 6, 40); claim(x - dx * 28, z - dz * 28, dx, dz, w + 14, 24);
-    // Square: paving, lawn ring, flower bed, fountain, palms
-    const disc = (r: number, h: number, y: number, hex: string) => tag(new THREE.CylinderGeometry(r, r, h, 40).translate(0, y, 0), hex);
-    mesh(new THREE.CylinderGeometry(30, 30, 3, 48).translate(sqX, squareY - 1.5, sqZ), paving);
-    mesh(bake([disc(17, 0.5, 0.15, "#d8cfbe"), disc(16.4, 0.5, 0.2, "#4d7a2c"), disc(9.4, 0.7, 0.3, "#b5476a"), disc(8.4, 0.7, 0.36, "#4d7a2c"), disc(6.4, 0.9, 0.45, "#e6ddcb"), disc(5.9, 0.9, 0.48, "#4fa3b5"), disc(1, 1.8, 1, "#e6ddcb"), disc(2.2, 0.3, 1.9, "#e6ddcb")]).translate(sqX, squareY, sqZ), paint);
-    for (let k = 0; k < 14; k++) { const a = (k / 14) * 6.283, r = k % 2 ? 14 : 24, px = sqX + Math.cos(a) * r, pz = sqZ + Math.sin(a) * r; if (clear(px, pz, 4)) plant(palms, px, squareY, pz, 1.15 + rand() * 0.4); }
-    claim(sqX, sqZ, 1, 0, 48, 48);
-  }
+  // Casino square, Mirabeau, the hairpin hotel and Portier; the crowd further down stands on the casino's terrace
+  const squareY = frames[at(circuit.corners.find((c) => c.number === 4)?.progress ?? 0.266)].pos[1];
+  casinoAt = buildLandmarks({ kit, squareY, paving, to: L.to, beside, claim, nightLights, palm: (x, y, z, size) => plant(palms, x, y, z, size) });
 
   // Chapel in the ravine behind the first corner
   {
@@ -560,32 +552,13 @@ const build: Venue["build"] = (kit: VenueKit) => {
     }
   }
 
-  // Seafront hotel: stepped hexagons on the tunnel's sea side, then the hall with the painted roof
-  {
-    const hex = (r: number, h: number, y: number) => {
-      const g = new THREE.CylinderGeometry(r, r, h, 6, 1, true).toNonIndexed(), uv = g.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 6 * Math.round(r / FLOOR)) / 4, (uv.getY(i) * h) / TILE);
-      g.computeVertexNormals();
-      return g.translate(0, y + h / 2, 0);
-    };
-    const lid = (r: number, y: number, c: string) => tag(new THREE.CylinderGeometry(r, r, 0.5, 6).translate(0, y, 0), c), hotel: Part[] = [], mats: THREE.Matrix4[] = [];
-    for (const [r, y, h] of [[23, -14, 21], [19, 7, 7], [15, 14, 7]]) hotel.push([hex(r, h, y), "#ffffff"], lid(r + 1, y + h, "#f4eee2"), lid(r - 1, y + h + 0.12, "#6d8a4c"));
-    hotel.push(lid(9, 21.3, "#d9cdb8"));
-    for (const u of [0.466, 0.4865, 0.532]) { const p = beside(u, 0, 31); mats.push(facing(p.x, 6, p.z, p.ox, p.oz)); claim(p.x, p.z, p.ox, p.oz, 44, 44); }
-    instance(bake(hotel), facade.modern, mats, arch, mats.map(() => C("#f5efe4")));
-    const p = beside(0.51, 0, 38), hue = ["#d8572f", "#e9a13b", "#3f79b8", "#5c4fa0", "#79b6d8", "#efe6d0"], roof: Part[] = [[hex(26, 21, -14), "#ffffff"], lid(27, 7, "#f4eee2")];
-    for (let k = 5; k > 0; k--) for (let s = 0; s < 6; s++) roof.push(tag(new THREE.CylinderGeometry(k * 5, k * 5, 0.3, 1, 1, false, (s * Math.PI) / 3, Math.PI / 3).translate(0, 7.35 + (5 - k) * 0.12, 0), hue[(s + k * 2) % 6]));
-    instance(bake(roof), facade.modern, [facing(p.x, 6, p.z, p.ox, p.oz)], arch, [C("#ffffff")]);
-    claim(p.x, p.z, p.ox, p.oz, 48, 48);
-  }
-
-  // --- Tunnel ---
+  // --- Tunnel, with the seafront hotel on top ---
   /** Extrudes a cross-section of [lateral, height] points along part of the lap; every facet keeps its own normal. */
   const ribbon = (from: number, to: number, profile: (u: number) => P2[], stepM = 5) => {
     const steps = Math.max(2, Math.ceil(((to - from) * len) / stepM)), pos: number[] = [], uv: number[] = [];
     let prev: number[][] = [];
     for (let i = 0; i <= steps; i++) {
-      const u = from + ((to - from) * i) / steps, f = sampleFrame(frames, u), row = profile(u).map(([l, h]) => [f.pos[0] + f.right[0] * l, f.pos[1] + h, f.pos[2] + f.right[2] * l]);
+      const u = from + ((to - from) * i) / steps, f = sampleFrame(fine.frames, u), row = profile(u).map(([l, h]) => [f.pos[0] + f.right[0] * l, f.pos[1] + h, f.pos[2] + f.right[2] * l]);
       if (i) for (let k = 1; k < row.length; k++) {
         const a = (i - 1) / 2, b = i / 2;
         pos.push(...prev[k - 1], ...prev[k], ...row[k], ...prev[k - 1], ...row[k], ...row[k - 1]); uv.push(a, 0, a, 1, b, 1, a, 0, b, 1, b, 0);
@@ -597,36 +570,12 @@ const build: Venue["build"] = (kit: VenueKit) => {
     g.computeVertexNormals();
     return g;
   };
-  const [tIn, tOut] = TUNNEL, inL = (u: number) => -wallAt(u, 0) - 1, inR = (u: number) => wallAt(u, 1) + 0.9, H = 6.4;
-  {
-    // Gardens and paths on the roof
-    for (const [a, b, c] of [[0.5, 5, 0x5d7d3c], [7.5, 11.5, 0x55753a], [-7, -1.5, 0x64843f]]) mesh(ribbon(tIn + 0.003, tOut - 0.003, (u) => [[inR(u) + a, H + 1.4], [inR(u) + a, H + 1.75], [inR(u) + b, H + 1.75], [inR(u) + b, H + 1.4]]), cutaway(flat(c, { side: THREE.DoubleSide, emissiveIntensity: 0 })), arch, false);
-    const lining = flat(0x8f8371, { side: THREE.DoubleSide, emissive: 0xff9a45, emissiveIntensity: 0.06 }), roofMat = cutaway(flat(0x9a9184, { side: THREE.DoubleSide, emissive: 0xff9a45, emissiveIntensity: 0.03 }));
-    const tube = cutaway(flat(0xfff1d8, { emissive: 0xffb565, emissiveIntensity: 3.2 }));
-    mesh(ribbon(tIn, tOut, (u) => [[inR(u), -0.3], [inR(u), H]]), lining);
-    mesh(ribbon(tIn, tOut, (u) => [[inL(u) - 1.4, H], [inR(u), H]]), roofMat);
-    mesh(ribbon(tIn, tOut, (u) => [[inL(u) - 1.4, H - 0.9], [inL(u) - 1.4, H + 1.4], [inR(u) + 13, H + 1.4], [inR(u) + 13, -4]]), roofMat);
-    mesh(ribbon(tIn, tOut, (u) => [[inL(u) - 0.1, -0.2], [inL(u) - 0.1, 0.9], [inL(u) - 1.3, 0.9], [inL(u) - 1.3, -9]]), stone);
-    // Daylight does not reach the road in here
-    mesh(ribbon(tIn, tOut, (u) => [[inL(u) + 1, 0.03], [inR(u) - 1, 0.03]]), new THREE.MeshBasicMaterial({ color: 0x05070a, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide, fog: false }), arch, false).receiveShadow = false;
-    const columns: THREE.Matrix4[] = [], tubes: THREE.Matrix4[] = [], spots: THREE.Matrix4[] = [], beams: THREE.Matrix4[] = [], steps = Math.floor(((tOut - tIn) * len) / 6);
-    for (let i = 0; i <= steps; i++) {
-      const u = tIn + ((tOut - tIn) * i) / steps, f = sampleFrame(frames, u), spot = (l: number, h: number) => facing(f.pos[0] + f.right[0] * l, f.pos[1] + h, f.pos[2] + f.right[2] * l, f.tangent[0], f.tangent[2]);
-      columns.push(spot(inL(u) - 0.8, 0)); beams.push(spot((inL(u) + inR(u)) / 2, H - 0.25));
-      if (i < steps) tubes.push(spot(-3.4, H - 0.35), spot(3.4, H - 0.35));
-      spots.push(spot(0, 0));
-    }
-    instance(makeBox(0.8, H + 6, 1.1, 0, (H - 6) / 2, 0), lining, columns, arch);
-    instance(makeBox(hw * 2 + 5, 0.5, 0.45), roofMat, beams, arch);
-    instance(makeBox(0.34, 0.12, 2.6), tube, tubes, arch);
-    poolsOfLight(spots, 13, 0.035, true);
-    for (const u of [tIn, tOut]) {
-      // Portal; facing() has +x to the left of the direction of travel
-      const f = sampleFrame(frames, u), l = inL(u), r = inR(u);
-      mesh(mergeGeometries([makeBox(r - l + 17, 3, 1.4, -(r + l + 13) / 2, H + 1.2, 0), makeBox(13.6, H + 8, 1.4, -(r + 6.8), H / 2 - 2, 0), makeBox(1.6, H + 6, 1.4, 1 - l, H / 2 - 1.6, 0)]).applyMatrix4(facing(f.pos[0], f.pos[1], f.pos[2], f.tangent[0], f.tangent[2])), roofMat);
-    }
-    for (let u = tIn + 0.003; u < tOut; u += 0.0035) { const p = beside(u, 1, 9); claim(p.x, p.z, p.ox, p.oz, 14, 16); }
-  }
+  const [tIn, tOut] = circuit.tunnel!;
+  const lightTunnel = buildTunnel(kit, {
+    fine, uniforms, bake, tag, glazed: facade.modern, paint, stone,
+    palm: (x, y, z, size) => plant(palms, x, y, z, size), tree: (x, y, z, size) => plant(trees, x, y, z, size),
+  });
+  for (let u = tIn - 0.011; u < tOut + 0.009; u += 0.0025) { const p = sampleFrame(fine.frames, u), l = u < tIn || u > tOut ? 15 : 1; claim(p.pos[0] + p.right[0] * l, p.pos[2] + p.right[2] * l, p.right[0], p.right[2], 9, u < tIn || u > tOut ? 14 : 46); }
 
   // --- Harbour: moles, pontoons and the boats on them ---
   const inTunnel = (u: number, slack = 0) => { const v = ((u % 1) + 1) % 1; return v > tIn - slack && v < tOut + slack; };
@@ -811,15 +760,12 @@ const build: Venue["build"] = (kit: VenueKit) => {
     }
   };
   const white = C("#f7f4ee");
-  street({ from: 0.358, to: 0.387, side: 1, back: 6, low: 5, high: 6, models: [2, 3], tint: white }); // Hairpin hotel
   street({ from: 0.565, to: 0.594, side: 0, back: 13, low: 2, high: 2, models: [3], tint: white }); // Yacht club on the quay
-  street({ from: 0.456, to: 0.56, side: 0, back: 30, low: 3, high: 5, models: [2, 3], tint: white, onGround: true });
   street({ from: 0.875, to: 1.052, side: 0, back: 17, low: 7, high: 11 });
   street({ from: 0.075, to: 0.2, side: 0, back: 5, low: 5, high: 10 });
-  street({ from: 0.2, to: 0.29, side: 0, back: 5, low: 5, high: 7, models: [1], tint: C("#f1dfbd") }); // Grand hotels
-  street({ from: 0.29, to: 0.356, side: 0, back: 5, low: 4, high: 9 });
-  street({ from: 0.392, to: 0.432, side: 0, back: 7, low: 3, high: 6 });
-  street({ from: 0.285, to: 0.31, side: 1, back: 9, low: 2, high: 3, models: [1] });
+  street({ from: 0.29, to: 0.311, side: 0, back: 5, low: 5, high: 7, models: [1, 12] });
+  street({ from: 0.312, to: 0.326, side: 0, back: 14, low: 6, high: 7, models: [1], tint: C("#e6d3b1") });
+  street({ from: 0.394, to: 0.416, side: 0, back: 19, low: 4, high: 5, models: [12, 9], tint: C("#eeb596") }); // Pink houses behind the pine terrace
   // The streets behind the front row
   for (const back of [28, 52]) street({ from: 0.085, to: 0.2, side: 0, back, low: 5, high: 10, onGround: true });
   for (const back of [44, 70, 96]) street({ from: 0.872, to: 0.95, side: 0, back, low: 5, high: 9, onGround: true });
@@ -895,13 +841,31 @@ const build: Venue["build"] = (kit: VenueKit) => {
     const skirts: THREE.BufferGeometry[] = [], walks: THREE.BufferGeometry[] = [], rails: THREE.BufferGeometry[] = [];
     for (const side of [0, 1] as const) {
       const s = side ? 1 : -1, open = (u: number) => !inTunnel(u, 0.001) && !sides[side].gap[at(u)] && sides[side].pit[at(u)] < 0.05;
-      const ledge = (u: number) => { const e = sides[side].edge, i = u * n, k = Math.floor(i) % n; return e[k] + (e[(k + 1) % n] - e[k]) * (i % 1); };
-      for (const [a, b] of runs((u) => !inTunnel(u, 0.001) && (!sides[side].gap[at(u)] || sides[side].pit[at(u)] > 0.05))) skirts.push(ribbon(a, b, (u) => [[s * (ledge(u) - 0.15), -0.03], [s * (ledge(u) + 0.5), -26]]));
+      const ledge = (u: number) => { const e = fineSides[side].edge, i = u * N, k = Math.floor(i) % N; return e[k] + (e[(k + 1) % N] - e[k]) * (i % 1); };
+      for (const [a, b] of runs((u) => !inTunnel(u, 0.001) && !(side === 0 && u > 0.366 && u < 0.392) && (!sides[side].gap[at(u)] || sides[side].pit[at(u)] > 0.05))) skirts.push(ribbon(a, b, (u) => [[s * (ledge(u) - 0.15), -0.03], [s * (ledge(u) + 0.5), -26]]));
       // Pavement wherever the ground beside the road is ours
       const walk = (u: number) => { const p = beside(u, side, 4.6); return open(u) && clear(p.x, p.z, 2.8, 5) && L.shore(p.x, p.z).s > 4; };
-      for (const [a, b] of runs(walk)) walks.push(ribbon(a, b, (u) => [[s * (wallAt(u, side) + 0.7), 0.02], [s * (wallAt(u, side) + 0.7), 0.14], [s * (wallAt(u, side) + 4.6), 0.14], [s * (wallAt(u, side) + 4.6), -3]]));
+      for (const [a, b] of runs(walk)) walks.push(ribbon(a, b, (u) => [[s * (wallAt(u, side) + 0.7), 0.02], [s * (wallAt(u, side) + 0.7), 0.14], [s * (wallAt(u, side) + 4.6), 0.14], [s * (wallAt(u, side) + 4.6), -3]], 2.6));
       const drop = (u: number) => { const p = beside(u, side, 9); return walk(u) && ground(p.x, p.z).h < p.y - 2.2 && !used.has(key(p.x, p.z)); };
       for (const [a, b] of runs(drop)) rails.push(ribbon(a, b, (u) => [0.62, 1.05].flatMap((h): P2[] => [[s * (wallAt(u, side) + 4.45), h], [s * (wallAt(u, side) + 4.45), h + 0.1]])));
+    }
+    // The lower leg of the hairpin runs along the foot of the upper one: a single wall holds the road above, paved up to its barrier
+    {
+      const face: number[] = [], faceUv: number[] = [], top: number[] = [];
+      for (let u = 0.3735, arc = 640, prev: number[] | null = null; u < 0.392; u += 2.6 / len, arc += 2.6) {
+        const p = beside(u, 0, 0);
+        let up = p, gap = Infinity;
+        for (let v = 0.3714; v > 0.345; v -= 0.0004) { const q = beside(v, 0, 0), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < gap) { gap = d; up = q; } }
+        const t = Math.min(0.65 / gap, 0.6), row = [p.x + (up.x - p.x) * t, up.y - 0.05, p.z + (up.z - p.z) * t, p.y - 0.8, up.x, up.z, arc];
+        if (prev) {
+          const [x0, y0, z0, b0, ux0, uz0, a0] = prev, [x1, y1, z1, b1, ux1, uz1, a1] = row;
+          face.push(x0, y0, z0, x0, b0, z0, x1, b1, z1, x0, y0, z0, x1, b1, z1, x1, y1, z1); top.push(x0, y0, z0, x1, y1, z1, ux1, y1, uz1, x0, y0, z0, ux1, y1, uz1, ux0, y0, uz0);
+          for (const [a, h] of [[a0, 0], [a0, y0 - b0], [a1, y1 - b1], [a0, 0], [a1, y1 - b1], [a1, 0]]) faceUv.push(a / 10, h / 26);
+        }
+        prev = row;
+      }
+      const sheet = (pos: number[], uv: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+      skirts.push(sheet(face, faceUv)); walks.push(sheet(top, new Array((top.length / 3) * 2).fill(0)));
     }
     // Blind arches and hanging gardens, the way the climb out of the first corner is held up
     const skirt = mergeGeometries(skirts), suv = skirt.attributes.uv, arc = new Float32Array(suv.count), fall = new Float32Array(suv.count);
@@ -1033,6 +997,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
         // Unlit walls sink back so that the windows carry the town
         for (const m of Object.values(facade)) m.color.setScalar(1 - 0.5 * smooth(0.5, 1, night));
         for (const o of nightOnly) o.visible = night > 0;
+        lightTunnel(night);
         mat.uniforms.uPower.value = night * 0.85;
       },
     };

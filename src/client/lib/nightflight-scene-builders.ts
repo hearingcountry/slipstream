@@ -514,14 +514,6 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   kerbMesh.receiveShadow = true;
   group.add(kerbMesh);
 
-  // Bank from the verge down into the terrain
-  const bank = new THREE.Mesh(
-    extrudeDualWallProfile(fine, { left: sides[0].edge, right: sides[1].edge }, [[0, -0.02, 0], [2.6, -1.3, 1]]),
-    surfaceMaterial("bank", uniforms, [], "col = groundAlbedo(vWPos.xz, dist, bump);", [], { side: THREE.DoubleSide }),
-  );
-  bank.receiveShadow = true;
-  group.add(bank);
-
   // B. Racing surface: aggregate, rubbered line, repairs and skid marks, white track limits
   const asphaltGeo = extrudeClosedRibbon(fine, 0, () => [-hw, hw]);
   // Heavy braking zones from the lap's speed: where it sheds 25 to 60+ km/h over the next ~40 m
@@ -659,7 +651,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
 
   // D. Start/finish, pit lane and the toggleable data layers
   const gantryMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.5, metalness: 0.35 });
-  const pitLaneGroup = buildPitLaneLayer(circuit);
+  const pitLaneGroup = buildPitLaneLayer(fine, sides);
   const straightZonesGroup = buildStraightZonesLayer(circuit, uTime);
   const racingLineMesh = buildRacingLineMesh(fine, uTime);
   racingLineMesh.visible = false;
@@ -725,7 +717,7 @@ function buildStartFinishAssembly(
   const stripMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(hw * 1.92, 2.6).rotateX(-Math.PI / 2),
     new THREE.MeshStandardMaterial({
-      color: 0xffffff, map: checkerTex ?? undefined, roughness: 0.74, metalness: 0.04,
+      color: 0xb4b4b4, map: checkerTex ?? undefined, roughness: 0.85, // worn road paint: a purer white sets off the bloom under floodlights
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     }),
   );
@@ -738,16 +730,14 @@ function buildStartFinishAssembly(
   for (let slot = 0; slot < 10; slot++) {
     const fs = sampleFrame(circuit.frames, wrap01(1.0 - (11.0 + slot * 4.4) / totalLen));
     const lat = (slot % 2 === 0 ? -1 : 1) * Math.min(2.75, hw * 0.42);
-    const sr = new THREE.Vector3(...fs.right), su = new THREE.Vector3(...fs.up), fwd = new THREE.Vector3(...fs.tangent);
-    const m = new THREE.Matrix4().makeBasis(sr.clone().negate(), su, fwd).setPosition(
-      fs.pos[0] + sr.x * lat + su.x * 0.022, fs.pos[1] + sr.y * lat + su.y * 0.022, fs.pos[2] + sr.z * lat + su.z * 0.022,
-    );
+    const fwd = new THREE.Vector3(...fs.tangent), sr = new THREE.Vector3(...fs.right).addScaledVector(new THREE.Vector3(...fs.up), Math.tan(fs.bank ?? 0)), at = new THREE.Vector3(...fs.pos).addScaledVector(sr, lat);
+    const su = new THREE.Vector3().crossVectors(sr.normalize(), fwd), m = new THREE.Matrix4().makeBasis(sr.clone().negate(), su, fwd).setPosition(at.addScaledVector(su, 0.022));
     for (const part of [makeBox(2.25, 0.012, 0.14, 0, 0, 1.6), makeBox(0.14, 0.012, 2.1, -1.055, 0, 0.56), makeBox(0.14, 0.012, 2.1, 1.055, 0, 0.56)]) {
       part.applyMatrix4(m); gridParts.push(part);
     }
   }
   sf.add(new THREE.Mesh(mergeGeometries(gridParts), new THREE.MeshStandardMaterial({
-    color: 0xd0d6e0, roughness: 0.78, transparent: true, opacity: 0.82,
+    color: 0xb4b8be, roughness: 0.85, transparent: true, opacity: 0.82,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   })));
 
@@ -796,52 +786,56 @@ function buildStartFinishAssembly(
   return sf;
 }
 
-function buildPitLaneLayer(circuit: BuiltCircuit3D): THREE.Group {
+function buildPitLaneLayer(fine: BuiltCircuit3D, sides: [left: TracksideSide, right: TracksideSide]): THREE.Group {
   const pit = new THREE.Group();
   pit.name = "PitLaneLayer";
-  const pts = [...circuit.pitLanePoints], reach = circuit.trackHalfWidthM + 2.5;
-  // Both ends stop at the track edge instead of lying across the racing surface
-  const onTrack = (p: [number, number, number]) => circuit.frames.some((f) => Math.abs((p[0] - f.pos[0]) * f.right[0] + (p[2] - f.pos[2]) * f.right[2]) < reach && Math.hypot(p[0] - f.pos[0], p[2] - f.pos[2]) < reach + 8);
-  while (pts.length > 3 && onTrack(pts[0])) pts.shift();
-  while (pts.length > 3 && onTrack(pts[pts.length - 1])) pts.pop();
-  if (pts.length < 3) return pit;
+  const { frames, pitLanePoints: raw, trackHalfWidthM: hw } = fine, m = frames.length, halfW = 2.7, railW = 0.16, stepM = 4;
+  if (raw.length < 3) return pit;
+  /** Nearest frame to a point and metres to its right. */
+  const locate = (x: number, z: number) => {
+    let i = 0, best = Infinity;
+    for (let k = 0; k < m; k++) { const d = (frames[k].pos[0] - x) ** 2 + (frames[k].pos[2] - z) ** 2; if (d < best) { best = d; i = k; } }
+    const f = frames[i];
+    return { i, f, lat: (x - f.pos[0]) * f.right[0] + (z - f.pos[2]) * f.right[2] };
+  };
+  const side = raw.reduce((sum, p) => sum + locate(p[0], p[2]).lat, 0) < 0 ? -1 : 1, path: Array<[x: number, z: number]> = [];
+  for (let k = 1; k < raw.length; k++) {
+    const a = raw[k - 1], b = raw[k], parts = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / stepM));
+    for (let q = k > 1 ? 1 : 0; q <= parts; q++) path.push([a[0] + ((b[0] - a[0]) * q) / parts, a[2] + ((b[2] - a[2]) * q) / parts]);
+  }
+  // The trace wanders over the road by a few metres: the lane stays beside it, and only its two ends taper into its edge
+  const n = path.length, line = path.map(([x, z], i): [number, number] => {
+    const { f, lat } = locate(x, z), beside = (hw + halfW + railW) * clamp((Math.min(i, n - 1 - i) * stepM) / 40, 0, 1), move = Math.max(lat * side, beside) * side - lat;
+    return [x + f.right[0] * move, z + f.right[2] * move];
+  });
 
-  const n = pts.length, halfW = 2.7, railW = 0.16;
-  const roadPos = new Float32Array(n * 6), roadNorm = new Float32Array(n * 6), roadIdx: number[] = [];
-  const railPos = new Float32Array(n * 12), railIdx: number[] = [];
-  const vTan = new THREE.Vector3(), vRight = new THREE.Vector3();
-
+  const lanePos = new Float32Array(n * 6), laneIdx: number[] = [], railPos = new Float32Array(n * 12), railIdx: number[] = [];
   for (let i = 0; i < n; i++) {
-    const prev = pts[Math.max(0, i - 1)], curr = pts[i], next = pts[Math.min(n - 1, i + 1)];
-    vTan.set(next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]);
-    if (vTan.lengthSq() < 1e-6) vTan.set(1, 0, 0); else vTan.normalize();
-    vRight.crossVectors(vTan, WORLD_UP);
-    if (vRight.lengthSq() < 1e-6) vRight.set(0, 0, 1); else vRight.normalize();
-
-    const rL = i * 2, rR = rL + 1, y = curr[1] + 0.018, b = i * 4;
-    roadPos.set([curr[0] - vRight.x * halfW, y, curr[2] - vRight.z * halfW], rL * 3);
-    roadPos.set([curr[0] + vRight.x * halfW, y, curr[2] + vRight.z * halfW], rR * 3);
-    roadNorm[rL * 3 + 1] = 1; roadNorm[rR * 3 + 1] = 1;
-    const ro = [-halfW - railW, -halfW, halfW, halfW + railW];
-    for (let k = 0; k < 4; k++) railPos.set([curr[0] + vRight.x * ro[k], y + 0.03, curr[2] + vRight.z * ro[k]], (b + k) * 3);
+    const a = line[Math.max(0, i - 1)], c = line[i], b = line[Math.min(n - 1, i + 1)], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, rx = -(b[1] - a[1]) / len, rz = (b[0] - a[0]) / len;
+    [-halfW - railW, -halfW, halfW, halfW + railW].forEach((off, k) => {
+      const at = locate(c[0] + rx * off, c[1] + rz * off), lat = Math.max(at.lat * side, hw + 0.05) * side, f = at.f;
+      const x = c[0] + rx * off + f.right[0] * (lat - at.lat), z = c[1] + rz * off + f.right[2] * (lat - at.lat);
+      // Height of the verge there: between the cross-sections before and after the point
+      const ahead = (q: SplineFrame3D) => (x - q.pos[0]) * f.tangent[0] + (z - q.pos[2]) * f.tangent[2], next = frames[(at.i + (ahead(f) < 0 ? m - 1 : 1)) % m], t = Math.abs(ahead(f)) / (Math.abs(ahead(f)) + Math.abs(ahead(next)) || 1);
+      const y = f.pos[1] + (next.pos[1] - f.pos[1]) * t + bankRise(f.bank, lat, hw, Math.max(6, sides[side < 0 ? 0 : 1].edge[at.i] - hw));
+      railPos.set([x, y + 0.02, z], (i * 4 + k) * 3);
+      if (k === 1 || k === 2) lanePos.set([x, y, z], (i * 2 + k - 1) * 3);
+    });
+    const l = i * 2, r = i * 4;
     if (i < n - 1) {
-      roadIdx.push(rL, rR, rR + 2, rL, rR + 2, rL + 2);
-      railIdx.push(b, b + 1, b + 5, b, b + 5, b + 4, b + 2, b + 3, b + 7, b + 2, b + 7, b + 6);
+      laneIdx.push(l, l + 1, l + 3, l, l + 3, l + 2);
+      railIdx.push(r, r + 1, r + 5, r, r + 5, r + 4, r + 2, r + 3, r + 7, r + 2, r + 7, r + 6);
     }
   }
-  const roadGeo = new THREE.BufferGeometry();
-  roadGeo.setAttribute("position", new THREE.BufferAttribute(roadPos, 3));
-  roadGeo.setAttribute("normal", new THREE.BufferAttribute(roadNorm, 3));
-  roadGeo.setIndex(roadIdx);
-  const railGeo = new THREE.BufferGeometry();
-  railGeo.setAttribute("position", new THREE.BufferAttribute(railPos, 3));
-  railGeo.setIndex(railIdx);
-  railGeo.computeVertexNormals();
-  pit.add(
-    new THREE.Mesh(roadGeo, new THREE.MeshStandardMaterial({ color: 0x4c4f54, roughness: 0.92, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })),
-    new THREE.Mesh(railGeo, new THREE.MeshStandardMaterial({ color: 0xe8eaec, roughness: 0.8, side: THREE.DoubleSide })),
-  );
-  pit.children.forEach((m) => { m.receiveShadow = true; });
+  for (const [pos, idx, color, offset] of [[lanePos, laneIdx, 0x4c4f54, -1], [railPos, railIdx, 0xe8eaec, -2]] as const) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setIndex([...idx]);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }));
+    mesh.receiveShadow = true;
+    pit.add(mesh);
+  }
   return pit;
 }
 

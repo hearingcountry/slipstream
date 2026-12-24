@@ -68,6 +68,9 @@ function shoreDistance(x: number, z: number): number {
 }
 
 const STREET = 1.2; // street level above the lowest point of the track
+const BACK_M = 24, APRON_M = "6.0", LAWN_M = 18; // behind the barrier: reach of the ground mask, width of the asphalt strip, far edge of the tree-lined lawn
+const RIG_M = 10; // height of the floodlights
+const SPILL = "1.3"; // floodlight on the ground right behind the barrier
 
 function shape(x: number, z: number, h: number, d: number, circuit: BuiltCircuit3D): number {
   const { minY } = computeCircuitMetrics(circuit), [mx, mz] = mapFrame(circuit).toMap(x, z);
@@ -216,6 +219,9 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     return m;
   };
   const white = std(0xe6e6e2, 0.55), steel = std(0x9aa1a6, 0.45, 0.6), concrete = std(0xaaa8a2, 0.9), dark = std(0x2a2e33, 0.7), whiteTwo = std(0xe2e2de, 0.5, 0, { side: THREE.DoubleSide });
+  /** White stone under its own floodlights. */
+  const column = std(0xe6e6e2, 0.7, 0, { emissive: 0xffe6c4, emissiveIntensity: 0 });
+  onNight.push((k) => { column.emissiveIntensity = k * 0.22; });
   /** Plain by day, a light source at night. */
   const lamp = (day: string, night: string, gain: number) => {
     const m = new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide }), off = new THREE.Color(day), on = new THREE.Color(night).multiplyScalar(gain);
@@ -231,9 +237,17 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   };
   const whites: THREE.BufferGeometry[] = [], steels: THREE.BufferGeometry[] = [], concretes: THREE.BufferGeometry[] = [], warms: THREE.BufferGeometry[] = [], cools: THREE.BufferGeometry[] = [];
 
-  let groundPaint: CanvasRenderingContext2D | null = null;
+  let groundPaint: CanvasRenderingContext2D | null = null, paintLap: (lawnAt: (frame: number, side: number) => boolean) => void = () => {};
+  /** Street lamps: post, warm head, and the pool of light it throws on the ground. */
+  const posts: THREE.BufferGeometry[] = [], pools: THREE.Matrix4[] = [];
+  const lampPost = (x: number, y: number, z: number, high = 4.2) => {
+    posts.push(new THREE.CylinderGeometry(0.06, 0.09, high, 5, 1, true).translate(x, y + high / 2, z));
+    warms.push(new THREE.SphereGeometry(0.28, 6, 4).translate(x, y + high + 0.1, z));
+    pools.push(new THREE.Matrix4().makeScale(high * 1.7, 1, high * 1.7).setPosition(x, y + 0.05, z));
+  };
   const floorMat = buildGround();
   buildQuay(floorMat);
+  buildPits();
   buildRiverDecks();
   buildFloodlights();
   buildColonial();
@@ -246,6 +260,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   buildGardens();
   buildCity();
   buildGreenery();
+  buildPools();
   add(whites, white); add(steels, steel); add(concretes, concrete); add(warms, warm, false); add(cools, cool, false);
   towers.flush(arch);
   buildReflections();
@@ -260,15 +275,8 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       ctx.setTransform(k, 0, 0, k, -M.x * k, -M.z * k); ctx.lineJoin = ctx.lineCap = "round";
       const path = (p: XZ[]) => { ctx.beginPath(); p.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z))); };
       for (const p of LAWNS) { path(p); ctx.closePath(); ctx.fillStyle = "#f00"; ctx.fill(); }
-      // The lap itself runs on boulevards that are wider than the race track
-      // Telemetry wobbles by a metre or two, which shows as waves on a 1.3 m mask; a 4 m Gaussian keeps the kerb straight
-      const sp = fine.totalLengthM / n, r = Math.ceil(10 / sp), g = Array.from({ length: 2 * r + 1 }, (_, k) => Math.exp(-(((k - r) * sp) ** 2) / 32));
-      const lap: XZ[] = Array.from({ length: n + 1 }, (_, i) => {
-        let x = 0, z = 0, w = 0;
-        for (let k = -r; k <= r; k++) { const f = frames[(i + k + n) % n], q = g[k + r]; x += q * f.pos[0]; z += q * f.pos[2]; w += q; }
-        return map.toMap(x / w, z / w);
-      });
-      for (const [w, ...p] of [...STREETS, [36, ...lap] as (typeof STREETS)[number]]) { path(p); ctx.strokeStyle = "#00f"; ctx.lineWidth = w + 9; ctx.stroke(); ctx.strokeStyle = "#0f0"; ctx.lineWidth = w; ctx.stroke(); }
+      // Half green is the pavement along a street, full green its asphalt; blue comes last, from paintLap
+      for (const [w, ...p] of STREETS) { path(p); ctx.strokeStyle = "#006000"; ctx.lineWidth = w + 9; ctx.stroke(); ctx.strokeStyle = "#0f0"; ctx.lineWidth = w; ctx.stroke(); }
     }));
     if (mask) mask.colorSpace = THREE.NoColorSpace;
     const [ox, oz] = map.toMap(0, 0), toMask = new THREE.Vector4(Math.cos(map.turn) / M.size, Math.sin(map.turn) / M.size, (ox - M.x) / M.size, (oz - M.z) / M.size);
@@ -281,26 +289,25 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       vec3 mk = gA.y * (gA.x * texture2D(tMask, pA).rgb + gB.x * texture2D(tMask, vec2(pB.x, pA.y)).rgb) + gB.y * (gA.x * texture2D(tMask, vec2(pA.x, pB.y)).rgb + gB.x * texture2D(tMask, pB).rgb);
       if (mp.x < 0.0 || mp.x > 1.0 || mp.y < 0.0 || mp.y > 1.0) mk = vec3(0.0);
       float asph = texture2D(tAsphalt, vWPos.xz / 2.7).r, gr = texture2D(tGravel, vWPos.xz / 3.0).r, big = fbm2(vWPos.xz * 0.03);
-      float grass = smoothstep(0.4, 0.6, mk.r + (gr - 0.5) * 0.06), road = smoothstep(0.35, 0.65, mk.g), kerb = smoothstep(0.3, 0.6, mk.b);
+      // Behind the barriers: a strip of asphalt, a granite edge, then paving or lawn, all of it parallel to the track
+      float back = mk.b * ${BACK_M}.0, fw = clamp(fwidth(back), 0.04, 1.5), strip = 1.0 - smoothstep(${APRON_M} - fw, ${APRON_M} + fw, back), open = smoothstep(${APRON_M} + 0.5 - fw, ${APRON_M} + 0.5 + fw, back);
+      float grass = smoothstep(0.42, 0.58, mk.r) * open, road = max(smoothstep(0.55, 0.8, mk.g) * open, strip), kerb = max(smoothstep(0.12, 0.26, mk.g) * open, 1.0 - strip - open);
       // Granite paving with joints
       vec2 pv = vWPos.xz / 1.2, pj = abs(fract(pv) - 0.5), pw = fwidth(pv);
       float nearBy = 1.0 - smoothstep(0.1, 0.5, max(pw.x, pw.y)), joint = (1.0 - smoothstep(0.02, 0.05, 0.5 - max(pj.x, pj.y))) * nearBy;
-      col = mix(vec3(0.175, 0.17, 0.16), vec3(0.27, 0.26, 0.24), big) * (0.8 + 0.35 * asph) * (1.0 + 0.12 * (hash21(floor(pv)) - 0.5) * nearBy) * (1.0 - 0.18 * joint);
+      col = mix(vec3(0.2, 0.2, 0.196), vec3(0.235, 0.233, 0.226), big) * (0.8 + 0.35 * asph) * (1.0 + 0.12 * (hash21(floor(pv)) - 0.5) * nearBy) * (1.0 - 0.18 * joint);
       col = mix(col, vec3(0.33, 0.33, 0.315) * (0.8 + 0.3 * asph), kerb);
       col = mix(col, vec3(0.1, 0.102, 0.108) * (0.65 + 0.7 * asph) * (0.85 + 0.3 * big), road);
       float mow = smoothstep(-0.2, 0.2, sin((vWPos.x * 0.5 - vWPos.z * 0.86) * 0.5));
       col = mix(col, mix(vec3(0.085, 0.16, 0.035), vec3(0.15, 0.225, 0.055), 0.6 * big + 0.25 * mow) * (0.5 + 0.95 * gr), grass);
       bump = asph * 0.006 * (1.0 - smoothstep(10.0, 50.0, dist));
       rough = mix(0.9, 0.98, grass);
-      // Street lamps seen as pools of warm light
-      vec2 lp = (fract(vWPos.xz / 32.0) - 0.5) * 32.0;
-      float pool = mix(0.16 + 0.8 * exp(-dot(lp, lp) / 60.0), 0.24, smoothstep(250.0, 700.0, dist));
-      // Street lamps are warm near the track; far off, a brown ground turns orange, so that light goes neutral
-      floorGlow = col * mix(vec3(1.0, 0.72, 0.42), vec3(0.85, 0.9, 1.0), smoothstep(250.0, 700.0, dist)) * uNight * pool * (1.0 - grass * 0.85) * (0.6 + 1.2 * road);
+      // A calm neutral night; the floodlights spill over the barrier and fade within a few metres. Warm pools lie under the lamp posts only
+      floorGlow = col * uNight * (vec3(0.85, 0.9, 1.0) * 0.2 * (1.0 - grass * 0.7) * (0.6 + 1.2 * road * open) + vec3(1.0, 0.97, 0.92) * ${SPILL} * exp(-back / 5.0));
       // Suburbs to the horizon: scattered lights near by, a dim glow further out
       vec2 sc = vWPos.xz / 26.0, sf = fract(sc) - 0.5; float town = smoothstep(0.35, 0.65, fbm2(vWPos.xz * 0.0016)), sw = max(fwidth(sc.x), fwidth(sc.y));
       floorGlow += vec3(0.8, 0.86, 1.0) * uNight * town * mix(step(0.6, hash21(floor(sc))) * exp(-dot(sf, sf) * 90.0) * 1.6, 0.05, smoothstep(0.1, 0.5, sw)) * smoothstep(1100.0, 1500.0, length(vWPos.xz));
-      col *= mix(1.0, 0.3, smoothstep(0.5, 1.0, uNight));
+      col *= mix(1.0, 0.2, smoothstep(0.5, 1.0, uNight));
     `, ["uNight"]);
     const compile = mat.onBeforeCompile;
     mat.onBeforeCompile = (sh, renderer) => {
@@ -309,7 +316,28 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
         .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += floorGlow;");
     };
     texs.forEach(keep);
-    mat.userData.mask = mask;
+
+    /** Metres behind the nearest barrier in the blue channel. A distance blends smoothly between mask pixels, a painted band shows them as waves. */
+    paintLap = (lawnAt) => {
+      const ctx = groundPaint;
+      if (!mask || !ctx) return;
+      const img = ctx.getImageData(0, 0, px, px), k = px / M.size, field = new Float32Array(px * px).fill(BACK_M), owner = new Int32Array(px * px).fill(-1), at = frames.map((f) => map.toMap(f.pos[0], f.pos[2]));
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, [ax, az] = at[i], tx = at[j][0] - ax, tz = at[j][1] - az, len2 = tx * tx + tz * tz, reach = Math.max(fineSides[0].edge[i], fineSides[1].edge[i]) + BACK_M;
+        const [u0, u1, v0, v1] = [ax - reach - M.x, ax + reach - M.x, az - reach - M.z, az + reach - M.z].map((v) => Math.min(px, Math.max(0, Math.round(v * k))));
+        for (let v = v0; v < v1; v++) for (let u = u0; u < u1; u++) {
+          const dx = (u + 0.5) / k + M.x - ax, dz = (v + 0.5) / k + M.z - az, t = Math.min(1, Math.max(0, (dx * tx + dz * tz) / len2)), side = dz * tx - dx * tz > 0 ? 1 : 0, edge = fineSides[side].edge;
+          const d = Math.hypot(dx - tx * t, dz - tz * t) - edge[i] - (edge[j] - edge[i]) * t, p = v * px + u;
+          if (d < field[p]) { field[p] = d; owner[p] = i * 2 + side; }
+        }
+      }
+      for (let p = 0; p < px * px; p++) {
+        img.data[p * 4 + 2] = (Math.max(0, field[p]) / BACK_M) * 255;
+        if (owner[p] >= 0 && field[p] < LAWN_M && img.data[p * 4 + 1] < 40 && lawnAt(owner[p] >> 1, owner[p] & 1)) img.data[p * 4] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      mask.needsUpdate = true;
+    };
 
     const { bounds } = circuit;
     const axis = (lo: number, hi: number) => {
@@ -347,7 +375,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // Paved promenade along the whole waterline, with a wall down to the water and lamp posts
   function buildQuay(paving: THREE.Material) {
-    const m = WATER.length, y = street + 0.12, foot: THREE.Vector3[] = [], lip: THREE.Vector3[] = [], top: THREE.Vector3[] = [], inner: THREE.Vector3[] = [], back: THREE.Vector3[] = [], posts: THREE.Matrix4[] = [];
+    const m = WATER.length, y = street + 0.12, foot: THREE.Vector3[] = [], lip: THREE.Vector3[] = [], top: THREE.Vector3[] = [], inner: THREE.Vector3[] = [], back: THREE.Vector3[] = [];
     const orient = Math.sign(WATER.reduce((s, p, i) => { const q = WATER[(i + 1) % m]; return s + p[0] * q[1] - q[0] * p[1]; }, 0));
     for (let i = 0; i <= m; i++) {
       const p = WATER[i % m], a = WATER[(i + m - 1) % m], b = WATER[(i + 1) % m];
@@ -359,7 +387,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       for (let t = 9; i < m && t < len; t += 18) {
         const x = p[0] + e2.x * t, z = p[1] + e2.y * t, [wx, wz] = map.toWorld(x + e2.y * orient * 2.2, z - e2.x * orient * 2.2);
         if (Math.abs(x) > 1000 || z < -700 || z > 1250 || trackDistance(wx, wz) < 14) continue;
-        posts.push(new THREE.Matrix4().setPosition(wx, y, wz));
+        lampPost(wx, y, wz);
         lights.push({ p: v3(wx, y + 4.2, wz), color: "#ffc68a", size: 1.1 });
       }
     }
@@ -381,9 +409,24 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const wall = new THREE.Mesh(mergeGeometries([strip(foot, lip), strip(lip, top), strip(top, inner)]), std(0x9b978d, 0.9, 0, { side: THREE.DoubleSide })), walk = new THREE.Mesh(strip(inner2, back2), paving);
     wall.receiveShadow = walk.receiveShadow = true;
     group.add(wall, walk);
-    // Few triangles: one mesh each costs less than a draw call per block
-    add(posts.map((m) => new THREE.CylinderGeometry(0.06, 0.09, 4.2, 5, 1, true).translate(0, 2.1, 0).applyMatrix4(m)), dark, false);
-    warms.push(...posts.map((m) => new THREE.SphereGeometry(0.28, 6, 4).translate(0, 4.3, 0).applyMatrix4(m)));
+  }
+
+  /** Posts in one mesh, and their light as one multiplying layer over the ground. */
+  function buildPools() {
+    add(posts, dark, false);
+    const soft = keep(makeCanvasTex(64, 64, (ctx) => {
+      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      for (let k = 0; k <= 8; k++) g.addColorStop(k / 8, `rgb(${Array(3).fill(Math.round(255 * (1 - (k / 8) ** 2) ** 2)).join()})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+    }));
+    const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+      map: soft, color: new THREE.Color(3.4, 2.4, 1.3), fog: false, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+      blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor,
+    }), pools.length);
+    pools.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.renderOrder = 1;
+    onNight.push((k) => { mesh.visible = k === 1; });
+    arch.add(mesh);
   }
 
   // Parapets, deck and piers where the lap crosses the river
@@ -393,19 +436,73 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     shell.computeVertexNormals();
     const deck = new THREE.Mesh(shell, std(0xb9b4a8, 0.85, 0, { side: THREE.DoubleSide }));
     deck.castShadow = deck.receiveShadow = true;
-    group.add(deck);
+    arch.add(deck);
     for (let i = 0; i < n; i += 6) {
       const f = frames[i];
       if (over[i] < -8) concretes.push(makeBox(17, 9, 2.4).applyMatrix4(facing(f.pos[0], f.pos[1] - 6, f.pos[2], f.tangent[0], f.tangent[2])));
     }
   }
 
+  // Pit building: garages, two glazed floors with terraces and a canopy, one 12 m piece after another along the pit lane
+  function buildPits() {
+    const pit = circuit.pitLanePoints, run = [0], modules: THREE.Matrix4[] = [];
+    pit.forEach((p, i) => { if (i) run.push(run[i - 1] + Math.hypot(p[0] - pit[i - 1][0], p[2] - pit[i - 1][2])); });
+    const length = run[run.length - 1], point = (s: number) => { const i = Math.max(1, run.findIndex((r) => r >= s)), t = (s - run[i - 1]) / Math.max(0.01, run[i] - run[i - 1]); return v3(...pit[i - 1]).lerp(v3(...pit[i]), t); };
+    for (let s = length * 0.28; s < length * 0.76 && modules.length < 24; s += 12) {
+      const a = point(s - 6), b = point(s + 6), mid = a.clone().lerp(b, 0.5), dir = b.sub(a), f = frames[nearest(mid.x, mid.z)], away = v3(-dir.z, 0, dir.x).normalize();
+      if ((mid.x - f.pos[0]) * away.x + (mid.z - f.pos[2]) * away.z < 0) away.negate();
+      mid.addScaledVector(away, 15.5);
+      if (kit.clear(mid.x, mid.z, 6, 11)) modules.push(facing(mid.x, mid.y, mid.z, -away.x, -away.z, dir.length() / 12 + 0.01));
+    }
+    if (!modules.length) return;
+    for (const m of modules) kit.claim(m.elements[12], m.elements[14], 14);
+    // Four garages and, above them, 48 m of lounge with guests at the glass; our own colours, no team's
+    const inside = keep(makeCanvasTex(2048, 512, (ctx) => {
+      const box = (c: string, x: number, y: number, w: number, h: number) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+      const guest = (x: number, y: number, k: number, c: string) => { box(c, x - 7 * k, y - 62 * k, 14 * k, 62 * k); ctx.beginPath(); ctx.arc(x, y - 70 * k, 7 * k, 0, 7); ctx.fill(); };
+      box("#5a4a38", 0, 0, 2048, 256); box("#ffe3b4", 0, 26, 2048, 10); box("#c9a26c", 0, 60, 2048, 120); box("#8a6a48", 0, 180, 2048, 76);
+      for (let x = 30; x < 2048; x += 75 + rand() * 60) box(rand() > 0.5 ? "#fff0cf" : "#6e5138", x, 74, 22 + rand() * 40, 62);
+      for (let x = 12; x < 2048; x += 10 + rand() * 46) guest(x, 256, 1.5 + rand() * 0.35, ["#1c1f26", "#3a3f4a", "#56493d", "#7d8288", "#2a3550"][Math.floor(rand() * 5)]);
+      for (let x = 0; x < 2048; x += 85) box("#23282d", x, 0, 5, 256);
+      ["#1f63c4", "#12a08f", "#d8752a", "#8d97a3"].forEach((c, i) => {
+        const x = i * 512;
+        box("#dfe5ea", x, 256, 512, 256); box("#ffffff", x, 274, 512, 12); box(c, x, 300, 512, 34); box("#aeb8c0", x, 470, 512, 42);
+        for (let k = 0; k < 5; k++) { box("#39424c", x + 30 + k * 96, 392, 78, 82); box(k % 2 ? c : "#c4ccd2", x + 30 + k * 96, 384, 78, 10); box("#0e1620", x + 40 + k * 96, 344, 54, 32); box("#6fb8e8", x + 44 + k * 96, 348, 46, 24); }
+        for (let k = 0; k < 5; k++) guest(x + 40 + rand() * 430, 500, 1.5, k % 2 ? c : "#22262c");
+        box("#2b3138", x, 256, 10, 256); box("#2b3138", x + 502, 256, 10, 256);
+      });
+    }, true));
+    const pane = (y: number, h: number, z: number, u: number, v: number) => { const g = new THREE.PlaneGeometry(12, h).translate(0, y + h / 2, z), a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, u + a.getX(i) * 0.25, v + a.getY(i) * 0.5); return g; };
+    const shell = [
+      makeBox(12, 14, 0.4, 0, 7, -6), makeBox(12, 3, 13, 0, -1.55, 0), makeBox(0.5, 4.4, 7, 6, 2.2, 3), makeBox(12, 1.1, 0.4, 0, 4.95, 6.6),
+      makeBox(0.3, 8.6, 0.3, -6, 9.7, 5.4), makeBox(0.3, 8.6, 0.3, 0, 9.7, 5.4), makeBox(12, 0.35, 15.5, 0, 14.6, 1.2, -0.05), makeBox(12, 0.1, 0.1, 0, 7, 8.1), makeBox(12, 0.1, 0.1, 0, 11.2, 7.1),
+    ];
+    const slabs = [makeBox(12, 0.5, 14.4, 0, 5.75, 1.1), makeBox(12, 0.5, 13.4, 0, 9.95, 0.6), makeBox(12, 0.7, 0.3, 0, 14.95, 8.9)], signs: THREE.BufferGeometry[] = [], panes: THREE.BufferGeometry[] = [];
+    modules.forEach((m, i) => {
+      panes.push(...[pane(0, 4.4, 2, i * 0.25, 0), pane(6, 3.7, 4.6, i * 0.25, 0.5), pane(10.2, 4.2, 3.6, i * 0.25 + 0.4, 0.5)].map((g) => g.applyMatrix4(m)));
+      const sign = new THREE.PlaneGeometry(11.6, 0.9).translate(0, 4.95, 6.82), a = sign.attributes.uv;
+      for (let k = 0; k < a.count; k++) a.setX(k, a.getX(k) * 0.25 + i * 0.25);
+      signs.push(sign.applyMatrix4(m));
+    });
+    const lit = new THREE.MeshBasicMaterial({ map: inside });
+    onNight.push((k) => { lit.color.setScalar(k ? 0.85 : 0.45); });
+    add(panes, lit, false); add(signs, standard(0xffffff, 0.6, 0, { map: keep(makeHoardingTex()) }));
+    instance(mergeGeometries(shell), standard(0xd4d8da, 0.6), modules, arch);
+    instance(mergeGeometries(slabs), standard(0x1d6f66, 0.55), modules, arch);
+  }
+
+  /** Side of the lap the light rig stands on, and its distance from the middle of the road. */
+  function rigAt(i: number): [side: 0 | 1, off: number] {
+    const side = fineSides[1].gap[i] || fineSides[1].pit[i] > 0.05 ? 0 : 1;
+    return [side, fineSides[side].wall[i] + 1.7];
+  }
+
   // The light rig: one truss at 10 m along the whole lap, a projector every 4 m, a pylon every 32 m
   function buildFloodlights() {
-    const spots: THREE.Vector3[] = [], modules: THREE.Matrix4[] = [], heads: THREE.Matrix4[] = [], pylons: THREE.Matrix4[] = [];
+    const spots: THREE.Vector3[] = [], aims: THREE.Vector3[] = [], modules: THREE.Matrix4[] = [], heads: THREE.Matrix4[] = [], pylons: THREE.Matrix4[] = [];
     const at = (s: number) => {
       const u = (s / fine.totalLengthM) * n, i = Math.floor(u) % n, t = u % 1, f = frames[i], q = frames[(i + 1) % n];
-      const side = fineSides[1].gap[i] || fineSides[1].pit[i] > 0.05 ? 0 : 1, sign = side ? 1 : -1, wall = fineSides[side].wall, mix = (a: number, b: number) => a + (b - a) * t;
+      const [side] = rigAt(i), sign = side ? 1 : -1, wall = fineSides[side].wall, mix = (a: number, b: number) => a + (b - a) * t;
       const off = (mix(wall[i], wall[(i + 1) % n]) + 1.7) * sign, rx = mix(f.right[0], q.right[0]), rz = mix(f.right[2], q.right[2]);
       return { p: v3(mix(f.pos[0], q.pos[0]) + rx * off, mix(f.pos[1], q.pos[1]), mix(f.pos[2], q.pos[2]) + rz * off), side, inward: v3(-rx * sign, 0, -rz * sign).normalize(), gap: fineSides[side].gap[i] === 1 };
     };
@@ -415,63 +512,95 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       if (a.gap || b.gap || a.side !== b.side || len > 7 || len < 1) continue;
       const mid = a.p.clone().add(b.p).multiplyScalar(0.5), up = v3(0, 0, 0).crossVectors(a.inward, dir).normalize();
       if (up.y < 0) up.negate();
-      const base = new THREE.Matrix4().makeBasis(a.inward, up, v3(0, 0, 0).crossVectors(a.inward, up)).setPosition(mid.x, mid.y + 10, mid.z);
+      const base = new THREE.Matrix4().makeBasis(a.inward, up, v3(0, 0, 0).crossVectors(a.inward, up)).setPosition(mid.x, mid.y + RIG_M, mid.z);
       modules.push(base.clone().scale(v3(1, 1, len / 4)));
-      heads.push(base); spots.push(mid.clone().addScaledVector(a.inward, 0.85).setY(mid.y + 9.55));
+      heads.push(base); spots.push(mid.clone().addScaledVector(a.inward, 0.85).setY(mid.y + RIG_M - 0.45)); aims.push(a.inward);
       if (k % 8 === 0) pylons.push(facing(mid.x - a.inward.x * 0.9, mid.y, mid.z - a.inward.z * 0.9, a.inward.x, a.inward.z));
     }
     // Triangular lattice: two chords below, one above, diagonals between
     const A = (z: number) => v3(-0.32, 0, z), B = (z: number) => v3(0.32, 0, z), T = (z: number) => v3(0, 0.55, z), truss = [A, B, T].map((f) => bar(f(-2), f(2), 0.045, 0.045, 4));
     for (let z = -2; z < 2; z++) for (const [p, q] of [[A(z), T(z + 0.5)], [T(z + 0.5), A(z + 1)], [B(z), T(z + 0.5)], [T(z + 0.5), B(z + 1)], [A(z), B(z + 1)]]) truss.push(bar(p, q, 0.022, 0.022, 3));
-    const alu = standard(0xc3c8cc, 0.4, 0.7);
+    const alu = standard(0xc3c8cc, 0.4, 0.7, { emissive: 0xdfe6f0, emissiveIntensity: 0 });
     const rig = new THREE.Group(); // the rig is the light source, so it throws no shadow
     arch.add(rig);
     instance(mergeGeometries([...truss, makeBox(0.42, 0.34, 0.62, 0.62, -0.3, 0), makeBox(0.06, 0.5, 0.06, 0.45, -0.05, 0)]), alu, modules, rig);
-    instance(new THREE.PlaneGeometry(0.42, 0.62).rotateX(-Math.PI / 2).rotateZ(0.7).translate(0.84, -0.42, 0), flood, heads, rig);
+    instance(new THREE.PlaneGeometry(0.42, 0.62).rotateX(Math.PI / 2).rotateZ(0.7).translate(0.84, -0.42, 0), flood, heads, rig);
+    flood.side = THREE.FrontSide; // from above only the housings show
     instance(mergeGeometries([
-      new THREE.CylinderGeometry(0.1, 0.16, 11, 8, 1, true).translate(0, 5.2, 0), makeBox(0.09, 0.09, 1.1, 0, 10.05, 0.5), bar(v3(0, 8.6, 0), v3(0, 9.95, 0.9), 0.05, 0.05, 4), makeBox(1.2, 0.9, 1.2, 0, 0.1, -0.2),
+      new THREE.CylinderGeometry(0.1, 0.16, 11, 8, 1, true).translate(0, 5.2, 0), makeBox(0.09, 0.09, 1.1, 0, 10.05, 0.5), bar(v3(0, 8.6, 0), v3(0, 9.95, 0.9), 0.05, 0.05, 4), makeBox(0.8, 0.6, 0.8, 0, 0.1, -0.1),
     ]), alu, pylons, rig);
     rig.traverse((o) => { o.castShadow = false; });
 
-    // Glare around every projector
-    const glow = keep(makeCanvasTex(64, 64, (ctx) => {
-      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.18, "rgba(255,255,255,.35)"); g.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64);
+    // Glare around every projector: a white point in a small halo, never under a few pixels, so far lamps join into one steady line instead of flickering
+    const quad = new THREE.PlaneGeometry(2, 2), glareGeo = new THREE.InstancedBufferGeometry(), uHalfPx = { value: 400 };
+    glareGeo.index = quad.index; glareGeo.setAttribute("position", quad.attributes.position); glareGeo.instanceCount = spots.length;
+    glareGeo.setAttribute("aLamp", new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap((p) => p.toArray())), 3));
+    glareGeo.setAttribute("aAim", new THREE.InstancedBufferAttribute(new Float32Array(aims.flatMap((p) => [p.x, p.z])), 2));
+    const glare = new THREE.Mesh(glareGeo, new THREE.ShaderMaterial({
+      uniforms: { uHalfPx }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+      vertexShader: /* glsl */ `attribute vec3 aLamp; attribute vec2 aAim; uniform float uHalfPx; varying vec2 vP; varying float vK, vCore;
+        void main() {
+          vec3 e = cameraPosition - aLamp; float far = length(e); e /= far;
+          // Drawn a little in front of the lamp, so its housing does not cut it; from above and behind only a rest of it shows
+          vec4 c = viewMatrix * vec4(aLamp + e * min(0.6, far * 0.3), 1.0); float px = projectionMatrix[1][1] * uHalfPx / max(0.5, -c.z), r = clamp(1.0 * px, 4.0, 34.0);
+          vK = mix(0.18, 1.0, smoothstep(-0.36, 0.1, dot(vec3(aAim.x * 0.34, -0.94, aAim.y * 0.34), e))) * smoothstep(2.0, 24.0, far) * exp(-far / 1100.0) * min(1.0, 1.6 * px / r);
+          vCore = max(0.17 * px, 0.9) / r; vP = position.xy; c.xy += position.xy * r / px;
+          gl_Position = projectionMatrix * c;
+        }`,
+      fragmentShader: /* glsl */ `varying vec2 vP; varying float vK, vCore;
+        void main() { float d = dot(vP, vP); if (d > 1.0) discard; gl_FragColor = vec4(vec3(1.0, 0.985, 0.95) * vK * (5.0 * exp(-d / (vCore * vCore)) + 0.3 * pow(1.0 - sqrt(d), 2.0)), 0.0); }`,
     }));
-    const halo = new THREE.Points(new THREE.BufferGeometry().setFromPoints(spots), new THREE.PointsMaterial({ map: glow, color: 0x7f868f, size: 5.5, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    halo.renderOrder = 3;
-    arch.add(halo);
+    glare.onBeforeRender = (renderer) => { uHalfPx.value = (renderer.getRenderTarget()?.height ?? renderer.domElement.height) / 2; (glare.material as THREE.ShaderMaterial).uniformsNeedUpdate = true; };
+    glare.frustumCulled = false; glare.renderOrder = 3;
+    arch.add(glare);
 
-    // The light itself: a multiplying layer over the track and the walls, so the asphalt keeps its texture and turns bright
-    const lit = (geo: THREE.BufferGeometry, gain: string) => {
+    // The light itself: multiplying layers over the track and the walls, so the asphalt keeps its texture and turns bright
+    const lit = (geo: THREE.BufferGeometry, attrs: string, vary: string, glsl: string) => {
       const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
         blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
         polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
-        vertexShader: "attribute float aArcMeters; varying float vArc, vLat; void main() { vArc = aArcMeters; vLat = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-        fragmentShader: `varying float vArc, vLat; void main() { gl_FragColor = vec4(vec3(1.14, 1.0, 0.8) * (0.93 + 0.07 * cos(vArc * 1.5708)) * ${gain}, 1.0); }`,
+        vertexShader: `${attrs} varying vec3 vWPos; ${vary} gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vWPos = position; }`,
+        fragmentShader: `varying vec3 vWPos; ${glsl}`,
       }));
       mesh.renderOrder = 1;
       arch.add(mesh);
       return mesh;
     };
+    // `moon` in the scenery dims everything else at night; the floodlit road stays as bright as it is
+    const dark = 1 / (sc.moon ?? 1);
     const layers = [
-      lit(trackRibbon(), "0.85 * smoothstep(0.0, 0.05, vLat) * smoothstep(1.0, 0.95, vLat)"),
-      lit(extrudeDualWallProfile(fine, { left: fineSides[0].wall, right: fineSides[1].wall }, [[-0.14, 0.05, 0], [-0.14, 1.1, 1]], { mask: (i, s) => fineSides[s].gap[i] === 0 }), "0.35"),
-      halo,
+      lit(trackRibbon(), "attribute float aArc; attribute vec3 aRig;", "varying float vArc, vOut; varying vec3 vRig; void main() { vArc = aArc; vRig = aRig; vOut = uv.x;", /* glsl */ `varying float vArc, vOut; varying vec3 vRig;
+        void main() {
+          // A row of lamps ${RIG_M} m up and off metres to the side: brightest below it, much softer across the road than single lamps would be
+          vec2 right = normalize(vRig.xy); float off = vRig.z, base = pow(1.0 + off * off / 100.0, -0.55);
+          base *= 1.0 + 0.05 * exp(-off * off / 40.0) * cos(6.2832 * (vArc / ${step.toFixed(4)} - 0.5));
+          // The row mirrored in rough asphalt: a sheen that runs towards the camera (GGX towards the point of the line that matters most for this view)
+          vec3 v = normalize(cameraPosition - vWPos); float along = dot(v.xz, vec2(right.y, -right.x)), m = sqrt(max(1e-4, 1.0 - along * along));
+          vec2 a = vec2(off, ${RIG_M}.0) / length(vec2(off, ${RIG_M}.0)), h = vec2(m * a.x + dot(v.xz, right), m * a.y + v.y);
+          float t2 = h.x * h.x / max(1e-4, h.y * h.y), d = (1.0 + t2) / (1.0 + t2 / 0.05), fres = 0.05 + 0.95 * pow(1.0 - min(1.0, 0.5 * length(h)), 4.0);
+          // Seen edge-on the varyings overshoot at a pixel's rim: without the limits single pixels blow up into balls of bloom
+          gl_FragColor = vec4(vec3(1.1, 1.05, ${(1.04 - 0.34 / dark).toFixed(3)}) * min(${(1.6 * dark).toFixed(3)}, ${(1.35 * dark - 0.4).toFixed(3)} * base + ${(1.3 * dark + 0.4).toFixed(3)} * d * d * fres) * exp(-max(0.0, vOut) / 3.0), 1.0);
+        }`),
+      lit(extrudeDualWallProfile(fine, { left: fineSides[0].wall, right: fineSides[1].wall }, [[-0.14, 0.05, 0], [-0.14, 1.1, 1]], { mask: (i, s) => fineSides[s].gap[i] === 0 }), "", "void main() {", `void main() { gl_FragColor = vec4(vec3(1.05, 1.0, 0.82) * ${(0.92 * dark - 0.54).toFixed(3)}, 1.0); }`),
+      glare,
     ];
-    onNight.push((k) => { for (const l of layers) l.visible = k === 1; });
+    onNight.push((k) => { for (const l of layers) l.visible = k === 1; alu.emissiveIntensity = k === 1 ? 0.12 : 0; });
   }
-  /** Wall to wall, a hair above the track. */
+  /** Fence to fence, a hair above the track, with the lamp row's place beside every vertex. */
   function trackRibbon() {
-    const rows = Array.from({ length: n + 1 }, (_, i) => {
-      const f = frames[i % n];
-      return [-fineSides[0].wall[i % n], fineSides[1].wall[i % n]].map((lat) => v3(f.pos[0] + f.right[0] * lat, f.pos[1] + f.right[1] * lat + 0.035, f.pos[2] + f.right[2] * lat));
-    });
-    const geo = loft(rows), uv = geo.attributes.uv, arc = new Float32Array(uv.count);
-    for (let i = 0; i < uv.count; i++) { arc[i] = (i >> 1) < n ? frames[i >> 1].sMeters : fine.totalLengthM; uv.setY(i, i & 1); }
-    geo.setAttribute("aArcMeters", new THREE.BufferAttribute(arc, 1));
+    // Where the rig changes sides its light crosses the road over some 40 m
+    const lampLat = Float32Array.from(frames, (_, i) => { const [side, off] = rigAt(i); return side ? off : -off; }), soft = lampLat.map((_, i) => { let sum = 0; for (let k = -5; k <= 5; k++) sum += lampLat[(i + k + n) % n]; return sum / 11; });
+    const rows: THREE.Vector3[][] = [], arc: number[] = [], rig: number[] = [], out: number[] = [];
+    for (let i = 0; i <= n; i++) {
+      const q = i % n, f = frames[q], [w0, w1] = fineSides.map((s) => Math.min(s.wall[q], s.edge[q])), [e0, e1] = fineSides.map((s, k) => Math.min(s.edge[q], [w0, w1][k] + 7));
+      rows.push([-e0, -w0, w1, e1].map((lat) => {
+        arc.push(i < n ? f.sMeters : fine.totalLengthM); rig.push(f.right[0], f.right[2], soft[q] - lat); out.push(Math.max(0, -lat - w0, lat - w1), 0);
+        return v3(f.pos[0] + f.right[0] * lat, f.pos[1] + f.right[1] * lat + 0.035, f.pos[2] + f.right[2] * lat);
+      }));
+    }
+    const geo = loft(rows);
+    geo.setAttribute("aArc", new THREE.Float32BufferAttribute(arc, 1)); geo.setAttribute("aRig", new THREE.Float32BufferAttribute(rig, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(out, 2));
     return geo;
   }
 
@@ -480,7 +609,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     // s runs along St Andrew's Road from the straight's middle towards corner 10, t away from the field
     const along: XZ = [-0.514, 0.858], out: XZ = [0.858, 0.514], deg = 180 - THREE.MathUtils.radToDeg(Math.atan2(along[1], along[0]));
     const p = (s: number, t: number): XZ => [-637 + along[0] * s - out[0] * t, 1 + along[1] * s - out[1] * t];
-    const stone = { tint: "#e9e4d8", lit: 0.35 }, copper = std(0x6f9f8c, 0.6, 0.2);
+    const stone = { tint: "#c6d3e8", lit: 0.35 }, copper = std(0x6f9f8c, 0.6, 0.2);
     const hall = (s: number, len: number, front: number, deep: number, h: number) => {
       const [x, z] = p(s, front + deep / 2), body = boxAt(x, z, len, deep, deg), [ex, ez] = p(s, front - 2.4);
       block(body, street - 3, street + 4, "plain", { tint: "#cfc9bb" });
@@ -490,7 +619,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       // Giant order of columns carrying the cornice, steps in front
       const cols: THREE.Matrix4[] = [], bays = Math.round((len - 22) / 4.6), ch = h - 5;
       for (let i = 0; i <= bays; i++) cols.push(new THREE.Matrix4().setPosition(V(...((q) => [q[0], street, q[1]] as const)(p(s - (len - 22) / 2 + (i * (len - 22)) / bays, front - 2.6)))));
-      instance(mergeGeometries([new THREE.CylinderGeometry(0.62, 0.72, ch - 1.4, 12, 1, true).translate(0, 4 + (ch - 1.4) / 2, 0), makeBox(1.9, 0.7, 1.9, 0, 4 + ch - 1.1, 0), makeBox(1.9, 0.6, 1.9, 0, 4.2, 0)]), white, cols, arch);
+      instance(mergeGeometries([new THREE.CylinderGeometry(0.62, 0.72, ch - 1.4, 12, 1, true).translate(0, 4 + (ch - 1.4) / 2, 0), makeBox(1.9, 0.7, 1.9, 0, 4 + ch - 1.1, 0), makeBox(1.9, 0.6, 1.9, 0, 4.2, 0)]), column, cols, arch);
       towers.volume(boxAt(ex, ez, len - 18, 3.4, deg), street + h - 1.7, street + h, "plain", { tint: "#ded8ca" });
       towers.volume(boxAt(ex, ez, len - 16, 5, deg), street - 3, street + 4, "plain", { tint: "#cfc9bb" });
       for (let i = 1; i < 6; i++) towers.volume(boxAt(...p(s, front - 4.8 - i * 0.7), 40, 0.75, deg), street - 3, street + 4 - i * 0.66, "plain", { tint: "#d8d3c6" });
@@ -537,15 +666,15 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     kit.claim(...map.toWorld(-366, -248), 14);
     // The great grey hotel at the river mouth
     const hotel: XZ[] = [[-590, 436], [-540, 430], [-516, 490], [-556, 566], [-600, 545]], cols: THREE.Matrix4[] = [];
-    block(plan(hotel), street - 2, street + 31, "stone", { tint: "#d6d1c4", lit: 0.55 });
-    towers.volume(plan(hotel.map(([x, z]) => [-560 + (x + 560) * 0.8, 496 + (z - 496) * 0.8])), street + 31, street + 37, "stone", { tint: "#d6d1c4" });
+    block(plan(hotel), street - 2, street + 31, "stone", { tint: "#b4c2d6", lit: 0.55 });
+    towers.volume(plan(hotel.map(([x, z]) => [-560 + (x + 560) * 0.8, 496 + (z - 496) * 0.8])), street + 31, street + 37, "stone", { tint: "#b4c2d6" });
     towers.volume(plan(hotel.map(([x, z]) => [-560 + (x + 560) * 1.05, 496 + (z - 496) * 1.04])), street - 2, street + 7, "plain", { tint: "#c9c4b7" });
     towers.volume(plan(hotel.map(([x, z]) => [-560 + (x + 560) * 1.05, 496 + (z - 496) * 1.04])), street + 26, street + 27.6, "plain", { tint: "#ddd8cc" });
     hotel.forEach((a, i) => {
       const b = hotel[(i + 1) % hotel.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
       for (let t = 5; t < len - 4; t += 5.2) cols.push(new THREE.Matrix4().setPosition(V(a[0] + ux * t + uz * 0.6, street + 7, a[1] + uz * t - ux * 0.6)));
     });
-    instance(new THREE.CylinderGeometry(0.75, 0.85, 19, 10, 1, true).translate(0, 9.5, 0), white, cols, arch);
+    instance(new THREE.CylinderGeometry(0.75, 0.85, 19, 10, 1, true).translate(0, 9.5, 0), column, cols, arch);
     // Theatre with a clock tower across the water
     const [kx, kz] = map.toWorld(-668, 286);
     block(boxAt(-682, 292, 50, 24, 60), street - 2, street + 15, "stone", { tint: "#efebe0", lit: 0.5 });
@@ -561,7 +690,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // The old steel arches on the lap, the viaduct above it, the double helix over the bay, footbridges
   function buildBridges() {
-    const i0 = nearest(...map.toWorld(-582, 350)), len = nearest(...map.toWorld(-512, 416)) - i0;
+    const i0 = nearest(...map.toWorld(-582, 350)), len = nearest(...map.toWorld(-512, 416)) - i0, frame: THREE.BufferGeometry[] = []; // what spans the road dissolves under the helicopter
     if (len > 4 && len < 60) {
       const cream: THREE.BufferGeometry[] = [], gates: THREE.BufferGeometry[] = [];
       let half = 0;
@@ -585,7 +714,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
           gates.push(...[makeBox(2.6, 12, 3, s, 3.4, 0), makeBox(3.2, 0.7, 3.6, s, 9.6, 0), makeBox(2.2, 1.4, 2.6, s, 10.6, 0)].map((g) => g.applyMatrix4(m)));
           warms.push(new THREE.SphereGeometry(0.45, 10, 8).translate(s, 11.8, 0).applyMatrix4(m));
         }
-        gates.push(makeBox(w * 2, 1.3, 1.6, 0, 8.7, 0).applyMatrix4(m));
+        frame.push(makeBox(w * 2, 1.3, 1.6, 0, 8.7, 0).applyMatrix4(m));
       }
       add(gates, standard(0xaaa8a2, 0.9));
     }
@@ -625,7 +754,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     add([loft(walk, true).toNonIndexed()], dark);
 
     // Covered footbridges over the straights, dressed with our own boards
-    const boards: THREE.BufferGeometry[] = [], frame: THREE.BufferGeometry[] = [];
+    const boards: THREE.BufferGeometry[] = [];
     for (const [x, z] of [[230, -74], [30, 110], [663, -330], [-590, -80]] as XZ[]) {
       const i = nearest(...map.toWorld(x, z)), f = frames[i], w = Math.max(fineSides[0].wall[i], fineSides[1].wall[i]) + 3.4, m = facing(f.pos[0], f.pos[1], f.pos[2], f.tangent[0], f.tangent[2]);
       if (fineSides[0].pit[i] > 0.1 || fineSides[1].pit[i] > 0.1) continue;
@@ -641,7 +770,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       cools.push(makeBox(w * 1.9, 0.08, 0.3, 0, 9.12, 0).applyMatrix4(m));
       frame.push(...parts.map((g) => g.applyMatrix4(m)));
     }
-    add(frame, standard(0xe6e6e2, 0.55)); add(boards, standard(0xffffff, 0.6, 0, { map: keep(makeHoardingTex()) }));
+    add(frame, cutaway(standard(0xe6e6e2, 0.55))); add(boards, cutaway(standard(0xffffff, 0.6, 0, { map: keep(makeHoardingTex()) })));
   }
 
   // Observation wheel behind the pits
@@ -667,7 +796,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       for (const e of [-1, 1]) for (let k = 0; k < 2; k++) cables.push(top, at(0, 0, s * (34 + k * 9)).addScaledVector(u, e * (22 + k * 12)).setY(street));
     }
     const wire = new THREE.LineBasicMaterial({ color: 0xb8c0c8, transparent: true });
-    onNight.push((k) => { wire.opacity = k === 1 ? 0.13 : 0.45; });
+    onNight.push((k) => { wire.color.set(k === 1 ? 0x8f6cff : 0xb8c0c8); wire.opacity = k === 1 ? 0.3 : 0.45; });
     arch.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cables), wire));
     // Terminal: glass floors under the wheel
     for (const [r, y0, y1] of [[42, -2, 5], [46, 5, 6], [40, 6, 11], [45, 11, 12]]) towers.volume(planRound(c.x, c.z, r, r * 0.72, 40, 0, rad(-45)), street + y0, street + y1, y1 - y0 > 2 ? "glass" : "plain", { tint: y1 - y0 > 2 ? "#9fb4bd" : "#e4e4df", lit: 0.8 });
@@ -803,6 +932,13 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       if (k < 26) back.push(bar(v3(x, k % 2 ? 1 : 12.6, -15.4), v3(x + len / 26, k % 2 ? 12.6 : 1, -15.4), 0.12, 0.12, 4));
     }
     whites.push(...back.map((g) => g.applyMatrix4(stamp)));
+    // The road runs along its back: a lit wall of boards up there, and lamps in the bays below
+    const banner = new THREE.PlaneGeometry(len, 4).rotateY(Math.PI).translate(0, 15.6, -15.45), bu = banner.attributes.uv;
+    for (let k = 0; k < bu.count; k++) bu.setX(k, bu.getX(k) * 1.25);
+    const wall = standard(0xffffff, 0.6, 0, { map: keep(makeHoardingTex()), emissive: 0xffffff, emissiveIntensity: 0 });
+    wall.emissiveMap = wall.map; onNight.push((k) => { wall.emissiveIntensity = k * 0.35; });
+    add([banner.applyMatrix4(stamp)], wall, false);
+    for (let k = 1; k < 26; k += 3) warms.push(makeBox(3.4, 0.12, 0.3, (k / 26 - 0.5) * len, 12.4, -15.7).applyMatrix4(stamp), makeBox(2.4, 0.12, 0.3, (k / 26 - 0.5) * len, 4.2, -13).applyMatrix4(stamp));
     // Block colours of the seats with a scattered crowd
     const crowd = keep(makeCanvasTex(1024, 256, (ctx) => {
       const seats = ["#6a5872", "#51627f", "#a39a72", "#8c5f5f", "#5d7f7c"];
@@ -879,16 +1015,30 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   // Rain trees along the boulevards, palms on the waterfront, groups on the lawns and beside the walls
   function buildGreenery() {
     const picks = { palm: [] as THREE.Matrix4[], broadleaf: [] as THREE.Matrix4[] }, beds: XZ[] = [];
-    const plant = (kind: "palm" | "broadleaf", wx: number, wz: number, size: number) => {
-      if (!kit.clear(wx, wz, 2.6, 9) || shoreAt(wx, wz) < 3) return;
+    const roomFor = (wx: number, wz: number, back: number) => {
+      if (!kit.clear(wx, wz, 2.6, 9) || shoreAt(wx, wz) < 3) return false;
       // Leave the outside of corners and the main straight to the grandstands
-      const i = nearest(wx, wz), f = frames[i], dx = wx - f.pos[0], dz = wz - f.pos[2], side = dx * f.right[0] + dz * f.right[2] > 0 ? 1 : 0;
-      if (Math.hypot(dx, dz) < fineSides[side].wall[i] + 24 && (fineSides[side].runoff[i] > 0.4 || Math.min(f.sMeters, fine.totalLengthM - f.sMeters) < 290)) return;
+      const i = nearest(wx, wz), f = frames[i], dx = wx - f.pos[0], dz = wz - f.pos[2], side = dx * f.right[0] + dz * f.right[2] > 0 ? 1 : 0, d = Math.hypot(dx, dz);
+      return d > fineSides[side].edge[i] + back && (d > fineSides[side].wall[i] + 24 || (fineSides[side].runoff[i] < 0.4 && Math.min(f.sMeters, fine.totalLengthM - f.sMeters) > 290));
+    };
+    const plant = (kind: "palm" | "broadleaf", wx: number, wz: number, size: number) => {
+      if (!roomFor(wx, wz, 8)) return false; // off the asphalt strip, crowns clear of the fence
       const a = rand() * 6.28, s = size * (0.85 + rand() * 0.3);
       picks[kind].push(facing(wx, kit.ground(wx, wz).h - 0.1, wz, Math.sin(a), Math.cos(a), s, s * (0.9 + rand() * 0.25), s));
       kit.claim(wx, wz, 4);
       beds.push(map.toMap(wx, wz));
+      return true;
     };
+    // The boulevard: rain trees in a lawn behind the barriers, a lamp after every second one
+    const lawns = [new Uint8Array(n), new Uint8Array(n)];
+    lawns.forEach((lawn, side) => {
+      for (let s = 0, k = 0; s < fine.totalLengthM - 8; s += 10, k++) {
+        const i = Math.floor((s / fine.totalLengthM) * n), f = frames[i], spot = (back: number): XZ => { const off = (fineSides[side].edge[i] + back) * (side ? 1 : -1); return [f.pos[0] + f.right[0] * off, f.pos[2] + f.right[2] * off]; };
+        if (shoreAt(...spot(LAWN_M)) < 14) continue;
+        if (k % 3 === 2) { const [x, z] = spot(7.6); if (roomFor(x, z, 7)) lampPost(x, kit.ground(x, z).h, z, 5); }
+        else if (plant("broadleaf", ...spot(11), 1.35)) for (let q = -3; q <= 3; q++) lawn[(i + q + n) % n] = 1;
+      }
+    });
     for (const [kind, gap, size, p] of AVENUES) for (let i = 1; i < p.length; i++) {
       const [ax, az] = p[i - 1], [bx, bz] = p[i], len = Math.hypot(bx - ax, bz - az);
       for (let t = 0; t < len; t += gap) plant(kind, ...map.toWorld(ax + ((bx - ax) * t) / len, az + ((bz - az) * t) / len), size);
@@ -897,17 +1047,14 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       const xs = lawn.map((p) => p[0]), zs = lawn.map((p) => p[1]), x0 = Math.min(...xs), w = Math.max(...xs) - x0, z0 = Math.min(...zs), d = Math.max(...zs) - z0;
       for (let i = 0; i < (w * d) / 420; i++) { const x = x0 + rand() * w, z = z0 + rand() * d; if (inPlan(lawn, x, z) && shoreDistance(x, z) > 9) plant(rand() > 0.75 ? "palm" : "broadleaf", ...map.toWorld(x, z), 1.2 + rand() * 0.5); }
     }
-    for (let tries = 0; tries < 900; tries++) {
-      const i = Math.floor(rand() * n), f = frames[i], side = rand() > 0.5 ? 1 : 0, off = (fineSides[side].edge[i] + 5 + rand() * 60) * (side ? 1 : -1);
+    for (let tries = 0; tries < 500; tries++) {
+      const i = Math.floor(rand() * n), f = frames[i], side = rand() > 0.5 ? 1 : 0, off = (fineSides[side].edge[i] + 21 + rand() * 44) * (side ? 1 : -1);
       plant(rand() > 0.6 ? "palm" : "broadleaf", f.pos[0] + f.right[0] * off, f.pos[2] + f.right[2] * off, 1.1 + rand() * 0.4);
     }
     for (let i = 0; i < 1500; i++) plant(rand() > 0.85 ? "palm" : "broadleaf", kit.cx + (rand() - 0.5) * 1900, kit.cz + (rand() - 0.5) * 1700, 1.1 + rand() * 0.5);
-    // Planting beds under the trees; where trees stand close they grow into one lawn
-    if (groundPaint) {
-      groundPaint.fillStyle = "#f00";
-      for (const [x, z] of beds) { if (STREETS.some(([w, ...p]) => p.some((q) => Math.hypot(q[0] - x, q[1] - z) < w))) continue; groundPaint.beginPath(); groundPaint.ellipse(x, z, 6 + rand() * 7, 5 + rand() * 4, rand() * 3, 0, 7); groundPaint.fill(); }
-      floorMat.userData.mask.needsUpdate = true;
-    }
+    // A round pit under every tree in the paving
+    if (groundPaint) for (const [x, z] of beds) { groundPaint.fillStyle = "#f00"; groundPaint.beginPath(); groundPaint.arc(x, z, 2.4, 0, 7); groundPaint.fill(); }
+    paintLap((i, side) => lawns[side][i] === 1);
     const spots = (["palm", "broadleaf"] as const).flatMap((kind) => picks[kind].map(({ elements: e }) =>
       ({ kind, x: e[12], y: e[13], z: e[14], height: Math.hypot(e[4], e[5], e[6]) * 8.2, open: true })));
     kit.group.add(buildForest(spots, rand, keep, 70));
@@ -952,15 +1099,19 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   // The only real light added: soft, shadowless fill, as wide as the projectors that ring the lap
   const fill = new THREE.HemisphereLight(0xfff4e4, 0x96918a, 0);
   group.add(fill);
+  let casters: THREE.Object3D[] | null = null;
 
   return {
-    skip: ["masts", "bridges", "city", "trees"],
+    skip: ["pit", "masts", "bridges", "city", "trees"],
     applyAtmosphere: (a) => {
       const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
       uNight.value = night;
       towers.setNight(night);
       for (const f of onNight) f(night);
       fill.intensity = night === 1 ? 0.7 : 0;
+      // At midnight the lamps along the lap light it from above the cars: a deck, a stand or a tower must not throw a moon shadow over the road then
+      if (!casters) { casters = []; arch.traverse((o) => { if (o.castShadow) casters!.push(o); }); }
+      for (const o of casters) o.castShadow = night < 1;
     },
   };
 }

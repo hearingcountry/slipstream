@@ -41,7 +41,7 @@ export function clearanceFaults(circuit: BuiltCircuit3D, circuitId: string): Fau
     const mat = (Array.isArray(o.material) ? o.material[0] : o.material) as THREE.Material, geo = o.geometry as THREE.BufferGeometry, pos = geo.attributes.position, index = geo.index;
     if (!pos || (geo as THREE.InstancedBufferGeometry).isInstancedBufferGeometry || (mat.transparent && !mat.depthWrite)) return;
     // Inside the tightest hairpins the verge fans out around a point while the road falls, so its own strips cross by up to 29 cm
-    const low = o.parent === track.group ? 0.3 : LOW;
+    const low = o.parent === track.group ? 0.3 : LOW, onRoad = o.parent?.name === "PitLaneLayer" ? 0 : LOW; // the pit lane has no business there at all
     const hit = new Map<number, number>(), count = index ? index.count : pos.count, copies = o instanceof THREE.InstancedMesh ? o.count : 1;
     for (let c = 0; c < copies; c++) {
       m.copy(o.matrixWorld);
@@ -61,7 +61,7 @@ export function clearanceFaults(circuit: BuiltCircuit3D, circuitId: string): Fau
             const s = u / steps, w = v / steps, r = 1 - s - w, x = a.x * r + b.x * s + d.x * w, y = a.y * r + b.y * s + d.y * w, z = a.z * r + b.z * s + d.z * w;
             for (const i of cells.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? []) {
               const q = spots[i], h = y - q.y;
-              if (h > (spots[i].road ? LOW : low) && h < HIGH && (q.x - x) ** 2 + (q.z - z) ** 2 < 0.25 && h > (hit.get(i) ?? 0)) hit.set(i, h);
+              if (h > (spots[i].road ? onRoad : low) && h < HIGH && (q.x - x) ** 2 + (q.z - z) ** 2 < 0.25 && h > (hit.get(i) ?? 0)) hit.set(i, h);
             }
           }
         }
@@ -70,7 +70,7 @@ export function clearanceFaults(circuit: BuiltCircuit3D, circuitId: string): Fau
           const q = spots[i], l1 = ((b.z - d.z) * (q.x - d.x) + (d.x - b.x) * (q.z - d.z)) / det, l2 = ((d.z - a.z) * (q.x - d.x) + (a.x - d.x) * (q.z - d.z)) / det;
           if (l1 < 0 || l2 < 0 || l1 + l2 > 1) continue;
           const h = l1 * a.y + l2 * b.y + (1 - l1 - l2) * d.y - q.y;
-          if (h > (spots[i].road ? LOW : low) && h < HIGH && h > (hit.get(i) ?? 0)) hit.set(i, h);
+          if (h > (spots[i].road ? onRoad : low) && h < HIGH && h > (hit.get(i) ?? 0)) hit.set(i, h);
         }
       }
     }

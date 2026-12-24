@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { BuiltCircuit3D, NightFlightAtmosphere } from "./nightflight-types";
 import {
-  C, WORLD_UP, bankRise, clamp, computeCircuitMetrics, computeTrackside, createDisposer, densifyCircuit, groundUniforms, makeBox, makeCanvasTex,
+  C, WORLD_UP, bankRise, clamp, computeCircuitMetrics, computeTrackside, createDisposer, densifyCircuit, extrudeDualWallProfile, groundUniforms, makeBox, makeCanvasTex,
   makeHoardingTex, mergeGeometries, surfaceMaterial,
   type TracksideSide,
 } from "./nightflight-scene-builders";
@@ -174,12 +174,23 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     tPos.set([x, g.h, z], v * 3); far[v] = g.d; aWood[v] = cover.wood; aPaved[v] = cover.paved ?? 0;
     if (i < nx - 1 && j < zs.length - 1) tIdx.push(v, v + nx, v + 1, v + 1, v + nx, v + nx + 1);
   }));
-  // The grid is far coarser than the road: any cell under the road or its verge sinks until its flat triangles clear them
+  /** Height and distance to the track read off the terrain mesh itself, so what stands on it neither floats nor sinks. */
+  const onMesh = (x: number, z: number) => {
+    const i = slot(xs, x), j = slot(zs, z), u = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1), w = clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1), v = j * nx + i;
+    const lerp = (get: (k: number) => number) => (u + w < 1
+      ? get(v) + u * (get(v + 1) - get(v)) + w * (get(v + nx) - get(v))
+      : get(v + nx + 1) + (1 - u) * (get(v + nx) - get(v + nx + 1)) + (1 - w) * (get(v + 1) - get(v + nx + 1)));
+    return { h: lerp((k) => tPos[k * 3 + 1]), d: lerp((k) => far[k]) };
+  };
+  // The grid is far coarser than the road: wherever it comes through the road or its verge, that cell sinks by as much as it stands too high
   fine.frames.forEach((f, i) => {
-    for (let k = -4; k <= 4; k++) {
-      const edge = (k < 0 ? fineSides[0] : fineSides[1]).edge[i], lat = (edge * k) / 4, x = f.pos[0] + f.right[0] * lat, z = f.pos[2] + f.right[2] * lat;
-      const top = f.pos[1] + f.right[1] * lat + bankRise(f.bank, lat, hw, Math.max(6, edge - hw)) - 0.6, v = slot(zs, z) * nx + slot(xs, x);
-      for (const c of [v, v + 1, v + nx, v + nx + 1]) if (tPos[c * 3 + 1] > top) tPos[c * 3 + 1] = top;
+    for (const s of [-1, 1]) {
+      const edge = fineSides[s < 0 ? 0 : 1].edge[i], steps = Math.ceil(edge / 3.5);
+      for (let k = 0; k <= steps; k++) {
+        const lat = (s * edge * k) / steps, x = f.pos[0] + f.right[0] * lat, z = f.pos[2] + f.right[2] * lat;
+        const top = f.pos[1] + bankRise(f.bank, lat, hw, Math.max(6, edge - hw)) - 0.6, over = onMesh(x, z).h - top, v = slot(zs, z) * nx + slot(xs, x);
+        if (over > 0) for (const c of [v, v + 1, v + nx, v + nx + 1]) tPos[c * 3 + 1] = Math.max(tPos[c * 3 + 1] - over, Math.min(tPos[c * 3 + 1], top));
+      }
     }
   });
   const terrainGeo = new THREE.BufferGeometry();
@@ -189,8 +200,9 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
   terrainGeo.setAttribute("aPaved", new THREE.BufferAttribute(aPaved, 1));
   terrainGeo.setIndex(tIdx);
   terrainGeo.computeVertexNormals();
+  const soil = groundUniforms(sc, textures);
   const terrain = new THREE.Mesh(terrainGeo, surfaceMaterial("terrain", {
-    ...groundUniforms(sc, textures), uSeaY: { value: wdir ? seaY : -1e6 }, uCity: { value: sc.ground === "city" ? 1 : 0 },
+    ...soil, uSeaY: { value: wdir ? seaY : -1e6 }, uCity: { value: sc.ground === "city" ? 1 : 0 },
     uGrass: { value: sc.ground === "grass" ? 1 : 0 }, uWooded: { value: sc.ground === "desert" || wooded ? 0 : clamp(sc.treeCount / 4000, 0.25, 1) },
   }, ["aFar", "aWood", "aPaved"], /* glsl */ `
     vec2 p = vWPos.xz;
@@ -234,17 +246,26 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     // Beach at the waterline
     col = mix(col, vec3(0.45, 0.38, 0.27) * (0.6 + 0.7 * texture2D(tGravel, p / 2.4).r), 1.0 - smoothstep(uSeaY + 0.7, uSeaY + 1.7, vWPos.y));
   `, ["uSeaY", "uCity", "uGrass", "uWooded"]));
-  terrain.receiveShadow = true;
-  group.add(terrain);
-  /** Height and distance to the track read off the terrain mesh itself, so what stands on it neither floats nor sinks. */
-  const onMesh = (x: number, z: number) => {
-    const i = slot(xs, x), j = slot(zs, z), u = clamp((x - xs[i]) / (xs[i + 1] - xs[i]), 0, 1), w = clamp((z - zs[j]) / (zs[j + 1] - zs[j]), 0, 1), v = j * nx + i;
-    const lerp = (get: (k: number) => number) => (u + w < 1
-      ? get(v) + u * (get(v + 1) - get(v)) + w * (get(v + nx) - get(v))
-      : get(v + nx + 1) + (1 - u) * (get(v + nx) - get(v + nx + 1)) + (1 - w) * (get(v + 1) - get(v + nx + 1)));
-    return { h: lerp((k) => tPos[k * 3 + 1]), d: lerp((k) => far[k]) };
-  };
-
+  // Bank from the verge down into the terrain, however deep that lies. Next to a lower piece of track it drops straight down, above one it is the thin edge of a bridge
+  const bankGeo = extrudeDualWallProfile(fine, { left: fineSides[0].edge, right: fineSides[1].edge }, [[0, -0.02, 0], [2.6, -1.3, 1]]), bankPos = bankGeo.attributes.position;
+  for (let v = 0, m = fine.frames.length; v < bankPos.count; v += 2) {
+    const i = (v >> 2) % m, f = fine.frames[i], s = v & 2 ? 1 : -1, x = bankPos.getX(v), y = bankPos.getY(v), z = bankPos.getZ(v);
+    let room = Math.hypot(bankPos.getX(v + 1) - x, bankPos.getZ(v + 1) - z) < 2.5 ? 0 : 7, deck = false; // no room on the inside of a hairpin
+    fine.frames.forEach((q, j) => {
+      const apart = Math.abs(i - j), dx = x - q.pos[0], dz = z - q.pos[2], d = Math.hypot(dx, dz);
+      if (d > 80 || q.pos[1] > y - 1 || Math.min(apart, m - apart) * circuit.totalLengthM < 45 * m) return;
+      room = Math.min(room, d - fineSides[dx * q.right[0] + dz * q.right[2] > 0 ? 1 : 0].edge[j]);
+      if (d < hw + 5) deck = true;
+    });
+    let out = deck ? 1.4 : clamp(room, 0.1, 2.6), h = 0;
+    const at = () => onMesh(x + f.right[0] * s * out, z + f.right[2] * s * out).h;
+    for (h = at(); !deck && out < room && y - h > out * 0.8; h = at()) out = Math.min(out + 0.8, room);
+    bankPos.setXYZ(v + 1, x + f.right[0] * s * out, deck ? y - 0.15 : Math.min(y - 1.3, h - 0.3), z + f.right[2] * s * out);
+  }
+  bankGeo.computeVertexNormals();
+  const bank = new THREE.Mesh(bankGeo, surfaceMaterial("bank", soil, [], "col = groundAlbedo(vWPos.xz, dist, bump);", [], { side: THREE.DoubleSide }));
+  terrain.receiveShadow = bank.receiveShadow = true;
+  group.add(terrain, bank);
   if (wdir) group.add(buildWater(cx, cz, seaY, uTime));
 
   // --- Placement helpers ---

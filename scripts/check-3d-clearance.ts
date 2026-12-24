@@ -41,7 +41,7 @@ export function clearanceFaults(circuit: BuiltCircuit3D, circuitId: string): Fau
     const mat = (Array.isArray(o.material) ? o.material[0] : o.material) as THREE.Material, geo = o.geometry as THREE.BufferGeometry, pos = geo.attributes.position, index = geo.index;
     if (!pos || (geo as THREE.InstancedBufferGeometry).isInstancedBufferGeometry || (mat.transparent && !mat.depthWrite)) return;
     // Inside the tightest hairpins the verge fans out around a point while the road falls, so its own strips cross by up to 29 cm
-    const low = o.parent === track.group ? 0.3 : LOW, onRoad = o.parent?.name === "PitLaneLayer" ? 0 : LOW; // the pit lane has no business there at all
+    const low = o.parent === track.group || o.parent?.name === "Barriers" ? 0.3 : LOW, onRoad = o.parent?.name === "PitLaneLayer" ? 0 : LOW; // the pit lane has no business there at all
     const hit = new Map<number, number>(), count = index ? index.count : pos.count, copies = o instanceof THREE.InstancedMesh ? o.count : 1;
     for (let c = 0; c < copies; c++) {
       m.copy(o.matrixWorld);

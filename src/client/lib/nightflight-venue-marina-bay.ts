@@ -3,8 +3,9 @@ import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import {
   GLSL_NOISE, computeCircuitMetrics, computeTrackside, cutaway, densifyCircuit, extrudeDualWallProfile, groundUniforms, makeBox, makeCanvasTex,
-  makeHoardingTex, mergeGeometries, surfaceMaterial,
+  mergeGeometries, surfaceMaterial,
 } from "./nightflight-scene-builders";
+import { makeHoardingTex } from "./nightflight-barriers";
 import { createTowers, planBox, planRound, type Plan, type TowerLook } from "./nightflight-buildings";
 import { smooth } from "./nightflight-noise";
 import { buildForest } from "./nightflight-vegetation";

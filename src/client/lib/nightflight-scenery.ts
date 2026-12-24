@@ -2,9 +2,10 @@ import * as THREE from "three";
 import type { BuiltCircuit3D, NightFlightAtmosphere } from "./nightflight-types";
 import {
   C, WORLD_UP, bankRise, clamp, computeCircuitMetrics, computeTrackside, createDisposer, densifyCircuit, extrudeDualWallProfile, groundUniforms, makeBox, makeCanvasTex,
-  makeHoardingTex, mergeGeometries, surfaceMaterial,
+  mergeGeometries, surfaceMaterial,
   type TracksideSide,
 } from "./nightflight-scene-builders";
+import { makeHoardingTex } from "./nightflight-barriers";
 import { createTowers, facadeTextures } from "./nightflight-buildings";
 import { fbm, mulberry, smooth } from "./nightflight-noise";
 import { buildForest, type TreeKind, type TreeSpot } from "./nightflight-vegetation";

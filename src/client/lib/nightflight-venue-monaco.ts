@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
-import { C, clamp, computeTrackside, densifyCircuit, groundUniforms, makeBox, makeCanvasTex, makeHoardingTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
+import { C, clamp, computeTrackside, densifyCircuit, groundUniforms, makeBox, makeCanvasTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
+import { makeHoardingTex } from "./nightflight-barriers";
 import { facadeTextures } from "./nightflight-buildings";
 import { fbm, smooth } from "./nightflight-noise";
 import { buildForest } from "./nightflight-vegetation";

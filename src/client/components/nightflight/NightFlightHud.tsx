@@ -1175,7 +1175,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
           </div>
 
           <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
-            Cars: CarlosCG31 (CC BY 4.0) via interactive-f1 (MIT). Engine sound modelled on recordings by wandererscapes (V6, CC0), Ears68 (V8, CC0), Edvvc (V10, CC BY-SA 3.0).
+            Cars: CarlosCG31 (CC BY 4.0) via interactive-f1 (MIT). V6 motor samples from Vegas GP 2026 Replay by osadavc. Other engine voices modelled on recordings by wandererscapes (fallback V6, CC0), Ears68 (V8, CC0) and Edvvc (V10, CC BY-SA 3.0).
           </p>
         </div>
       )}

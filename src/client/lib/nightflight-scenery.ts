@@ -21,6 +21,7 @@ import { buildWater } from "./nightflight-water";
 export interface Scenery {
   moon?: number; // share of the usual night light, for venues with their own lamps or none at all
   street: boolean; // walls right at the track edge
+  streetPaint?: boolean; // dashed road markings and crossings behind race markings
   armco?: boolean; // steel barriers instead of concrete on a street circuit
   ground: "grass" | "desert" | "city";
   groundA: string; groundB: string;
@@ -65,7 +66,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   "las-vegas": { base: DESERT, street: true, groundA: "#58503f", groundB: "#6f6450", hillsM: 420, treeCount: 500, moon: 0.14 },
   "marina-bay": { base: CITY, trees: ["palm", "broadleaf"], waterDeg: 90, hillsM: 0 },
   baku: { base: CITY, ground: "desert", waterDeg: 90, hillsM: 120, groundA: "#8a8070", groundB: "#a89d86", treeCount: 450 },
-  monaco: { base: CITY, moon: 0.5, armco: true, facade: "riviera", groundA: "#77726a", groundB: "#928b7e", hillsM: 0, treeCount: 3400 },
+  monaco: { base: CITY, streetPaint: false, moon: 0.5, armco: true, facade: "riviera", groundA: "#77726a", groundB: "#928b7e", hillsM: 0, treeCount: 3400 },
   sirius: { base: CITY, waterDeg: 250, hillsM: 420, city: 120 },
   madring: { base: CITY, ground: "desert", groundA: "#9a8a64", groundB: "#b2a074", hillsM: 90, city: 260 },
 };
@@ -84,6 +85,10 @@ export interface VenueKit {
   rand: () => number; uTime: { value: number };
   ground: (x: number, z: number) => { h: number; d: number };
   clear: (x: number, z: number, margin: number, pitMargin?: number) => boolean;
+  /** The barrier on each side at every frame of `densifyCircuit(circuit, 3)`, without its quick steps: whatever runs along the track starts behind it. */
+  front: [left: Float32Array, right: Float32Array];
+  /** Moves a footprint behind the barriers while preserving its height above the ground. Null when no clear position is within `reach`. */
+  settle: <T extends { x: number; y: number; z: number; inX: number; inZ: number }>(spot: T, half: number, deep: number, reach?: number) => T | null;
   claim: (x: number, z: number, r: number) => void;
   facing: (x: number, y: number, z: number, dirX: number, dirZ: number, sx?: number, sy?: number, sz?: number) => THREE.Matrix4;
   instance: (geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], parent: THREE.Group, colors?: THREE.Color[]) => void;
@@ -248,7 +253,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     col = mix(col, vec3(0.45, 0.38, 0.27) * (0.6 + 0.7 * texture2D(tGravel, p / 2.4).r), 1.0 - smoothstep(uSeaY + 0.7, uSeaY + 1.7, vWPos.y));
   `, ["uSeaY", "uCity", "uGrass", "uWooded"]));
   // Bank from the verge down into the terrain, however deep that lies. Next to a lower piece of track it drops straight down, above one it is the thin edge of a bridge
-  const bankGeo = extrudeDualWallProfile(fine, { left: fineSides[0].edge, right: fineSides[1].edge }, [[0, -0.02, 0], [2.6, -1.3, 1]]), bankPos = bankGeo.attributes.position;
+  const bankGeo = extrudeDualWallProfile(fine, { left: fineSides[0].edge, right: fineSides[1].edge }, [[0, -0.02, 0], [2.6, -1.3, 1]], { verge: fineSides, meetVerge: true }), bankPos = bankGeo.attributes.position;
   for (let v = 0, m = fine.frames.length; v < bankPos.count; v += 2) {
     const i = (v >> 2) % m, f = fine.frames[i], s = v & 2 ? 1 : -1, x = bankPos.getX(v), y = bankPos.getY(v), z = bankPos.getZ(v);
     let room = Math.hypot(bankPos.getX(v + 1) - x, bankPos.getZ(v + 1) - z) < 2.5 ? 0 : 7, deck = false; // no room on the inside of a hairpin
@@ -282,6 +287,30 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     }
     return !pit.some((p) => (p[0] - x) ** 2 + (p[2] - z) ** 2 < pitMargin ** 2);
   };
+  const front = fineSides.map(({ wall }) => {
+    const m = wall.length, near = Array.from({ length: 17 }, (_, k) => k - 8), out = wall.map((_, i) => Math.max(...near.map((d) => wall[(i + d + m) % m])));
+    return out.map((_, i) => near.reduce((sum, d) => sum + out[(i + d + m) % m], 0) / near.length);
+  }) as [Float32Array, Float32Array];
+  const settle: VenueKit["settle"] = (spot, half, deep, reach = 60) => {
+    const close = fine.frames.flatMap((f, i) => ((f.pos[0] - spot.x) ** 2 + (f.pos[2] - spot.z) ** 2 < (half + deep + reach + 45) ** 2 ? [i] : [])), wide = Math.ceil(half / 3), back = Math.ceil(deep / 4);
+    const blocked = (x: number, z: number) => pit.some((p) => (p[0] - x) ** 2 + (p[2] - z) ** 2 < 36) || close.some((i) => {
+      const f = fine.frames[i], dx = x - f.pos[0], dz = z - f.pos[2];
+      return dx * dx + dz * dz < (fineSides[dx * f.right[0] + dz * f.right[2] > 0 ? 1 : 0].wall[i] + 1.2) ** 2;
+    });
+    for (let out = 0; out <= reach; out += 1.5) {
+      const x = spot.x - spot.inX * out, z = spot.z - spot.inZ * out;
+      let free = true;
+      for (let a = -wide; free && a <= wide; a++) for (let b = 0; free && b <= back; b++) {
+        const u = (a / wide) * half, v = (b / back) * deep;
+        free = !blocked(x - spot.inX * v + spot.inZ * u, z - spot.inZ * v - spot.inX * u);
+      }
+      if (free) {
+        if (out === 0) return spot;
+        return { ...spot, x, y: spot.y + ground(x, z).h - ground(spot.x, spot.z).h, z };
+      }
+    }
+    return null;
+  };
   const claim = (x: number, z: number, r: number) => {
     for (let a = -r; a <= r; a += 8) for (let b = -r; b <= r; b += 8) if (a * a + b * b <= r * r) taken.add(`${cell(x + a)},${cell(z + b)}`);
   };
@@ -306,7 +335,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     }
   };
 
-  const built = venue?.build({ circuit, sc, sides, cx, cz, radius, seaY, group, arch, rand, uTime, ground, clear, claim, facing, instance, keep });
+  const built = venue?.build({ circuit, sc, sides, cx, cz, radius, seaY, group, arch, rand, uTime, ground, clear, front, settle, claim, facing, instance, keep });
   const skip = new Set(built?.skip);
 
   const white = new THREE.MeshStandardMaterial({ color: 0xcfd2d5, roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.6 });

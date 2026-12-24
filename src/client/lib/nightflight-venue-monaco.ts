@@ -1,14 +1,17 @@
 import * as THREE from "three";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
-import { C, clamp, computeTrackside, densifyCircuit, groundUniforms, makeBox, makeCanvasTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
+import { C, GLSL_NOISE, clamp, computeTrackside, densifyCircuit, groundUniforms, makeBox, makeCanvasTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
 import { makeHoardingTex } from "./nightflight-barriers";
 import { facadeTextures } from "./nightflight-buildings";
-import { fbm, smooth } from "./nightflight-noise";
+import { fbm, mulberry, smooth } from "./nightflight-noise";
+import { buildPeople, buildStandCrowd, type Person, type StandRow } from "./nightflight-people";
+import { SUN_DIR } from "./nightflight-sky";
 import { buildForest } from "./nightflight-vegetation";
 import { buildWater } from "./nightflight-water";
 import { buildTunnel } from "./nightflight-venue-monaco-tunnel";
 import { buildLandmarks } from "./nightflight-venue-monaco-landmarks";
+import { buildHarbour, ROCK } from "./nightflight-venue-monaco-harbour";
 
 // ============================================================================
 // Monte Carlo. Landmarks are drawn on one hand-made map (metres, x east, z south);
@@ -21,10 +24,9 @@ const MAP_CORNERS: Record<number, P2> = {
   1: [-345, -24], 2: [27, -120], 3: [166, -193], 4: [119, -304], 5: [253, -476], 6: [313, -385], 7: [291, -448], 8: [366, -472], 9: [281, -165],
   10: [-23, -52], 11: [-67, -36], 12: [-290, -5], 13: [-323, 134], 14: [-307, 159], 15: [-282, 289], 16: [-293, 308], 17: [-278, 380], 18: [-201, 460], 19: [-276, 474],
 };
-const ROCK: P2[] = [[-470, 640], [-400, 596], [-300, 578], [-200, 566], [-60, 552], [60, 546], [150, 543], [210, 550], [226, 582], [150, 650], [50, 700], [-100, 735], [-300, 755], [-460, 770], [-520, 720]];
 const QUAY_Y = 1.1;
 
-interface Layout {
+export interface Layout {
   to: (x: number, z: number) => P2;
   /** Distance to the shoreline, positive on land; quay = built-up waterfront. */
   shore: (x: number, z: number) => { s: number; quay: boolean };
@@ -131,19 +133,28 @@ function layoutOf(circuit: BuiltCircuit3D): Layout {
 /** The quay is level at the water and climbs to meet the road behind it. */
 const quayTop = (road: number, s: number) => Math.min(road, QUAY_Y + Math.max(0, s - 15) * 0.5);
 
+/** Steep town, then the limestone: a wall of cliffs above the last houses and a second step behind it. One bluff stands to the west, the high mountain to the north. */
+function hillAt(x: number, z: number, s: number): number {
+  const mid = fbm(x / 240 + 3, z / 240 + 9), e = s + (fbm(x / 900 + 7, z / 900 + 2) - 0.5) * 1100 + (mid - 0.5) * 300 + (fbm(x / 70, z / 70) - 0.5) * 60;
+  return 10 + clamp(s, 0, 380) * 0.17 + clamp(s - 380, 0, 900) * 0.13 + 90 * smooth(600, 1200, e) + 170 * smooth(1240, 1320, e) + clamp(e - 1320, 0, 700) * 0.09 + 150 * smooth(1980, 2090, e) + (mid - 0.5) * 70 * smooth(500, 1100, s)
+    + 330 * smooth(1000, 250, Math.hypot(x + 2000, (z - 300) * 1.3)) + 420 * smooth(2600, 300, Math.hypot(x - 1000, z + 3900));
+}
+const MASSIF = [720, 5600] as const; // from, to: metres from the middle of town
+/** Outside the town the terrain grid is far too coarse for cliffs: there it ducks under a sheet of its own (see "The limestone"). */
+function sinkAt(L: Layout, x: number, z: number, s = L.shore(x, z).s): number {
+  const [ox, oz] = L.to(0, 0), r = Math.hypot(x - ox, z - oz);
+  return r < MASSIF[0] || r > MASSIF[1] || s < 60 ? 0 : 150 * smooth(MASSIF[0], 1060, r) * smooth(MASSIF[1], 5000, r) * smooth(60, 200, s) * smooth(-60, -150, L.rock(x, z));
+}
+
 function shape(x: number, z: number, _h: number, d: number, circuit: BuiltCircuit3D): number {
   const L = layoutOf(circuit), { s, quay } = L.shore(x, z), road = L.trackY(x, z) - 0.55, [ox, oz] = L.to(0, 0);
-  // Steep town, then limestone ridges; one bluff stands to the west, the high mountain to the north
-  const ridge = 1 - Math.abs(fbm(x / 900 + 7, z / 900 + 2) * 2 - 1), rough = fbm(x / 170, z / 170);
-  let hill = 10 + Math.max(0, s) * 0.17 + Math.max(0, s - 380) * 0.33 * (0.45 + 0.85 * ridge) + (rough - 0.5) * 60 * smooth(500, 1100, s);
-  if (hill > 520) hill = 520 + (hill - 520) * 0.3;
-  hill += 330 * smooth(1000, 250, Math.hypot(x - ox + 2000, (z - oz - 300) * 1.3)) + 420 * smooth(2600, 300, Math.hypot(x - ox - 1000, z - oz + 3900));
+  const hill = hillAt(x - ox, z - oz, s);
   let h = road + (hill - road) * smooth(30, 230, d);
   const r = L.rock(x, z);
   if (r > -60) h += (5 - h) * smooth(-60, -10, r);
   if (d < 115) h = Math.max(h, h + L.bank(x, z, h));
   if (quay) h = Math.min(h, quayTop(h, s)) - 0.8 * smooth(105, 82, s);
-  return h + (-11 - h) * smooth(quay ? 26 : 34, quay ? 6 : -4, s);
+  return h + (-11 - h) * smooth(quay ? 26 : 34, quay ? 6 : -4, s) - sinkAt(L, x, z, s);
 }
 
 // --- Geometry helpers -------------------------------------------------------
@@ -177,68 +188,18 @@ function walls(w: number, h: number, d: number): THREE.BufferGeometry {
 }
 const pyramid = (w: number, h: number, d: number, y: number) => new THREE.ConeGeometry(0.7072, 1, 4).rotateY(Math.PI / 4).scale(w, h, d).translate(0, y + h / 2, 0);
 
-type Style = "belle" | "modern" | "tower";
-type Roof = "hip" | "step" | "garden";
-interface Model { style: Style; w: number; d: number; floors: number; tiled?: boolean; far?: boolean; roof?: Roof }
-const MODELS: Model[] = [
-  { style: "belle", w: 14, d: 12, floors: 8, tiled: true }, { style: "belle", w: 21, d: 13, floors: 8 },
-  { style: "modern", w: 17.5, d: 13, floors: 11 }, { style: "modern", w: 24.5, d: 14, floors: 12 },
-  { style: "belle", w: 21, d: 14, floors: 9, far: true }, { style: "belle", w: 14, d: 14, floors: 7, tiled: true, far: true }, { style: "modern", w: 28, d: 14, floors: 13, far: true },
-  { style: "tower", w: 21, d: 21, floors: 27, far: true }, { style: "tower", w: 31.5, d: 17.5, floors: 20, far: true },
-  // Roof variants for the hillside: terracotta hip, a set-back penthouse, a planted roof garden
-  { style: "belle", w: 18, d: 13, floors: 7, roof: "hip", far: true }, { style: "modern", w: 21, d: 14, floors: 12, roof: "step", far: true },
-  { style: "modern", w: 16, d: 12, floors: 10, roof: "garden" }, { style: "belle", w: 15, d: 12, floors: 8, roof: "hip" },
-];
-const NEAR = [0, 1, 1, 2, 3, 11, 12], FAR = [4, 4, 5, 6, 6, 9, 10, 10], TOWERS = [7, 8];
-
-function buildModel({ style, w, d, floors, tiled, far, roof }: Model): THREE.BufferGeometry {
-  const h = floors * FLOOR, parts: Part[] = [[walls(w, h, d), "#ffffff"]];
-  const add = (hex: string, bw: number, bh: number, bd: number, x: number, y: number, z: number) => parts.push(tag(makeBox(bw, bh, bd, x, y, z), hex));
-  if (tiled || roof === "hip") {
-    parts.push(tag(pyramid(w + 1, 2.8, d + 1, h + 0.25), "#b96a47"));
-    add("#e8dfcf", w + 0.9, 0.35, d + 0.9, 0, h + 0.1, 0);
-  } else {
-    add("#8d8780", w - 0.6, 0.1, d - 0.6, 0, h + 0.06, 0);
-    for (const s of [-1, 1]) { add("#f5f1ea", w, 1, 0.25, 0, h + 0.5, s * (d / 2 - 0.12)); add("#f5f1ea", 0.25, 1, d - 0.5, s * (w / 2 - 0.12), h + 0.5, 0); }
-    add("#e9e4da", w * 0.32, 2.7, d * 0.4, -w * 0.18, h + 1.35, -d * 0.15);
-    add("#a8a8a6", 1.6, 1.1, 1.2, w * 0.2, h + 0.6, -d * 0.2); add("#b4b2ad", 1.2, 0.9, 1.6, w * 0.33, h + 0.5, d * 0.05);
-    add(style === "belle" ? "#5f7347" : "#c9c2b4", w * 0.4, 0.9, 1.1, w * 0.12, h + 0.6, d * 0.36);
-    if (roof === "step") { add("#e9e4da", w * 0.6, 3.2, d * 0.6, 0, h + 1.7, d * 0.1); add("#8d8780", w * 0.64, 0.14, d * 0.64, 0, h + 3.4, d * 0.1); }
-    if (roof === "garden") { add("#5d7d3c", w * 0.72, 0.5, d * 0.4, 0, h + 0.35, d * 0.2); add("#4d6b30", w * 0.5, 0.9, d * 0.22, -w * 0.12, h + 0.8, -d * 0.2); }
-  }
-  if (far) return bake(parts);
-  if (style === "belle") {
-    add("#fbf7ee", w + 0.7, 0.45, 0.7, 0, h - 0.35, d / 2 + 0.15);
-    for (let f = 1; f < floors; f++) {
-      const span = f % 3 === 1 ? w - 1.4 : w * 0.46, y = f * FLOOR;
-      add("#efe8da", span, 0.18, 1.1, 0, y + 0.02, d / 2 + 0.55);
-      add("#33363a", span, 0.07, 0.07, 0, y + 1.02, d / 2 + 1.06); parts.push(tag(new THREE.PlaneGeometry(span, 0.05).translate(0, y + 0.55, d / 2 + 1.06), "#5b5d5f"));
-      for (let k = 0; k <= 8; k++) parts.push(tag(new THREE.PlaneGeometry(0.06, 0.95).translate((k / 8 - 0.5) * span, y + 0.55, d / 2 + 1.06), "#33363a"));
-    }
-  } else {
-    // Full-width sun terraces: the look of the 1970s blocks above the harbour
-    for (let f = 1; f <= floors; f++) {
-      const y = f * FLOOR;
-      add("#ffffff", w, 0.22, 1.9, 0, y, d / 2 + 0.95);
-      if (f < floors) { add("#f3efe7", w, 0.92, 0.12, 0, y + 0.56, d / 2 + 1.84); add("#8fa0a8", w, 0.07, 0.1, 0, y + 1.1, d / 2 + 1.84); }
-    }
-    for (const x of [-w / 2 + 0.15, 0, w / 2 - 0.15]) add("#f7f3ec", 0.25, h, 1.7, x, h / 2, d / 2 + 0.85);
-  }
-  return bake(parts);
-}
-
-/** Continuous glazing behind the terraces, or a tower's window bands; the second canvas is the night mask. */
-function modernTextures(tower: boolean) {
+/** Continuous glazing for the hotel over the tunnel; the second canvas is the night mask. */
+function modernTextures() {
   const draw = (night: boolean) => makeCanvasTex(512, 512, (ctx) => {
     ctx.fillStyle = night ? "#000" : "#f4f1ec"; ctx.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 16; i++) {
-      const x = (i % 4) * 128, wx = x + (tower ? 14 : 7), wy = Math.floor(i / 4) * 128 + 26, w = tower ? 100 : 114, h = tower ? 66 : 96;
+      const x = (i % 4) * 128, wx = x + 7, wy = Math.floor(i / 4) * 128 + 26, w = 114, h = 96;
       const g = ctx.createLinearGradient(0, wy, 0, wy + h);
       if (night) { g.addColorStop(0, "#fff"); g.addColorStop(1, "#777"); } else { g.addColorStop(0, "#34434d"); g.addColorStop(0.6, "#74868d"); g.addColorStop(1, "#4a5a63"); }
       ctx.fillStyle = g; ctx.fillRect(wx, wy, w, h);
       ctx.fillStyle = night ? "rgba(0,0,0,.55)" : "rgba(236,230,218,.6)"; ctx.fillRect(wx + ((i * 37) % 70), wy, 26, h); // Curtain
       if (!night) {
-        if (!tower && i % 5 === 1) { ctx.fillStyle = "rgba(214,150,84,.85)"; ctx.fillRect(wx, wy, w, 24); }
+        if (i % 5 === 1) { ctx.fillStyle = "rgba(214,150,84,.85)"; ctx.fillRect(wx, wy, w, 24); }
         ctx.fillStyle = "rgba(70,62,54,.28)"; ctx.fillRect(x, wy + 92, 128, 3);
       }
       ctx.fillStyle = night ? "#000" : "#dcdedd"; for (const k of [1, 2]) ctx.fillRect(wx + (w * k) / 3 - 1.5, wy, 3, h);
@@ -272,70 +233,289 @@ function facadeMaterial(maps: { map: THREE.Texture | null; emissiveMap: THREE.Te
   return mat;
 }
 
-// --- Yachts -----------------------------------------------------------------
+// --- The town ---------------------------------------------------------------
+// Every wall is drawn in metres by one shader: windows and loggias are holes that the view ray and the sun ray are
+// traced into, so they have depth from any side and no two houses share a picture. What sticks out is geometry.
 
-const beamAt = (t: number) => (t < 0.45 ? 0.92 + 0.18 * t : Math.max(0.02, 1 - ((t - 0.45) / 0.55) ** 2.1));
-/** Hull lofted from stations and closed by its deck; bow towards +z. */
-function hull(len: number, beam: number, free: number): [sides: THREE.BufferGeometry, deck: THREE.BufferGeometry] {
-  const N = 9, ring = Array.from({ length: N + 1 }, (_, i) => {
-    const t = i / N, half = (beam / 2) * beamAt(t), z = (t - 0.5) * len, top = free * (1 + 0.45 * t * t), rake = t * t * len * 0.035;
-    return [[-half, top, z + rake], [-half * 0.86, -0.5, z - rake], [half * 0.86, -0.5, z - rake], [half, top, z + rake]];
-  });
-  const side: number[] = [], deck: number[] = [];
-  const quad = (out: number[], a: number[], b: number[], c: number[], d: number[]) => out.push(...a, ...b, ...c, ...a, ...c, ...d);
-  for (let i = 0; i < N; i++) {
-    const a = ring[i], b = ring[i + 1];
-    quad(side, a[0], a[1], b[1], b[0]); quad(side, a[2], a[3], b[3], b[2]); quad(deck, a[0], b[0], b[3], a[3]);
-  }
-  quad(side, ring[0][3], ring[0][2], ring[0][1], ring[0][0]);
-  const geo = (pos: number[]) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
-    g.computeVertexNormals();
-    return g;
+type P3 = [x: number, y: number, z: number];
+/** House styles, by their number in the shader: Belle Epoque, sun terraces, plain blocks, towers. */
+type Style = 0 | 1 | 2 | 3;
+const STREET = 4.4, STOREY = [3.5, 3, 3.1, 3.2], BAY = [3.3, 5, 3.3, 3.1], ATTIC = [1.2, 0.9, 0.7, 1.4]; // ground floor, storeys, bays, wall above the last storey
+const SOLID = 10, TILES = 11, ASHLAR = 12, CLOTH = 13, LEAVES = 14, PANE = 15, GRAVEL = 16, STEEL = 17;
+
+const TOWN_GLSL = /* glsl */ `
+  vec3 tone = vColor.rgb, wn = normalize(vWN), hitN = wn, bounce = vec3(1.0, 0.86, 0.68); vec2 m = vM, px = max(fwidth(vM), vec2(1e-4));
+  vec3 col = tone; float kind = floor(vLook.x), real = step(0.1, fract(vLook.x)), rough = 0.88, metal = 0.0;
+  float seed = floor(fract(vLook.y) * 997.0), up = dot(uSun, wn), wide = max(px.x, px.y);
+  if (kind < 9.5) {
+    float nb = floor(vLook.y), bw = vLook.z, top = vLook.w, fh = kind < 0.5 ? 3.5 : kind < 1.5 ? 3.0 : kind < 2.5 ? 3.1 : 3.2;
+    float s1 = hash21(vec2(seed, 1.7)), s2 = hash21(vec2(seed, 9.1)), s3 = hash21(vec2(seed, 4.3)), grime = fbm2(vec2(m.x * 0.4 + seed, m.y * 0.07)) * 0.6 + fbm2(m * 0.9 + seed) * 0.4;
+    vec3 plaster = tone * mix(0.8, 1.1, grime); col = plaster;
+    if (m.y < 0.0) {
+      // Rubble masonry down to whatever the hill does
+      float row = floor(m.y / 0.42), cell = m.x / 0.9 + 0.5 * mod(row, 2.0) + 0.2 * hash21(vec2(row, 3.0));
+      vec2 e = vec2(0.5 - abs(fract(cell) - 0.5), 0.5 - abs(fract(m.y / 0.42) - 0.5)) * vec2(0.9, 0.42);
+      col = mix(vec3(0.34, 0.3, 0.235), vec3(0.5, 0.45, 0.36), hash21(vec2(floor(cell), row)) * 0.6 + grime * 0.4) * (1.0 - 0.45 * (1.0 - smoothstep(0.015, 0.04 + wide, min(e.x, e.y))) * (1.0 - smoothstep(0.1, 0.3, wide)));
+    } else {
+      float nf = floor((top - 4.4) / fh + 0.02), f = m.y < 4.4 ? 0.0 : min(floor((m.y - 4.4) / fh) + 1.0, nf + 1.0), y = f < 0.5 ? m.y : m.y - 4.4 - (f - 1.0) * fh;
+      float bay = floor(m.x / bw), x = m.x - bay * bw, mid = bw * 0.5, valid = step(-0.5, bay) * step(bay, nb - 0.5) * step(f, nf + 0.5), shop = step(f, 0.5);
+      float cb = hash21(vec2(bay * 1.7, seed)), r = hash21(vec2(bay * 7.3 + 1.0, f * 3.1 + seed)), r2 = fract(r * 57.3), deep = 0.0, D = 0.28;
+      vec4 o; vec3 accent = s3 < 0.3 ? vec3(0.13, 0.24, 0.2) : s3 < 0.5 ? vec3(0.17, 0.25, 0.32) : s3 < 0.75 ? vec3(0.28, 0.2, 0.12) : vec3(0.5, 0.47, 0.41);
+      if (shop > 0.5) { o = s2 < 0.65 ? vec4(0.28, 0.35, bw - 0.28, 3.05) : vec4(mid - 0.75, 0.9, mid + 0.75, 3.0); D = 0.5; if (cb < 0.25) o = vec4(mid - 0.7, 0.05, mid + 0.7, 2.9); }
+      else if (kind < 0.5) { float hf = 0.56 + 0.1 * s1; o = vec4(mid - hf, 0.12, mid + hf, 2.5); }
+      else if (kind < 1.5) { deep = step(cb, 0.62 + 0.38 * s1); D = mix(0.2, 1.45, deep); o = mix(vec4(mid - 0.95, 0.85, mid + 0.95, 2.3), vec4(0.14, 0.0, bw - 0.14, fh - 0.3), deep); }
+      else if (kind < 2.5) { o = cb < 0.22 ? vec4(mid - 0.4, 1.25, mid + 0.4, 2.3) : cb < 0.62 ? vec4(mid - 0.85, 0.85, mid + 0.85, 2.35) : vec4(mid - 0.8, 0.1, mid + 0.8, 2.35); D = 0.24; }
+      else { o = vec4(0.06, 0.85, bw - 0.06, fh - 0.35); D = 0.3; }
+      vec2 p = vec2(x, y), a = px * 0.7, e0 = smoothstep(o.xy - a, o.xy + a, p) * (1.0 - smoothstep(o.zw - a, o.zw + a, p)); float hole = e0.x * e0.y * valid;
+      // Into the hole: where the view ray meets a side or the back, and whether the sun gets there
+      vec3 T = vec3(wn.z, 0.0, -wn.x), V = normalize(vWPos - cameraPosition); vec2 vt = vec2(dot(V, T), V.y) / max(-dot(V, wn), 0.07); vt += mix(vec2(-1e-3), vec2(1e-3), step(0.0, vt));
+      vec2 tt = (mix(o.xy, o.zw, step(0.0, vt)) - p) / vt; float side = min(tt.x, tt.y), t = clamp(side, 0.0, D); vec2 q = p + vt * t;
+      vec2 sq = q + vec2(dot(uSun, T), uSun.y) / max(up, 0.05) * t, lit2 = smoothstep(o.xy - 0.05, o.xy + 0.05, sq) * (1.0 - smoothstep(o.zw - 0.05, o.zw + 0.05, sq));
+      float sunny = up > 0.0 ? lit2.x * lit2.y : 1.0, back = smoothstep(-0.02, 0.02, side - D);
+
+      // Behind it: glass in its frame, curtains, blinds; on a loggia first the room's outer wall
+      vec4 g = mix(o, vec4(0.4, 0.02, bw - 0.4, 2.25), deep); float gw = g.z - g.x, leaves = max(1.0, floor(gw / 0.75 + 0.5));
+      vec2 ge = min(q - g.xy, g.zw - q); float inGlass = step(0.0, min(ge.x, ge.y)), post = 0.5 - abs(fract((q.x - g.x) / gw * leaves) - 0.5);
+      float frame = 1.0 - smoothstep(0.045, 0.06 + wide, min(min(ge.x, ge.y), post * gw / leaves)); if (kind < 0.5 && shop < 0.5) frame = max(frame, 1.0 - smoothstep(0.02, 0.03 + wide, abs(q.y - 1.85)));
+      vec3 glassCol = vec3(0.12, 0.155, 0.18) * (0.75 + 0.5 * fract(r * 91.0));
+      float drape = step(0.35, r2) * (1.0 - smoothstep(0.16, 0.2, abs(abs((q.x - g.x) / gw - 0.5) - 0.5))) * (1.0 - shop), blind = r2 < 0.3 ? step(g.w - (g.w - g.y) * (0.25 + 2.0 * r2), q.y) * (1.0 - shop) : 0.0;
+      vec3 cloth = vec3(0.5, 0.46, 0.38) * (0.85 + 0.15 * sin(q.x * 42.0) * (1.0 - smoothstep(0.02, 0.07, wide))), slat = vec3(0.55, 0.52, 0.45) * (0.82 + 0.18 * sin(q.y * 78.0) * (1.0 - smoothstep(0.01, 0.04, wide)));
+      if (shop > 0.5) glassCol = mix(vec3(0.09, 0.1, 0.1), vec3(0.42, 0.3, 0.17), 0.5 * step(0.45, r) * smoothstep(1.6, 0.2, abs(q.y - 1.5))) * (0.6 + 0.8 * vnoise(q * vec2(3.0, 2.0) + seed));
+      vec3 paintwork = shop > 0.5 ? accent : kind < 0.5 ? vec3(0.62, 0.59, 0.52) : vec3(0.55, 0.55, 0.53);
+      vec3 pane = mix(mix(mix(glassCol, cloth, drape), slat, blind), paintwork, frame); float shiny = inGlass * (1.0 - frame) * (1.0 - blind) * (1.0 - 0.7 * drape);
+      vec3 rear = mix(plaster * 0.96, pane, inGlass), inner = mix(plaster * 0.9, rear, back);
+      inner *= mix(1.0, 0.42, 1.0 - sunny) * mix(1.0, 0.62, clamp(t / 1.5, 0.0, 1.0) * (1.0 - 0.4 * clamp(q.y / 2.4, 0.0, 1.0)));
+      hitN = normalize(mix(wn, back > 0.5 ? wn : tt.x < tt.y ? -sign(vt.x) * T : vec3(0.0, -sign(vt.y), 0.0), step(0.5, hole)));
+      if (back > 0.5 && hole > 0.5) hitN = normalize(hitN + shiny * 0.03 * (vec3(r, r2, cb) - 0.5));
+      float gloss = shiny * back * hole;
+
+      // The wall round it
+      if (shop > 0.5) {
+        float ash = smoothstep(0.02, 0.035 + wide, 0.25 - abs(fract(m.y / 0.5) - 0.5) * 0.5) * 0.12 + 0.9; col = mix(plaster, vec3(0.5, 0.46, 0.38), 0.5) * ash;
+        float sign0 = step(3.2, y) * step(y, 3.85) * valid * step(s2, 0.65); col = mix(col, accent * 0.9, sign0);
+        col = mix(col, tone * 1.12, smoothstep(4.02, 4.06, y));
+      } else if (kind < 0.5) {
+        vec2 d = max(o.xy - p, p - o.zw); float ring = (1.0 - smoothstep(0.13, 0.15 + wide, max(d.x, d.y))) * valid; col = mix(col, tone * 1.16 + 0.03, ring);
+        // Shutters: folded back beside the window, or closed in front of it
+        float half0 = o.z - mid, sx = abs(x - mid) - half0, shut = step(r, 0.16), leaf = valid * step(o.y, y) * step(y, o.w) * mix(step(0.04, sx) * step(sx, half0 * 0.95), step(sx, 0.0), shut);
+        vec3 wood = accent * (0.9 + 0.3 * r2) * (0.74 + 0.26 * smoothstep(0.2, 0.5, abs(fract(y / 0.075) - 0.5) * 2.0 + smoothstep(0.02, 0.06, wide))) * (1.0 - 0.5 * (1.0 - smoothstep(0.02, 0.035 + wide, abs(sx))) * shut);
+        col = mix(col, wood, leaf); hole *= 1.0 - shut * leaf; gloss *= 1.0 - shut * leaf;
+        float band = 1.0 - smoothstep(0.16, 0.18 + wide, y); col = mix(col, tone * 1.12, band * 0.8); col *= 1.0 - 0.22 * smoothstep(0.35, 0.18, y) * (1.0 - band);
+        float corner = 1.0 - valid * step(f, nf + 0.5); if (f < nf + 0.5) col *= 1.0 - corner * 0.3 * (1.0 - smoothstep(0.02, 0.04 + wide, abs(fract(m.y / 0.5) - 0.5) * 0.5));
+      } else if (kind < 1.5) { float slab = max(step(fh - 0.3, y), step(y, 0.05)); col = mix(col, tone * 1.07, slab); }
+      else if (kind < 2.5) { col *= 1.0 - 0.16 * (1.0 - smoothstep(0.02, 0.04 + wide, abs(y - 0.02))); col *= 1.0 - 0.14 * (1.0 - smoothstep(0.2, 0.7, abs(x - mid))) * step(y, o.y) * vnoise(vec2(m.x * 9.0, m.y * 0.6));
+        vec2 d = max(o.xy - p, p - o.zw); col = mix(col, tone * 1.13 + 0.02, (1.0 - smoothstep(0.1, 0.12 + wide, max(d.x, d.y))) * valid); col = mix(col, tone * 1.1, (1.0 - smoothstep(0.1, 0.12 + wide, abs(y - 0.1))) * step(0.3, s1));
+        // Two in three have folded shutters, the others a band of another colour between the windows
+        float half0 = o.z - mid, sx = abs(x - mid) - half0, leaf = valid * step(o.y, y) * step(y, o.w) * step(0.05, sx) * step(sx, min(half0, mid - half0) * 0.92);
+        col = s2 < 0.66 ? mix(col, accent * (0.95 + 0.3 * r2) * (0.78 + 0.22 * smoothstep(0.2, 0.5, abs(fract(y / 0.075) - 0.5) * 2.0 + smoothstep(0.02, 0.06, wide))), leaf) : mix(col, tone * vec3(0.78, 0.72, 0.64), valid * step(o.y, y) * step(y, o.w) * step(0.05, sx)); }
+      else { float fin = 1.0 - smoothstep(0.12, 0.14 + wide, min(x, bw - x)); col = mix(col, tone * 0.86, fin * s1); }
+      col = mix(col, inner, hole); metal = 0.62 * gloss; rough = mix(rough, 0.07, gloss);
+
+      // Railings and parapets in front, painted on where no real balcony is built
+      float cb2 = step(0.45, cb) * step(0.5, f) * valid * (1.0 - real), bars = 0.32 + 0.68 * (1.0 - smoothstep(0.012, 0.02 + px.x, abs(fract(x / 0.13) - 0.5) * 0.13)) * (1.0 - smoothstep(0.03, 0.08, wide));
+      if (kind > 0.5 && kind < 1.5) {
+        float front = deep * hole * step(y, 0.98) * (1.0 - real); vec3 par = s2 < 0.5 ? tone * 1.05 * mix(0.9, 1.05, grime) : s2 < 0.75 ? mix(col, vec3(0.2, 0.28, 0.3), 0.6) : mix(col, vec3(0.05), bars);
+        col = mix(col, par, front); metal *= 1.0 - front; rough = mix(rough, 0.6, front); if (front > 0.5) hitN = wn;
+        // Awnings let down over some of the terraces
+        float awn = deep * hole * step(r, 0.24) * step(fh - 1.0, y); col = mix(col, mix(vec3(0.6, 0.56, 0.47), s1 < 0.4 ? vec3(0.07, 0.16, 0.36) : s1 < 0.7 ? vec3(0.62, 0.24, 0.07) : vec3(0.52, 0.42, 0.24), step(0.5, fract(x / 0.42))), awn); if (awn > 0.5) { metal = 0.0; rough = 0.9; hitN = wn; }
+      } else if (kind < 2.5 && cb2 > 0.5) {
+        float b = step(abs(x - mid), mid * 0.72), slab = b * step(y, 0.12), rail = b * step(y, 1.0) * step(0.12, y), under = b * smoothstep(fh - 0.75, fh, y) * step(f, nf - 0.5);
+        col = mix(col, kind < 0.5 ? mix(col, vec3(0.045), bars) : tone * 0.98, rail); col = mix(col, tone * 1.1, slab); col *= 1.0 - 0.4 * under; metal *= 1.0 - rail; rough = mix(rough, 0.8, rail);
+      }
+      // Cornice line, and dirt that gathers under it and along the pavement
+      float ledge = step(nf + 0.5, f); col = mix(col, tone * 1.08, ledge * step(0.25, y)); col *= 1.0 - 0.3 * ledge * smoothstep(0.25, 0.1, abs(y - 0.12)); col *= mix(0.78, 1.0, smoothstep(0.0, 1.6, m.y));
+      // Too far away for windows: their average
+      float far = smoothstep(0.5, 1.5, wide); vec3 avg = tone * (kind < 1.5 ? 0.66 : 0.72);
+      col = mix(col, avg, far); metal *= 1.0 - far; rough = mix(rough, 0.85, far); hitN = normalize(mix(hitN, wn, far));
+    }
+  } else if (kind < 10.5) col *= mix(0.86, 1.08, fbm2(m * vec2(0.8, 0.5) + vWPos.xz * 0.1));
+  else if (kind < 11.5) {
+    float row = floor(m.y / 0.36), pan = abs(fract(m.x / 0.23) - 0.5) * 2.0, fade = 1.0 - smoothstep(0.05, 0.18, wide);
+    col *= mix(0.82, 1.25, hash21(vec2(floor(m.x / 0.23), row))) * 0.35 + 0.65 * mix(0.75, 1.2, fbm2(m * 0.6 + vWPos.xz * 0.2)); col *= mix(1.0, (0.62 + 0.5 * (1.0 - pan * pan)) * (0.72 + 0.28 * smoothstep(0.0, 0.3, fract(m.y / 0.36))), fade);
+  } else if (kind < 12.5) {
+    float row = floor(m.y / 0.5), cell = m.x / 1.15 + 0.5 * mod(row, 2.0); vec2 e = vec2(0.5 - abs(fract(cell) - 0.5), 0.5 - abs(fract(m.y / 0.5) - 0.5)) * vec2(1.15, 0.5);
+    col *= mix(0.78, 1.12, hash21(vec2(floor(cell), row)) * 0.5 + 0.5 * fbm2(m * 0.5 + vWPos.x * 0.05)) * (1.0 - 0.45 * (1.0 - smoothstep(0.012, 0.03 + wide, min(e.x, e.y))) * (1.0 - smoothstep(0.1, 0.3, wide)));
+  } else if (kind < 13.5) { col = mix(vec3(0.68, 0.64, 0.55), tone, seed > 600.0 ? 1.0 : mix(step(0.5, fract(m.x / 0.36)), 0.5, smoothstep(0.1, 0.3, px.x))); rough = 0.95; col *= 0.9 + 0.2 * vnoise(m * 1.7); }
+  else if (kind < 14.5) {
+    vec3 w = vWPos * 1.9; float n1 = vnoise(w.xz + w.y * 0.7), n2 = vnoise(w.xy * 2.3 + w.z), n3 = vnoise(w.zy * 5.7 + w.x * 4.1);
+    col *= (0.35 + 1.3 * smoothstep(0.2, 0.8, n1 * 0.4 + n2 * 0.3 + mix(n3, 0.5, smoothstep(0.05, 0.2, wide)) * 0.3)) * (0.62 + 0.38 * wn.y); rough = 1.0; bounce *= 0.5;
+  } else if (kind < 15.5) {
+    float post = 1.0 - smoothstep(0.03, 0.045 + px.x, abs(fract(m.x / 1.3) - 0.5) * 1.3); col = mix(tone * mix(0.8, 1.15, vnoise(m * vec2(0.7, 0.3))), vec3(0.6), post * step(0.5, vLook.z)); metal = 0.55 * (1.0 - post); rough = mix(0.07, 0.5, post);
+  } else if (kind < 16.5) { vec2 w = vWPos.xz; col *= mix(0.7, 1.15, fbm2(w * 0.35)) * mix(0.86, 1.1, vnoise(w * 2.6)); }
+  else { metal = 0.5; rough = 0.45; }
+  // Light thrown back by the sunlit town across the street
+  totalGlow = col * bounce * (1.0 - metal) * (0.1 + 0.09 * smoothstep(0.35, -0.2, up)) * (0.75 + 0.25 * wn.y);
+  diffuseColor.rgb = col;
+`;
+
+interface Block {
+  x: number; y: number; z: number; dx: number; dz: number; w: number; d: number; floors: number; style: Style; tint: THREE.Color;
+  /** Close enough to the road for real balconies, awnings and roof terraces. */
+  near?: boolean;
+  /** Metres of wall below the street, and storeys the back goes down to a lower street. */
+  below?: number; rear?: number;
+  roof?: "flat" | "hip" | "mansard";
+  /** Metres free above the wall for whatever stands on a flat roof. */
+  headroom?: number;
+}
+
+function createTown(rand: () => number, people: Person[]) {
+  const vary = "varying vec2 vM; flat varying vec4 vLook; varying vec3 vWPos, vWN;", any = <T,>(list: T[]) => list[Math.floor(rand() * list.length)];
+  const wallMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff });
+  wallMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uSun = { value: SUN_DIR.daylight };
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nattribute vec4 aLook; ${vary}`).replace("#include <begin_vertex>", "#include <begin_vertex>\nvM = uv; vLook = aLook; vWPos = position; vWN = normal;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>\nuniform vec3 uSun; vec3 totalGlow; ${vary}\n${GLSL_NOISE}`)
+      .replace("#include <color_fragment>", TOWN_GLSL).replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = metal;")
+      .replace("#include <normal_fragment_maps>", "normal = normalize(mat3(viewMatrix) * hitN);").replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = totalGlow;");
   };
-  return [geo(side), geo(deck)];
-}
-/** Cabin with a raked windscreen: a box whose top is pulled back from the bow. */
-function cabin(w: number, h: number, d: number, y: number, z: number, rake: number) {
-  const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * 0.9); p.setZ(i, p.getZ(i) + rake * (p.getZ(i) > 0 ? -1 : 0.15)); }
-  g.computeVertexNormals();
-  return g.translate(0, y + h / 2, z);
-}
-function yacht(len: number, decks: number): { body: THREE.BufferGeometry; glass: THREE.BufferGeometry } {
-  const sail = decks === 0, beam = sail ? len * 0.27 : len * (len > 35 ? 0.19 : 0.27), free = sail ? 1.1 : 0.7 + len * 0.045, white = "#f4f5f4", [side, deck] = hull(len, beam, free);
-  const body: Part[] = [tag(side, white), tag(deck, "#d8c9b0"), tag(makeBox(beam * 0.75, 0.25, len * 0.06, 0, 0.3, -len * 0.525), "#b99b74")], glass: THREE.BufferGeometry[] = [];
-  const add = (g: THREE.BufferGeometry, hex = white) => body.push(tag(g, hex));
-  if (sail) {
-    add(cabin(beam * 0.55, 0.6, len * 0.34, free, len * 0.03, 0.9)); add(makeBox(0.16, len * 1.25, 0.16, 0, free + len * 0.625, len * 0.1), "#dfe3e6");
-    add(makeBox(0.3, 0.3, len * 0.42, 0, free + 1.7, -len * 0.12), "#28406b"); add(makeBox(beam * 0.7, 0.05, 0.05, 0, free + len * 0.8, len * 0.1), "#dfe3e6");
-    glass.push(cabin(beam * 0.57, 0.25, len * 0.22, free + 0.2, len * 0.02, 0.3));
-  } else {
-    const step = len > 35 ? 2.5 : len > 18 ? 2 : 1.5;
-    for (let k = 0; k < decks; k++) {
-      const l = len * (0.56 - k * 0.12), w = beam * (0.8 - k * 0.09), y = free + k * step, z = -len * (0.06 + k * 0.025), rake = step * 1.1;
-      add(cabin(w, step, l, y, z, rake)); add(makeBox(w * 1.12, 0.14, l * 1.13, 0, y + step, z - l * 0.05));
-      glass.push(cabin(w * 1.015, step * 0.42, l * 0.93, y + step * 0.38, z + 0.12, rake * 0.45));
+  wallMat.customProgramCacheKey = () => "monaco-town";
+  // Iron railings: bars where a pixel can hold them, an even veil further away; MSAA turns the cover into samples
+  const railMat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.3, alphaToCoverage: true });
+  railMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vM;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvM = uv;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vM;").replace("#include <color_fragment>", `
+      vec2 w = max(fwidth(vM), vec2(1e-4)); float bar = clamp((0.011 - abs(fract(vM.x / 0.125) - 0.5) * 0.125) / w.x + 0.5, 0.0, 1.0);
+      vec3 line = clamp((vec3(0.035, 0.02, 0.012) - abs(vM.y - vec3(0.965, 0.08, 0.8))) / w.y + 0.5, 0.0, 1.0) * min(vec3(1.0), vec3(0.09, 0.05, 0.03) / w.y);
+      float cover = max(mix(bar, 0.24, smoothstep(0.03, 0.07, w.x)), max(line.x, max(line.y, line.z)));
+      diffuseColor = vec4(vColor.rgb, floor(cover * 4.0 + 0.5) / 4.0); // whole MSAA samples: anything between them is dithered into dots`);
+  };
+  railMat.customProgramCacheKey = () => "monaco-rail";
+
+  interface Bucket { pos: number[]; nor: number[]; uv: number[]; look: number[]; col: number[]; idx: number[] }
+  const cells = new Map<string, Bucket>(), empty = (): Bucket => ({ pos: [], nor: [], uv: [], look: [], col: [], idx: [] });
+
+  /** A plot of land: x to the right as seen from the front, y up from the street, z towards the front. All shapes are given in those metres. */
+  const site = (ox: number, oy: number, oz: number, dx: number, dz: number, cell = 170) => {
+    const l = Math.hypot(dx, dz) || 1, fx = dx / l, fz = dz / l, bucket = (size: number, what: string) => { const key = `${what} ${Math.floor(ox / size)} ${Math.floor(oz / size)}`, b = cells.get(key) ?? empty(); cells.set(key, b); return b; }, pair = [bucket(cell, cell > 200 ? "far" : "near"), bucket(480, "rail")];
+    const at = ([a, h, b]: P3): P3 => [ox + fz * a + fx * b, oy + h, oz - fx * a + fz * b];
+    /** Corners run anticlockwise as seen from outside; u and v in metres. */
+    const face = (p: P3[], uv: number[], kind: number, c: THREE.Color, seed = 0.5, bw = 0, top = 0, rail = false) => {
+      const b = pair[rail ? 1 : 0], n = b.pos.length / 3, w = p.map(at), e1 = [0, 1, 2].map((k) => w[1][k] - w[0][k]), e2 = [0, 1, 2].map((k) => w[2][k] - w[0][k]), nx = e1[1] * e2[2] - e1[2] * e2[1], ny = e1[2] * e2[0] - e1[0] * e2[2], nz = e1[0] * e2[1] - e1[1] * e2[0], m = Math.hypot(nx, ny, nz) || 1;
+      w.forEach((t, k) => { b.pos.push(...t); b.nor.push((nx / m) * 127, (ny / m) * 127, (nz / m) * 127, 0); b.uv.push(uv[k * 2], uv[k * 2 + 1]); b.look.push(kind, seed, bw, top); b.col.push(c.r * 255, c.g * 255, c.b * 255, 255); });
+      b.idx.push(n, n + 1, n + 2); if (p.length > 3) b.idx.push(n, n + 2, n + 3);
+    };
+    /** Box from x0..x1, y0..y1, z0..z1; `skip` names faces nobody sees: f(ront) b(ack) l r u(p) d(own). */
+    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, kind: number, c: THREE.Color, skip = "", seed?: number, bw?: number) => {
+      const wall = (k: string, xa: number, za: number, xb: number, zb: number, u: number) => { if (!skip.includes(k)) face([[xa, y0, za], [xb, y0, zb], [xb, y1, zb], [xa, y1, za]], [0, y0, u, y0, u, y1, 0, y1], kind, c, seed, bw); };
+      wall("f", x0, z1, x1, z1, x1 - x0); wall("b", x1, z0, x0, z0, x1 - x0); wall("r", x1, z1, x1, z0, z1 - z0); wall("l", x0, z0, x0, z1, z1 - z0);
+      if (!skip.includes("u")) face([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [x0, z1, x1, z1, x1, z0, x0, z0], kind, c, seed, bw);
+      if (!skip.includes("d")) face([[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [x0, z0, x1, z0, x1, z1, x0, z1], kind, c, seed, bw);
+    };
+    const rail = (x0: number, z0: number, x1: number, z1: number, y: number, c: THREE.Color, h = 1) => { const u = Math.hypot(x1 - x0, z1 - z0); face([[x0, y, z0], [x1, y, z1], [x1, y + h, z1], [x0, y + h, z0]], [0, 0, u, 0, u, 1, 0, 1], 0, c, 0, 0, 0, true); };
+    /** A wall of windows from one corner to the next; `lift` counts storeys from a lower street. */
+    const front = (x0: number, z0: number, x1: number, z1: number, y0: number, y1: number, style: Style, c: THREE.Color, seed: number, real = false, lift = 0) => {
+      const w = Math.hypot(x1 - x0, z1 - z0), edge = style === 1 ? 0.25 : 0.6, nb = Math.max(1, Math.round((w - 2 * edge) / BAY[style])), bw = (w - 2 * edge) / nb;
+      face([[x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0]], [-edge, y0 + lift, w - edge, y0 + lift, w - edge, y1 + lift, -edge, y1 + lift], style + (real ? 0.25 : 0), c, nb + seed, bw, y1 + lift);
+      return { nb, bw, edge };
+    };
+    /** Cloth on two arms, seen from both sides. */
+    const awning = (x0: number, x1: number, y: number, z: number, out: number, drop: number, c: THREE.Color, seed: number) => {
+      const p: P3[] = [[x0, y - drop, z + out], [x1, y - drop, z + out], [x1, y, z], [x0, y, z]], w = x1 - x0;
+      face(p, [0, out, w, out, w, 0, 0, 0], CLOTH, c, seed); face([p[1], p[0], p[3], p[2]], [w, out, 0, out, 0, 0, w, 0], CLOTH, c, seed);
+      face([[x0, y - drop - 0.22, z + out], [x1, y - drop - 0.22, z + out], p[1], p[0]], [0, 0, w, 0, w, 0.2, 0, 0.2], CLOTH, c, seed);
+    };
+    const bush = (x: number, y: number, z: number, r: number, h = r, c = any(GREENS)) => {
+      const t = rand() * 2, ring = [0, 1, 2, 3, 4].map((k): P3 => { const a = t + k * 1.2566, q = r * (0.85 + rand() * 0.3); return [x + Math.cos(a) * q, y + h * 0.35, z - Math.sin(a) * q]; }), cap: P3 = [x, y + h, z];
+      const top = r > 1.3 ? null : ring.map(([a, , b]): P3 => [x + (a - x) * 0.72, y + h * 0.82, z + (b - z) * 0.72]);
+      ring.forEach((p, k) => { const n = ring[(k + 1) % 5]; if (top) { const q = top[k], m = top[(k + 1) % 5]; face([p, n, m, q], [0, 0, 1, 0, 1, 1, 0, 1], LEAVES, c); face([q, m, cap], [0, 0, 1, 0, 0, 1], LEAVES, c); } else face([p, n, cap], [0, 0, 1, 0, 0, 1], LEAVES, c); face([[p[0] * 0.6 + x * 0.4, y - 0.05, p[2] * 0.6 + z * 0.4], [n[0] * 0.6 + x * 0.4, y - 0.05, n[2] * 0.6 + z * 0.4], n, p], [0, 0, 1, 0, 1, 1, 0, 1], LEAVES, c); });
+    };
+    const person = (x: number, y: number, z: number, kind: Person["kind"], sit = false, turn = (rand() - 0.5) * 1.6) => { const p = at([x, y, z]); people.push({ x: p[0], y: p[1], z: p[2], look: Math.atan2(fx, fz) + turn, kind, sit }); };
+    return { at, face, box, rail, front, awning, bush, person };
+  };
+
+  const block = ({ x, y, z, dx, dz, w, d, floors, style, tint, near = false, below = 9, rear = 0, roof = "flat", headroom = 9 }: Block) => {
+    const s = site(x, y, z, dx, dz, near ? 170 : 480), fh = STOREY[style], seed = 0.04 + rand() * 0.9, H = STREET + floors * fh + ATTIC[style], lift = rear * fh, X = w / 2, Z = d / 2;
+    const trim = tint.clone().lerp(WHITE, 0.45), foot = Math.max(below, lift + 1.5), { nb, bw, edge } = s.front(-X, Z, X, Z, -Math.min(below, 4), H, style, tint, seed, near);
+    s.front(X, -Z, -X, -Z, -foot, H, style, tint, seed + 0.013, false, lift);
+    const flank = (style === 1 ? 2 : style) as Style;
+    s.front(X, Z, X, -Z, -foot, H, flank, tint, seed + 0.02, false, lift); s.front(-X, -Z, -X, Z, -foot, H, flank, tint, seed + 0.03, false, lift);
+    // --- Roof
+    const top = H - 0.75, slate = any(SLATES), clay = any(CLAYS);
+    if (roof === "flat") s.face([[-X, top, Z], [X, top, Z], [X, top, -Z], [-X, top, -Z]], [0, 0, 1, 0, 1, 1, 0, 1], GRAVEL, any(ROOFS));
+    else {
+      const o = roof === "hip" ? 0.55 : 0.25, i = roof === "hip" ? Math.min(X, Z) * 0.98 : 1.9, rise = roof === "hip" ? Math.min(X, Z) * 0.42 : 2.9, a = X + o, b = Z + o, kind = roof === "hip" ? TILES : SOLID, c = roof === "hip" ? clay : slate, run = Math.hypot(i, rise);
+      if (near) s.box(-a, a, H - 0.28, H, -b, b, SOLID, trim, "u");
+      const lo: P3[] = [[-a, H, b], [a, H, b], [a, H, -b], [-a, H, -b]], hi: P3[] = [[-a + i, H + rise, b - i], [a - i, H + rise, b - i], [a - i, H + rise, -b + i], [-a + i, H + rise, -b + i]];
+      for (let k = 0; k < 4; k++) { const e = k % 2 ? 2 * b : 2 * a; s.face([lo[k], lo[(k + 1) % 4], hi[(k + 1) % 4], hi[k]], [0, 0, e, 0, e - i, run, i, run], kind, c); }
+      s.face(hi, [0, 0, 1, 0, 1, 1, 0, 1], GRAVEL, c);
+      if (roof === "mansard") for (let k = 0; k < nb; k++) { const q = -X + edge + (k + 0.5) * bw; s.box(q - 0.75, q + 0.75, H + 0.25, H + 2.2, Z - 1.6, Z - 0.35, SOLID, trim, "bd"); s.face([[q - 0.5, H + 0.45, Z - 0.33], [q + 0.5, H + 0.45, Z - 0.33], [q + 0.5, H + 2, Z - 0.33], [q - 0.5, H + 2, Z - 0.33]], [0, 0, 1, 0, 1, 1.5, 0, 1.5], PANE, SHADE); }
+      else for (const k of [-0.35, 0.4]) s.box(X * k - 0.45, X * k + 0.45, H, H + rise + 1.1, -0.35, 0.35, SOLID, tint, "d");
     }
-    // Sun loungers on the aft deck, clear of the saloon
-    for (const s of [-1, 1]) add(makeBox(beam * 0.16, 0.22, len * 0.09, s * beam * 0.22, free * 1.01 + 0.2, -len * 0.43), "#f4f2ec");
-    if (decks > 1) {
-      // Striped awning over the aft deck on four slim posts, and the ensign at the stern
-      const aw = free + 2.1, az = -len * 0.4;
-      for (let k = 0; k < 5; k++) add(makeBox(beam * 0.15, 0.07, len * 0.15, (k - 2) * beam * 0.15, aw, az), k % 2 ? "#e9dfc9" : "#2f5d8a");
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) add(makeBox(0.05, 1.9, 0.05, sx * beam * 0.37, free + 1.1, az + sz * len * 0.07), "#d8d8d4");
-      add(makeBox(0.02, 0.5, 0.8, 0, free + 1.5, -len * 0.495), "#b73a30");
+    if (roof === "flat") {
+      // A flat top without anything on it is what gives a model town away
+      const lx = (rand() - 0.5) * w * 0.5, big = w > 15 && rand() < 0.45;
+      const lid = (x0: number, x1: number, yy: number, z0: number, z1: number) => s.face([[x0, yy, z1], [x1, yy, z1], [x1, yy, z0], [x0, yy, z0]], [0, 0, 1, 0, 1, 1, 0, 1], GRAVEL, any(ROOFS));
+      if (headroom < 3.7) { if (near && headroom > 0.6) for (const q of [-0.3, 0.05, 0.32]) { s.box(w * q - 0.7, w * q + 0.7, top, top + 0.5, -Z * 0.3, -Z * 0.3 + 0.6, SOLID, trim, "d"); s.bush(w * q, top + 0.4, -Z * 0.3 + 0.3, 0.7, 0.8); } }
+      else if (big) { const a = w * (0.25 + rand() * 0.1), y1 = top + 3.1, zb = -Z + d * 0.62; s.front(lx * 0.4 - a, zb, lx * 0.4 + a, zb, top, y1 + 0.5, style === 0 ? 2 : style, tint, seed + 0.007); s.box(lx * 0.4 - a, lx * 0.4 + a, top, y1 + 0.5, -Z + 1.4, zb, SOLID, trim, "fdu"); s.box(lx * 0.4 - a - 0.5, lx * 0.4 + a + 0.5, y1 + 0.5, y1 + 0.75, -Z + 1, zb + 1.6, SOLID, trim, near ? "u" : "ud"); lid(lx * 0.4 - a - 0.5, lx * 0.4 + a + 0.5, y1 + 0.75, -Z + 1, zb + 1.6); for (const q of [-0.5, 0.35]) s.box(lx * 0.4 + a * q - 0.8, lx * 0.4 + a * q + 0.8, y1 + 0.75, y1 + 1.65, -Z + 2, -Z + 3.4, SOLID, any(ROOFS), "d"); }
+      else { s.box(lx - 1.9, lx + 1.9, top, top + 2.9, -1.4 - Z * 0.2, 1.5 - Z * 0.2, SOLID, trim, "du"); lid(lx - 1.9, lx + 1.9, top + 2.9, -1.4 - Z * 0.2, 1.5 - Z * 0.2); }
+      if (headroom > 1.5 && rand() < 0.7) s.box(-lx - 1, -lx + 0.6, top, top + 1.2, -Z * 0.7, -Z * 0.7 + 1.1, SOLID, any(ROOFS), "d");
+      if (near) {
+        s.face([[X, top, Z - 0.02], [-X, top, Z - 0.02], [-X, H, Z - 0.02], [X, H, Z - 0.02]], [0, 0, w, 0, w, 1, 0, 1], SOLID, trim); s.box(-X - 0.12, X + 0.12, H - 0.02, H + 0.12, Z - 0.3, Z + 0.14, SOLID, trim, "d");
+        for (const e of [-1, 1]) { s.face(e > 0 ? [[X - 0.02, top, -Z], [X - 0.02, top, Z], [X - 0.02, H, Z], [X - 0.02, H, -Z]] : [[-X + 0.02, top, Z], [-X + 0.02, top, -Z], [-X + 0.02, H, -Z], [-X + 0.02, H, Z]], [0, 0, d, 0, d, 1, 0, 1], SOLID, trim); }
+        if (headroom > 1.2) for (let k = 0; k < 4; k++) { const q = (rand() - 0.5) * (w - 3); if (rand() < 0.6) { s.box(q - 0.8, q + 0.8, top, top + 0.5, Z - 1.1, Z - 0.6, SOLID, trim, "d"); s.bush(q, top + 0.45, Z - 0.85, 0.75, 0.9); } }
+        if (headroom > 3 && rand() < 0.6) { const q = (rand() - 0.5) * w * 0.5, c = any(CANVAS), p: P3[] = [[q - 1.4, top + 2.2, Z - 4], [q + 1.4, top + 2.2, Z - 4], [q + 1.4, top + 2.2, Z - 1.2], [q - 1.4, top + 2.2, Z - 1.2]]; for (let k = 0; k < 4; k++) s.face([p[(k + 1) % 4], p[k], [q, top + 2.8, Z - 2.6]], [0, 0, 1, 0, 0, 1], CLOTH, c, 0.9); s.box(q - 0.04, q + 0.04, top, top + 2.7, Z - 2.64, Z - 2.56, SOLID, trim, "ud"); s.person(q + 1, top, Z - 0.8, "guest"); }
+      }
     }
-    if (len > 30) { const z = len * 0.33, y = free * 1.34; add(makeBox(beam * 0.2, 0.3, len * 0.12, 0, y + 0.15, z), "#e9e9e6"); add(makeBox(beam * 0.13, 0.26, len * 0.05, 0, y + 0.43, z - len * 0.012), "#2c3238"); add(makeBox(beam * 0.2, 0.06, len * 0.12, 0, y + 0.02, z), "#3a3f45"); }
-    const top = free + decks * step;
-    add(makeBox(beam * 0.5, 0.2, 0.9, 0, top + step * 0.6, -len * 0.14)); add(makeBox(0.2, step * 1.3, 0.3, 0, top + step * 0.6, -len * 0.14));
-    glass.push(makeBox(beam * 0.7, len * 0.02, 0.1, 0, free * 0.55, -len * 0.502));
-    if (len > 35) add(new THREE.SphereGeometry(0.8, 8, 6).translate(beam * 0.2, top + 1, -len * 0.18));
-  }
-  return { body: bake(body), glass: mergeGeometries(glass) };
+    if (!near) return;
+    // --- The front in relief
+    const bayAt = (k: number) => -X + edge + k * bw, hue = any(CANVAS), stripe = rand() * 0.8, look = rand();
+    const guest = (x0: number, x1: number, yy: number, zz: number, f: number) => { if (f < 7 && rand() < (f < 4 ? 0.3 : 0.14)) for (let k = rand() < 0.4 ? 2 : 1; k; k--) s.person(x0 + 0.4 + rand() * Math.max(0.1, x1 - x0 - 0.8), yy, zz, "guest"); };
+    /** Slab, and in front of it iron bars, a masonry parapet or glass. */
+    const balcony = (x0: number, x1: number, yy: number, out: number, wall: "iron" | "solid" | "glass", f: number) => {
+      s.box(x0, x1, yy - 0.2, yy, Z, Z + out, SOLID, trim, "b");
+      const e = Z + out - 0.04;
+      if (wall === "iron") { s.rail(x0 + 0.04, e, x1 - 0.04, e, yy, IRON); s.rail(x0 + 0.04, Z, x0 + 0.04, e, yy, IRON); s.rail(x1 - 0.04, e, x1 - 0.04, Z, yy, IRON); }
+      else {
+        const k = wall === "glass" ? PANE : SOLID, c = wall === "glass" ? SMOKE : trim;
+        s.box(x0, x1, yy, yy + 0.92, e - 0.08, e + 0.04, k, c, "d", 0.5, 1); s.box(x0, x0 + 0.1, yy, yy + 0.92, Z, e - 0.08, k, c, "dfb", 0.5, 1); s.box(x1 - 0.1, x1, yy, yy + 0.92, Z, e - 0.08, k, c, "dfb", 0.5, 1);
+      }
+      guest(x0, x1, yy, Z + out * 0.55, f);
+      if (rand() < 0.3) s.bush(x0 + 0.5 + rand() * Math.max(0.1, x1 - x0 - 1), yy + (wall === "solid" ? 0.55 : 0.05), Z + out - 0.4, 0.42, 1);
+    };
+    for (let k = 0; k < nb; k++) if (rand() < 0.62) s.awning(bayAt(k) + 0.15, bayAt(k + 1) - 0.15, 3.15, Z, 1.15, 0.6, hue, stripe);
+    if (style === 0) {
+      s.box(-X - 0.1, X + 0.1, STREET - 0.12, STREET + 0.12, Z, Z + 0.22, SOLID, trim, "b");
+      if (roof === "flat") { s.box(-X - 0.35, X + 0.35, H - 0.62, H - 0.3, Z, Z + 0.55, SOLID, trim, "b"); s.box(-X - 0.2, X + 0.2, H - 0.85, H - 0.62, Z, Z + 0.3, SOLID, trim, "bu"); }
+      const cols = Array.from({ length: nb }, () => rand() < 0.72);
+      for (let f = 1; f <= floors; f++) {
+        const yy = STREET + (f - 1) * fh + 0.12;
+        if (f === 1 || (f === floors && look < 0.6)) balcony(bayAt(0) + 0.3, bayAt(nb) - 0.3, yy, 0.95, "iron", f);
+        else for (let k = 0; k < nb; k++) if (cols[k]) { balcony(bayAt(k) + bw * 0.14, bayAt(k + 1) - bw * 0.14, yy, 0.72, "iron", f); if (rand() < 0.09) s.awning(bayAt(k) + bw * 0.2, bayAt(k + 1) - bw * 0.2, yy + 2.5, Z, 0.95, 0.5, hue, stripe); }
+      }
+    } else if (style === 1) {
+      const wall = look < 0.42 ? "solid" : look < 0.78 ? "glass" : "iron", out = 1.25 + rand() * 0.5, step = nb > 3 ? 2 : nb;
+      for (let f = 1; f <= floors + 1; f++) {
+        const yy = STREET + (f - 1) * fh;
+        if (f > floors) { s.box(-X, X, yy - 0.2, yy, Z, Z + out, SOLID, trim, "b"); break; }
+        balcony(-X, X, yy, out, wall, f);
+        for (let k = 0; k < nb; k++) if (rand() < 0.13) s.awning(bayAt(k) + 0.1, bayAt(k + 1) - 0.1, yy + 2.65, Z, out + 0.1, 0.75, hue, stripe);
+      }
+      for (let k = 0; k <= nb; k += step) { const q = clamp(bayAt(k), -X + 0.1, X - 0.1); s.box(q - 0.1, q + 0.1, STREET, STREET + floors * fh - 0.2, Z, Z + out - 0.12, SOLID, trim, "bud"); }
+    } else for (let k = 0; k < nb; k++) if (rand() < 0.5) for (let f = 1; f <= floors; f++) {
+      const yy = STREET + (f - 1) * fh + 0.05;
+      balcony(bayAt(k) + 0.15, bayAt(k + 1) - 0.15, yy, 1.15, look < 0.6 ? "solid" : "iron", f);
+      if (rand() < 0.16) s.awning(bayAt(k) + 0.25, bayAt(k + 1) - 0.25, yy + 2.55, Z, 1.2, 0.7, hue, stripe);
+    }
+  };
+
+  const flush = (parent: THREE.Group) => {
+    for (const [key, b] of cells) {
+      if (!b.idx.length) continue;
+      const rail = key.startsWith("rail");
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(Int8Array.from(b.nor), 4, true)); g.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2));
+      g.setAttribute("color", new THREE.BufferAttribute(Uint8Array.from(b.col), 4, true)); if (!rail) g.setAttribute("aLook", new THREE.Float32BufferAttribute(b.look, 4));
+      g.setIndex(b.idx);
+      const mesh = new THREE.Mesh(g, rail ? railMat : wallMat); mesh.castShadow = key.startsWith("near"); mesh.receiveShadow = true; mesh.name = "MonacoTown";
+      parent.add(mesh);
+    }
+    cells.clear();
+  };
+  return { site, block, flush };
 }
+const WHITE = C("#f6f2e8"), IRON = C("#2b2d2f"), SHADE = C("#26343d"), SMOKE = C("#8ea6ad");
+const GREENS = ["#4e6b2f", "#5c7a37", "#3f5a2b", "#6b7f40"].map(C), CLAYS = ["#b8694a", "#a95b3f", "#c27a55"].map(C), SLATES = ["#7c8086", "#8b8a86"].map(C), ROOFS = ["#a08f7c", "#8d8274", "#a9a196", "#86796c", "#a97f66"].map(C), CANVAS = ["#2f5d8a", "#c25a26", "#3d6b52", "#a8322f", "#c9a14e", "#1f3a5f"].map(C);
 
 // --- The venue --------------------------------------------------------------
 
@@ -383,10 +563,10 @@ const build: Venue["build"] = (kit: VenueKit) => {
   own.forEach(keep);
   const paving = surfaceMaterial("monaco-paving", uniforms, [], /* glsl */ `
     float a = texture2D(tAsphalt, vWPos.xz / 3.3).r, fw = max(fwidth(vWPos.x), fwidth(vWPos.z));
-    vec2 slab = abs(fract(vWPos.xz / 1.6) - 0.5);
-    float joint = smoothstep(0.47 - fw, 0.49, max(slab.x, slab.y)) * (1.0 - smoothstep(0.1, 0.5, fw));
-    col = mix(vec3(0.3, 0.275, 0.24), vec3(0.4, 0.375, 0.33), fbm2(vWPos.xz * 0.11)) * (0.65 + 0.7 * a) * (1.0 - 0.3 * joint);
-    rough = 0.9;
+    vec2 slab = vec2(vWPos.x * 0.88 + vWPos.z * 0.475, vWPos.z * 0.88 - vWPos.x * 0.475) / vec2(0.9, 0.6); slab.x += 0.5 * mod(floor(slab.y), 2.0);
+    vec2 e = (0.5 - abs(fract(slab) - 0.5)) * vec2(0.9, 0.6); float near = 1.0 - smoothstep(0.03, 0.16, fw), joint = (1.0 - smoothstep(0.008, 0.016 + fw, min(e.x, e.y))) * near;
+    col = mix(vec3(0.225, 0.212, 0.19), vec3(0.315, 0.297, 0.263), fbm2(vWPos.xz * 0.09)) * (0.72 + 0.56 * a) * mix(0.84, 1.1, fbm2(vWPos.xz * 0.7 + 9.0)) * (1.0 + 0.16 * near * (hash21(floor(slab)) - 0.5)) * (1.0 - 0.35 * joint);
+    rough = 0.92;
   `, [], { side: THREE.DoubleSide });
   const stone = surfaceMaterial("monaco-stone", uniforms, [], /* glsl */ `
     float along = vWPos.x + vWPos.z, row = floor(vWPos.y / 0.55), fw = fwidth(vWPos.y) / 0.55;
@@ -432,30 +612,6 @@ const build: Venue["build"] = (kit: VenueKit) => {
     for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0);
     mesh(deck, paving, group, false);
     mesh(surface(wall, wIdx, false), stone, group, false);
-  }
-
-  // --- Headland with the old town ---
-  const rockY = (x: number, z: number) => -9 + 67 * smooth(-3, 17, L.rock(x, z) + (fbm(x / 26, z / 26) - 0.5) * 16);
-  {
-    const step = 5, xs = ROCK.map((p) => p[0]), zs = ROCK.map((p) => p[1]), x0 = Math.min(...xs) - 24, z0 = Math.min(...zs) - 24;
-    const nx = Math.ceil((Math.max(...xs) + 24 - x0) / step), nz = Math.ceil((Math.max(...zs) + 24 - z0) / step), pos: number[] = [], idx: number[] = [];
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-      const [x, z] = L.to(x0 + i * step, z0 + j * step), h = rockY(x, z), face = smooth(2, 12, h) * smooth(54, 44, h);
-      pos.push(x + (fbm(z / 9, h / 11) - 0.5) * 7 * face, h, z + (fbm(x / 9 + 5, h / 11) - 0.5) * 9 * face);
-      if (i < nx && j < nz) { const a = j * (nx + 1) + i; idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-    g.setAttribute("aUp", new THREE.BufferAttribute(Float32Array.from({ length: pos.length / 3 }, (_, i) => g.attributes.normal.getY(i)), 1));
-    mesh(g, surfaceMaterial("monaco-rock", uniforms, ["aUp"], /* glsl */ `
-      float strata = fbm2(vec2(vWPos.y * 0.42 + fbm2(vWPos.xz * 0.05) * 5.0, (vWPos.x + vWPos.z) * 0.035)), grit = texture2D(tGravel, vec2(vWPos.x + vWPos.z, vWPos.y) / 5.0).r;
-      float across = vWPos.x + vWPos.z, crack = abs(vnoise(vec2(across * 0.16, vWPos.y * 0.045 + 3.0)) - 0.5) * 2.0, chip = vnoise(vec2(across * 0.55, vWPos.y * 0.8));
-      col = mix(vec3(0.27, 0.235, 0.19), vec3(0.54, 0.49, 0.41), strata * 0.6 + chip * 0.4) * (0.5 + 0.9 * grit) * mix(0.45, 1.0, smoothstep(0.0, 0.22, crack));
-      float shrub = smoothstep(0.35, 0.75, v_aUp + (fbm2(vWPos.xz * 0.16 + vWPos.y * 0.1) - 0.5) * 1.3), top = smoothstep(56.0, 57.5, vWPos.y);
-      col = mix(col, vec3(0.045, 0.075, 0.025) * (0.5 + 1.2 * vnoise(vWPos.xz * 0.7)), shrub * (1.0 - top));
-      col = mix(col, vec3(0.33, 0.29, 0.24) * (0.7 + 0.5 * grit), top);
-      bump = (grit * 0.12 + chip * 0.25 + smoothstep(0.0, 0.3, crack) * 0.4) * (1.0 - smoothstep(60.0, 200.0, dist));
-    `), group);
   }
 
   // --- Room for buildings: nothing may stand between the helicopter camera and the car ---
@@ -509,8 +665,11 @@ const build: Venue["build"] = (kit: VenueKit) => {
     return y;
   };
 
+  // Its own dice, so that a change elsewhere does not reshuffle the streets
+  const crowd: Person[] = [], town = createTown(mulberry(1929), crowd);
+
   // --- Landmarks first, so that the rows fill in around them ---
-  const facade = { belle: facadeMaterial(facadeTextures("riviera", () => 1)), modern: facadeMaterial(modernTextures(false)), tower: facadeMaterial(modernTextures(true)) };
+  const facade = { belle: facadeMaterial(facadeTextures("riviera", () => 1)), modern: facadeMaterial(modernTextures()) };
   for (const m of Object.values(facade)) { keep(m.map); keep(m.emissiveMap); nightLights.push([m, 1.25]); }
   const palms: THREE.Matrix4[] = [], trees: THREE.Matrix4[] = [];
   let casinoAt: THREE.Matrix4 | null = null;
@@ -519,39 +678,6 @@ const build: Venue["build"] = (kit: VenueKit) => {
   // Casino square, Mirabeau, the hairpin hotel and Portier; the crowd further down stands on the casino's terrace
   const squareY = frames[at(circuit.corners.find((c) => c.number === 4)?.progress ?? 0.266)].pos[1];
   casinoAt = buildLandmarks({ kit, squareY, paving, to: L.to, beside, claim, nightLights, palm: (x, y, z, size) => plant(palms, x, y, z, size) });
-
-  // Chapel in the ravine behind the first corner
-  {
-    const p = beside(0.0585, 0, 27), wall = "#f3e7cf", tile = "#b96a47", round = (r: number, y: number, hex: string) => tag(new THREE.CylinderGeometry(r, r, 0.2, 16).rotateX(Math.PI / 2).translate(0, y, 8.1), hex);
-    const parts: Part[] = [tag(makeBox(9, 9, 16, 0, 2.5, 0), wall), tag(new THREE.CylinderGeometry(5.4, 5.4, 16.6, 3, 1).rotateY(Math.PI).rotateX(Math.PI / 2).scale(1, 0.6, 1).translate(0, 8.5, 0), tile), tag(makeBox(3.4, 16, 3.4, -5.6, 6, -3), wall),
-      tag(pyramid(3.8, 5, 3.8, 14).translate(-5.6, 0, -3), tile), tag(makeBox(2, 3.6, 0.2, 0, 1.8, 8.05), "#5a4634"), round(1.1, 5.4, "#41566b"), tag(makeBox(10, 0.5, 0.6, 0, 6.9, 8.1), "#ffffff")];
-    if (free(p.x, p.z, -p.ox, -p.oz, 12, 16, 3)) { mesh(bake(parts).applyMatrix4(facing(p.x, p.y + 0.4, p.z, -p.ox, -p.oz)), paint); claim(p.x, p.z, -p.ox, -p.oz, 16, 18); }
-  }
-
-  // Swimming pool between the pit lane and the harbour chicane; +x runs along the track
-  {
-    const p = beside(0.79, 1, 12.5), m = facing(p.x, p.y, p.z, p.ox, p.oz), parts: Part[] = [tag(makeBox(46, 2.2, 19, 0, -0.75, 0), "#e9e2d4"), tag(makeBox(36, 0.3, 11.6, 0, 0.36, 0), "#f7f5ef"),
-      tag(makeBox(0.7, 5.5, 0.7, 20.5, 2.8, 0), "#f7f5ef"), tag(makeBox(5, 0.3, 1.4, 18.6, 5.4, 0), "#5fb3c9"), tag(makeBox(4, 0.3, 1.2, 19, 3, 0), "#5fb3c9")];
-    for (let k = 0; k < 14; k++) {
-      const x = -19.5 + k * 3, z = (k % 2 ? 1 : -1) * 7.7;
-      parts.push(tag(new THREE.ConeGeometry(1.4, 0.7, 8).translate(x, 2.9, z), k % 3 ? "#f5efe2" : "#3f86b0"), tag(makeBox(0.08, 2.4, 0.08, x, 1.4, z), "#ffffff"), tag(makeBox(0.7, 0.3, 1.9, x + 1.2, 0.6, z), "#ffffff"));
-    }
-    const blue = flat(0x1aa5c4, { roughness: 0.08, emissive: 0x18b7dd, emissiveIntensity: 0 });
-    nightLights.push([blue, 0.9]);
-    mesh(bake(parts).applyMatrix4(m), paint);
-    mesh(makeBox(34, 0.1, 10, 0, 0.5, 0).applyMatrix4(m), blue, arch, false);
-    mesh(mergeGeometries([-3.3, -1.1, 1.1, 3.3].map((z) => makeBox(33.6, 0.02, 0.16, 0, 0.57, z))).applyMatrix4(m), flat(0x1f5f93), arch, false);
-    claim(p.x, p.z, p.ox, p.oz, 46, 19);
-  }
-
-  // Restaurant on the inside of the Rascasse
-  {
-    const p = beside(0.8715, 1, 8), drum = (r: number, h: number, y: number, hex: string) => tag(new THREE.CylinderGeometry(r, r, h, 14).translate(0, y, 0), hex), red = "#e6d6b6", ivory = "#f4efe4", dark = "#5b6b73";
-    if (clear(p.x, p.z, 4, 6)) {
-      mesh(bake([drum(6.5, 4, 2, red), drum(6.6, 0.8, 2.6, dark), drum(7.6, 0.4, 4.1, ivory), drum(4.6, 3, 5.6, ivory), drum(4.7, 0.7, 5.9, dark), tag(new THREE.ConeGeometry(6.2, 1.8, 14).translate(0, 8, 0), "#b96a47")]).translate(p.x, p.y, p.z), paint);
-      claim(p.x, p.z, 1, 0, 15, 15);
-    }
-  }
 
   // --- Tunnel, with the seafront hotel on top ---
   /** Extrudes a cross-section of [lateral, height] points along part of the lap; every facet keeps its own normal. */
@@ -578,255 +704,195 @@ const build: Venue["build"] = (kit: VenueKit) => {
   });
   for (let u = tIn - 0.011; u < tOut + 0.009; u += 0.0025) { const p = sampleFrame(fine.frames, u), l = u < tIn || u > tOut ? 15 : 1; claim(p.pos[0] + p.right[0] * l, p.pos[2] + p.right[2] * l, p.right[0], p.right[2], 9, u < tIn || u > tOut ? 14 : 46); }
 
-  // --- Harbour: moles, pontoons and the boats on them ---
   const inTunnel = (u: number, slack = 0) => { const v = ((u % 1) + 1) % 1; return v > tIn - slack && v < tOut + slack; };
+  // --- Harbour front, pool, Rascasse, the boats and the headland ---
+  const harbour = buildHarbour({
+    kit, layout: L, quayTopY: QUAY_Y, uniforms, paint, stone, paving, masonry: facade.belle, quay, inward, quayY, beside, claim, free, ceiling, taken: (x, z) => used.has(key(x, z)), walls, pyramid, tag,
+    lampMat, nightLights, nightOnly, glow, palm: (x, y, z, size) => plant(palms, x, y, z, size), tree: (x, y, z, size) => plant(trees, x, y, z, size),
+  });
+
+  // --- Pit building, grandstands and Sainte-Devote ---
+  const boards: THREE.BufferGeometry[] = [], seatRows: StandRow[] = [];
+  /** A strip of our own hoardings, `h` high, with its foot at (x, y, z) of a plot. */
+  const board = (s: ReturnType<typeof town.site>, x0: number, x1: number, y: number, h: number, z: number, shift = 0) => {
+    const g = new THREE.PlaneGeometry(1, 1), pos = g.attributes.position, uv = g.attributes.uv, corners: P3[] = [[x0, y + h, z], [x1, y + h, z], [x0, y, z], [x1, y, z]];
+    corners.forEach((c, i) => { pos.setXYZ(i, ...s.at(c)); uv.setX(i, uv.getX(i) * ((x1 - x0) / (h * 40)) + shift); });
+    g.computeVertexNormals(); boards.push(g);
+  };
   {
-    const fleet = [[13, 1], [20, 2], [32, 2], [52, 3], [14, 0], [78, 4]].map(([l, k]) => ({ len: l, beam: l * (l > 35 ? 0.19 : 0.27), ...yacht(l, k), mats: [] as THREE.Matrix4[], cols: [] as THREE.Color[] }));
-    const paints = ["#ffffff", "#ffffff", "#ffffff", "#f3efe6", "#dfe5ea", "#c3ccd4"].map(C), berths: Array<[x: number, z: number, r: number]> = [];
-    const moor = (k: number, x: number, z: number, dx: number, dz: number) => {
-      const b = fleet[k], s = 0.88 + rand() * 0.2;
-      for (const a of [-0.52, 0, 0.5]) if (L.shore(x + dx * a * b.len, z + dz * a * b.len).s > -3.5) return false;
-      const line = [-0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45].map((a) => [x + dx * a * b.len, z + dz * a * b.len]);
-      if (line.some(([px, pz]) => used.has(key(px, pz)) || berths.some(([qx, qz, r]) => (qx - px) ** 2 + (qz - pz) ** 2 < (r + b.beam / 2 + 0.2) ** 2))) return false;
-      b.mats.push(facing(x, seaY, z, dx, dz, s, s, s)); b.cols.push(any(paints));
-      for (const [px, pz] of line) berths.push([px, pz, b.beam / 2]);
-      if (b.len > 18) glow.push([x + dz * b.beam * 0.4, seaY + b.len * 0.12, z - dx * b.beam * 0.4]);
-      return true;
-    };
-    const planks: Part[] = [], posts: THREE.Matrix4[] = [];
-    /** A pier from a to b with boats stern-to on its left and right; sizes index the fleet. */
-    const pier = (a: P2, b: P2, w: number, left: number[], right: number[], hex = "#a79c8b", top = 0.9) => {
-      const [ax, az] = L.to(...a), [bx, bz] = L.to(...b), l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l;
-      const g = makeBox(w, top + (w > 8 ? 6 : 0.7), l, 0, top - (top + (w > 8 ? 6 : 0.7)) / 2, 0);
-      planks.push(tag(g.applyMatrix4(facing((ax + bx) / 2, seaY, (az + bz) / 2, dx, dz)), hex));
-      claim((ax + bx) / 2, (az + bz) / 2, dx, dz, w, l);
-      for (let t = 9; t < l; t += 22) { posts.push(facing(ax + dx * t, seaY + top, az + dz * t, dx, dz)); glow.push([ax + dx * t, seaY + top + 4.4, az + dz * t]); }
-      for (const [sizes, s] of [[left, 1], [right, -1]] as const) {
-        for (let t = 3; sizes.length && t < l;) {
-          const k = any(sizes as number[]), f = fleet[k], off = w / 2 + 1 + f.len * 0.53;
-          t += f.beam / 2 + 0.7;
-          if (t > l) break;
-          if (rand() > 0.07) moor(k, ax + dx * t + dz * s * off, az + dz * t - dx * s * off, dz * s, -dx * s);
-          t += f.beam / 2 + 0.7;
-        }
+    const white = C("#f1f2ef"), grey = C("#c9ccca"), dark = C("#2b3036"), glass = C("#5d7884"), red = C("#a8322f"), steel = C("#b4babd"), floorGrey = C("#8f9290"), blue = C("#23508c"), linen = C("#f7f5ee");
+    // One long house between the pit lane and the harbour, 12 m at a time
+    const pits: Array<{ x: number; y: number; z: number; ox: number; oz: number }> = [];
+    const laneAt = (f: { pos: ArrayLike<number>; tangent: ArrayLike<number>; right: ArrayLike<number> }) => circuit.pitLanePoints.reduce((best, p) => { const a = p[0] - f.pos[0], b = p[2] - f.pos[2], along = Math.hypot(a, b) < 40 ? Math.abs(a * f.tangent[0] + b * f.tangent[2]) : Infinity; return along < best[0] ? [along, a * f.right[0] + b * f.right[2]] : best; }, [Infinity, 0])[1];
+    for (let u = 0.93, last: P2 = [Infinity, 0]; u < 1.048; u += 0.5 / len) {
+      const f = sampleFrame(fine.frames, u), l = laneAt(f) + 10.4, x = f.pos[0] + f.right[0] * l, z = f.pos[2] + f.right[2] * l;
+      if (Math.hypot(x - last[0], z - last[1]) < 11.95 || !footprint(x, z, -f.right[0], -f.right[2], 11, 9.4, (px, pz) => room(px, pz) > 0.2 && !used.has(key(px, pz)))) continue;
+      pits.push({ x, y: f.pos[1], z, ox: -f.right[0], oz: -f.right[2] }); last = [x, z];
+    }
+    pits.forEach(({ x, y, z, ox, oz }, i) => {
+      claim(x, z, ox, oz, 12, 10.5);
+      const s = town.site(x, y, z, ox, oz), end = (k: number) => !pits[k] || Math.hypot(pits[k].x - x, pits[k].z - z) > 13;
+      // Garages: two boxes with their gear, some shutters half down
+      for (const g of [-3, 3]) {
+        const team = any(["#2f5d8a", "#a8322f", "#3d6b52", "#c9782c", "#d9dcdd", "#4a4f57"].map(C));
+        s.face([[g - 2.6, 0, 0.4], [g + 2.6, 0, 0.4], [g + 2.6, 3.7, 0.4], [g - 2.6, 3.7, 0.4]], [0, 0, 5, 0, 5, 4, 0, 4], SOLID, team);
+        for (const e of [-2.4, -1.2, 1.2, 2.4]) s.box(g + e - 0.5, g + e + 0.5, 0, 1.5 + rand() * 0.9, 0.4, 1.1, SOLID, rand() < 0.5 ? dark : grey, "bd");
+        s.box(g - 2.6, g + 2.6, 3.55, 3.7, 1.6, 1.9, SOLID, linen, "ub");
+        if (rand() < 0.3) s.box(g - 2.6, g + 2.6, 1.9 + rand(), 3.8, 4.55, 4.65, ASHLAR, grey, "ub");
+        for (let k = 0; k < 3; k++) if (rand() < 0.75) s.person(g - 2 + rand() * 4, 0, 4.4 + rand() * 3.2, "crew", false, (rand() - 0.5) * 3);
       }
+      s.face([[-6, 0.02, 5.4], [6, 0.02, 5.4], [6, 0.02, 0.4], [-6, 0.02, 0.4]], [0, 0, 1, 0, 1, 1, 0, 1], GRAVEL, floorGrey);
+      s.face([[-6, 3.75, 0.4], [6, 3.75, 0.4], [6, 3.75, 5], [-6, 3.75, 5]], [0, 0, 1, 0, 1, 1, 0, 1], SOLID, grey);
+      for (const e of [-6, -0.3, 5.7]) s.box(e, e + 0.3, 0, 3.75, 0.4, 5, SOLID, white, "bud");
+      s.box(-6, 6, 3.75, 4.75, 4.6, 5.05, SOLID, i % 4 === 3 ? red : dark, "bu"); board(s, -6, 6, 3.95, 0.6, 5.07, i * 0.25);
+      // Two glazed floors behind terraces, a thin roof far out over them
+      for (const [k, back] of [[0, 3.2], [1, 2.4]] as const) {
+        const y0 = 4.75 + k * 3.5, out = 6.1 - k * 0.7;
+        s.box(-6, 6, y0 - 0.18, y0 + 0.02, back, out, SOLID, white, "b"); s.face([[-6, y0, back], [6, y0, back], [6, y0 + 3.32, back], [-6, y0 + 3.32, back]], [0, 0, 12, 0, 12, 3.3, 0, 3.3], PANE, glass, 0.5, 1);
+        s.box(-6, 6, y0 + 0.02, y0 + 0.95, out - 0.08, out - 0.03, PANE, SMOKE, "d", 0.5, 1); s.box(-6, 6, y0 + 0.95, y0 + 1.03, out - 0.1, out, STEEL, steel, "d");
+        for (let g = 0; g < 9; g++) if (rand() < 0.62) s.person(-5.6 + g * 1.35 + rand() * 0.5, y0 + 0.02, out - 0.55 - rand() * 1.1, "guest");
+        for (const e of [-5.9, 0]) s.box(e - 0.1, e + 0.1, y0, y0 + 3.4, out - 0.35, out - 0.15, SOLID, white, "ud");
+      }
+      s.box(-6, 6, 11.75, 12, -5.2, 6.4, SOLID, white, ""); s.box(-6, 6, 11.55, 12.05, 6.4, 6.55, SOLID, i % 2 ? red : white, "b");
+      // Hospitality on the roof: sails on masts, or plant
+      if (i % 3 && ceiling(x, z, ox, oz, 12, 10) > y + 17.5) {
+        const p: P3[] = [[-5, 14.4, 4.6], [5, 14.4, 4.6], [5, 14.4, -2.6], [-5, 14.4, -2.6]], tip: P3 = [0, 16.6, 1]; for (let k = 0; k < 4; k++) { s.face([p[k], p[(k + 1) % 4], tip], [0, 0, 1, 0, 0.5, 1], CLOTH, linen, 0.9); s.face([p[(k + 1) % 4], p[k], tip], [0, 0, 1, 0, 0.5, 1], CLOTH, grey, 0.9); }
+        for (const [a, b] of [[-5, 4.6], [5, 4.6], [5, -2.6], [-5, -2.6]]) s.box(a - 0.07, a + 0.07, 12, 14.4, b - 0.07, b + 0.07, STEEL, steel, "ud"); s.box(-0.08, 0.08, 12, 17.4, 0.92, 1.08, STEEL, steel, "ud");
+        s.rail(-6, 6.2, 6, 6.2, 12, IRON, 1.05); for (let g = 0; g < 10; g++) if (rand() < 0.7) s.person(-5.4 + g * 1.1, 12, 3.4 + rand() * 2.4, "guest");
+      } else { s.box(-4, 1, 12, 14.2, -4, -1, SOLID, grey, "d"); s.box(2.4, 4.4, 12, 13.3, -3.6, -1.8, SOLID, floorGrey, "d"); }
+      // Back towards the harbour
+      s.front(6, -5, -6, -5, -4.5, 12, 3, white, 0.31 + (i % 3) * 0.1, false, 1.2); s.box(-6, 6, 4.6, 4.75, -6.3, -5, SOLID, white, "f"); s.rail(6, -6.2, -6, -6.2, 4.75, IRON);
+      for (const e of [-1, 1]) if (end(i + e)) {
+        // The track bends, so which neighbour lies left or right is a matter of where it stands
+        const q = pits[i - e], left = q ? (q.x - x) * oz - (q.z - z) * ox > 0 : e < 0;
+        if (left) s.front(-6, -5, -6, 5, -4.5, 12, 3, white, 0.71); else s.front(6, 5, 6, -5, -4.5, 12, 3, white, 0.71);
+      }
+    });
+
+    // Scaffold stands, as every May
+    const stand = (p: { x: number; y: number; z: number; ox: number; oz: number }, rows: number, shift: number) => {
+      const s = town.site(p.x, p.y, p.z, -p.ox, -p.oz), Z = (rows * 0.8) / 2, look = Math.atan2(-p.ox, -p.oz);
+      for (let r = 0; r < rows; r++) {
+        const y = 1.25 + r * 0.43, z = Z - r * 0.8;
+        s.box(-5.95, 5.95, y - 0.43, y, z - 0.8, z, SOLID, floorGrey, "blrd"); s.box(-5.8, 5.8, y + 0.32, y + 0.42, z - 0.72, z - 0.38, SOLID, r % 5 === 4 ? linen : blue, "bd"); s.face([[-5.8, y + 0.4, z - 0.7], [5.8, y + 0.4, z - 0.7], [5.8, y + 0.78, z - 0.76], [-5.8, y + 0.78, z - 0.76]], [0, 0, 11, 0, 11, 1, 0, 1], SOLID, r % 5 === 4 ? linen : blue);
+        seatRows.push({ from: new THREE.Vector3(...s.at([-5.7, y + 0.42, z - 0.5])), to: new THREE.Vector3(...s.at([5.7, y + 0.42, z - 0.5])), look });
+      }
+      const top = 1.25 + rows * 0.43;
+      for (const x of [-5.95, -2, 2, 5.95]) for (let k = 0; k <= 3; k++) { const z = Z - 0.1 - (k * (2 * Z - 0.2)) / 3, h = 0.9 + ((k * rows) / 3) * 0.43; s.box(x - 0.05, x + 0.05, -3, h + (k === 3 ? 1.3 : 0), z - 0.05, z + 0.05, STEEL, steel, "ud"); }
+      // Cross bracing at the back and along the sides
+      for (const x of [-5.95, -2, 2]) s.face([[x + 3.95, 0, -Z], [x, top, -Z], [x, top + 0.12, -Z], [x + 3.95, 0.12, -Z]], [0, 0, 1, 0, 1, 1, 0, 1], STEEL, steel);
+      for (const y of [top * 0.35, top * 0.7]) s.box(-5.95, 5.95, y - 0.04, y + 0.04, -Z - 0.04, -Z + 0.04, STEEL, steel, "lrd");
+      s.box(-5.95, 5.95, top + 0.2, top + 1.25, -Z - 0.06, -Z, SOLID, linen, "d");
+      for (const x of [-5.98, 5.98]) { const out = x > 0 ? 1 : -1, q: P3[] = [[x, 0.3, Z], [x, 0.3, -Z], [x, top + 1, -Z], [x, 1.9, Z]]; s.face(out > 0 ? q : [q[1], q[0], q[3], q[2]], [0, 0, 8, 0, 8, 5, 0, 2], CLOTH, linen, 0.9); }
+      s.box(-6, 6, -0.6, 1.25, Z, Z + 0.08, SOLID, grey, "bd"); board(s, -6, 6, 0.2, 0.95, Z + 0.1, shift);
     };
-    pier([-268, 98], [-250, 215], 3, [0, 0, 4], [0, 0, 4]); pier([-250, 215], [-206, 412], 3, [0, 4, 0], [0, 0, 4]);
-    pier([-214, 92], [-176, 330], 6, [2, 2, 1], [1, 1]); pier([-176, 330], [-160, 412], 4, [1, 1, 0], [0, 0]);
-    pier([28, -14], [40, 62], 5, [1, 1], [1, 1]);
-    pier([133, -28], [168, 128], 17, [2, 2, 1], [1, 2, 1], "#b9ae9b", 2); pier([322, -90], [402, 66], 14, [], [2, 1, 2], "#b9ae9b", 2.6);
-    pier([-138, 498], [-146, 428], 3.5, [0, 0], [0, 4]); pier([-96, 498], [-104, 420], 3.5, [0, 1], [0, 0]); pier([-30, 498], [-52, 330], 4, [1, 1, 0], [1, 1]);
-    pier([40, 500], [18, 350], 4, [1, 2], [1, 1]); pier([190, 512], [214, 222], 22, [3], [3, 3, 2], "#b9ae9b", 2.2);
-    pier([262, 548], [518, 92], 24, [], [3], "#b3a894", 4.5); // Sea wall
-    // Stern-to along the quays
-    for (let i = 4, next = 0, run = 0; i < quay.length; i++) {
-      const [x, z] = quay[i], [ix, iz] = inward[i];
-      run += Math.hypot(x - quay[i - 1][0], z - quay[i - 1][1]);
-      if (run < next || x > L.to(300, 0)[0]) continue;
-      const k = rand() > 0.72 ? 2 : rand() > 0.4 ? 1 : 0, f = fleet[k];
-      moor(k, x - ix * (f.len * 0.53 + 1.4), z - iz * (f.len * 0.53 + 1.4), -ix, -iz);
-      next = run + f.beam + 1.8;
-    }
-    // At anchor
-    for (const [x, z, k, a] of [[300, 262, 5, 2.6], [60, 230, 3, 0.4], [-60, 130, 2, 1.2], [90, 330, 2, 2.2], [640, -180, 5, 0.9], [760, 120, 5, 1.6], [620, -420, 3, 2.4], [900, -330, 5, 1.2], [560, 420, 5, 0.2], [840, 480, 3, 2.7], [1150, 60, 5, 1.9], [690, -40, 2, 0.6]]) moor(k, ...L.to(x, z), Math.sin(a), Math.cos(a));
-    const gel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, envMapIntensity: 0.9 }), glass = flat(0x141b22, { roughness: 0.08, emissive: 0xffcf8f, emissiveIntensity: 0 });
-    nightLights.push([glass, 1.3]);
-    for (const b of fleet) { instance(b.body, gel, b.mats, arch, b.cols); instance(b.glass, glass, b.mats, arch); }
-    // Light tower on the end of the sea wall
-    const [lx, lz] = L.to(511, 104);
-    planks.push(tag(new THREE.CylinderGeometry(1.5, 2.1, 12, 12).translate(lx, seaY + 10, lz), "#f4f1ea"), tag(new THREE.CylinderGeometry(2.4, 2.4, 0.5, 12).translate(lx, seaY + 16.2, lz), "#b23a30"));
-    mesh(new THREE.CylinderGeometry(1.1, 1.1, 2, 10).translate(lx, seaY + 17.4, lz), lampMat); glow.push([lx, seaY + 17, lz]);
-    mesh(bake(planks), paint);
-    for (let i = 3; i < quay.length; i += 3) {
-      const [x, z] = quay[i], [ix, iz] = inward[i], px = x + ix * 1.6, pz = z + iz * 1.6, y = quayY(px, pz, 1.6);
-      if (!clear(px, pz, 2)) continue;
-      posts.push(facing(px, y, pz, ix, iz)); glow.push([px, y + 4.4, pz]);
-    }
-    instance(mergeGeometries([makeBox(0.14, 4.4, 0.14, 0, 2.2, 0), makeBox(0.7, 0.1, 0.7, 0, 4.75, 0)]), flat(0x2d3a3c, { metalness: 0.4 }), posts, arch);
-    instance(new THREE.SphereGeometry(0.3, 8, 6).translate(0, 4.45, 0), lampMat, posts, arch);
-  }
-
-  // --- Pit building, grandstands ---
-  const boards = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 }), people = makeCanvasTex(1024, 256, (ctx) => {
-    ctx.clearRect(0, 0, 1024, 256);
-    const shirts = ["#d6d4cf", "#b5362f", "#e8e4da", "#c8742c", "#33507e", "#f1efe9", "#2a2c30", "#cbb873", "#8fb0c4", "#d9c7b4"], skin = ["#e9c19c", "#cf9b72", "#a06d47", "#74492c"];
-    // Packed rows: a figure every 14 px, so the stand reads as full from the track
-    // Shoulder to shoulder, two overlapping files per row: a figure every 8 px, some with caps, arms up or a pennant
-    for (let r = 0; r < 4; r++) for (let x = -2; x < 1020; x += 8) {
-      if (rand() > 0.975) continue;
-      const px = x + rand() * 3, drop = 4 + rand() * 8, py = r * 64 + drop;
-      ctx.fillStyle = any(shirts); ctx.fillRect(px, py + 15, 14, 47 - drop);
-      if (rand() > 0.9) { ctx.fillRect(px - 2, py + 3, 3, 16); ctx.fillRect(px + 13, py + 3, 3, 16); }
-      if (rand() > 0.965) { ctx.fillStyle = "#222"; ctx.fillRect(px + 14, py - 2, 1.5, 24); ctx.fillStyle = any(["#c8342b", "#f0c419", "#2f5d8a"]); ctx.fillRect(px + 15, py - 2, 9, 6); }
-      ctx.fillStyle = any(skin); ctx.beginPath(); ctx.arc(px + 7, py + 9, 5.6, 0, 7); ctx.fill();
-      ctx.fillStyle = rand() > 0.4 ? any(shirts) : "#33251c"; ctx.beginPath(); ctx.arc(px + 7, py + 7, 6, Math.PI, 0); ctx.fill();
-    }
-  }, true);
-  const boardStrip = (w: number, h: number) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) * w) / 44); return g; };
-  {
-    const garages: THREE.Matrix4[] = [];
-    for (let u = 0.982, last: P2 = [Infinity, 0]; u < 1.05; u += 1 / len) {
-      const f = sampleFrame(frames, u), x = f.pos[0] + f.right[0] * 21.5, z = f.pos[2] + f.right[2] * 21.5;
-      if (Math.hypot(x - last[0], z - last[1]) < 11.5 || !free(x, z, -f.right[0], -f.right[2], 12, 9, 1.2)) continue;
-      garages.push(facing(x, f.pos[1], z, -f.right[0], -f.right[2]));
-      claim(x, z, -f.right[0], -f.right[2], 12, 9);
-      last = [x, z];
-    }
-    const parts: Part[] = [], add = (hex: string, w: number, h: number, d: number, x: number, y: number, z: number) => parts.push(tag(makeBox(w, h, d, x, y, z), hex));
-    for (const y of [4, 7.4, 10.8]) add("#f3f4f3", 12, 0.35, y > 10 ? 11.5 : 10.5, 0, y, 0.6);
-    add("#e4e6e5", 12, 14, 0.4, 0, 4, -4.5); add("#23272b", 11, 3.7, 0.2, 0, 1.9, 0.6);
-    for (const x of [-5.85, -2, 2, 5.85]) add("#e9ebea", 0.3, 3.9, 9, x, 1.9, 0);
-    for (const y of [5.1, 8.5]) { add("#c9cfd3", 12, 0.07, 0.07, 0, y, 5.7); add("#c9cfd3", 12, 0.05, 0.05, 0, y - 0.5, 5.7); }
-    for (const x of [-5.9, 0, 5.9]) add("#e9ebea", 0.2, 7, 0.2, x, 7.4, 5.6);
-    add("#aeb2b3", 11, 0.1, 9, 0, 11.02, 0.4); add("#d5d7d6", 2.4, 1.3, 1.8, -2.5, 11.6, -2); add("#c3c6c6", 1.4, 0.9, 1.4, 3, 11.4, -2.4);
-    for (const y of [2.2, 5.9, 9.2]) add("#3a4a55", 11.2, y < 3 ? 1.2 : 1.9, 0.1, 0, y, -4.72);
-    add("#c8342b", 12, 0.7, 0.1, 0, 11.3, -4.72); add("#d8dcde", 12, 0.2, 1.6, 0, 4.4, -5.4); add("#d8dcde", 12, 0.2, 1.6, 0, 7.7, -5.4);
-    instance(bake(parts), paint, garages, arch);
-    const box = flat(0x2f4350, { roughness: 0.12, metalness: 0.3, emissive: 0xffdca8, emissiveIntensity: 0 });
-    nightLights.push([box, 0.7]);
-    instance(mergeGeometries([makeBox(11.6, 2.7, 6, 0, 5.6, -0.4), makeBox(11.6, 2.7, 6, 0, 9, -0.4)]), box, garages, arch);
-    instance(boardStrip(11, 0.55).translate(0, 3.95, 5.95), boards, garages, arch);
-    instance(mergeGeometries([-3.8, 0, 3.8].map((x) => makeBox(1.8, 0.08, 0.3, x, 3.75, 3))), lampMat, garages, arch);
-
-    // Open scaffold stands, as every May
-    const stands: THREE.Matrix4[] = [];
-    for (const [from, to, side, back] of [[0.713, 0.7475, 0, 1.6], [0.8225, 0.8465, 0, 1.6], [0.952, 1.012, 0, 3], [0.8, 0.86, 1, 3]] as Array<[number, number, 0 | 1, number]>) {
-      for (let u = from, last: P2 = [Infinity, 0]; u < to; u += 1 / len) {
-        const p = beside(u, side, back + 4);
-        if (Math.hypot(p.x - last[0], p.z - last[1]) < 12.05 || !free(p.x, p.z, -p.ox, -p.oz, 12, 8, back - 0.6)) continue;
-        stands.push(facing(p.x, p.y, p.z, -p.ox, -p.oz)); claim(p.x, p.z, -p.ox, -p.oz, 12, 8.5);
-        last = [p.x, p.z];
+    for (const [from, to, side, back, rows] of [[0.713, 0.7475, 0, 1.6, 10], [0.8225, 0.8465, 0, 1.6, 10], [0.9, 0.913, 0, 2.6, 10], [0.952, 1.013, 0, 2.6, 11], [0.0375, 0.0515, 0, 2.6, 9], [0.0645, 0.0735, 0, 2.6, 9], [0.8, 0.86, 1, 3, 10]] as Array<[number, number, 0 | 1, number, number]>) {
+      const deep = rows * 0.8;
+      let k = 0;
+      for (let u = from, last: P2 = [Infinity, 0]; u < to; u += 0.5 / len) {
+        const p = beside(u, side, back + deep / 2);
+        if (Math.hypot(p.x - last[0], p.z - last[1]) < 12.05 || !free(p.x, p.z, -p.ox, -p.oz, 12, deep, back - 0.8)) continue;
+        stand(p, rows, k++ * 0.29); claim(p.x, p.z, -p.ox, -p.oz, 12, deep + 0.6); last = [p.x, p.z];
       }
     }
-    const seats: Part[] = [], rows: THREE.BufferGeometry[] = [];
-    for (let r = 0; r < 10; r++) {
-      const y = 1.3 + r * 0.5, z = 3.5 - r * 0.78;
-      seats.push(tag(makeBox(11.9, 0.12, 0.78, 0, y, z), "#8f979c"), tag(makeBox(11.7, 0.38, 0.1, 0, y + 0.3, z - 0.3), r % 5 === 4 ? "#e6e8ea" : "#2c4f86"));
-      const g = new THREE.PlaneGeometry(11.6, 0.95).rotateX(-0.3).translate(0, y + 0.52, z), uv = g.attributes.uv, shift = rand();
-      for (let k = 0; k < 4; k++) uv.setXY(k, uv.getX(k) * 0.45 + shift, (uv.getY(k) + (r % 4)) / 4);
-      rows.push(g);
-    }
-    for (const x of [-5.9, -2, 2, 5.9]) for (let k = 0; k < 4; k++) { const z = 3.4 - k * 2.3, h = 1.2 + k * 1.45; seats.push(tag(makeBox(0.09, h + 3, 0.09, x, (h - 3) / 2, z), "#b9bfc4")); }
-    for (const x of [-5.9, 5.9]) seats.push(tag(makeBox(0.06, 1.05, 8.6, x, 4.3, -0.05, 0.57), "#dfe3e6"));
-    seats.push(tag(makeBox(12, 1.1, 0.06, 0, 6.6, -3.95), "#dfe3e6"), tag(makeBox(12, 0.9, 0.08, 0, 0.75, 3.95), "#e7e9eb"));
-    instance(bake(seats), paint, stands, arch);
-    instance(mergeGeometries(rows), new THREE.MeshStandardMaterial({ map: keep(people), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95 }), stands, arch);
-    instance(boardStrip(12, 0.85).translate(0, 0.75, 4.01), boards, stands, arch);
 
-    // Spectators at the Casino: on the central balcony and on the forecourt steps
-    if (casinoAt) {
-      const strip = (w: number, h: number, y: number, z: number, row: number) => { const g = new THREE.PlaneGeometry(w, h).translate(0, y, z), uv = g.attributes.uv, shift = rand(); for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (w / 11.6) * 0.45 + shift, (uv.getY(k) + row) / 4); return g; };
-      instance(mergeGeometries([strip(21, 1.1, 15, 19.7, 0), strip(24, 1.2, 1.3, 22.6, 1)]), new THREE.MeshStandardMaterial({ map: people, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95 }), [casinoAt], arch);
+    // Sainte-Devote: the chapel in its ravine, in front of the railway arches
+    {
+      const p = beside(0.0585, 0, 25), y = Math.max(p.y, ground(p.x, p.z).h) + 0.2, s = town.site(p.x, y, p.z, -p.ox, -p.oz), ochre = C("#ecd3a2"), rim = C("#fbf4e2"), clay = CLAYS[0], wood = C("#5a4634");
+      const gable = (x0: number, x1: number, y0: number, rise: number, z0: number, z1: number, o: number) => {
+        const m = (x0 + x1) / 2, run = Math.hypot(m - x0 + o, rise);
+        s.face([[x1 + o, y0, z1 + o], [x1 + o, y0, z0 - o], [m, y0 + rise, z0 - o], [m, y0 + rise, z1 + o]], [0, 0, z1 - z0, 0, z1 - z0, run, 0, run], TILES, clay); s.face([[x0 - o, y0, z0 - o], [x0 - o, y0, z1 + o], [m, y0 + rise, z1 + o], [m, y0 + rise, z0 - o]], [0, 0, z1 - z0, 0, z1 - z0, run, 0, run], TILES, clay);
+        s.face([[x0, y0, z1], [x1, y0, z1], [m, y0 + rise * 0.94, z1]], [0, 0, x1 - x0, 0, 0, 3], SOLID, ochre); s.face([[x1, y0, z0], [x0, y0, z0], [m, y0 + rise * 0.94, z0]], [0, 0, x1 - x0, 0, 0, 3], SOLID, ochre);
+      };
+      s.box(-4.6, 4.6, -4, 8.4, -9, 7, SOLID, ochre, "ud"); gable(-4.6, 4.6, 8.4, 3.2, -9, 7, 0.5); s.box(-7.4, -4.6, -4, 5, -8, 4, SOLID, ochre, "rd"); s.box(4.6, 7.4, -4, 5, -8, 4, SOLID, ochre, "ld");
+      // Front: portico, rose window, cornices, pilasters
+      for (const x of [-4.4, -1.9, 1.9, 4.4]) s.box(x - 0.3, x + 0.3, 0, 8, 7, 7.25, SOLID, rim, "bd"); s.box(-4.9, 4.9, 8, 8.5, 6.8, 7.5, SOLID, rim, "b"); s.box(-4.8, 4.8, 4.7, 4.95, 6.8, 7.4, SOLID, rim, "b");
+      s.box(-1.1, 1.1, 0, 3.3, 6.9, 7.12, SOLID, wood, "bd"); s.box(-1.5, 1.5, 3.3, 3.75, 6.9, 7.5, SOLID, rim, "b"); s.box(-2.4, 2.4, -1, 0.25, 7, 8.6, ASHLAR, rim, "bd"); s.box(-2.8, 2.8, -1, 0.1, 7, 9.1, ASHLAR, rim, "bd");
+      const rose = Array.from({ length: 14 }, (_, k): P3 => [Math.cos((k / 14) * 6.2832) * 1.15, 6.5 + Math.sin((k / 14) * 6.2832) * 1.15, 7.03]); for (let k = 1; k < 13; k++) s.face([rose[0], rose[k], rose[k + 1]], [0, 0, 1, 0, 1, 1], PANE, C("#41566b"));
+      for (const x of [-4.61, 4.61]) for (let k = 0; k < 4; k++) { const z = -6.6 + k * 3.6, q: P3[] = [[x, 5.7, z + 0.55], [x, 5.7, z - 0.55], [x, 7.6, z - 0.55], [x, 7.6, z + 0.55]]; s.face(x > 0 ? q : [q[1], q[0], q[3], q[2]], [0, 0, 1, 0, 1, 2, 0, 2], PANE, SHADE); }
+      // Bell tower
+      s.box(-8.2, -5, -4, 15, -2.6, 0.6, SOLID, ochre, "ud"); s.box(-8.5, -4.7, 15, 15.4, -2.9, 0.9, SOLID, rim, ""); s.box(-8.4, -4.8, 10.6, 10.85, -2.8, 0.8, SOLID, rim, "");
+      for (const [a, b, c, d] of [[-7.2, 0.62, -6, 0.62], [-4.98, -0.4, -4.98, -1.6], [-6, -2.62, -7.2, -2.62], [-8.22, -1.6, -8.22, -0.4]]) s.face([[a, 11.4, b], [c, 11.4, d], [c, 14, d], [a, 14, b]], [0, 0, 1, 0, 1, 2, 0, 2], SOLID, C("#3a3128"));
+      const cap: P3[] = [[-8.5, 15.4, 0.9], [-4.7, 15.4, 0.9], [-4.7, 15.4, -2.9], [-8.5, 15.4, -2.9]]; for (let k = 0; k < 4; k++) s.face([cap[k], cap[(k + 1) % 4], [-6.6, 19.4, -1]], [0, 0, 3.8, 0, 1.9, 4], TILES, clay);
+      for (const [x, z] of [[-6.4, 9.5], [6.2, 9.8], [8.9, 5], [-10.4, 6]]) s.bush(x, 0, z, 1.2, 4.6); for (const x of [-4, 4.2]) for (let k = 0; k < 3; k++) s.bush(x + k * 0.8 * Math.sign(x), 0, 10.6, 0.8, 0.9);
+      claim(p.x, p.z, -p.ox, -p.oz, 20, 22);
+      // Seven arches across the ravine, 14 m up
+      const q = beside(0.0585, 0, 47), y1 = 15, wide = 11, count = 7, shape0 = new THREE.Shape(), half = (count * wide) / 2;
+      shape0.moveTo(-half, -8); shape0.lineTo(half, -8); shape0.lineTo(half, y1); shape0.lineTo(-half, y1); shape0.closePath();
+      for (let k = 0; k < count; k++) { const c = -half + (k + 0.5) * wide, r = wide / 2 - 1.1, hole = new THREE.Path(); hole.moveTo(c - r, -7); hole.lineTo(c - r, y1 - 2 - r); hole.absarc(c, y1 - 2 - r, r, Math.PI, 0, true); hole.lineTo(c + r, -7); hole.closePath(); shape0.holes.push(hole); }
+      const at0 = facing(q.x, y, q.z, -q.ox, -q.oz), arches = new THREE.ExtrudeGeometry(shape0, { depth: 5, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -2.5).applyMatrix4(at0);
+      mesh(arches, stone); const v = town.site(q.x, y, q.z, -q.ox, -q.oz);
+      v.box(-half, half, y1, y1 + 0.35, -3, 3, ASHLAR, rim, "d"); for (const z of [2.6, -2.9]) v.box(-half, half, y1 + 0.35, y1 + 1.3, z, z + 0.3, ASHLAR, ochre, "d");
+      claim(q.x, q.z, -q.ox, -q.oz, half * 2, 8);
     }
-
-    // Rascasse waterfront: café umbrellas with pennant poles along the quay, tinted one by one
-    const brolly: THREE.Matrix4[] = [], brollyTint: THREE.Color[] = [], poles: THREE.Matrix4[] = [], pennant: THREE.Color[] = [];
-    const awnings = ["#c8342b", "#f0c419", "#2f5d8a", "#f4f1ea", "#3d8a5a", "#d9852b"].map(C);
-    for (let u = 0.828, k = 0; u < 0.866; u += 5.2 / len, k++) {
-      const p = beside(u, 0, 4.2 + (k % 2) * 3.4);
-      if (!clear(p.x, p.z, 1.2, 4) || used.has(key(p.x, p.z)) || L.shore(p.x, p.z).s < 3.5) continue;
-      const y = p.y - 0.3 - Math.max(0, p.y - quayY(p.x, p.z, L.shore(p.x, p.z).s));
-      brolly.push(facing(p.x, y, p.z, -p.ox, -p.oz)); brollyTint.push(any(awnings));
-      if (k % 3 === 0) { const q = beside(u + 2.5 / len, 0, 1.6); poles.push(facing(q.x, q.y - 0.3, q.z, -q.ox, -q.oz)); pennant.push(any(awnings)); }
-    }
-    instance(mergeGeometries([new THREE.CylinderGeometry(0.04, 0.04, 2.6, 5).translate(0, 1.3, 0), makeBox(1.3, 0.04, 1.3, 0, 0.78, 1.4)]), flat(0xd6d2c8), brolly, arch);
-    instance(new THREE.ConeGeometry(1.7, 0.55, 8).translate(0, 2.7, 0), flat(0xffffff, { side: THREE.DoubleSide }), brolly, arch, brollyTint);
-    instance(mergeGeometries([new THREE.CylinderGeometry(0.05, 0.06, 7.5, 5).translate(0, 3.75, 0), makeBox(0.04, 0.05, 0.05, 0.4, 7.3, 0)]), flat(0xcfd2d4, { metalness: 0.4 }), poles, arch);
-    instance(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([0, 7.35, 0, 0, 6.2, 0, 2.1, 6.8, 0], 3)).setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)), flat(0xffffff, { side: THREE.DoubleSide }), poles, arch, pennant);
   }
 
-  // --- Apartment blocks, wall to wall ---
-  const slots = MODELS.map(() => ({ mats: [] as THREE.Matrix4[], cols: [] as THREE.Color[] }));
-  const tints = ["#f2e6cf", "#eed9b4", "#e8c696", "#f0d3bd", "#e6b79b", "#f6efe2", "#ead9c4", "#dfae86", "#f3e3da", "#efe9df"].map(C), pale = ["#f4f1ea", "#ece6da", "#f1e7d6", "#e2dcd2", "#efe0cc", "#f3dfc0", "#f0d6c0"].map(C);
-  const put = (k: number, x: number, y: number, z: number, dx: number, dz: number, floors: number, tint?: THREE.Color) => {
-    const m = MODELS[k];
-    // The model stands deeper in the ground when fewer storeys are wanted
-    slots[k].mats.push(facing(x, y - (m.floors - floors) * FLOOR, z, dx, dz));
-    slots[k].cols.push(tint ?? any(m.style === "belle" ? tints : pale));
-    claim(x, z, dx, dz, m.w, m.d);
-  };
-  interface Row { from: number; to: number; side: 0 | 1; back: number; low: number; high: number; models?: number[]; tint?: THREE.Color; onGround?: boolean; topY?: (x: number, z: number) => number }
-  const street = ({ from, to, side, back, low, high, models = NEAR, tint, onGround, topY }: Row) => {
-    let last: P2 = [Infinity, 0], lastW = 0, k = any(models);
-    for (let u = from; u < to; u += 1 / len) {
-      const m = MODELS[k], p = beside(u, side, back + m.d / 2);
-      if (Math.hypot(p.x - last[0], p.z - last[1]) < (lastW + m.w) / 2 + 1.2) continue; // A gap between neighbours, so blocks do not read as one wall
-      if (!free(p.x, p.z, -p.ox, -p.oz, m.w, m.d, Math.min(back - 1.5, 2.5))) continue;
-      if (onGround) p.y = ground(p.x - p.ox * 5, p.z - p.oz * 5).h + 0.3;
-      const top = Math.min(ceiling(p.x, p.z, -p.ox, -p.oz, m.w, m.d + 3) - (m.tiled ? 3.5 : 1.5), topY?.(p.x + p.ox * 20, p.z + p.oz * 20) ?? Infinity);
-      const floors = Math.min(low + Math.floor(rand() * (high - low + 1)), m.floors, Math.floor((top - p.y) / FLOOR));
-      if (floors < 1) continue;
-      put(k, p.x, p.y, p.z, -p.ox, -p.oz, floors, tint);
-      last = [p.x, p.z]; lastW = m.w; k = any(models);
+  // --- Streets of houses, wall to wall ---
+  const old = ["#f0dcb4", "#ecd0a0", "#f3e6cb", "#e7c08e", "#f2d3b4", "#eab999", "#f6eedd", "#e0ab80", "#f4e2c0"].map(C), pale = ["#efe6d4", "#f5efe2", "#ebdfc8", "#f3e4c8", "#e2d5bd", "#faf6ec", "#ecd9b6"].map(C);
+  const pick = (kinds: Style[]) => { const style = any(kinds); return { style, tint: any(style === 0 ? old : pale) }; };
+  interface Row { from: number; to: number; side: 0 | 1; back: number; low: number; high: number; kinds?: Style[]; w?: [number, number]; d?: [number, number]; tint?: THREE.Color; onGround?: boolean; near?: boolean; topY?: (x: number, z: number) => number; gaps?: number; roofs?: Array<Block["roof"]> }
+  const street = ({ from, to, side, back, low, high, kinds = [0, 0, 1, 2], w: [w0, w1] = [13, 23], d: [d0, d1] = [11, 14], tint, onGround, near = true, topY, gaps = 0.04, roofs = ["flat", "flat", "hip", "mansard"] }: Row) => {
+    let last: P2 = [Infinity, 0], lastW = 0, w = w0 + rand() * (w1 - w0), d = d0 + rand() * (d1 - d0), gap = 0.5;
+    for (let u = from; u < to; u += 1 / len) for (const k of [1, 0.75, 0.55]) {
+      const wide = Math.max(9, w * k), p = beside(u, side, back + d / 2);
+      if (Math.hypot(p.x - last[0], p.z - last[1]) < (lastW + wide) / 2 + gap) break;
+      if (!free(p.x, p.z, -p.ox, -p.oz, wide, d, Math.min(back - 1, 2))) continue;
+      const lowest = Math.min(...[-0.4, 0, 0.4].map((a) => ground(p.x - p.oz * wide * a + p.ox * d * 0.5, p.z + p.ox * wide * a + p.oz * d * 0.5).h)), kind = pick(kinds), fh = STOREY[kind.style], roof = kind.style === 0 ? any(roofs) : "flat";
+      if (onGround) p.y = Math.max(ground(p.x - p.ox * 5, p.z - p.oz * 5).h, lowest - 5) + 0.3;
+      const sky = Math.min(ceiling(p.x, p.z, -p.ox, -p.oz, wide, d), topY?.(p.x + p.ox * 20, p.z + p.oz * 20) ?? Infinity), top = sky - (roof === "flat" ? 0.4 : 3.8);
+      const floors = Math.min(low + Math.floor(rand() * (high - low + 1)), Math.floor((top - p.y - STREET - ATTIC[kind.style]) / fh));
+      if (floors < Math.min(1, low)) continue;
+      const drop = Math.max(0, p.y - lowest);
+      town.block({ x: p.x, y: p.y, z: p.z, dx: -p.ox, dz: -p.oz, w: wide, d, floors, style: kind.style, tint: tint ?? kind.tint, near, below: drop + 3, rear: Math.floor((drop + 0.6) / fh), roof, headroom: sky - p.y - STREET - floors * fh - ATTIC[kind.style] });
+      claim(p.x, p.z, -p.ox, -p.oz, wide, d);
+      last = [p.x, p.z]; lastW = wide; w = w0 + rand() * (w1 - w0); d = d0 + rand() * (d1 - d0); gap = rand() < gaps ? 7 + rand() * 6 : 0.5;
+      break;
     }
   };
-  const white = C("#f7f4ee");
-  street({ from: 0.565, to: 0.594, side: 0, back: 13, low: 2, high: 2, models: [3], tint: white }); // Yacht club on the quay
-  street({ from: 0.875, to: 1.052, side: 0, back: 17, low: 7, high: 11 });
-  street({ from: 0.075, to: 0.2, side: 0, back: 5, low: 5, high: 10 });
-  street({ from: 0.29, to: 0.311, side: 0, back: 5, low: 5, high: 7, models: [1, 12] });
-  street({ from: 0.312, to: 0.326, side: 0, back: 14, low: 6, high: 7, models: [1], tint: C("#e6d3b1") });
-  street({ from: 0.394, to: 0.416, side: 0, back: 19, low: 4, high: 5, models: [12, 9], tint: C("#eeb596") }); // Pink houses behind the pine terrace
+  street({ from: 0.565, to: 0.594, side: 0, back: 13, low: 1, high: 1, kinds: [3], w: [24, 25], d: [13, 14], tint: C("#f7f4ee") }); // Yacht club on the quay
+  street({ from: 0.875, to: 1.04, side: 0, back: 16, low: 6, high: 9, kinds: [0, 1, 1, 2] });
+  // The climb: a canyon. Uphill the houses stand at the pavement, on the harbour side lower ones turn their tall backs to the sea
+  street({ from: 0.0755, to: 0.2, side: 0, back: 2.9, low: 5, high: 8, kinds: [0, 0, 1, 2], gaps: 0.1 });
+  street({ from: 0.092, to: 0.2, side: 1, back: 2.4, low: 0, high: 6, kinds: [0, 0, 2, 1], d: [8, 10], w: [10, 16], gaps: 0.3 });
+  street({ from: 0.29, to: 0.311, side: 0, back: 5, low: 4, high: 6, kinds: [0] });
+  street({ from: 0.312, to: 0.326, side: 0, back: 14, low: 5, high: 6, kinds: [0], tint: C("#e6d3b1") });
+  street({ from: 0.394, to: 0.416, side: 0, back: 19, low: 3, high: 4, kinds: [0], tint: C("#eeb596"), roofs: ["hip"] }); // Pink houses behind the pine terrace
   // The streets behind the front row
-  for (const back of [28, 52]) street({ from: 0.085, to: 0.2, side: 0, back, low: 5, high: 10, onGround: true });
-  for (const back of [44, 70, 96]) street({ from: 0.872, to: 0.95, side: 0, back, low: 5, high: 9, onGround: true });
-  street({ from: 0.29, to: 0.35, side: 0, back: 27, low: 6, high: 9, onGround: true });
+  for (const back of [19, 37, 56]) street({ from: 0.08, to: 0.2, side: 0, back, low: 7, high: 11, onGround: true, near: back < 20, gaps: 0.2, d: [12, 15] });
+  for (const back of [36, 56, 78, 100]) street({ from: 0.872, to: 1.04, side: 0, back, low: 7, high: 10, onGround: true, near: false, gaps: 0.2 });
+  street({ from: 0.29, to: 0.35, side: 0, back: 27, low: 5, high: 8, onGround: true, near: false });
   // Terraces under the climb: they face the harbour and stop below the road behind them
   const below = (x: number, z: number) => L.trackY(x, z) + 1;
-  for (const back of [4, 22, 40, 58, 76]) street({ from: 0.567, to: 0.702, side: 1, back, low: 4, high: 8, onGround: back > 4, topY: below });
-  for (const back of [18, 36, 54]) street({ from: 0.455, to: 0.567, side: 1, back, low: 3, high: 6, onGround: true, topY: below });
+  for (const back of [4, 21, 38, 56, 74]) street({ from: 0.567, to: 0.702, side: 1, back, low: 3, high: 7, onGround: back > 4, topY: below, near: back < 5 });
+  for (const back of [18, 36, 54]) street({ from: 0.455, to: 0.567, side: 1, back, low: 2, high: 5, onGround: true, topY: below, near: false });
 
   // The hillside: rows that follow the coast, one street above the other
+  const land = (x: number, z: number) => ground(x, z).h + sinkAt(L, x, z);
   const spine: P2[] = ([[-1150, 700], [-900, 560], [-640, 500], [-480, 420], [-425, 260], [-440, 60], [-430, -80], [-300, -125], [-100, -165], [60, -215], [84, -330], [180, -490], [270, -560], [430, -610], [600, -740], [900, -870], [1400, -1120], [1900, -1420]] as P2[]).map((p) => L.to(...p));
   const curve = new THREE.CatmullRomCurve3(spine.map(([x, z]) => new THREE.Vector3(x, 0, z))), P = new THREE.Vector3(), T = new THREE.Vector3(), total = curve.getLength(), steps = Math.ceil(total / 2);
   const line = Array.from({ length: steps + 1 }, (_, i) => { curve.getPointAt(i / steps, P); curve.getTangentAt(i / steps, T); return [P.x, P.z, T.z, -T.x]; });
-  for (let row = 0, out = 0; row < 21; row++, out += 25 + row * 0.7) {
-    let last: P2 = [Infinity, 0], lastW = 0, k = any(row < 3 ? NEAR : FAR);
+  const grove = (x: number, z: number, count: number, spread: number) => { for (let k = 0; k < count; k++) { const a = x + (rand() - 0.5) * spread, b = z + (rand() - 0.5) * spread; if (!used.has(key(a, b)) && clear(a, b, 9, 12) && L.rock(a, b) < -14) town.site(a, land(a, b) - 0.6, b, 0, 1, 480).bush(0, 0, 0, 2.6 + rand() * 2.4, 4.5 + rand() * 4.5); } };
+  for (let row = 0, out = 0; row < 24; row++, out += 23 + row * 0.8) {
+    let last: P2 = [Infinity, 0], lastW = 0, w = 16, d = 13;
     for (const [sx, sz, nx, nz] of line) {
-      const m = MODELS[k], x = sx + nx * out, z = sz + nz * out;
-      if (Math.hypot(x - last[0], z - last[1]) < (lastW + m.w) / 2 + 1.5) continue;
-      const lone = Math.hypot(x - kit.cx, z - kit.cz), next = () => { last = [x, z]; lastW = m.w; k = row > 1 && rand() < 0.05 ? any(TOWERS) : any(row < 3 && lone < 700 ? NEAR : FAR); };
-      // Side streets, and thinner towards the edge of town
-      if (rand() < 0.05 + 0.85 * smooth(240, 620, out) + 0.6 * smooth(900, 1700, lone)) { next(); continue; }
-      if (!free(x, z, -nx, -nz, m.w, m.d, 6) || L.rock(x, z) > -14) continue;
-      // Out where the terrain mesh gets coarse, settle for the lowest ground around
-      const coarse = Math.max(Math.abs(x - kit.cx), Math.abs(z - kit.cz)) > kit.radius + 110;
-      const y = coarse ? Math.min(...[[0, 0], [45, 0], [-45, 0], [0, 45], [0, -45]].map(([a, b]) => ground(x + a, z + b).h)) : Math.min(ground(x - nx * 6, z - nz * 6).h, ground(x + nx * 6, z + nz * 6).h + 2), top = ceiling(x, z, -nx, -nz, m.w, m.d) - 2;
-      const floors = Math.min(m.style === "tower" ? m.floors - Math.floor(rand() * 9) : 4 + Math.floor(rand() * (m.floors - 3)), Math.floor((top - y) / FLOOR));
+      const x = sx + nx * out, z = sz + nz * out;
+      if (Math.hypot(x - last[0], z - last[1]) < (lastW + w) / 2 + 1.5) continue;
+      const lone = Math.hypot(x - kit.cx, z - kit.cz), next = () => { last = [x, z]; lastW = w; w = 11 + rand() * 15; d = 11 + rand() * 4; };
+      // Side streets and gardens, more of them towards the edge of town
+      if (rand() < 0.1 + 0.8 * smooth(260, 640, out) + 0.6 * smooth(900, 1700, lone)) { if (rand() < 0.8) grove(x, z, 3, 18); next(); continue; }
+      if (!free(x, z, -nx, -nz, w, d, 6) || L.rock(x, z) > -14) continue;
+      const kind = pick(row < 4 ? [0, 0, 1, 1, 2] : [0, 0, 0, 1, 1, 2, 2]), high = row > 1 && w > 17 && rand() < 0.09, style: Style = high ? any([1, 3] as Style[]) : kind.style, fh = STOREY[style];
+      const y = Math.min(land(x - nx * 6, z - nz * 6), land(x + nx * 6, z + nz * 6) + 2), low = Math.min(...[-0.5, 0.5].flatMap((a) => [-0.5, 0.5].map((b) => land(x + nz * w * a + nx * d * b, z - nx * w * a + nz * d * b)))), top = ceiling(x, z, -nx, -nz, w, d) - 3.4;
+      const floors = Math.min(high ? 13 + Math.floor(rand() * 9) : (row < 4 ? 5 : 3) + Math.floor(rand() * (row < 4 ? 5 : 6)), Math.floor((top - y - STREET - ATTIC[style]) / fh));
       if (floors < 1) continue;
-      put(k, x, y, z, -nx, -nz, floors);
+      // Not every house keeps to the line of its street
+      const turn = (rand() - 0.5) * (row < 2 ? 0.08 : 0.5), dx = -nx * Math.cos(turn) - nz * Math.sin(turn), dz = -nz * Math.cos(turn) + nx * Math.sin(turn);
+      town.block({ x, y, z, dx, dz, w, d, floors, style, tint: kind.tint, near: false, below: Math.max(4, y - low + 3), roof: style === 0 ? any(["hip", "hip", "flat", "mansard"] as const) : "flat" });
+      claim(x, z, -nx, -nz, w, d); if (rand() < 0.45) grove(x + nx * d, z + nz * d, 2, 16);
       next();
     }
   }
-
-  // Old town, palace, cathedral and the cliff-top museum on the headland
-  {
-    for (let gz = 575; gz < 750; gz += 21) for (let gx = -395 + (gz % 2) * 7; gx < 200; gx += 15.5 + rand() * 3) {
-      const [x, z] = L.to(gx, gz + (rand() - 0.5) * 3);
-      if (L.rock(x, z) < 20 || rand() < 0.13 || (gx < -330 && gz < 700) || (gx > 20 && gx < 100 && gz > 640)) continue;
-      const k = rand() > 0.35 ? 5 : 4;
-      put(k, x, 57.5, z, 0, rand() > 0.5 ? 1 : -1, 2 + Math.floor(rand() * 3));
-    }
-    // Port-side blocks at the foot of the cliff
-    for (let gx = -158; gx < 196;) {
-      const k = any([0, 1, 1]), m = MODELS[k], [x, z] = L.to(gx + m.w / 2, 527);
-      put(k, x, QUAY_Y, z, 0, -1, 3 + Math.floor(rand() * 3));
-      gx += m.w + (rand() < 0.15 ? 7 : 0);
-    }
-    const pale2 = "#fff3dc", big: Part[] = [[walls(63, 14, 21), "#ffffff"], [walls(24.5, 17.5, 24.5).translate(-34, 0, -12), "#ffffff"]];
-    for (let k = -15; k <= 15; k++) big.push(tag(makeBox(1.1, 1.3, 0.6, k * 2.1, 14.6, 10.3), pale2));
-    for (const [x, z, h] of [[-31, 10, 22], [31, 10, 20], [31, -9, 26], [-2, -9, 21]]) { big.push([walls(7, h, 7).translate(x, 0, z), "#ffffff"]); for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (a || b) big.push(tag(makeBox(1.3, 1.4, 1.3, x + a * 2.8, h + 0.7, z + b * 2.8), pale2)); }
-    const [px, pz] = L.to(-392, 660);
-    instance(bake(big), facade.belle, [facing(px, 57.5, pz, 0.35, -0.94)], arch, [C("#f3d9b4")]);
-    const [mx, mz] = L.to(58, 672), museum: Part[] = [[walls(84, 17.5, 17.5), "#ffffff"], [walls(24.5, 24.5, 21), "#ffffff"], tag(makeBox(85.5, 1.2, 19, 0, 17.8, 0), "#fff9ec"), tag(makeBox(26, 1.4, 22.5, 0, 24.8, 0), "#fff9ec"), tag(makeBox(84, 46, 15, 0, -24, 0), "#e9ddc6")];
-    for (let k = -4; k <= 4; k++) museum.push(tag(new THREE.CylinderGeometry(0.75, 0.85, 17, 8).translate(k * 2.7, 8.5, 11.4), "#fff9ec"));
-    instance(bake(museum), facade.belle, [facing(mx, 57.5, mz, 0.42, 0.9)], arch, [C("#f7efde")]);
-  }
-  slots.forEach(({ mats, cols }, k) => {
-    // Hundreds of blocks far up the hill: runs of 100 from west to east cost far fewer draws than instance()'s own grid
-    const geo = buildModel(MODELS[k]), order = mats.map((_, i) => i).sort((a, b) => mats[a].elements[12] - mats[b].elements[12]);
-    for (let i = 0; i < order.length; i += 100) { const run = order.slice(i, i + 100); instance(geo, facade[MODELS[k].style], run.map((j) => mats[j]), arch, run.map((j) => cols[j])); }
-  });
+  harbour.oldTown((model, x, y, z, dx, dz, floors) => { const [w, d] = model === 0 ? [14, 12] : model === 5 ? [14, 14] : [21, 13.5]; town.block({ x, y, z, dx, dz, w, d, floors: Math.max(1, floors - 1), style: 0, tint: any(old), near: false, below: 5, roof: any(["hip", "hip", "flat"] as const) }); claim(x, z, dx, dz, w, d); });
 
   // --- Streets: retaining walls under the track, pavements, railings, lamps ---
   const runs = (ok: (u: number) => boolean) => {
@@ -839,7 +905,11 @@ const build: Venue["build"] = (kit: VenueKit) => {
     return out;
   };
   {
-    const skirts: THREE.BufferGeometry[] = [], walks: THREE.BufferGeometry[] = [], rails: THREE.BufferGeometry[] = [];
+    // The generic earth bank would lie in front of these walls: fold it away wherever it falls steeply
+    const bank = group.children.find((o): o is THREE.Mesh => o instanceof THREE.Mesh && (o.material as THREE.Material).customProgramCacheKey() === "bank"), bp = bank?.geometry.attributes.position;
+    if (bp) { for (let v = 0; v < bp.count; v += 2) if (bp.getY(v) - bp.getY(v + 1) > 1.6) bp.setXYZ(v + 1, bp.getX(v), bp.getY(v) - 0.3, bp.getZ(v)); bp.needsUpdate = true; }
+    const skirts: THREE.BufferGeometry[] = [], walks: THREE.BufferGeometry[] = [], parapets: THREE.BufferGeometry[] = [];
+    const sheet = (pos: number[], uv: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
     for (const side of [0, 1] as const) {
       const s = side ? 1 : -1, open = (u: number) => !inTunnel(u, 0.001) && !sides[side].gap[at(u)] && sides[side].pit[at(u)] < 0.05;
       const ledge = (u: number) => { const e = fineSides[side].edge, i = u * N, k = Math.floor(i) % N; return e[k] + (e[(k + 1) % N] - e[k]) * (i % 1); };
@@ -847,9 +917,20 @@ const build: Venue["build"] = (kit: VenueKit) => {
       // Pavement wherever the ground beside the road is ours
       const walk = (u: number) => { const p = beside(u, side, 4.6); return open(u) && clear(p.x, p.z, 2.8, 5) && L.shore(p.x, p.z).s > 4; };
       for (const [a, b] of runs(walk)) walks.push(ribbon(a, b, (u) => [[s * (wallAt(u, side) + 0.7), 0.02], [s * (wallAt(u, side) + 0.7), 0.14], [s * (wallAt(u, side) + 4.6), 0.14], [s * (wallAt(u, side) + 4.6), -3]], 2.6));
-      const drop = (u: number) => { const p = beside(u, side, 9); return walk(u) && ground(p.x, p.z).h < p.y - 2.2 && !used.has(key(p.x, p.z)); };
-      for (const [a, b] of runs(drop)) rails.push(ribbon(a, b, (u) => [0.62, 1.05].flatMap((h): P2[] => [[s * (wallAt(u, side) + 4.45), h], [s * (wallAt(u, side) + 4.45), h + 0.1]])));
+      // Where the hill falls away the pavement ends at a parapet on top of its own retaining wall
+      const drop = (u: number) => { const p = beside(u, side, 9); return walk(u) && ground(p.x, p.z).h < p.y - 2.2; }, w = (u: number, off: number) => s * (wallAt(u, side) + off);
+      for (const [a, b] of runs(drop)) {
+        skirts.push(ribbon(a, b, (u) => [[w(u, 4.62), 0.14], [w(u, 5.1), -26]]));
+        for (const u of [a, b]) { const f = sampleFrame(fine.frames, u), q = ([l, h]: P2) => [f.pos[0] + f.right[0] * l, f.pos[1] + h, f.pos[2] + f.right[2] * l], c = ([[w(u, 0.7), 0.14], [w(u, 0.7), -26], [w(u, 5.1), -26], [w(u, 4.62), 0.14]] as P2[]).map(q); skirts.push(sheet([c[0], c[1], c[2], c[0], c[2], c[3]].flat(), [0, 0, 0, 1, 0.44, 1, 0, 0, 0.44, 1, 0.44, 0])); }
+      }
+      for (const [a, b] of runs((u) => { const p = beside(u, side, 6); return drop(u) && !used.has(key(p.x, p.z)); })) {
+        parapets.push(ribbon(a, b, (u) => [[w(u, 4.2), 0.1], [w(u, 4.2), 0.86], [w(u, 4.1), 0.86], [w(u, 4.1), 1], [w(u, 4.72), 1], [w(u, 4.72), 0.86], [w(u, 4.62), 0.86], [w(u, 4.62), 0.1]], 2.6));
+      }
+      // Oleanders on the narrow ledges between two roads
+      for (let u = 0; u < 1; u += 1.1 / len) { const p = beside(u, side, 0.95 + rand() * 0.3); if (!inTunnel(u, 0.004) && !sides[side].gap[at(u)] && sides[side].pit[at(u)] < 0.05 && !walk(u) && !used.has(key(p.x, p.z)) && ledge(u) > wallAt(u, side) + 0.7 && !(side === 0 && u > 0.35 && u < 0.4)) town.site(p.x, p.y - 0.1, p.z, 0, 1).bush(0, 0, 0, 0.6 + rand() * 0.2, 1 + rand() * 0.6); }
     }
+    // Pennants on masts where the seaward side of the climb is open
+    for (let u = 0.068, k = 0; u < 0.2; u += 15 / len) { const p = beside(u, 1, 0.8); if (used.has(key(p.x, p.z)) || !clear(p.x, p.z, 0.5, 4)) continue; const s = town.site(p.x, p.y - 0.4, p.z, frames[at(u)].tangent[0], frames[at(u)].tangent[2]), c = CANVAS[k++ % 2 ? 5 : 3]; s.box(-0.05, 0.05, 0, 8.4, -0.05, 0.05, STEEL, WHITE, "du"); for (const [y0, y1, tint] of [[4.7, 7.4, c], [7.4, 8.1, WHITE], [4.3, 4.7, WHITE]] as Array<[number, number, THREE.Color]>) s.box(0.08, 0.95, y0, y1, -0.015, 0.015, CLOTH, tint, "lrud", 0.9); }
     // The lower leg of the hairpin runs along the foot of the upper one: a single wall holds the road above, paved up to its barrier
     {
       const face: number[] = [], faceUv: number[] = [], top: number[] = [];
@@ -865,7 +946,6 @@ const build: Venue["build"] = (kit: VenueKit) => {
         }
         prev = row;
       }
-      const sheet = (pos: number[], uv: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
       skirts.push(sheet(face, faceUv)); walks.push(sheet(top, new Array((top.length / 3) * 2).fill(0)));
     }
     // Blind arches and hanging gardens, the way the climb out of the first corner is held up
@@ -893,9 +973,9 @@ const build: Venue["build"] = (kit: VenueKit) => {
       float bh = hash21(bid), bloom = (1.0 - smoothstep(0.1, 0.17 + fw, length(bf - bo))) * step(0.6, bh) * mix(0.35, 1.0, near);
       vec3 petal = bh > 0.93 ? vec3(0.92, 0.9, 0.82) : bh > 0.8 ? vec3(0.78, 0.18, 0.3) : vec3(0.82, 0.3, 0.55);
       col = mix(col, petal * (0.75 + 0.4 * hash21(bid + 2.0)), bloom * vine);
-    `, [], { side: THREE.DoubleSide }), arch, false);
+    `, [], { side: THREE.DoubleSide, emissive: 0x33291c }), arch, false);
     mesh(mergeGeometries(walks), paving, arch, false);
-    if (rails.length) mesh(mergeGeometries(rails), flat(0xf2f0ea, { side: THREE.DoubleSide }), arch, false);
+    if (parapets.length) mesh(mergeGeometries(parapets), stone, arch);
 
     const lamps: THREE.Matrix4[] = [], spots: THREE.Matrix4[] = [];
     for (let i = 0, count = Math.floor(len / 24); i < count; i++) {
@@ -957,52 +1037,58 @@ const build: Venue["build"] = (kit: VenueKit) => {
     group.add(buildForest(spots, rand, keep, 70));
   }
 
-  // --- Harbour lights on the water: one stretched, rippling streak per lamp, laid where the reflection would be ---
+  // --- The limestone: cliffs above the town, on a sheet fine enough to carry them ---
   {
-    const near = glow.filter(([x, , z]) => L.shore(x, z).s < 42), g = new THREE.InstancedBufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    g.setAttribute("aLamp", new THREE.InstancedBufferAttribute(new Float32Array(near.flat()), 3));
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime, uSea: { value: seaY + 0.08 }, uPower: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
-      vertexShader: /* glsl */ `
-        attribute vec3 aLamp; uniform float uSea; varying vec2 vP; varying vec2 vW; varying float vFade;
-        void main() {
-          vec2 away = cameraPosition.xz - aLamp.xz; float range = length(away); away /= max(range, 0.01);
-          float up = aLamp.y - uSea, eye = max(cameraPosition.y - uSea, 0.5);
-          // The mirror point, smeared towards and away from the eye by the waves
-          float mid = range * up / (up + eye), reach = (0.35 + 0.14 * range / (eye + 6.0)) * up + 1.0;
-          float t = mix(max(mid - reach, 0.0), min(mid + reach * 1.8, range - 1.0), position.y);
-          vec2 p = aLamp.xz + away * t + vec2(-away.y, away.x) * position.x * (0.55 + range * 0.0022);
-          vP = vec2(position.x, position.y); vW = p; vFade = 1.0 - smoothstep(500.0, 1500.0, range);
-          gl_Position = projectionMatrix * viewMatrix * vec4(p.x, uSea, p.y, 1.0);
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime, uPower; varying vec2 vP; varying vec2 vW; varying float vFade;
-        void main() {
-          // Each wavelet shows its own sliver of the lamp, a little to one side
-          float wob = 0.3 * sin(vW.x * 4.3 + vW.y * 2.9 + uTime * 2.6) + 0.22 * sin(vW.y * 7.1 - vW.x * 5.3 - uTime * 3.7), gap = 0.55 + 0.45 * sin(vW.x * 6.7 + vW.y * 8.9 + uTime * 1.9);
-          float across = exp(-pow((vP.x + wob * 0.6) * 2.2, 2.0)), along = smoothstep(0.0, 0.25, vP.y) * (1.0 - smoothstep(0.4, 1.0, vP.y));
-          gl_FragColor = vec4(vec3(1.0, 0.66, 0.34) * across * along * gap * uPower * vFade, 1.0);
-          #include <colorspace_fragment>
-        }`,
-    });
-    const streaks = new THREE.Mesh(g, mat);
-    streaks.frustumCulled = false; streaks.renderOrder = 1;
-    arch.add(streaks);
-    nightOnly.push(streaks);
-    return {
-      skip: ["pit", "stands", "masts", "bridges", "city", "trees"],
-      applyAtmosphere: (a) => {
-        const night = a === "midnight" ? 1 : a === "dusk" ? 0.5 : 0;
-        for (const [m, full] of nightLights) m.emissiveIntensity = full * night;
-        // Unlit walls sink back so that the windows carry the town
-        for (const m of Object.values(facade)) m.color.setScalar(1 - 0.5 * smooth(0.5, 1, night));
-        for (const o of nightOnly) o.visible = night > 0;
-        lightTunnel(night);
-        mat.uniforms.uPower.value = night * 0.85;
-      },
-    };
+    const [ox, oz] = L.to(0, 0), rings = 92, spokes = 320, pos: number[] = [], idx: number[] = [], on: boolean[] = [];
+    for (let j = 0; j <= rings; j++) for (let i = 0; i <= spokes; i++) {
+      const r = MASSIF[0] * (MASSIF[1] / MASSIF[0]) ** (j / rings), a = (i / spokes) * Math.PI * 2, x = ox + Math.cos(a) * r, z = oz + Math.sin(a) * r, { s } = L.shore(x, z);
+      const sink = s < 0 ? 0 : sinkAt(L, x, z, s), h = hillAt(x - ox, z - oz, s);
+      on.push(sink > 0.5); pos.push(x, h + (-11 - h) * smooth(34, -4, s) - (sink > 0.5 ? 0 : 2), z);
+    }
+    for (let j = 0, w = spokes + 1; j < rings; j++) for (let i = 0; i < spokes; i++) { const a = j * w + i; if (on[a] || on[a + 1] || on[a + w] || on[a + w + 1]) idx.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    g.setAttribute("aUp", new THREE.BufferAttribute(Float32Array.from({ length: pos.length / 3 }, (_, i) => g.attributes.normal.getY(i)), 1));
+    const m = mesh(g, surfaceMaterial("monaco-massif", uniforms, ["aUp"], /* glsl */ `
+      vec2 p = vWPos.xz; float across = dot(p, vec2(0.88, -0.48)), n1 = fbm2(p * 0.012), n2 = vnoise(p * 0.045), n3 = vnoise(p * 0.16);
+      float steep = smoothstep(0.86, 0.7, v_aUp + (n1 - 0.5) * 0.14 + (n3 - 0.5) * 0.08);
+      float strata = fbm2(vec2(vWPos.y * 0.085 + n1 * 2.5, across * 0.004)), flute = abs(vnoise(vec2(across * 0.05, vWPos.y * 0.006 + 3.0)) - 0.5) * 2.0, chip = fbm2(vec2(across * 0.09, vWPos.y * 0.13));
+      vec3 lime = mix(vec3(0.25, 0.24, 0.215), vec3(0.45, 0.43, 0.385), strata * 0.65 + chip * 0.35) * mix(0.72, 1.0, smoothstep(0.0, 0.4, flute));
+      vec3 scrub = mix(vec3(0.05, 0.072, 0.028), vec3(0.115, 0.125, 0.055), n2) * (0.65 + 0.7 * n3), grass = mix(vec3(0.27, 0.25, 0.17), vec3(0.42, 0.4, 0.34), n3);
+      col = mix(mix(grass, scrub, smoothstep(0.36, 0.52, n1 * 0.7 + n2 * 0.3)), lime, steep); col = mix(col, scrub * 1.2, steep * smoothstep(0.5, 0.62, fbm2(vec2(across * 0.02, vWPos.y * 0.05) + 7.0)) * 0.75);
+      col = mix(col, vec3(0.3, 0.35, 0.42), 0.4 * smoothstep(500.0, 2600.0, distance(vWPos, cameraPosition))); bump = (chip * 3.0 + smoothstep(0.0, 0.4, flute) * 3.0) * steep;
+    `), group, false);
+    m.receiveShadow = false;
   }
+
+  // --- People ---
+  {
+    // At the Casino: on the central balcony and on the forecourt steps
+    if (casinoAt) for (const [half, y, z, gap] of [[10, 14.4, 19.5, 0.8], [11.5, 0.7, 22.8, 1.1]]) for (let x = -half; x < half; x += gap * (0.7 + rand() * 0.9)) { const p = new THREE.Vector3(x, y, z + (rand() - 0.5) * 0.9).applyMatrix4(casinoAt), e = casinoAt.elements; crowd.push({ x: p.x, y: p.y, z: p.z, look: Math.atan2(e[8], e[10]) + (rand() - 0.5), kind: "guest" }); }
+    // Behind the fence, in knots of two to five
+    for (const [from, to, side] of [[0.885, 0.95, 0], [0.013, 0.0735, 0], [0.076, 0.205, 0], [0.1, 0.2, 1]] as Array<[number, number, 0 | 1]>)
+      for (let u = from; u < to; u += (6 + rand() * 16) / len) for (let k = 1 + Math.floor(rand() * 4); k; k--) {
+        const p = beside(u + (rand() * 3) / len, side, 1.35 + rand() * 0.8);
+        if (clear(p.x, p.z, 0.9, 3) && !used.has(key(p.x, p.z))) crowd.push({ x: p.x, y: p.y + 0.14, z: p.z, look: Math.atan2(-p.ox, -p.oz) + (rand() - 0.5) * 1.4, kind: "fan" });
+      }
+    town.flush(arch);
+    if (boards.length) mesh(mergeGeometries(boards), new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 }), arch, false);
+    buildPeople(kit, crowd, arch); buildStandCrowd(kit, seatRows, arch);
+  }
+
+  const lightWater = harbour.reflections();
+  return {
+    skip: ["pit", "stands", "masts", "bridges", "city", "trees"],
+    applyAtmosphere: (a) => {
+      const night = a === "midnight" ? 1 : a === "dusk" ? 0.5 : 0;
+      for (const [m, full] of nightLights) m.emissiveIntensity = full * night;
+      // Unlit walls sink back so that the windows carry the town
+      for (const m of Object.values(facade)) m.color.setScalar(1 - 0.5 * smooth(0.5, 1, night));
+      for (const o of nightOnly) o.visible = night > 0;
+      lightTunnel(night);
+      lightWater(night);
+    },
+  };
 };
 
 export const monaco: Venue = { shape, build };

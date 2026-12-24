@@ -101,7 +101,7 @@ export interface TracksideSide {
   edge: Float32Array; // where the paved/grass verge hands over to the terrain
   gap: Uint8Array; // 1 = no room for a barrier here (pit entry, crossover, back-to-back track)
   runoff: Float32Array; // 0..1 outside of a corner
-  kerb: Float32Array; // 0..1
+  kerb: Float32Array; // 0..1, above 0.5 on a kerb: the crossing is where it starts or ends
   pit: Float32Array; // 1 where the pit lane runs alongside
 }
 
@@ -121,6 +121,55 @@ export function dropShortRuns(on: Uint8Array, min: number): Uint8Array {
 /** From the edge of the road to the wall inside a tunnel. */
 export const TUNNEL_VERGE_M = 1.1;
 
+const KERB_BLOCK_M = 1.3, KERB_FADE_M = 20;
+
+/** Kerbs of one side (-1 left, 1 right) as [from, to] in metres: a short one on the inside around each apex, and one on the outside where the car runs wide after it. */
+function kerbRuns({ frames, totalLengthM: len, trackHalfWidthM: hw, tunnel }: BuiltCircuit3D, side: -1 | 1, street: boolean): Array<[from: number, to: number]> {
+  const n = frames.length, step = len / n, at = (i: number) => frames[((i % n) + n) % n].curvature, near = Math.round(24 / step);
+  // An apex is the tightest place within 24 m, unless the bend barely opens up between it and a tighter one
+  const apexes: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const k = Math.abs(at(i));
+    if (k < (street ? 0.0065 : 0.0042)) continue;
+    let top = true;
+    for (let d = 1; top && d <= near; d++) top = Math.abs(at(i - d)) < k && Math.abs(at(i + d)) <= k;
+    if (!top) continue;
+    const last = apexes[apexes.length - 1];
+    let dip = k;
+    if (last !== undefined) for (let j = last; j <= i; j++) dip = Math.min(dip, at(j) * Math.sign(at(i)));
+    if (last === undefined || dip < 0.75 * Math.min(k, Math.abs(at(last)))) apexes.push(i);
+    else if (k > Math.abs(at(last))) apexes[apexes.length - 1] = i;
+  }
+  const bends = apexes.map((i) => {
+    const k = Math.abs(at(i)), within = (j: number, share: number) => at(j) * Math.sign(at(i)) > k * share;
+    let from = i, to = i, out = i;
+    while (i - from < n / 4 && within(from - 1, 0.8)) from--;
+    while (to - i < n / 4 && within(to + 1, 0.8)) to++;
+    while (out - i < n / 4 && within(out + 1, 0.45)) out++;
+    return { inside: at(i) > 0 ? -1 : 1, r: 1 / k, from: from * step, to: to * step, out: out * step };
+  });
+  const runs: Array<[number, number]> = [];
+  bends.forEach(({ inside, r, from, to, out }, c) => {
+    if (inside === side) {
+      // Measured along the kerb itself, which is shorter than the middle of the road in a tight corner
+      const arc = to - from, long = (arc > 90 ? Math.min(60, arc * 0.45) : clamp(9 + r * 0.35, 12, 35)) * Math.min(2, r / Math.max(1, r - hw));
+      runs.push([(from + to - long) / 2, (from + to + long) / 2]);
+    } else {
+      // On street circuits only where a straight follows; elsewhere up to the next bend
+      const next = bends[(c + 1) % bends.length].from + (c + 1 === bends.length ? len : 0), room = next - out;
+      const long = street ? (room > 150 && r < 60 ? 14 : 0) : Math.min(clamp(25 + r * 0.12, 25, 45), room + 4);
+      if (long > 12) runs.push([out - 4, out - 4 + long]);
+    }
+  });
+  const block = (m: number) => Math.round(m / KERB_BLOCK_M) * KERB_BLOCK_M, joined: Array<[number, number]> = [];
+  for (const [from, to] of runs.map(([a, b]): [number, number] => [block(a), block(b)]).sort((a, b) => a[0] - b[0])) {
+    if (tunnel && to > tunnel[0] * len - 20 && from < tunnel[1] * len + 20) continue;
+    const last = joined[joined.length - 1];
+    if (last && from - last[1] < 14) last[1] = Math.max(last[1], to); else joined.push([from, to]);
+  }
+  return joined;
+}
+
 /** Per-side verge layout: wide run-off outside corners, squeezed wherever another piece of track or the pit lane is close. */
 export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [left: TracksideSide, right: TracksideSide] {
   const { frames, trackHalfWidthM: hw, totalLengthM: len, pitLanePoints: pit } = circuit, n = frames.length, step = len / n;
@@ -137,11 +186,7 @@ export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [lef
     return out;
   };
   const build = (side: -1 | 1): TracksideSide => {
-    const outward = new Float32Array(n), inward = new Float32Array(n);
-    frames.forEach((f, i) => {
-      outward[i] = clamp((f.curvature * side) / 0.011, 0, 1);
-      inward[i] = clamp((-f.curvature * side - 0.0035) / 0.002, 0, 1);
-    });
+    const outward = Float32Array.from(frames, (f) => clamp((f.curvature * side) / 0.011, 0, 1)), kerbs = kerbRuns(circuit, side, street);
     // Run-off starts before the apex and carries on ~140 m past the exit
     const runoff = new Float32Array(n);
     const ahead = Math.round(50 / step), behind = Math.round(140 / step);
@@ -174,13 +219,17 @@ export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [lef
       edge[i] = Math.min(trackLim, Math.max(wall[i] + 1.4, pitNear[i] > 0 ? pitNear[i] + 26 : 0));
     }
     const w = smooth(smooth(wall, 3, "min"), 3), gap = new Uint8Array(n);
-    for (let i = 0; i < n; i++) if (w[i] < hw + 0.95) { gap[i] = 1; w[i] = Math.max(w[i], hw + 0.2); }
+    for (let i = 0; i < n; i++) {
+      w[i] = Math.min(w[i], foldLimit(frames, i, side < 0 ? 0 : 1) - 0.7);
+      if (w[i] < hw + 0.95) { gap[i] = 1; w[i] = Math.max(w[i], hw + 0.2); }
+    }
     dropShortRuns(gap.map((g) => 1 - g), 18 / step).forEach((v, i) => { gap[i] = 1 - v; });
     const e = smooth(smooth(edge, 2, "min"), 2);
-    for (let i = 0; i < n; i++) e[i] = Math.max(Math.min(e[i], foldLimit(frames, i, side < 0 ? 0 : 1)), hw + 0.3);
+    for (let i = 0; i < n; i++) e[i] = Math.max(Math.min(e[i], foldLimit(frames, i, side < 0 ? 0 : 1)), hw);
     const trackside: TracksideSide = {
       wall: w, edge: e, gap, runoff: smooth(runoff, 3),
-      kerb: smooth(smooth(inward.map((v, i) => Math.max(v, runoff[i] > 0.8 ? 1 : 0)), 2, "max"), 2),
+      // Signed metres to the nearest kerb end, so that both kerb layers find the end between two frames
+      kerb: Float32Array.from(frames, ({ sMeters: s }) => clamp(0.5 + Math.max(-1e9, ...kerbs.flatMap(([a, b]) => [-len, 0, len].map((l) => Math.min(s + l - a, b - s - l)))) / KERB_FADE_M, 0, 1)),
       pit: smooth(pitNear.map((v) => (v > 0 ? 1 : 0)), 3),
     };
     // A tunnel brings its own walls at one steady width; the barriers outside close in on it over the last 20 m
@@ -189,7 +238,7 @@ export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [lef
       const m = Math.min(frames[i].progress - tunnel[0], tunnel[1] - frames[i].progress) * len, t = clamp(1 + m / 20, 0, 1), k = t * t * (3 - 2 * t);
       w[i] += (hw + TUNNEL_VERGE_M - w[i]) * k; e[i] += (hw + TUNNEL_VERGE_M + 0.3 - e[i]) * k;
       if (m > 0) gap[i] = 1;
-      trackside.runoff[i] *= 1 - k; trackside.kerb[i] *= 1 - k;
+      trackside.runoff[i] *= 1 - k;
     }
     return trackside;
   };
@@ -198,7 +247,7 @@ export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [lef
 
 // Ground colours are world-space so the verge ribbon and the terrain mesh meet without a seam.
 export const GLSL_GROUND = /* glsl */ `
-uniform sampler2D tGround, tAsphalt, tGravel;
+uniform sampler2D tGround, tAsphalt, tGravel, tNoise;
 uniform vec3 uGroundA, uGroundB, uGravelCol, uKerbB;
 vec3 groundAlbedo(vec2 p, float dist, out float bump) {
   float near = texture2D(tGround, p / 3.1).r, far = texture2D(tGround, p.yx / 19.0 + 0.37).r;
@@ -206,6 +255,26 @@ vec3 groundAlbedo(vec2 p, float dist, out float bump) {
   float m = fbm2(p * 0.016) * 0.6 + fbm2(p * 0.12 + 7.0) * 0.4;
   bump = near * 0.05 * (1.0 - smoothstep(20.0, 90.0, dist));
   return mix(uGroundA, uGroundB, smoothstep(0.3, 0.7, m)) * (0.45 + 1.1 * d);
+}
+`;
+
+/** Base tone of all asphalt and the paint of both kerb layers: 1.3 m blocks, worn at the edges, with tyre marks drawn along them. */
+const GLSL_ROAD = /* glsl */ `
+const vec3 ROAD = vec3(0.0985, 0.0905, 0.0795);
+vec3 kerbPaint(vec2 p, float s, float e, float asph, out float rough, out float bump) {
+  float q = s / ${KERB_BLOCK_M}, fq = clamp(fwidth(q), 0.002, 1.0), tri = abs(fract(q * 0.5 + 0.25) - 0.5) * 2.0;
+  float red = mix(smoothstep(0.5 - fq * 0.5, 0.5 + fq * 0.5, tri), 0.5, smoothstep(0.5, 1.0, fq));
+  vec4 n = texture2D(tNoise, p / 5.3), wide = texture2D(tNoise, p / 23.0);
+  vec3 c = mix(uKerbB, vec3(0.47, 0.022, 0.02), red);
+  float joint = (1.0 - smoothstep(0.012, 0.02 + fq * 1.3, abs(fract(q + 0.5) - 0.5) * 1.3)) * min(1.0, 0.03 / fq);
+  float chips = smoothstep(0.62, 0.72, asph * 0.7 + n.b * 0.35 + (wide.g - 0.5) * 0.5) * (1.0 - smoothstep(0.02, 0.08, fq));
+  c = mix(c * (0.84 + 0.32 * asph), vec3(0.2, 0.19, 0.172) * (0.6 + 0.8 * asph), chips * 0.55);
+  // Tyres cross a kerb at a shallow angle: thin black lines in bunches
+  float mark = texture2D(tNoise, vec2(e * 0.42 + s * 0.05, s * 0.006)).b * 0.6 + texture2D(tNoise, vec2(e * 0.9 + s * 0.13 + 0.4, s * 0.012)).b * 0.4;
+  mark = smoothstep(0.5, 0.68, mark + (wide.r - 0.5) * 0.45);
+  c *= (1.0 - 0.66 * mark) * (1.0 - 0.45 * joint) * (0.86 + 0.24 * n.r);
+  rough = 0.74 + 0.16 * chips; bump = asph * 0.004;
+  return c;
 }
 `;
 
@@ -221,7 +290,7 @@ export function surfaceMaterial(key: string, uniforms: SurfaceUniforms, attrs: s
       .replace("#include <common>", `#include <common>\n${attrs.map((a) => `attribute float ${a};`).join("\n")}\n${vary}\nvarying vec3 vWPos;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${attrs.map((a) => `v_${a} = ${a};`).join("\n")}\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\n${vary}\nvarying vec3 vWPos;\n${floats.map((f) => `uniform float ${f};`).join("\n")}\n${GLSL_NOISE}\n${GLSL_GROUND}`)
+      .replace("#include <common>", `#include <common>\n${vary}\nvarying vec3 vWPos;\n${floats.map((f) => `uniform float ${f};`).join("\n")}\n${GLSL_NOISE}\n${GLSL_GROUND}\n${GLSL_ROAD}`)
       .replace("#include <color_fragment>", `
         vec3 col = vec3(0.5); float rough = 0.95, bump = 0.0; float dist = length(cameraPosition - vWPos);
         ${glsl}
@@ -245,7 +314,7 @@ export function bankRise(bank: number | undefined, lat: number, hw: number, fall
 }
 
 /** The point a tight corner turns about, in metres to one side: anything built further in than this folds over itself. */
-function foldLimit(frames: SplineFrame3D[], i: number, side: 0 | 1): number {
+export function foldLimit(frames: SplineFrame3D[], i: number, side: 0 | 1): number {
   const n = frames.length;
   let limit = Infinity;
   for (let k = i + n - 5; k <= i + n + 5; k++) {
@@ -257,21 +326,23 @@ function foldLimit(frames: SplineFrame3D[], i: number, side: 0 | 1): number {
 
 function extrudeClosedRibbon(
   circuit: BuiltCircuit3D,
-  yOffset: number,
+  yOffset: number | [left: number, right: number],
   getSpan: (fi: number) => [number, number],
-  fall = 0,
+  fall: number | ((fi: number) => number) = 0,
 ): THREE.BufferGeometry {
   const { frames, totalLengthM } = circuit, n = frames.length, cols = n + 1;
   const pos = new Float32Array(cols * 6), norm = new Float32Array(cols * 6), uv = new Float32Array(cols * 4);
   const aLat = new Float32Array(cols * 2), aCurv = new Float32Array(cols * 2), aArc = new Float32Array(cols * 2);
   const idx: number[] = [];
+  const [leftY, rightY] = typeof yOffset === "number" ? [yOffset, yOffset] : yOffset;
   for (let i = 0; i <= n; i++) {
     const fi = i % n, f = frames[fi], [latL, latR] = getSpan(fi), arcM = i === n ? totalLengthM : f.sMeters;
     const vL = i * 2, vR = vL + 1;
-    const rL = bankRise(f.bank, latL, circuit.trackHalfWidthM, fall), rR = bankRise(f.bank, latR, circuit.trackHalfWidthM, fall), tilt = f.bank ? Math.tan(f.bank) : 0, nl = 1 / Math.hypot(1, tilt);
+    const fallAt = typeof fall === "number" ? fall : fall(fi);
+    const rL = bankRise(f.bank, latL, circuit.trackHalfWidthM, fallAt), rR = bankRise(f.bank, latR, circuit.trackHalfWidthM, fallAt), tilt = f.bank ? Math.tan(f.bank) : 0, nl = 1 / Math.hypot(1, tilt);
     for (let k = 0; k < 3; k++) {
-      pos[vL * 3 + k] = f.pos[k] + f.right[k] * latL + f.up[k] * (yOffset + rL);
-      pos[vR * 3 + k] = f.pos[k] + f.right[k] * latR + f.up[k] * (yOffset + rR);
+      pos[vL * 3 + k] = f.pos[k] + f.right[k] * latL + f.up[k] * (leftY + rL);
+      pos[vR * 3 + k] = f.pos[k] + f.right[k] * latR + f.up[k] * (rightY + rR);
       const nk = (f.up[k] - f.right[k] * tilt) * nl; // the higher edge leans the surface away from it
       norm[vL * 3 + k] = nk; norm[vR * 3 + k] = nk;
     }
@@ -296,7 +367,7 @@ export function extrudeDualWallProfile(
   circuit: BuiltCircuit3D,
   offsets: { left: Float32Array; right: Float32Array },
   profilePts: Array<[number, number, number]>,
-  opts: { uvScaleM?: number; mask?: (fi: number, side: 0 | 1) => boolean; verge?: [left: TracksideSide, right: TracksideSide] } = {},
+  opts: { uvScaleM?: number; mask?: (fi: number, side: 0 | 1) => boolean; verge?: [left: TracksideSide, right: TracksideSide]; meetVerge?: boolean } = {},
 ): THREE.BufferGeometry {
   const { frames, totalLengthM } = circuit, n = frames.length, cols = n + 1;
   const pLen = profilePts.length, stride = pLen * 2;
@@ -309,7 +380,7 @@ export function extrudeDualWallProfile(
     const uVal = opts.uvScaleM ? arcM / opts.uvScaleM : i / n;
     for (const side of [0, 1] as const) {
       const sign = side === 0 ? -1 : 1, baseOff = side === 0 ? offsets.left[fi] : offsets.right[fi];
-      const vBase = i * stride + side * pLen, limit = foldLimit(frames, fi, side);
+      const vBase = i * stride + side * pLen, limit = Math.max(opts.meetVerge ? baseOff : 0, foldLimit(frames, fi, side));
       // On banked corners the verge falls in one plane from the road to its own edge, and what stands on it goes along
       const fall = Math.max(6, (opts.verge?.[side].edge[fi] ?? 0) - circuit.trackHalfWidthM);
       for (let p = 0; p < pLen; p++) {
@@ -427,11 +498,37 @@ const detailTex = (name: string, cache: THREE.Texture[]) => {
   return tex;
 };
 
+/** Tiling soft noise in four sizes (5, 16, 48 and 7 blobs to a tile). A texture and not a formula, because its mip levels keep the far road calm. */
+let noiseData: Uint8Array | undefined;
+function noiseTex(cache: THREE.Texture[]): THREE.DataTexture {
+  const size = 256;
+  if (!noiseData) {
+    noiseData = new Uint8Array(size * size * 4);
+    ([[5, 4], [16, 3], [48, 2], [7, 4]] as const).forEach(([cells, octaves], ch) => {
+      const sum = new Float32Array(size * size);
+      for (let o = 0, m = cells as number, amp = 0.75; o < octaves; o++, m *= 2, amp *= 0.5) {
+        const grid = Float32Array.from({ length: m * m }, (_, k) => { const t = Math.sin(k * 127.1 + ch * 74.7 + o * 19.3) * 43758.5453; return t - Math.floor(t) - 0.5; });
+        for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+          const u = (x * m) / size, v = (y * m) / size, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), i1 = (i + 1) % m, j1 = ((j + 1) % m) * m;
+          sum[y * size + x] += amp * ((grid[j * m + i] * (1 - p) + grid[j * m + i1] * p) * (1 - q) + (grid[j1 + i] * (1 - p) + grid[j1 + i1] * p) * q);
+        }
+      }
+      sum.forEach((v, k) => { noiseData![k * 4 + ch] = 255 * clamp(0.5 + v, 0, 1); });
+    });
+  }
+  const tex = new THREE.DataTexture(noiseData, size, size);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  cache.push(tex);
+  return tex;
+}
+
 export function groundUniforms(sc: Scenery, textures: THREE.Texture[]): SurfaceUniforms {
   const asphalt = detailTex("asphalt", textures), gravel = detailTex("gravel", textures);
   const ground = sc.ground === "grass" ? detailTex("grass", textures) : sc.ground === "desert" ? gravel : asphalt;
   return {
-    tGround: { value: ground }, tAsphalt: { value: asphalt }, tGravel: { value: gravel },
+    tGround: { value: ground }, tAsphalt: { value: asphalt }, tGravel: { value: gravel }, tNoise: { value: noiseTex(textures) },
     uGroundA: { value: C(sc.groundA) }, uGroundB: { value: C(sc.groundB) }, uGravelCol: { value: C("#b7a184") },
   };
 }
@@ -445,53 +542,85 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
 
   const fine = densifyCircuit(circuit, 3), hw = fine.trackHalfWidthM, frames = fine.frames, n = frames.length;
   const sides = computeTrackside(fine, sc.street);
+  // The road and what is painted beside it get twice the frames of the barriers: its white line shows every corner in a hairpin
+  const six = densifyCircuit(circuit, 6), road = { ...six, frames: six.frames.map((f, i) => (i % 2 ? { ...sampleFrame(frames, i / (n * 2)), pos: f.pos, sMeters: f.sMeters } : frames[i / 2])) }, between = (a: Float32Array) => Float32Array.from({ length: a.length * 2 }, (_, i) => (a[i >> 1] + a[((i + 1) >> 1) % a.length]) / 2);
+  const shoulders = sides.map((s) => ({
+    wall: between(s.wall), edge: between(s.edge), runoff: between(s.runoff), kerb: between(s.kerb), pit: between(s.pit), gap: Uint8Array.from({ length: n * 2 }, (_, i) => s.gap[i >> 1] | s.gap[((i + 1) >> 1) % n]),
+  })) as [TracksideSide, TracksideSide];
   const metrics = computeCircuitMetrics(circuit);
   const extraTextures: THREE.Texture[] = [], uTime = { value: 0 };
   const uniforms: SurfaceUniforms = {
-    ...groundUniforms(sc, extraTextures), uHalf: { value: hw },
-    uStreet: { value: sc.street ? 1 : 0 }, uMow: { value: sc.ground === "grass" ? 1 : 0 },
-    uKerbB: { value: sc.kerb ? C(sc.kerb) : new THREE.Color(0.72, 0.72, 0.72) },
+    ...groundUniforms(sc, extraTextures), uHalf: { value: hw }, uLen: { value: fine.totalLengthM },
+    uStreet: { value: sc.street ? 1 : 0 }, uStreetPaint: { value: sc.streetPaint !== false ? 1 : 0 }, uMow: { value: sc.ground === "grass" ? 1 : 0 },
+    uKerbB: { value: sc.kerb ? C(sc.kerb) : new THREE.Color(0.66, 0.645, 0.61) },
   };
 
-  // A. Verge: kerbs, run-off tarmac, gravel traps and mown grass, one ribbon per side
-  const vergeMat = surfaceMaterial("verge", uniforms, ["aLatMeters", "aArcMeters", "aRunoff", "aKerb", "aPit"], /* glsl */ `
-    float e = abs(v_aLatMeters) - uHalf, fw = max(fwidth(e), 0.01);
+  // A. Verge: gutter strip or run-off on street circuits, shoulder, tarmac run-off, gravel and mown grass elsewhere, one ribbon per side
+  const vergeMat = surfaceMaterial("verge", uniforms, ["aLatMeters", "aArcMeters", "aRunoff", "aKerb", "aPit", "aRoom", "aKerbWidth"], /* glsl */ `
+    float e = abs(v_aLatMeters) - uHalf, fw = max(fwidth(e), 0.01), s = v_aArcMeters, fs = max(fwidth(s), 0.01), px = max(fw, fs);
     vec2 p = vWPos.xz;
-    col = groundAlbedo(p, dist, bump);
-    float mow = smoothstep(-0.12, 0.12, sin(v_aArcMeters * 0.42)) * 2.0 - 1.0;
-    col *= 1.0 + mow * 0.07 * uMow;
-
     float asph = texture2D(tAsphalt, p / 2.7).r;
-    vec3 tarmac = vec3(0.105, 0.108, 0.115) * (0.6 + 0.8 * asph) * mix(0.86, 1.12, fbm2(p * 0.09));
-    float wob = (fbm2(p * 0.22) - 0.5) * 1.6;
-    float isTarmac = max(uStreet, 1.0 - smoothstep(0.5, 0.75 + fw, e + wob * 0.12));
-    float runTarmac = smoothstep(0.22, 0.34, v_aRunoff) * (1.0 - smoothstep(6.0 - fw, 6.2 + fw, e));
-    isTarmac = max(isTarmac, max(runTarmac, smoothstep(0.4, 0.6, v_aPit) * smoothstep(5.0, 5.6, e)));
-    col = mix(col, tarmac, isTarmac);
-    bump = mix(bump, asph * 0.006, isTarmac);
+    vec4 n1 = texture2D(tNoise, p / 61.0), n2 = texture2D(tNoise, p.yx / 17.0 + 0.3);
+    vec3 tarmac = ROAD * 1.2 * (0.55 + 0.9 * asph) * (0.84 + 0.32 * n1.r) * (0.93 + 0.14 * n2.g);
 
-    float grav = (1.0 - uStreet) * smoothstep(0.34, 0.42, v_aRunoff) * smoothstep(6.1 - fw, 6.3 + fw, e + wob * 0.15) * (1.0 - smoothstep(0.3, 0.6, v_aPit));
-    float gt = texture2D(tGravel, p / 2.2).r;
-    col = mix(col, uGravelCol * (0.45 + 1.1 * mix(gt, texture2D(tGravel, p / 13.0).r, smoothstep(25.0, 160.0, dist))), grav);
-    bump = mix(bump, gt * 0.05 * (1.0 - smoothstep(20.0, 90.0, dist)), grav);
+    if (uStreet > 0.5) {
+      // The shoulder blends into older asphalt and concrete without transverse seams.
+      float kind = smoothstep(0.32, 0.68, n1.b), lip = 0.34, wide = smoothstep(2.3, 3.4, v_aRoom);
+      vec3 concrete = vec3(0.215, 0.206, 0.187) * (0.72 + 0.56 * asph) * (0.78 + 0.44 * n2.g);
+      vec3 old = tarmac * 1.12;
+      // Dust and leaves collect at the foot of the wall
+      float foot = exp(-max(0.0, v_aRoom - e) / 0.22) * step(e, v_aRoom + 0.4);
+      concrete = mix(concrete, vec3(0.075, 0.07, 0.055), foot * (0.35 + 0.5 * n2.b)); old = mix(old, vec3(0.12, 0.108, 0.085), foot * (0.2 + 0.6 * n2.b));
+      vec3 strip = mix(old, concrete, kind);
+      vec3 run = tarmac * 1.32 * (0.9 + 0.12 * n2.g);
+      strip = mix(strip, run, wide);
+      col = mix(mix(tarmac * 0.86, run, wide), strip, smoothstep(lip - 0.12 - fw, lip + 0.18 + fw, e));
+      // Drain grates in the gutter
+      float g = s / 21.0, gs = (fract(g) - 0.5) * 21.0, ge = e - lip - 0.24;
+      float grate = step(0.45, hash21(vec2(floor(g), sign(v_aLatMeters) + 9.1))) * (1.0 - smoothstep(0.3 - fs, 0.3 + fs, abs(gs))) * (1.0 - smoothstep(0.17 - fw, 0.17 + fw, abs(ge))) * (1.0 - wide);
+      float slots = mix(smoothstep(0.3, 0.45, abs(fract(gs / 0.075) - 0.5) * 2.0), 0.6, smoothstep(0.02, 0.06, fs));
+      col = mix(col, vec3(0.05, 0.048, 0.045) * (0.3 + 1.1 * slots), grate);
+      bump = asph * 0.006 * (1.0 - smoothstep(10.0, 50.0, dist));
+    } else {
+      col = groundAlbedo(p, dist, bump);
+      float mow = smoothstep(-0.12, 0.12, sin(s * 0.42)) * 2.0 - 1.0;
+      col *= 1.0 + mow * 0.07 * uMow;
+      // Tarmac run-off widens out of the shoulder and narrows back into it; gravel fills what is left between it and the barrier
+      float wob = (n2.g - 0.5) * 0.5, pave = 0.62 + 5.5 * smoothstep(0.2, 0.55, v_aRunoff);
+      float isTarmac = 1.0 - smoothstep(pave - fw, pave + fw, e + wob * 0.25);
+      isTarmac = max(isTarmac, smoothstep(0.4, 0.6, v_aPit) * smoothstep(5.0, 5.6, e));
+      float bed = mix(v_aRoom + 1.0, pave, smoothstep(0.3, 0.62, v_aRunoff));
+      float grav = smoothstep(bed - fw, bed + fw, e + wob) * smoothstep(0.29, 0.43, v_aRunoff) * (1.0 - smoothstep(0.3, 0.6, v_aPit)) * (1.0 - isTarmac);
+      float gt = texture2D(tGravel, p / 2.2).r, rake = 0.93 + 0.14 * smoothstep(0.3, 0.7, fract(e / 0.9)) * (1.0 - smoothstep(0.08, 0.3, fw));
+      col = mix(col, uGravelCol * rake * (0.85 + 0.3 * n1.r) * (0.45 + 1.1 * mix(gt, texture2D(tGravel, p / 13.0).r, smoothstep(25.0, 160.0, dist))), grav);
+      col = mix(col, tarmac * 1.1, isTarmac);
+      bump = mix(mix(bump, gt * 0.05 * (1.0 - smoothstep(20.0, 90.0, dist)), grav), asph * 0.006, isTarmac);
+    }
+    rough = 0.97;
 
-    // Kerb: 1.25 m red/white sawtooth, astroturf strip behind it
-    float kerbOn = smoothstep(0.45, 0.5, v_aKerb);
-    float turf = kerbOn * smoothstep(1.2, 1.25 + fw, e) * (1.0 - smoothstep(2.5, 2.55 + fw, e)) * (1.0 - uStreet);
-    col = mix(col, vec3(0.03, 0.17, 0.06) * (0.6 + 0.8 * asph), turf);
-    float kerb = kerbOn * (1.0 - smoothstep(1.22 - fw, 1.22 + fw, e));
-    float ph = fract(v_aArcMeters / 2.6), kw = clamp(fwidth(v_aArcMeters / 2.6), 0.005, 0.5);
-    float red = smoothstep(0.0, kw, ph) * (1.0 - smoothstep(0.5 - kw, 0.5, ph));
-    vec3 kerbCol = mix(uKerbB, vec3(0.56, 0.018, 0.02), mix(red, 0.5, smoothstep(0.35, 0.5, kw)));
-    col = mix(col, kerbCol * (0.8 + 0.4 * asph), kerb);
-    bump = mix(bump, abs(fract(v_aArcMeters / 0.65) - 0.5) * 0.05 * (1.0 - smoothstep(20.0, 60.0, dist)), kerb);
-    rough = mix(0.97, 0.7, kerb);
+    // The raised kerb painted flat below itself, so that nothing flickers from afar; astroturf behind it on permanent circuits
+    float kd = (v_aKerb - 0.5) * ${KERB_FADE_M}.0, kerbOn = smoothstep(-fs * 0.5, fs * 0.5, kd);
+    float turf = smoothstep(-fs, fs, kd - 1.5) * smoothstep(v_aKerbWidth - fw, v_aKerbWidth + fw, e) * (1.0 - smoothstep(2.6 - fw, 2.6 + fw, e)) * (1.0 - uStreet);
+    col = mix(col, vec3(0.035, 0.12, 0.05) * (0.6 + 0.8 * asph) * (0.8 + 0.4 * n2.g), turf);
+    float kerb = kerbOn * (1.0 - smoothstep(v_aKerbWidth - fw, v_aKerbWidth + fw, e));
+    if (kerb > 0.0) { float kr, kb; vec3 kc = kerbPaint(p, s, e, asph, kr, kb); col = mix(col, kc, kerb); rough = mix(rough, kr, kerb); bump = mix(bump, kb, kerb); }
   `, ["uHalf", "uStreet", "uMow"], { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  sides.forEach((s, k) => {
-    const geo = extrudeClosedRibbon(fine, -0.02, (fi) => (k === 0 ? [-s.edge[fi], -hw + 0.05] : [hw - 0.05, s.edge[fi]]), 6);
-    for (const [name, src] of [["aRunoff", s.runoff], ["aKerb", s.kerb], ["aPit", s.pit]] as const) {
-      const a = new Float32Array((n + 1) * 2);
-      for (let i = 0; i <= n; i++) a[i * 2] = a[i * 2 + 1] = src[i % n];
+  const kerbWidth = (side: 0 | 1, i: number) => { const s = shoulders[side]; return Math.max(0.1, Math.min(1.45, s.edge[i] - hw - 0.05, s.gap[i] ? 9 : s.wall[i] - hw - 0.12)); };
+  shoulders.forEach((s, k) => {
+    const geo = extrudeClosedRibbon(road, k === 0 ? [-0.02, 0] : [0, -0.02], (fi) => (k === 0 ? [-s.edge[fi], -hw] : [hw, s.edge[fi]]), (fi) => Math.max(6, s.edge[fi] - hw));
+    // Keep the inside edge on the asphalt and the outside edge on the coarser terrain bank.
+    const position = geo.attributes.position;
+    for (let i = 1; i < road.frames.length; i += 2) {
+      const at = i * 2 + k;
+      position.setXYZ(at,
+        (position.getX(at - 2) + position.getX(at + 2)) / 2,
+        (position.getY(at - 2) + position.getY(at + 2)) / 2,
+        (position.getZ(at - 2) + position.getZ(at + 2)) / 2);
+    }
+    const room = s.wall.map((w, i) => (s.gap[i] ? s.edge[i] : Math.min(w, s.edge[i])) - hw), width = room.map((_, i) => kerbWidth(k as 0 | 1, i));
+    for (const [name, src] of [["aRunoff", s.runoff], ["aKerb", s.kerb], ["aPit", s.pit], ["aRoom", room], ["aKerbWidth", width]] as const) {
+      const a = new Float32Array((src.length + 1) * 2);
+      for (let i = 0; i <= src.length; i++) a[i * 2] = a[i * 2 + 1] = src[i % src.length];
       geo.setAttribute(name, new THREE.BufferAttribute(a, 1));
     }
     const mesh = new THREE.Mesh(geo, vergeMat);
@@ -499,83 +628,77 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
     group.add(mesh);
   });
 
-  // Raised kerbs on the inside of corners: a 5 cm wedge with the same red/white sawtooth (the verge paints it flat beneath)
-  const kerbRun = ([0, 1] as const).map((side) => dropShortRuns(Uint8Array.from(sides[side].kerb, (v) => +(v > 0.5)), 16 / (fine.totalLengthM / n)));
-  const flatHw = new Float32Array(n).fill(hw);
   const kerbMesh = new THREE.Mesh(
-    extrudeDualWallProfile(fine, { left: flatHw, right: flatHw }, [[-0.02, 0.01, 0], [0.14, 0.048, 0.2], [1.08, 0.056, 0.8], [1.25, 0.01, 1]], { uvScaleM: 4, verge: sides, mask: (fi, side) => kerbRun[side][fi] === 1 }),
-    surfaceMaterial("kerb", uniforms, ["aArcMeters"], /* glsl */ `
-      float ph = fract(v_aArcMeters / 2.6), kw = clamp(fwidth(v_aArcMeters / 2.6), 0.005, 0.5);
-      float red = smoothstep(0.0, kw, ph) * (1.0 - smoothstep(0.5 - kw, 0.5, ph));
-      float asph = texture2D(tAsphalt, vWPos.xz / 2.7).r;
-      col = mix(uKerbB, vec3(0.56, 0.018, 0.02), mix(red, 0.5, smoothstep(0.35, 0.5, kw))) * (0.72 + 0.4 * asph) * mix(0.82, 1.0, fbm2(vWPos.xz * 0.4));
-      rough = 0.72;
-    `, [], { side: THREE.DoubleSide }),
+    buildKerbs(road, shoulders, kerbWidth),
+    surfaceMaterial("kerb", uniforms, ["aLatMeters", "aArcMeters"], "col = kerbPaint(vWPos.xz, v_aArcMeters, abs(v_aLatMeters) - uHalf, texture2D(tAsphalt, vWPos.xz / 2.7).r, rough, bump);", ["uHalf"], { side: THREE.DoubleSide }),
   );
   kerbMesh.receiveShadow = true;
   group.add(kerbMesh);
 
   // B. Racing surface: aggregate, rubbered line, repairs and skid marks, white track limits
-  const asphaltGeo = extrudeClosedRibbon(fine, 0, () => [-hw, hw]);
+  const asphaltGeo = extrudeClosedRibbon(road, 0, () => [-hw, hw]);
   // Heavy braking zones from the lap's speed: where it sheds 25 to 60+ km/h over the next ~40 m
   const brakeAt = Float32Array.from(frames, (f, i) => {
     const ahead = Math.max(2, Math.round(40 / (fine.totalLengthM / n)));
     return clamp((f.speedHintKph - frames[(i + ahead) % n].speedHintKph - 25) / 35, 0, 1);
   });
-  const brakeSmooth = Float32Array.from(brakeAt, (_, i) => { let a = 0; for (let d = -3; d <= 3; d++) a += brakeAt[(i + d + n) % n]; return a / 7; });
-  const aBrake = new Float32Array((n + 1) * 2);
-  for (let i = 0; i <= n; i++) aBrake[i * 2] = aBrake[i * 2 + 1] = brakeSmooth[i % n];
+  const brakeSmooth = between(Float32Array.from(brakeAt, (_, i) => { let a = 0; for (let d = -3; d <= 3; d++) a += brakeAt[(i + d + n) % n]; return a / 7; }));
+  const aBrake = new Float32Array((n * 2 + 1) * 2);
+  for (let i = 0; i <= n * 2; i++) aBrake[i * 2] = aBrake[i * 2 + 1] = brakeSmooth[i % (n * 2)];
   asphaltGeo.setAttribute("aBrake", new THREE.BufferAttribute(aBrake, 1));
   const asphaltMesh = new THREE.Mesh(
     asphaltGeo,
     surfaceMaterial("asphalt", uniforms, ["aLatMeters", "aArcMeters", "aCurvature", "aBrake"], /* glsl */ `
-      vec2 rc = vec2(v_aArcMeters, v_aLatMeters);
-      float a1 = texture2D(tAsphalt, rc / 2.3).r, a2 = texture2D(tAsphalt, rc.yx / 11.0 + 0.21).r;
-      float grain = mix(a1 * 0.6 + a2 * 0.4, a2 * 0.5 + 0.25, smoothstep(20.0, 160.0, dist));
-      float macro = fbm2(rc * vec2(0.02, 0.35));
-      float gd = v_aLatMeters - clamp(-v_aCurvature * 200.0, -uHalf * 0.55, uHalf * 0.55);
-      float tyres = exp(-pow((abs(gd) - 0.85) / 0.5, 2.0));
-      float rubber = clamp(exp(-pow(gd / 2.7, 2.0)) * 0.5 + tyres * 0.5 * (0.7 + 0.3 * macro), 0.0, 1.0);
-      col = mix(vec3(0.118, 0.12, 0.125), vec3(0.042, 0.043, 0.047), rubber * 0.72) * (0.62 + 0.76 * grain) * mix(0.88, 1.12, macro);
+      vec2 p = vWPos.xz;
+      float s = v_aArcMeters, l = v_aLatMeters, al = abs(l), fl = max(fwidth(l), 0.004), fs = max(fwidth(s), 0.004), px = max(fl, fs);
+      float a1 = texture2D(tAsphalt, p / 2.3).r, a2 = texture2D(tAsphalt, mat2(0.83, 0.56, -0.56, 0.83) * p / 5.9).r;
+      vec4 big = texture2D(tNoise, p / 127.0), mid = texture2D(tNoise, p.yx / 31.0 + 0.37);
 
-      // Years of repairs: resurfaced lengths, sealed joints between them and rubber from locked wheels
-      float bay = floor(v_aArcMeters / 47.0), inBay = v_aArcMeters - bay * 47.0, h1 = hash21(vec2(bay, 3.1)), h2 = hash21(vec2(bay, 8.7));
-      float fa = max(fwidth(v_aArcMeters), 0.01), fl = max(fwidth(v_aLatMeters), 0.01);
-      col *= mix(0.9, 1.08, h1);
-      float joint = (1.0 - smoothstep(0.03, 0.06 + fa, inBay)) * step(0.4, h2) * 0.06 / (0.06 + fa);
-      float pw = uHalf * (0.35 + 0.4 * h2), pl = 9.0 + 24.0 * h1, pc = (h1 - 0.5) * uHalf;
-      vec2 pd = vec2(abs(inBay - 24.0) - pl * 0.5, abs(v_aLatMeters - pc) - pw * 0.5);
-      float patchOn = step(0.62, hash21(vec2(bay, 5.3)));
-      float inPatch = patchOn * (1.0 - smoothstep(-fa, fa, pd.x)) * (1.0 - smoothstep(-fl, fl, pd.y));
-      float rim = patchOn * (1.0 - smoothstep(0.03, 0.05 + max(fa, fl), abs(max(pd.x, pd.y)))) * 0.05 / (0.05 + max(fa, fl));
-      col *= 1.0 - 0.15 * inPatch;
-      col *= 1.0 - max(0.5 * joint, 0.26 * rim);
-      float skidAt = (h2 - 0.5) * uHalf * 0.9 + (inBay - 20.0) * (h1 - 0.5) * 0.03;
-      float skid = step(0.45, hash21(vec2(bay, 1.9))) * smoothstep(3.0, 14.0, inBay) * (1.0 - smoothstep(22.0, 40.0, inBay))
-        * (1.0 - smoothstep(0.1, 0.17 + fl, abs(abs(v_aLatMeters - skidAt) - 0.8))) * 0.16 / (0.16 + fl);
-      col *= 1.0 - 0.38 * skid * (0.6 + 0.4 * a2);
-      bump = a1 * 0.008 * (1.0 - smoothstep(10.0, 50.0, dist));
-      rough = mix(0.93, 0.68, rubber);
+      // Continuous colour variation avoids hard joins across the road and at the lap wrap.
+      float tone = (0.8 + 0.4 * big.r) * (0.91 + 0.18 * mid.g);
+      tone *= mix(0.62 + 0.76 * (a1 * 0.55 + a2 * 0.45), 0.8 + 0.4 * a2, smoothstep(15.0, 110.0, dist));
 
-      // Dusty, paler tarmac off the racing line; loose rubber marbles in a band near each edge; braking zones follow
-      float off = smoothstep(2.5, 6.0, abs(gd)) * (1.0 - rubber);
-      col = mix(col, col * 1.0 + vec3(0.03, 0.028, 0.024), off * 0.8);
-      // Heavy braking: locked wheels and hot brakes polish the racing line and leave it darker
-      float bz = smoothstep(0.25, 0.8, v_aBrake) * exp(-pow(gd / 3.2, 2.0));
-      col *= 1.0 - 0.32 * bz * (0.7 + 0.3 * macro);
-      rough = mix(rough, 0.58, bz * 0.6);
-      float marble = smoothstep(uHalf - 3.2, uHalf - 1.6, abs(v_aLatMeters)) * (1.0 - smoothstep(uHalf - 0.6, uHalf - 0.3, abs(v_aLatMeters)));
-      float speck = smoothstep(0.72, 0.9, a1) * (1.0 - smoothstep(25.0, 90.0, dist));
-      col = mix(col, vec3(0.05, 0.05, 0.055), marble * (0.35 + 0.4 * macro) * (0.4 + speck));
-      // Longitudinal paving seam between the laid lanes (fades with distance so it cannot shimmer)
-      float lane = abs(fract((v_aLatMeters + uHalf) / 4.4 + 0.5) - 0.5) * 4.4;
-      col *= 1.0 - 0.1 * (1.0 - smoothstep(0.02, 0.05 + fl, lane)) * (1.0 - smoothstep(30.0, 120.0, dist)) * step(0.5, h1 + 0.2);
+      // Small resurfaced patches soften at the edges instead of drawing an outline.
+      float cell = floor(s / 43.0), r1 = hash21(vec2(cell, 5.3)), r2 = hash21(vec2(cell, 1.9)), r3 = hash21(vec2(cell, 12.1)), rag = (mid.b - 0.5) * 0.22 + (a2 - 0.5) * 0.06;
+      vec2 reach = vec2(0.7 + 4.5 * r2 * r2, 0.45 + 1.1 * r3), pd = vec2(abs(s - (cell + 0.5) * 43.0 - (r3 - 0.5) * 24.0), abs(l - (r2 - 0.5) * uHalf * 1.3)) - reach + rag;
+      float patchEdge = max(0.25, px), inPatch = step(r1, mix(0.25, 0.55, uStreet)) * (1.0 - smoothstep(-patchEdge, patchEdge, max(pd.x, pd.y)));
+      tone *= 1.0 + inPatch * (r3 > 0.6 ? 0.07 : -0.09);
 
-      float fw = max(fwidth(v_aLatMeters), 0.01), lw = max(0.09, min(dist * 0.0005, 0.24));
-      float line = 1.0 - smoothstep(lw - fw * 0.5, lw + fw, abs(abs(v_aLatMeters) - (uHalf - 0.22)));
-      float worn = 0.62 + 0.38 * smoothstep(0.25, 0.75, fbm2(rc * vec2(0.5, 3.0) + 11.0)); // paint scuffed by tyres
-      col = mix(col, vec3(0.74) * (0.75 + 0.5 * a1), line * 0.92 * worn);
-    `, ["uHalf"]),
+      // Broad, diffuse rubber follows the racing line without thin looping streaks.
+      float off = l + clamp(v_aCurvature * 60.0, -1.0, 1.0), bend = smoothstep(0.003, 0.02, abs(v_aCurvature)), brake = smoothstep(0.2, 0.8, v_aBrake), load = max(brake, bend * 0.8);
+      float rubber = exp(-off * off / 7.5) * (0.2 + 0.26 * load) * (0.8 + 0.4 * mid.r) * (1.0 - smoothstep(uHalf - 0.6, uHalf, al));
+      tone *= 1.0 + 0.2 * smoothstep(1.8, 4.6, abs(off)) * (0.5 + big.a); // dust where nobody drives
+      col = ROAD * tone * (1.0 - 0.58 * rubber) * (1.0 - 0.1 * smoothstep(0.6, 0.8, mid.r));
+      rough = 0.95 - 0.14 * rubber;
+      bump = a1 * 0.007 * (1.0 - smoothstep(8.0, 45.0, dist));
+
+      float sg = s > uLen * 0.5 ? s - uLen : s, wear = 0.5 + 0.5 * smoothstep(0.3, 0.62, a1 * 0.4 + mid.g * 0.6 + 0.1 - 0.35 * rubber), paint = 0.0; // metres past the line
+      if (uStreet > 0.5) {
+        float hm = floor(s / 27.0), m1 = hash21(vec2(hm, 6.1)), m2 = hash21(vec2(hm, 9.4)), rd = length(vec2(s - (hm + 0.3 + 0.4 * m1) * 27.0, l - (m2 - 0.5) * uHalf * 1.35)), lidOn = step(0.62, hash21(vec2(hm, 2.2)));
+        col *= 1.0 - 0.3 * lidOn * (1.0 - smoothstep(0.45 - px, 0.47 + px, rd + rag * 0.4));
+        float lid = lidOn * (1.0 - smoothstep(0.32 - px, 0.32 + px, rd)), studs = smoothstep(0.2, 0.6, sin(s * 78.0) * sin(l * 78.0)) * (1.0 - smoothstep(0.01, 0.03, px));
+        col = mix(col, vec3(0.062, 0.058, 0.053) * (0.7 + 0.5 * a1 + 0.5 * studs) * (1.0 - 0.6 * (1.0 - smoothstep(0.02, 0.035, abs(rd - 0.27))) * min(1.0, 0.03 / px)), lid);
+        rough = mix(rough, 0.62, lid);
+        // What is left of the everyday road: a dashed middle line the racing line wanders across, and a few zebra crossings
+        float quiet = (1.0 - smoothstep(0.006, 0.011, abs(v_aCurvature))) * smoothstep(60.0, 90.0, abs(sg + 90.0) - 100.0);
+        float middle = l - (texture2D(tNoise, vec2(0.61, s / 1300.0)).a - 0.5) * uHalf * 1.5, dash = fract(s / 7.5) * 7.5;
+        paint = (1.0 - smoothstep(0.055, 0.065 + fl, abs(middle))) * min(1.0, 0.12 / fl) * smoothstep(0.0, fs, dash) * (1.0 - smoothstep(3.0, 3.0 + fs, dash)) * smoothstep(0.42, 0.55, texture2D(tNoise, vec2(0.17, s / 900.0)).r) * 0.42;
+        float zc = floor(s / 263.0), zs = abs(s - (zc + 0.25 + 0.5 * hash21(vec2(zc, 7.7))) * 263.0), zebra = abs(fract(l / 1.1) - 0.5) * 1.1;
+        paint = max(paint, (1.0 - smoothstep(1.4, 1.4 + fs, zs)) * (1.0 - smoothstep(0.27 - fl, 0.27 + fl, zebra)) * step(al, uHalf - 0.7) * step(0.4, hash21(vec2(zc, 1.3))) * 0.34) * quiet * smoothstep(0.35, 0.7, wear) * uStreetPaint;
+      }
+      // White edge lines, the chequered finish line and 22 grid boxes, 8 m apart
+      float lw = max(0.075, min(dist * 0.0004, 0.2));
+      paint = max(paint, 1.0 - smoothstep(lw - fl * 0.5, lw + fl, abs(al - (uHalf - 0.22))));
+      float back = -sg - 9.0, row = floor(back / 8.0), rb = back - row * 8.0, gx = abs(l - (mod(row, 2.0) < 0.5 ? -1.0 : 1.0) * min(2.75, uHalf * 0.42));
+      float bar = (1.0 - smoothstep(0.13, 0.13 + fs, rb)) * (1.0 - smoothstep(1.2 - fl, 1.2 + fl, gx)), legs = (1.0 - smoothstep(2.1, 2.1 + fs, rb)) * (1.0 - smoothstep(0.06, 0.06 + fl, abs(gx - 1.13)));
+      if (back > 0.0 && row < 22.0) paint = max(paint, max(bar, legs) * min(1.0, 0.14 / px) * 0.95);
+      float flag = (1.0 - smoothstep(0.66 - fs, 0.66 + fs, abs(sg))) * step(al, uHalf - 0.4);
+      vec2 sq = clamp((abs(fract(vec2(l, sg + 0.66) / 0.88) - 0.5) * 2.0 - 0.5) / clamp(vec2(fl, fs) * 2.3, 0.02, 1.0), -0.5, 0.5);
+      col = mix(col, vec3(0.022), flag * 0.8 * wear);
+      paint = max(paint * (1.0 - flag), flag * (0.5 + 2.0 * sq.x * sq.y));
+      col = mix(col, vec3(0.56, 0.548, 0.52) * (0.8 + 0.4 * a1) * (1.0 - 0.4 * rubber), paint * wear);
+      rough = mix(rough, 0.86, paint);
+    `, ["uHalf", "uLen", "uStreet", "uStreetPaint"]),
   );
   asphaltMesh.name = "AsphaltSurface";
   asphaltMesh.receiveShadow = true;
@@ -586,7 +709,7 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
 
   // D. Start/finish, pit lane and the toggleable data layers
   const gantryMat = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.5, metalness: 0.35 });
-  const pitLaneGroup = buildPitLaneLayer(fine, sides);
+  const pitLaneGroup = buildPitLaneLayer(fine, sides, uniforms);
   const straightZonesGroup = buildStraightZonesLayer(circuit, uTime);
   const racingLineMesh = buildRacingLineMesh(fine, uTime);
   racingLineMesh.visible = false;
@@ -605,6 +728,47 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
   };
 }
 
+/** Raised kerbs over exactly the stretches the verge paints: a gentle ramp away from the road, down to road level at both ends. */
+function buildKerbs(road: BuiltCircuit3D, sides: [left: TracksideSide, right: TracksideSide], width: (side: 0 | 1, i: number) => number): THREE.BufferGeometry {
+  const { frames, totalLengthM: len, trackHalfWidthM: hw } = road, n = frames.length, pos: number[] = [], lat: number[] = [], arc: number[] = [], idx: number[] = [];
+  const profile = [[0, 0.002], [0.12, 0.022], [0.45, 0.043], [0.88, 0.056], [0.97, 0.05], [1, -0.02]]; // share of the width, height
+  for (const side of [0, 1] as const) {
+    const { kerb, edge } = sides[side], sign = side ? 1 : -1, depth = (i: number) => (kerb[i % n] - 0.5) * KERB_FADE_M;
+    for (let i = 0; i < n; i++) {
+      if (depth(i) > 0 || depth(i + 1) <= 0) continue;
+      let j = i + 1;
+      while (depth(j + 1) > 0) j++;
+      // Rows at every frame, where the edge of the road bends, and closer together on the end ramps
+      const from = i + depth(i) / (depth(i) - depth(i + 1)), to = j + depth(j) / (depth(j) - depth(j + 1)), ramp = 1.8 / (len / n), rows = new Set([from, to]);
+      for (let k = i + 1; k <= j; k++) rows.add(k);
+      for (const t of [0.12, 0.3, 0.5, 0.7, 1]) {
+        const d = ramp * t;
+        if (d < to - from) { rows.add(from + d); rows.add(to - d); }
+      }
+      [...rows].sort((a, b) => a - b).forEach((row, r) => {
+        const k = Math.floor(row), t = row - k, h = clamp(Math.min(row - from, to - row) / ramp, 0, 1), lift = h * h * (3 - 2 * h);
+        const ends = [k, k + 1].map((q) => { const f = frames[q % n], w = width(side, q % n); return { f, w, s: f.sMeters + Math.floor(q / n) * len, fall: Math.max(6, edge[q % n] - hw) }; });
+        profile.forEach(([share, up], c) => {
+          for (let a = 0; a < 3; a++) {
+            const [u, v] = ends.map(({ f, w, fall }) => { const l = sign * (hw + share * w); return f.pos[a] + f.right[a] * l + f.up[a] * (bankRise(f.bank, l, hw, fall) - 0.016 + (up + 0.016) * lift); });
+            pos.push(u + (v - u) * t);
+          }
+          lat.push(sign * (hw + share * (ends[0].w + (ends[1].w - ends[0].w) * t))); arc.push(ends[0].s + (ends[1].s - ends[0].s) * t);
+          const v = lat.length - 1, b = v - profile.length;
+          if (r && c) idx.push(...(side ? [b - 1, b, v, b - 1, v, v - 1] : [b - 1, v, b, b - 1, v - 1, v]));
+        });
+      });
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("aLatMeters", new THREE.Float32BufferAttribute(lat, 1));
+  geo.setAttribute("aArcMeters", new THREE.Float32BufferAttribute(arc, 1));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 // ============================================================================
 // Track Assembly Helpers (Start/Finish, Pit Lane, Straight Zones, Racing Line)
 // ============================================================================
@@ -618,48 +782,7 @@ function buildStartFinishAssembly(
 ): THREE.Group {
   const sf = new THREE.Group();
   sf.name = "StartFinishAssembly";
-  const f0 = circuit.frames[0], hw = circuit.trackHalfWidthM;
-  // frame.right is the driver's right (tangent x up), so a proper rotation needs its negative as +X
-  const basis = new THREE.Matrix4().makeBasis(
-    new THREE.Vector3(...f0.right).negate(), new THREE.Vector3(...f0.up), new THREE.Vector3(...f0.tangent),
-  );
-
-  const checkerTex = makeCanvasTex(256, 64, (ctx) => {
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 16; c++) {
-        ctx.fillStyle = (r + c) % 2 === 0 ? "#dde2ea" : "#11151d";
-        ctx.fillRect(c * 16, r * 16, 16, 16);
-      }
-    }
-  });
-  if (checkerTex) extraTextures.push(checkerTex);
-  const stripMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(hw * 1.92, 2.6).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({
-      color: 0xb4b4b4, map: checkerTex ?? undefined, roughness: 0.85, // worn road paint: a purer white sets off the bloom under floodlights
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    }),
-  );
-  stripMesh.position.set(f0.pos[0] + f0.up[0] * 0.024, f0.pos[1] + f0.up[1] * 0.024, f0.pos[2] + f0.up[2] * 0.024);
-  stripMesh.quaternion.setFromRotationMatrix(basis);
-  sf.add(stripMesh);
-
-  // Staggered white starting grid boxes behind S/F line
-  const gridParts: THREE.BufferGeometry[] = [], totalLen = Math.max(200, circuit.totalLengthM);
-  for (let slot = 0; slot < 10; slot++) {
-    const fs = sampleFrame(circuit.frames, wrap01(1.0 - (11.0 + slot * 4.4) / totalLen));
-    const lat = (slot % 2 === 0 ? -1 : 1) * Math.min(2.75, hw * 0.42);
-    const fwd = new THREE.Vector3(...fs.tangent), sr = new THREE.Vector3(...fs.right).addScaledVector(new THREE.Vector3(...fs.up), Math.tan(fs.bank ?? 0)), at = new THREE.Vector3(...fs.pos).addScaledVector(sr, lat);
-    const su = new THREE.Vector3().crossVectors(sr.normalize(), fwd), m = new THREE.Matrix4().makeBasis(sr.clone().negate(), su, fwd).setPosition(at.addScaledVector(su, 0.022));
-    for (const part of [makeBox(2.25, 0.012, 0.14, 0, 0, 1.6), makeBox(0.14, 0.012, 2.1, -1.055, 0, 0.56), makeBox(0.14, 0.012, 2.1, 1.055, 0, 0.56)]) {
-      part.applyMatrix4(m); gridParts.push(part);
-    }
-  }
-  sf.add(new THREE.Mesh(mergeGeometries(gridParts), new THREE.MeshStandardMaterial({
-    color: 0xb4b8be, roughness: 0.85, transparent: true, opacity: 0.82,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  })));
-
+  const f0 = circuit.frames[0];
   // FIA Start/Finish Gantry Bridge (9.2m clearance + 5 crisp red starting light pods)
   const gantry = new THREE.Group();
   const legL = sides[0].wall[0] + 0.8, legR = sides[1].wall[0] + 0.8, spanHalf = (legL + legR) / 2, clearH = 9.2, beamH = 1.45, legDrop = Math.max(0.5, f0.pos[1] - floorY);
@@ -705,7 +828,7 @@ function buildStartFinishAssembly(
   return sf;
 }
 
-function buildPitLaneLayer(fine: BuiltCircuit3D, sides: [left: TracksideSide, right: TracksideSide]): THREE.Group {
+function buildPitLaneLayer(fine: BuiltCircuit3D, sides: [left: TracksideSide, right: TracksideSide], uniforms: SurfaceUniforms): THREE.Group {
   const pit = new THREE.Group();
   pit.name = "PitLaneLayer";
   const { frames, pitLanePoints: raw, trackHalfWidthM: hw } = fine, m = frames.length, halfW = 2.7, railW = 0.16, stepM = 4;
@@ -746,12 +869,15 @@ function buildPitLaneLayer(fine: BuiltCircuit3D, sides: [left: TracksideSide, ri
       railIdx.push(r, r + 1, r + 5, r, r + 5, r + 4, r + 2, r + 3, r + 7, r + 2, r + 7, r + 6);
     }
   }
-  for (const [pos, idx, color, offset] of [[lanePos, laneIdx, 0x4c4f54, -1], [railPos, railIdx, 0xe8eaec, -2]] as const) {
+  for (const [pos, idx, key, glsl, offset] of [
+    [lanePos, laneIdx, "pit-lane", "vec4 q = texture2D(tNoise, vWPos.xz / 41.0); col = ROAD * (0.55 + 0.9 * texture2D(tAsphalt, vWPos.xz / 2.3).r) * (0.82 + 0.3 * q.r) * (0.9 + 0.2 * q.b);", -1],
+    [railPos, railIdx, "pit-line", "col = vec3(0.56, 0.548, 0.52) * (0.7 + 0.5 * texture2D(tNoise, vWPos.xz / 9.0).g); rough = 0.86;", -2],
+  ] as const) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geo.setIndex([...idx]);
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }));
+    const mesh = new THREE.Mesh(geo, surfaceMaterial(key, uniforms, [], glsl, [], { polygonOffset: true, polygonOffsetFactor: offset, polygonOffsetUnits: offset }));
     mesh.receiveShadow = true;
     pit.add(mesh);
   }

@@ -89,7 +89,7 @@ export const montreal: Venue = {
 };
 
 function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, sides, cx, cz, arch, group, ground, claim, facing, instance, keep, rand } = kit;
+  const { circuit, sides, cx, cz, arch, group, ground, claim, facing, instance, keep, rand, settle } = kit;
   const A = anchors(circuit), f = circuit.frames, n = f.length, L = circuit.totalLengthM, pit = circuit.pitLanePoints;
   const { poly, level } = lakeOf(circuit);
   const frame = (p: number) => sampleFrame(f, wrap(p));
@@ -137,7 +137,9 @@ function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
 
   /** A grandstand: rows step up and back from the barrier, crowd on the rows, an optional roof on posts. Local +z faces the track. */
   const stand = (p: number, side: Side, beyond: number, len: number, rows: number, roof: boolean) => {
-    const s = spot(p, side, beyond), at = facing(s.x, s.y, s.z, s.inX, s.inZ), going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise;
+    const going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise, s = settle(spot(p, side, beyond), len / 2, depth + 2);
+    if (!s) return;
+    const at = facing(s.x, s.y, s.z, s.inX, s.inZ);
     for (let a = -len / 2; a <= len / 2; a += 9) for (let b = -2; b <= depth + 6; b += 8) claim(s.x - s.inX * b - s.inZ * a, s.z - s.inZ * b + s.inX * a, 8);
     put(concrete, makeBox(len, 6, depth + 1, 0, -3, -depth / 2), at); // base sunk into the ground
     for (let r = 0; r < rows; r++) {
@@ -215,7 +217,7 @@ function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
   const [wx, wz] = bearing(255);
   for (let r = 300; r < 3000; r += 20) {
     const x = cx + wx * r, z = cz + wz * r, g = ground(x, z);
-    if (inside(poly, x, z) || g.h < level + 2) continue;
+    if (inside(poly, x, z) || g.h < level + 2 || g.d < 60) continue; // the shell is 36 m in radius
     // A geodesic three-quarter sphere: a pale glass shell with a white steel lattice, and a solid pavilion inside; the lower
     // quarter is sunk into the ground
     const dome = new THREE.Group(), cy = g.h + 14;

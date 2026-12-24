@@ -69,7 +69,7 @@ export const hungaroring: Venue = {
 };
 
 function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, sides, arch, claim, clear, facing, instance, keep, rand, ground, cx, cz, radius } = kit;
+  const { circuit, sides, arch, claim, clear, facing, instance, keep, rand, ground, cx, cz, radius, settle } = kit;
   const n = circuit.frames.length, A = anchors(circuit), pit = circuit.pitLanePoints;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
   /** A spot `beyond` metres behind the barrier on `side`, on the ground, and the direction from there to the track. */
@@ -116,7 +116,9 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
 
   /** A stand: rows step up and back from the barrier, crowd on the rows, optionally a roof on posts. Local +z faces the track. */
   const stand = (p: number, side: Side, beyond: number, len: number, rows: number, roof: boolean) => {
-    const s = spot(p, side, beyond), at = facing(s.x, s.y, s.z, s.inX, s.inZ), going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise;
+    const going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise, s = settle(spot(p, side, beyond), len / 2, depth + 2);
+    if (!s) return;
+    const at = facing(s.x, s.y, s.z, s.inX, s.inZ);
     for (let a = -len / 2; a <= len / 2; a += 9) for (let b = -2; b <= depth + 6; b += 8) claim(s.x - s.inX * b - s.inZ * a, s.z - s.inZ * b + s.inX * a, 8);
     put(concrete, makeBox(len, 6, depth + 1, 0, -3, -depth / 2), at); // base sunk into the ground
     for (let r = 0; r < rows; r++) {

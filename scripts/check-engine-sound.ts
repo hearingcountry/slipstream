@@ -1,10 +1,37 @@
 // Self-check: the engine gets shriller with speed and revs, never clips or clicks, and revs change with the gear. Run: npm run check:3d
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { EngineSynth, engineFiringHz, readTable, type EngineKind } from "../src/client/lib/nightflight-engine-synth";
+import { VegasMotor, vegasMotorRows } from "../src/client/lib/nightflight-vegas-motor";
 import { alignGears, crankRpm, measureGearRatios } from "../src/client/lib/nightflight-track";
 import type { TelemetrySample3D } from "../src/client/lib/nightflight-types";
 
 const RATE = 48000, BLOCK = 128;
+assert.deepEqual(vegasMotorRows("Red Bull Racing"), [0, 56]);
+assert.deepEqual(vegasMotorRows("Mercedes"), [8, 62]);
+const bank = Uint8Array.from(readFileSync(new URL("../public/audio/vegas-replay/motors.bin", import.meta.url))).buffer;
+const vegas = new VegasMotor(bank, RATE), vegasBlock = new Float32Array(BLOCK);
+let vegasEnergy = 0, vegasPeak = 0, maxStep = 0, last = 0;
+for (let i = 0; i < RATE * 3; i += BLOCK) {
+  if (i % (BLOCK * 10) === 0) {
+    const t = i / RATE;
+    vegas.set({ rpm: 7900 + 4100 * (t % 1), throttle: 0.9, gear: 2 + Math.floor(t), brake: 0, speedKph: 185,
+      playing: true, team: t < 1.6 ? "Red Bull Racing" : "Mercedes", onboard: t < 1.2 ? 0.3 : 1 });
+  }
+  vegas.render(vegasBlock);
+  for (const sample of vegasBlock) {
+    assert.ok(Number.isFinite(sample));
+    vegasEnergy += sample * sample;
+    vegasPeak = Math.max(vegasPeak, Math.abs(sample));
+    maxStep = Math.max(maxStep, Math.abs(sample - last));
+    last = sample;
+  }
+}
+assert.ok(Math.sqrt(vegasEnergy / (RATE * 3)) > 0.06, "Vegas V6 must be audible");
+assert.ok(vegasPeak < 0.8 && maxStep < 0.65, `Vegas V6 peak ${vegasPeak} and step ${maxStep} must stay bounded across loops and shifts`);
+vegas.set({ rpm: 10000, throttle: 0.9, gear: 4, brake: 0, speedKph: 185, playing: false, team: "Mercedes", onboard: 1 });
+for (let i = 0; i < RATE; i += BLOCK) vegas.render(vegasBlock);
+assert.ok(vegasBlock.every((sample) => sample === 0), "Vegas V6 must fall silent on pause");
 for (const kind of ["v6", "v8", "v10"] satisfies EngineKind[]) {
   for (let speed = 0; speed < 340; speed += 20) {
     assert.ok(engineFiringHz(kind, 9000, speed + 20) > engineFiringHz(kind, 9000, speed), `${kind}: faster must be higher`);

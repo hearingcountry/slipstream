@@ -94,7 +94,7 @@ export const mexicoCity: Venue = {
 };
 
 function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, sides, arch, claim, clear, ground, facing, instance, keep, rand, cx, cz, radius } = kit;
+  const { circuit, sides, arch, claim, clear, ground, facing, instance, keep, rand, cx, cz, radius, settle } = kit;
   const n = circuit.frames.length, A = anchors(circuit), pit = circuit.pitLanePoints;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
   const wrapP = wrap;
@@ -146,8 +146,10 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
 
   /** A stand: rows step up and back from the barrier, crowd on the rows, optional roof on posts and a concrete rim behind
    *  the top row (`rim` metres tall, with fins). Local +z faces the track. */
-  const stand = (p: number, side: Side, beyond: number, len: number, rows: number, seats: THREE.Material, roof: boolean, rim = 0) => {
-    const s = spot(p, side, beyond), at = facing(s.x, s.y, s.z, s.inX, s.inZ), going = 0.9, rise = 0.55, depth = rows * going, top = 1.4 + rows * rise;
+  const stand = (p: number, side: Side, beyond: number, len: number, rows: number, seats: THREE.Material, roof: boolean, rim = 0, reach = 60) => {
+    const going = 0.9, rise = 0.55, depth = rows * going, top = 1.4 + rows * rise, s = settle(spot(p, side, beyond), len / 2, depth + 4, reach);
+    if (!s) return;
+    const at = facing(s.x, s.y, s.z, s.inX, s.inZ);
     for (let a = -len / 2; a <= len / 2; a += 9) for (let b = -2; b <= depth + 6; b += 8) claim(s.x - s.inX * b - s.inZ * a, s.z - s.inZ * b + s.inX * a, 8);
     put(concrete, makeBox(len, 6, depth + 1, 0, -3, -depth / 2), at); // base sunk into the ground
     for (let r = 0; r < rows; r++) {
@@ -174,7 +176,7 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
   if (Number.isFinite(A.stadium[0]) && Number.isFinite(A.stadium[1])) {
     const bays = along(A.stadium[0], A.stadium[1], 10);
     bays.forEach((p, i) => {
-      for (const side of [-1, 1] as const) stand(p, side, 6, 10, 16, seatBlue, i % 4 === 0, 14);
+      for (const side of [-1, 1] as const) stand(p, side, 6, 10, 16, seatBlue, i % 4 === 0, 14, 3); // where another piece of track leaves no room, the bowl stays open
     });
   }
 

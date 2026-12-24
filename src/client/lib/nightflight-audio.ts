@@ -1,6 +1,7 @@
 import type { EngineControls, EngineKind } from "./nightflight-engine-synth";
 import workletUrl from "./nightflight-engine-worklet.ts?worker&url";
-import type { NightFlightAudioMode } from "./nightflight-types";
+import { VEGAS_BANK_BYTES, type VegasMotorControls } from "./nightflight-vegas-motor";
+import type { NightFlightAudioMode, NightFlightCameraMode } from "./nightflight-types";
 
 // ============================================================================
 // Web Audio engine for Slipstream Night Flight 3D (lazy AudioContext)
@@ -15,8 +16,23 @@ export interface NightFlightAudioTelemetry {
   throttle: number; // 0..100
   brake: number; // 0..100
   ersBoosting: boolean;
+  camera: NightFlightCameraMode;
+  tunnel: number;
+  team: string;
   isPlaying?: boolean;
 }
+
+// The near cameras hear more intake and transmission. Distant cameras lose the top end.
+const ENGINE_PERSPECTIVE: Record<NightFlightCameraMode, { cutoff: number; gain: number; reflection: number }> = {
+  cockpit: { cutoff: 3600, gain: 0.92, reflection: 0.65 },
+  tcam: { cutoff: 9000, gain: 0.94, reflection: 0.88 },
+  chase: { cutoff: 7300, gain: 1.0, reflection: 1.0 },
+  heli: { cutoff: 2800, gain: 0.70, reflection: 0.0 },
+  orbit: { cutoff: 2300, gain: 0.59, reflection: 0.0 },
+};
+const VEGAS_ONBOARD: Record<NightFlightCameraMode, number> = {
+  cockpit: 1, tcam: 0.86, chase: 0.32, heli: 0, orbit: 0,
+};
 
 // D minor 7th arpeggiator cycle: D3, F3, A3, C4, A3, F3
 const SURGE_ARP_NOTES_HZ = [146.83, 174.61, 220.0, 261.63, 220.0, 174.61] as const;
@@ -54,6 +70,9 @@ export class NightFlightAudioEngine {
   private masterGain: GainNode | null = null;
   private playbackGateGain: GainNode | null = null;
   private compressor: DynamicsCompressorNode | null = null;
+  private readonly onVisibilityChange = () => {
+    if (document.hidden) this.updatePlaybackGate(false);
+  };
 
   // --- "surge" Synth Nodes ---
   private surgeBusGain: GainNode | null = null;
@@ -77,7 +96,11 @@ export class NightFlightAudioEngine {
 
   // --- Engine nodes ---
   private engineBusGain: GainNode | null = null;
-  private engines = new Map<EngineKind, { node: AudioWorkletNode; gain: GainNode }>();
+  private enginePerspective: { tone: BiquadFilterNode; level: GainNode; wet: GainNode; taps: DelayNode[] } | null = null;
+  private previousCamera: NightFlightCameraMode | null = null;
+  private previousTunnel = -1;
+  private engines = new Map<EngineKind, { node: AudioWorkletNode; gain: GainNode; usesVegasBank: boolean }>();
+  private pendingEngines = new Set<EngineKind>();
   private workletReady: Promise<void> | null = null;
 
   // Live telemetry state for scheduler & shift detection
@@ -137,6 +160,7 @@ export class NightFlightAudioEngine {
       this.surgeBusGain.gain.setTargetAtTime(0.0, now, 0.08);
       this.engineBusGain.gain.setTargetAtTime(1.0, now, 0.1);
       void this.startEngine(nextMode);
+      this.previousCamera = null;
       for (const [kind, engine] of this.engines) engine.gain.gain.setTargetAtTime(kind === nextMode ? 1 : 0, now, 0.08);
     }
   }
@@ -157,16 +181,27 @@ export class NightFlightAudioEngine {
     this.liveErsBoosting = ersBoosting;
     this.liveIsPlaying = isPlaying;
 
-    // Smooth playback gate so pausing never leaves a static drone or pop
-    if (this.playbackGateGain) {
-      this.playbackGateGain.gain.setTargetAtTime(isPlaying ? 1.0 : 0.0, now, 0.07);
-    }
+    this.updatePlaybackGate(isPlaying && !document.hidden);
 
     if (this.mode === "surge") {
       this.updateSurgeParams(now, speedKph, throttle, brake, ersBoosting);
     } else {
+      const tunnel = Math.round(clamp(finiteOr(telemetry.tunnel, 0), 0, 1) * 100) / 100;
+      const engine = this.engines.get(this.mode);
+      if (this.enginePerspective && (this.previousCamera !== telemetry.camera || tunnel !== this.previousTunnel)) {
+        const view = ENGINE_PERSPECTIVE[telemetry.camera];
+        const { tone, level, wet } = this.enginePerspective;
+        tone.frequency.setTargetAtTime(lerp(view.cutoff, 5200, tunnel * 0.35), now, 0.055);
+        level.gain.setTargetAtTime(view.gain, now, 0.055);
+        wet.gain.setTargetAtTime(tunnel * view.reflection * (engine?.usesVegasBank ? 0.12 : 0.24), now, 0.055);
+        this.previousCamera = telemetry.camera;
+        this.previousTunnel = tunnel;
+      }
       const controls: EngineControls = { rpm, gear, throttle, brake, speedKph, playing: isPlaying };
-      this.engines.get(this.mode)?.node.port.postMessage(controls);
+      if (engine?.usesVegasBank) {
+        const motorControls: VegasMotorControls = { ...controls, team: telemetry.team, onboard: VEGAS_ONBOARD[telemetry.camera] };
+        engine.node.port.postMessage(motorControls);
+      } else engine?.node.port.postMessage(controls);
     }
   }
 
@@ -175,6 +210,7 @@ export class NightFlightAudioEngine {
     this.disposed = true;
     this.mode = "off";
     this.stopArpScheduler();
+    if (this.ctx) document.removeEventListener("visibilitychange", this.onVisibilityChange);
 
     const oscs = [
       this.padSubOsc,
@@ -195,6 +231,7 @@ export class NightFlightAudioEngine {
 
     for (const { node, gain } of this.engines.values()) {
       node.disconnect();
+      node.port.close();
       gain.disconnect();
     }
     this.engines.clear();
@@ -213,6 +250,10 @@ export class NightFlightAudioEngine {
       this.arpDelayFeedback,
       this.arpDelayTone,
       this.engineBusGain,
+      this.enginePerspective?.tone ?? null,
+      this.enginePerspective?.level ?? null,
+      this.enginePerspective?.wet ?? null,
+      ...(this.enginePerspective?.taps ?? []),
     ];
     for (const node of nodes) {
       if (!node) continue;
@@ -271,14 +312,41 @@ export class NightFlightAudioEngine {
 
       const engineBus = ctx.createGain();
       engineBus.gain.value = 0;
-      engineBus.connect(playbackGateGain);
+      const tone = ctx.createBiquadFilter();
+      tone.type = "lowpass";
+      tone.frequency.value = ENGINE_PERSPECTIVE.heli.cutoff;
+      tone.Q.value = 0;
+      const level = ctx.createGain();
+      level.gain.value = ENGINE_PERSPECTIVE.heli.gain;
+      const wet = ctx.createGain();
+      wet.gain.value = 0;
+      engineBus.connect(tone).connect(level).connect(playbackGateGain);
+      wet.connect(level);
+      // Short reflections on the tunnel walls. Feed-forward taps keep the tail bounded after a cut.
+      const taps = [0.033, 0.068].map((seconds) => {
+        const delay = ctx.createDelay(0.1);
+        delay.delayTime.value = seconds;
+        tone.connect(delay).connect(wet);
+        return delay;
+      });
+      this.enginePerspective = { tone, level, wet, taps };
       this.engineBusGain = engineBus;
+      document.addEventListener("visibilitychange", this.onVisibilityChange);
 
       return true;
     } catch {
       this.ctx = null;
       return false;
     }
+  }
+
+  private updatePlaybackGate(playing: boolean): void {
+    if (!this.ctx || !this.playbackGateGain) return;
+    const now = this.ctx.currentTime, gate = this.playbackGateGain.gain;
+    gate.cancelScheduledValues(now);
+    gate.setTargetAtTime(playing ? 1 : 0, now, 0.07);
+    // A camera cut can stall rendering briefly while new shaders compile.
+    if (playing) gate.setTargetAtTime(0, now + 1.0, 0.12);
   }
 
   private buildSurgeSynth(ctx: AudioContext, destination: AudioNode): void {
@@ -396,22 +464,42 @@ export class NightFlightAudioEngine {
 
   private async startEngine(kind: EngineKind): Promise<void> {
     const ctx = this.ctx;
-    if (!ctx || this.engines.has(kind)) return;
+    if (!ctx || this.engines.has(kind) || this.pendingEngines.has(kind)) return;
+    this.pendingEngines.add(kind);
     try {
       this.workletReady ??= ctx.audioWorklet.addModule(workletUrl);
-      await this.workletReady;
-      if (this.disposed || !this.engineBusGain || this.engines.has(kind)) return;
-      const node = new AudioWorkletNode(ctx, "f1-engine", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { kind } });
+      const [, motorBank] = await Promise.all([this.workletReady, kind === "v6" ? this.loadVegasBank() : undefined]);
+      if (this.disposed || !this.engineBusGain) return;
+      const usesVegasBank = Boolean(motorBank);
+      const node = new AudioWorkletNode(ctx, usesVegasBank ? "vegas-motor" : "f1-engine", {
+        numberOfInputs: 0, outputChannelCount: [usesVegasBank ? 1 : 2], processorOptions: { kind, motorBank },
+      });
       const gain = ctx.createGain();
       gain.gain.value = 0;
       gain.gain.setTargetAtTime(this.mode === kind ? 1 : 0, ctx.currentTime, 0.08);
       node.connect(gain);
       gain.connect(this.engineBusGain);
-      this.engines.set(kind, { node, gain });
+      this.engines.set(kind, { node, gain, usesVegasBank });
+      if (this.mode === kind) this.previousCamera = null;
     } catch (err) {
       // Stays silent; picking the engine again retries.
       this.workletReady = null;
       if (!this.disposed) console.warn(`Engine sound "${kind}" could not be started`, err);
+    } finally {
+      this.pendingEngines.delete(kind);
+    }
+  }
+
+  private async loadVegasBank(): Promise<ArrayBuffer | undefined> {
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}audio/vegas-replay/motors.bin`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const bank = await response.arrayBuffer();
+      if (bank.byteLength !== VEGAS_BANK_BYTES) throw new Error("Invalid motor bank length");
+      return bank;
+    } catch (error) {
+      if (!this.disposed) console.warn("Vegas Replay motor bank unavailable. Using the local V6 voice.", error);
+      return undefined;
     }
   }
 

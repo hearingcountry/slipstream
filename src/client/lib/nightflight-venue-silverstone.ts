@@ -84,7 +84,7 @@ export const silverstone: Venue = {
 };
 
 function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, ground, claim, clear, facing, instance, keep, rand } = kit;
+  const { circuit, arch, ground, claim, clear, facing, instance, keep, rand, front } = kit;
   const L = layout(circuit), fine = densifyCircuit(circuit, 3), n = fine.frames.length, hw = circuit.trackHalfWidthM;
   const len = circuit.totalLengthM / n;
   const wrapped = (p: number) => wrap(p);
@@ -137,9 +137,9 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
     arch.add(mesh);
   };
 
-  /** Stepped stand on `side`, its front `gap` m from the centreline, spanning progress p0..p1. */
+  /** Stepped stand on `side`, its front 6 m behind the barrier, spanning progress p0..p1. */
   const standBetween = (p0: number, p1: number, side: Side, depth: number, height: number, roof: boolean) => {
-    const gap = hw + 15, a = Math.round(wrapped(p0) * n), count = Math.max(2, Math.round(wrapped(p1 - p0) * n));
+    const gap = (i: number) => front[side < 0 ? 0 : 1][i] + 6, a = Math.round(wrapped(p0) * n), count = Math.max(2, Math.round(wrapped(p1 - p0) * n));
     const tiers = Math.max(3, Math.round(height / 1.4)), step = depth / tiers, rise = height / tiers;
     const terraces: Array<[number, number]> = [[0, 0]];
     for (let k = 1; k <= tiers; k++) terraces.push([(k - 1) * step, k * rise], [k * step, k * rise]);
@@ -148,9 +148,9 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
     const top = height + (roof ? 3 : 1.5);
     ribbon(a, count, side, gap, [[depth, 0], [depth + 0.8, 0], [depth + 0.8, top], [depth, top]], concrete);
     if (roof) ribbon(a, count, side, gap, [[-1, height + 3], [depth + 4, height + 3], [depth + 4, height + 3.6], [-1, height + 3.6]], white);
-    for (let r = 0; r <= count; r += 6) {
-      const f = fine.frames[(a + r) % n];
-      for (const u of [0, depth]) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 4);
+    for (let r = 0; r <= count; r += 2) {
+      const i = (a + r) % n, f = fine.frames[i];
+      for (let u = -4; u <= depth + 6; u += 8) claim(f.pos[0] + f.right[0] * side * (gap(i) + u), f.pos[2] + f.right[2] * side * (gap(i) + u), 4);
     }
   };
   // Stands on the outside of a corner (outside of a right-hander is the left)

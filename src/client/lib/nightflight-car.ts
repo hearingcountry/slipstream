@@ -361,7 +361,7 @@ function createTeamMaterials(teamColor: THREE.Color): TeamMaterialKit {
   const tyre = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#111318"), roughness: 0.94, metalness: 0, clearcoat: 0 });
   const metal = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#7b8494"), metalness: 0.78, roughness: 0.28 });
   const screen = new THREE.MeshPhysicalMaterial({ color: new THREE.Color("#0b1120"), roughness: 0.08, metalness: 0.2, clearcoat: 1.0, clearcoatRoughness: 0.04 });
-  const rainLight = new THREE.MeshStandardMaterial({ color: 0x330404, emissive: 0xff1a1a, emissiveIntensity: 0.25, roughness: 0.2, metalness: 0.1 });
+  const rainLight = new THREE.MeshStandardMaterial({ name: "RainLight", color: 0x330404, emissive: 0xff1a1a, emissiveIntensity: 0.25, roughness: 0.2, metalness: 0.1 });
   return { primary, endplate, carbon, tyre, metal, screen, rainLight, all: [primary, endplate, carbon, tyre, metal, screen, rainLight] };
 }
 

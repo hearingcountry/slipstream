@@ -102,7 +102,7 @@ export const interlagos: Venue = {
 };
 
 function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, group, arch, ground, clear, claim, facing, instance, keep, rand } = kit;
+  const { circuit, group, arch, ground, clear, claim, settle, facing, instance, keep, rand } = kit;
   const fine = densifyCircuit(circuit, 3), sides = computeTrackside(fine, false), n = fine.frames.length;
   const A = anchors(circuit), L = circuit.totalLengthM, lake = A.lake;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
@@ -160,7 +160,9 @@ function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
    * no seats; the other is steel with seat blocks. Local +z faces the track.
    */
   const grandstand = (p: number, side: Side, beyond: number, len: number, rows: number, old: boolean, roof: boolean) => {
-    const s = spot(p, side, beyond), at = facing(s.x, s.y, s.z, s.inX, s.inZ), going = 0.85, rise = old ? 0.42 : 0.5, depth = rows * going;
+    const going = 0.85, rise = old ? 0.42 : 0.5, depth = rows * going, s = settle(spot(p, side, beyond), len / 2, depth + 2);
+    if (!s) return;
+    const at = facing(s.x, s.y, s.z, s.inX, s.inZ);
     const roofY = 1.1 + rows * rise + 5.5, bays = old ? Math.round(len / 6) : 1, bw = len / bays - 0.4;
     for (let a = -len / 2; a <= len / 2; a += 9) for (let b = -2; b <= depth + 6; b += 8) claim(s.x - s.inX * b - s.inZ * a, s.z - s.inZ * b + s.inX * a, 8);
     put(stain, makeBox(len, 8, depth + 1, 0, -4, -depth / 2), at); // base sunk into the ground
@@ -199,6 +201,7 @@ function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
   // Pit building: one long low hall with a deep overhang and a glazed band facing the track, in 30 m lengths
   if (pit.length > 2) for (const p of along(A.straight[0], A.straight[1], 30)) {
     const s = spot(p, pitSide, 20), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
+    if (!pit.some((q) => (q[0] - s.x) ** 2 + (q[2] - s.z) ** 2 < 26 ** 2)) continue; // the straight is far longer than the lane, and passes the infield corners
     claim(s.x, s.z, 14);
     put(white, makeBox(30, 8.5, 13, 0, 4.25, 0), at);
     put(dark, makeBox(30, 0.7, 15.5, 0, 8.9, 0.8), at);

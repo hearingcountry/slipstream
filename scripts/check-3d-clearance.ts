@@ -1,6 +1,7 @@
 // Self-check: nothing may lie on the road or between the road and its barriers, on the laps kept in fixtures/track-lines.json.
 // Other laps: pass files that hold a built circuit as { circuitId, circuit }.
 import { readFileSync } from "node:fs";
+import { strict as assert } from "node:assert";
 import * as THREE from "three";
 import { bankRise, buildTrackMeshes, computeTrackside, densifyCircuit } from "../src/client/lib/nightflight-scene-builders";
 import { buildNightEnvironment, sceneryFor } from "../src/client/lib/nightflight-scenery";
@@ -17,8 +18,36 @@ const CELL = 8, LOW = 0.07, HIGH = 4.6; // kerbs stand 5.6 cm proud; cars and ca
 interface Spot { x: number; y: number; z: number; s: number; lat: number; road: boolean }
 interface Fault { what: string; road: number; verge: number; worst: number; at: string; lat: number }
 
+function assertSurfaceJoins(track: THREE.Group, env: THREE.Group, circuitId: string): void {
+  const meshesFor = (group: THREE.Group, material: string) => {
+    const meshes: THREE.Mesh<THREE.BufferGeometry>[] = [];
+    group.traverse((o) => {
+      if (o instanceof THREE.Mesh && !Array.isArray(o.material) && o.material.customProgramCacheKey() === material) meshes.push(o);
+    });
+    return meshes;
+  };
+  const [asphalt] = meshesFor(track, "asphalt"), verges = meshesFor(track, "verge"), [bank] = meshesFor(env, "bank");
+  assert(asphalt && verges.length === 2 && bank, `${circuitId}: missing road surface or terrain bank`);
+  const road = asphalt.geometry.attributes.position, terrain = bank.geometry.attributes.position;
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (const [side, mesh] of verges.entries()) {
+    const verge = mesh.geometry.attributes.position;
+    for (let row = 0; row < road.count / 2; row++) {
+      a.fromBufferAttribute(road, row * 2 + side);
+      b.fromBufferAttribute(verge, row * 2 + 1 - side);
+      assert(a.distanceTo(b) < 0.001, `${circuitId}: gap between asphalt and verge at row ${row}, side ${side}`);
+      const j = Math.floor(row / 2) * 4 + side * 2;
+      a.fromBufferAttribute(terrain, j);
+      if (row % 2) a.lerp(b.fromBufferAttribute(terrain, j + 4), 0.5);
+      b.fromBufferAttribute(verge, row * 2 + side);
+      assert(a.distanceTo(b) < 0.001, `${circuitId}: gap between verge and terrain bank at row ${row}, side ${side}`);
+    }
+  }
+}
+
 export function clearanceFaults(circuit: BuiltCircuit3D, circuitId: string): Fault[] {
   const sc = sceneryFor(circuitId), track = buildTrackMeshes(circuit, sc), env = buildNightEnvironment(circuit, sc, circuitId);
+  assertSurfaceJoins(track.group, env.group, circuitId);
   const root = new THREE.Group();
   root.add(track.group, env.group);
   root.updateMatrixWorld(true);

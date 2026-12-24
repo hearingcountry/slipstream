@@ -52,11 +52,37 @@ const TRACK_HALF_WIDTH_M = 6.75; // 13.5m FIA F1 circuit ribbon width
 const HALF_WIDTH_BY_CIRCUIT: Record<string, number> = { monaco: 5.4 };
 /** Lap progress at the two portals. */
 const TUNNELS: Record<string, [from: number, to: number]> = { monaco: [0.446, 0.557] };
-/** Pit lanes of the two circuits below as [metres from the line, metres to the right]: only 2026 has a trace, and that one wanders over the track. */
+/** Pit lanes as [metres from the line, metres to the right]. Only 2026 has a trace, not even for every circuit; the rest is read off in and out laps, without the detours of long entries and exits. */
 const PIT_LANES: Record<string, Array<[s: number, lat: number]>> = {
   monaco: [[-318, 9], [-290, 11.8], [125, 11.8], [160, 10.6], [184, 8.2]],
   "marina-bay": [[-215, -9.8], [-170, -11], [-116, -15], [-58, -17.5], [0, -16.5], [104, -15], [232, -15.3], [300, -13.5], [370, -11], [430, -9.8]],
+  austin: [[-230, -9], [-180, -14], [388, -11.8], [440, -9]],
+  bahrain: [[-250, 9], [-200, 13], [250, 13], [320, 9]],
+  baku: [[-160, -9], [-125, -11], [259, -10.5], [290, -9]],
+  catalunya: [[-400, 9], [-342, 13.5], [-232, 17.4], [24, 16.5], [309, 19.1], [458, 9]],
+  hungaroring: [[-390, 9], [-343, 11], [-180, 20], [-7, 15.9], [305, 16.4], [440, 9]],
+  imola: [[-200, 9], [-160, 12.3], [-60, 13.9], [100, 18.3], [180, 18.6], [300, 15], [400, 9]],
+  interlagos: [[-230, -9], [-183, -18], [-133, -16], [49, -19.4], [218, -19.2], [310, -9]],
+  jeddah: [[-250, -9], [-200, -12], [200, -12], [260, -9]],
+  "las-vegas": [[-279, -9], [-240, -10.5], [38, -10.5], [239, -15.2], [285, -9]],
+  lusail: [[-320, 9], [-241, 18.9], [248, 17.5], [439, 19.1], [540, 9]],
+  madring: [[-200, 9], [-140, 11.6], [-60, 12.2], [180, 11.7], [320, 9]],
+  melbourne: [[-450, 9], [-390, 18.6], [-134, 15.3], [-29, 20.8], [75, 16.8], [130, 9]],
+  "mexico-city": [[-210, 9], [-150, 11], [-23, 22.8], [343, 18], [450, 9]],
+  miami: [[-130, 9], [-36, 16.3], [133, 14.2], [280, 9]],
+  montreal: [[-330, -9], [-300, -11], [60, -12], [110, -9]],
+  monza: [[-279, 9], [-191, 14.3], [-139, 16.4], [296, 21.2], [400, 9]],
+  sepang: [[-300, 9], [-240, 14], [-20, 12.3], [140, 13.6], [380, 15.9], [510, 9]],
+  shanghai: [[-80, 9], [-20, 16], [382, 17.1], [450, 9]],
+  silverstone: [[-150, 9], [-60, 26], [64, 30], [293, 25.9], [516, 25.9], [590, 9]],
+  "spa-francorchamps": [[-180, 9], [-106, 20], [-46, 13.4], [180, 17], [250, 9]],
+  spielberg: [[-240, 9], [-177, 18], [405, 18], [519, 9]],
+  suzuka: [[-260, 9], [-156, 17.1], [343, 16.6], [470, 9]],
+  "yas-marina": [[-200, 9], [-150, 19], [-80, 18.8], [0, 15], [310, 11.5], [335, 9]], // the tunnel its exit takes below turn 1 is left out
+  zandvoort: [[-150, 9], [-120, 16], [-68, 14.5], [162, 10.5], [261, 17], [340, 9]],
 };
+/** Circuits where the 2026 trace wanders over the track: the list above goes first. */
+const POOR_PIT_TRACE = new Set(["monaco", "marina-bay"]);
 const DECIMETER_TO_METER = 0.1;
 const Z_SMOOTH_RADIUS = 6;
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
@@ -551,6 +577,28 @@ function applyBanking(frames: SplineFrame3D[], corners: CircuitCorner3D[], circu
   frames.forEach((f, i) => { if (Math.abs(bank[i]) > 1e-3) f.bank = bank[i]; });
 }
 
+/**
+ * Where two parts of a lap share one avenue (Baku: both ways along Neftchilar, 9.5 m from line to line), the driven lines lie closer than two roads are wide.
+ * Moves both apart, evenly, until a wall fits between them. Crossings, bridges and circuits without such a stretch stay as they are.
+ */
+function keepRoadsApart(pts: THREE.Vector3[], halfWidthM: number): void {
+  const n = pts.length, apart = 2 * halfWidthM + 3, dir = pts.map((_, i) => new THREE.Vector3().subVectors(pts[(i + 1) % n], pts[(i + n - 1) % n]).setY(0).normalize());
+  const push = pts.map((p, i) => {
+    let near = apart, move = 0;
+    pts.forEach((q, j) => {
+      const along = Math.abs(i - j), dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+      if (d < near && Math.min(along, n - along) > 8 && Math.abs(q.y - p.y) < 3 && Math.abs(dir[i].dot(dir[j])) > 0.9) {
+        near = d;
+        move = ((d - apart) / 2) * (Math.sign(dz * dir[i].x - dx * dir[i].z) || 1); // metres to the right, away from the other road
+      }
+    });
+    return move;
+  });
+  if (!push.some(Boolean)) return;
+  const held = push.map((_, i) => [-3, -2, -1, 0, 1, 2, 3].map((k) => push[(i + k + n) % n]).reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a)));
+  smoothCyclicGaussian(held, 3, 1.6).forEach((m, i) => { pts[i].x -= dir[i].z * m; pts[i].z += dir[i].x * m; });
+}
+
 export function buildNightFlightData({ raceDetail, lapsBundle, cornersRaw, pole }: BuildNightFlightDataArgs): {
   circuit: BuiltCircuit3D;
   poleLap: NightFlightDriverLap | null;
@@ -614,8 +662,10 @@ export function buildNightFlightData({ raceDetail, lapsBundle, cornersRaw, pole 
   const dedupePoints = (pts: THREE.Vector3[], minDistM: number): THREE.Vector3[] => {
     const out: THREE.Vector3[] = [];
     for (const p of pts) {
-      const prev = out[out.length - 1];
-      if (!prev || prev.distanceTo(p) >= minDistM) {
+      const prev = out[out.length - 1], before = out[out.length - 2], step = prev ? prev.distanceTo(p) : Infinity;
+      // Nobody turns round on a lap: a position a few metres behind the last one is GPS noise, and would fold the road over itself (Lusail 2026)
+      if (before && step < 40 && (p.x - prev.x) * (prev.x - before.x) + (p.z - prev.z) * (prev.z - before.z) < 0) continue;
+      if (step >= minDistM) {
         out.push(p.clone());
       }
     }
@@ -689,6 +739,8 @@ export function buildNightFlightData({ raceDetail, lapsBundle, cornersRaw, pole 
   for (let i = 0; i < SPLINE_FRAME_COUNT; i++) {
     finalPts[i] = new THREE.Vector3(smoothX[i], smoothY[i], smoothZ[i]);
   }
+
+  if (raceDetail.race.circuitId === "baku") keepRoadsApart(finalPts, TRACK_HALF_WIDTH_M);
 
   // Measure cumulative arc lengths around the closed loop
   const sMetersArr = new Array<number>(SPLINE_FRAME_COUNT).fill(0);
@@ -876,8 +928,9 @@ export function buildNightFlightData({ raceDetail, lapsBundle, cornersRaw, pole 
   applyBanking(frames, corners, raceDetail.race.circuitId);
 
   // 8. Build Pit Lane 3D coordinates (pitLanePoints)
-  const knownPit = PIT_LANES[raceDetail.race.circuitId];
-  const pitLanePoints = knownPit ? layPitLane(knownPit, frames, totalLengthM) : buildPitLanePoints(frames, cornersRaw, origin, boundsRadius);
+  const { circuitId } = raceDetail.race, knownPit = PIT_LANES[circuitId];
+  const pitTrace = POOR_PIT_TRACE.has(circuitId) ? [] : buildPitLanePoints(frames, cornersRaw, origin, boundsRadius);
+  const pitLanePoints = knownPit && pitTrace.length === 0 ? layPitLane(knownPit, frames, totalLengthM) : pitTrace;
 
   // 9. Build Straight Mode / DRS Zones & longestStraight
   const straightZones = buildStraightZones(

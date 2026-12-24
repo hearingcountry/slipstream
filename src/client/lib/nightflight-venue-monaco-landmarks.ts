@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { VenueKit } from "./nightflight-scenery";
 import { C, GLSL_NOISE, makeCanvasTex, mergeGeometries } from "./nightflight-scene-builders";
 import { mulberry } from "./nightflight-noise";
+import { buildPeople, type Person } from "./nightflight-people";
 
 // ============================================================================
 // The places everybody knows from the Monaco lap: Casino square, Mirabeau, the hairpin hotel and Portier.
@@ -23,10 +24,10 @@ export interface MonacoTown {
 
 // --- Stone, glass, copper and leaves in one shader ---------------------------
 
-const PLAIN = 0, ASHLAR = 1, RUSTIC = 2, CARVED = 3, GLASS = 4, COPPER = 5, LEAF = 6, GRID = 7, CLOTH = 8, PATIO = 9;
+export const PLAIN = 0, ASHLAR = 1, RUSTIC = 2, CARVED = 3, GLASS = 4, COPPER = 5, LEAF = 6, GRID = 7, CLOTH = 8, PATIO = 9, GRASS = 10, TILED = 11, DOME = 12, RUBBLE = 13;
 
 /** The UVs carry no picture: x is the kind of surface, y how much light it gets or gives after dark (for cloth: how far it waves). */
-function landmarkMaterial(uTime: { value: number }, leaves = false) {
+export function landmarkMaterial(uTime: { value: number }, leaves = false) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
@@ -56,13 +57,15 @@ function landmarkMaterial(uTime: { value: number }, leaves = false) {
           vec2 size = mix(vec2(1.15, 0.46), vec2(1.45, 0.64), rustic), b = wall / size; b.x += 0.5 * floor(b.y);
           vec2 e = (0.5 - abs(fract(b) - 0.5)) * size; float j = mix(0.008, 0.035, rustic);
           float joint = cut * (1.0 - smoothstep(j, j + 0.012 + fw, min(e.x, e.y))) * (1.0 - smoothstep(0.12, 0.42, fw / size.y));
-          col *= 1.0 + cut * 0.17 * (hash21(floor(b)) - 0.5);
+          col *= 1.0 + cut * 0.3 * (hash21(floor(b)) - 0.5) * (1.0 - smoothstep(0.2, 0.7, fw / size.y));
           if (kind < 7.5) col *= mix(0.88 - 0.08 * cut, 1.06 + 0.04 * cut, fbm2(skin * vec2(0.22, 0.45))) * (0.94 + 0.1 * vnoise(skin * 3.0));
           col *= 1.0 - joint * mix(0.32, 0.6, rustic); bump = -joint * mix(0.012, 0.05, rustic);
         } else if (kind < 3.5) {
-          float r = smoothstep(0.08, 0.42, min(abs(vnoise(wall * 4.2) - 0.5) * 2.0, abs(vnoise(wall.yx * 5.7 + 7.0) - 0.5) * 2.0 + 0.12));
-          col *= mix(0.55, 1.08, r); bump = r * 0.05;
-        } else if (kind < 4.5 || kind > 8.5) {
+          // Rosettes with leaves curling away on both sides
+          vec2 c = vec2(fract(wall.x / 0.92) - 0.5, fract(wall.y / 0.92) - 0.5) * 0.92; float d = length(c), a = atan(c.y, c.x), seen = 1.0 - smoothstep(0.03, 0.1, fw);
+          float r = d < 0.17 ? 0.5 + 0.5 * cos(a * 8.0) * smoothstep(0.03, 0.09, d) : smoothstep(-0.5, 0.6, sin(d * 26.0 - a * sign(c.x) * 2.0));
+          col *= mix(0.82, mix(0.62, 1.04, r) * smoothstep(0.62, 0.42, d) + 0.3 * smoothstep(0.42, 0.62, d), seen); bump = r * 0.03 * seen;
+        } else if (kind < 4.5 || abs(kind - 9.0) < 0.5) {
           vec2 room = floor(vec2(wall.x / 3.7, vWPos.y / 3.3)); float luck = hash21(room * 1.37 + floor(wn.xz * 5.0));
           col = mix(col, vec3(0.42, 0.38, 0.31), step(0.72, luck) * 0.4) * (0.75 + 0.5 * vnoise(wall * vec2(0.9, 0.35)));
           rough = 0.1; metal = 0.25; glow = vKind.y * step(0.38, luck) * (0.35 + 0.9 * fract(luck * 7.0)) * mix(vec3(1.0, 0.6, 0.26), vec3(1.0, 0.82, 0.56), fract(luck * 13.0));
@@ -72,17 +75,28 @@ function landmarkMaterial(uTime: { value: number }, leaves = false) {
             col = mix(col, vec3(0.5, 0.46, 0.38) * (0.8 + 0.2 * sin(wall.x * 40.0) * (1.0 - smoothstep(0.02, 0.06, fw))), cloth * 0.75); col = mix(col, vec3(0.62, 0.6, 0.55), frame);
             rough = mix(rough, 0.7, max(frame, cloth * 0.6)); metal *= 1.0 - max(frame, cloth); glow *= 1.0 - 0.6 * max(frame, cloth);
           }
-        } else if (kind < 5.5) {
-          float seam = (1.0 - smoothstep(0.03, 0.05 + fw, abs(fract(wall.x / 0.62) - 0.5) * 0.62)) * step(length(fwidth(wn)), 1e-3); // flat roofs only, domes would ripple
+        } else if (kind > 9.5 && kind < 10.5) {
+          col *= mix(vec3(1.25, 1.02, 0.8), vec3(0.72, 0.86, 0.6), smoothstep(0.35, 0.65, fbm2(vWPos.xz * 0.5))) * (0.65 + 0.7 * mix(0.5, vnoise(vWPos.xz * 7.0), 1.0 - smoothstep(0.05, 0.3, fw))); rough = 1.0;
+        } else if (kind > 10.5 && kind < 11.5) {
+          // Round clay tiles: rows down the slope, each tile fired a little differently
+          vec2 t = vec2(wall.x / 0.24, vWPos.y / max(0.05, sqrt(1.0 - wn.y * wn.y)) / 0.36); t.x += 0.5 * step(0.5, fract(t.y * 0.5)); float seen = 1.0 - smoothstep(0.06, 0.2, fw), round0 = sin(fract(t.x) * 3.1416);
+          col *= (0.84 + 0.3 * fbm2(vWPos.xz * 0.6)) * mix(1.0, (0.72 + 0.5 * hash21(floor(t))) * (0.55 + 0.5 * round0) * mix(0.7, 1.0, smoothstep(0.0, 0.18, fract(t.y))), seen); bump = seen * 0.05 * round0;
+        } else if (kind > 12.5) {
+          // Rubble in rough courses: stones of every length, deep dark joints
+          float row = wall.y / 0.42 + (vnoise(wall * vec2(0.5, 0.3)) - 0.5) * 1.1, id = floor(row), x = wall.x / (0.5 + 0.7 * hash21(vec2(id, 3.0))) + (vnoise(wall * 1.3 + 9.0) - 0.5) * 0.4 + id * 0.37;
+          vec2 g = vec2(fract(x), fract(row)), e = (0.5 - abs(g - 0.5)) * vec2(0.8, 0.42); float seen = 1.0 - smoothstep(0.08, 0.3, fw), gap = (1.0 - smoothstep(0.015, 0.05 + fw, min(e.x, e.y))) * seen, luck = hash21(vec2(floor(x), id));
+          col *= mix(1.0, 0.62 + 0.7 * luck, seen) * (0.72 + 0.5 * fbm2(wall * 0.35)) * (0.82 + 0.36 * vnoise(wall * 9.0)) * (1.0 - 0.62 * gap); col = mix(col, col * vec3(0.88, 0.94, 1.02), step(0.6, fract(luck * 7.0))); bump = (0.05 * luck + 0.03 * vnoise(wall * 5.0)) * seen - gap * 0.06;
+        } else if (kind < 5.5 || kind > 11.5) {
+          float turn = atan(wn.x, wn.z) / 6.2832 * 16.0, seam = kind > 11.5 ? (1.0 - smoothstep(0.02, 0.035 + fwidth(turn), 0.5 - abs(fract(turn) - 0.5))) * step(fwidth(turn), 0.4) * smoothstep(0.97, 0.9, wn.y) : (1.0 - smoothstep(0.03, 0.05 + fw, abs(fract(wall.x / 0.62) - 0.5) * 0.62)) * step(abs(wn.y), 0.95);
           col *= mix(0.72, 1.18, fbm2(vWPos.xz * 0.5 + vWPos.y * 0.3)) * (1.0 - 0.25 * seam * (1.0 - smoothstep(0.1, 0.4, fw))); rough = 0.6; bump = seam * 0.02;
-        } else if (kind > 6.5) {
+        } else if (kind > 6.5 && kind < 7.5) {
           // Curtain wall: pale floor bands and slim mullions around dark panes
           vec2 g = wall / vec2(1.62, 3.4), f = fract(g), w = vec2(fw) / vec2(1.62, 3.4);
           float band = smoothstep(0.76 - w.y, 0.76 + w.y, f.y) * upright, rib = (1.0 - smoothstep(0.045, 0.045 + w.x, 0.5 - abs(f.x - 0.5))) * upright, luck = hash21(floor(g) * 0.73 + floor(wn.xz * 5.0)), pane = (1.0 - max(band, rib)) * upright;
           col = mix(col, vec3(0.045, 0.062, 0.072) * (0.7 + 0.9 * luck), pane); rough = mix(0.7, 0.09, pane); metal = 0.45 * pane;
           glow = vKind.y * pane * step(0.72, luck) * (0.12 + 0.5 * fract(luck * 7.0)) * vec3(1.0, 0.78, 0.5);
         }
-        if (kind < 3.5 || abs(kind - 5.0) < 0.5 || abs(kind - 8.0) < 0.5) glow = col * vKind.y * vec3(1.0, 0.68, 0.36);`}
+        if (kind < 3.5 || abs(kind - 5.0) < 0.5 || abs(kind - 8.0) < 0.5 || kind > 9.5) glow = col * vKind.y * vec3(1.0, 0.68, 0.36);`}
         diffuseColor.rgb = col;`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;").replace("#include <metalnessmap_fragment>", "float metalnessFactor = metal;")
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance *= glow;")
@@ -106,11 +120,12 @@ const rim = ({ x, y, w, h, arch }: Hole, grow = 0): P2[] => {
 };
 interface Glazing { trim?: number; hex?: string; bars?: [across: number, up: number]; frame?: string; glass?: string; depth?: number; sill?: boolean; key?: boolean }
 
-class Mason {
+export class Mason {
   at = new THREE.Matrix4();
   flood = 0; // floodlight at the foot of the walls, fading upwards from `foot`
   foot = 0;
   drop = ""; // faces that every box leaves out
+  private shade = 1; // paint for corners the sky does not reach
   private pos: number[] = []; private nrm: number[] = []; private uv: number[] = []; private col: number[] = [];
 
   add(source: THREE.BufferGeometry, hex: string, kind = PLAIN, light = -1) {
@@ -119,7 +134,7 @@ class Mason {
       up.fromBufferAttribute(p, i).applyMatrix4(this.at); this.pos.push(up.x, up.y, up.z);
       this.uv.push(kind, light >= 0 ? light : this.flood * Math.exp(-Math.max(0, up.y - this.foot) / 9));
       up.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(turn).normalize(); this.nrm.push(up.x, up.y, up.z);
-      this.col.push(c.r, c.g, c.b);
+      this.col.push(c.r * this.shade, c.g * this.shade, c.b * this.shade);
     }
     g.dispose(); source.dispose();
   }
@@ -152,7 +167,7 @@ class Mason {
     this.add(new THREE.ShapeGeometry(shape), hex, kind);
     for (const o of holes) {
       const edge = rim(o), z = -(o.depth ?? 0.45);
-      for (let i = 0; i < edge.length; i++) { const [ax, ay] = edge[i], [bx, by] = edge[(i + 1) % edge.length]; this.quad([ax, ay, 0], [ax, ay, z], [bx, by, z], [bx, by, 0], hex); }
+      for (let i = 0; i < edge.length; i++) { const [ax, ay] = edge[i], [bx, by] = edge[(i + 1) % edge.length]; this.shade = by < ay - 0.01 || ay < by - 0.01 ? 0.8 : ay > o.y + 0.1 ? 0.5 : 1; this.quad([ax, ay, 0], [ax, ay, z], [bx, by, z], [bx, by, 0], hex); this.shade = 1; }
       this.window(o, z);
     }
   }
@@ -160,6 +175,7 @@ class Mason {
   window(o: Hole & Glazing, z = 0.02) {
     const { trim = 0.22, hex = "#fff3dc", bars = [2, 3], frame = "#4a4238", glass = "#4b5a62", sill = true, key = false } = o, edge = rim(o), out = rim(o, trim), f = Math.max(0.12, z + 0.1), top = o.y + o.h + (o.arch ? o.w / 2 : 0);
     this.add(new THREE.ShapeGeometry(new THREE.Shape(edge.map(([x, y]) => new THREE.Vector2(x, y)))).translate(0, 0, z), glass, GLASS, 1);
+    if (z < -0.3 && !o.arch) this.quad([o.x - o.w / 2, top + z * 0.6, z + 0.02], [o.x + o.w / 2, top + z * 0.6, z + 0.02], [o.x + o.w / 2, top, z + 0.02], [o.x - o.w / 2, top, z + 0.02], "#1d2327");
     for (let i = 0; i + 1 < edge.length && trim > 0; i++) {
       const [ax, ay] = edge[i], [bx, by] = edge[i + 1], [cx, cy] = out[i], [dx, dy] = out[i + 1];
       this.quad([cx, cy, f], [ax, ay, f], [bx, by, f], [dx, dy, f], hex); this.quad([cx, cy, -0.02], [cx, cy, f], [dx, dy, f], [dx, dy, -0.02], hex);
@@ -207,7 +223,8 @@ class Mason {
 
 // --- Building parts that repeat ------------------------------------------------
 
-const SAND = "#f2cf9f", CREAM = "#ffeccd", STONE = "#e2c093", GREEN = "#7fae98", GOLD = "#d9b45a", IRON = "#33363a";
+export const SAND = "#ead1a8", CREAM = "#f8e8cb", STONE = "#d8bf98";
+const GREEN = "#7fae98", GOLD = "#d9b45a", IRON = "#33363a";
 
 const PALACE_W = 5.2, PALACE_H = 13.2;
 /** One bay of the casino: a tall round-arched window over a balustrade, carving, an attic window and the cornice. */
@@ -250,7 +267,7 @@ function hotelBay() {
 function cafeBay() {
   const m = new Mason(), w = 4.4, red = "#b8382c", white = "#f7efe0"; m.flood = 0.9; m.drop = "b";
   m.panel(w, -4, 5.6, SAND, ASHLAR, [{ x: 0, y: 0.15, w: 2.9, h: 2.5, arch: true, bars: [4, 2], trim: 0.28, depth: 0.4, hex: CREAM, glass: "#4c4a40", frame: "#2f4a3c", sill: false }]);
-  m.box(CREAM, 0.7, 5.4, 0.5, -w / 2, 2.7, 0.05); m.box(CREAM, w, 0.4, 0.8, 0, 5.6, 0.2); m.box(CREAM, w, 0.3, 1.1, 0, 5.9, 0.3); m.balustrade(CREAM, w, 6.05, 0.4, 0.6, 0.95); m.box(CREAM, 0.6, 1.2, 0.6, -w / 2, 6.6, 0.4);
+  m.box(CREAM, 0.7, 5.4, 0.5, -w / 2, 2.7, 0.05); m.drop = ""; m.box(CREAM, w, 0.4, 0.8, 0, 5.6, 0.2); m.box(CREAM, w, 0.3, 1.1, 0, 5.9, 0.3); m.balustrade(CREAM, w, 6.05, 0.4, 0.6, 0.95); m.box(CREAM, 0.6, 1.2, 0.6, -w / 2, 6.6, 0.4); m.drop = "b";
   for (let k = 0; k < 8; k++) {
     const a = (k / 8 - 0.5) * 4, b = a + 0.5, hex = k % 2 ? white : red;
     m.quad([a, 3.05, 2.1], [b, 3.05, 2.1], [b, 4.2, 0.12], [a, 4.2, 0.12], hex); m.quad([b, 3.03, 2.1], [a, 3.03, 2.1], [a, 4.18, 0.12], [b, 4.18, 0.12], hex); m.quad([a, 2.72, 2.11], [b, 2.72, 2.11], [b, 3.05, 2.11], [a, 3.05, 2.11], hex);
@@ -268,7 +285,7 @@ function arcadeBay() {
 }
 
 /** Flat-topped stone pine: bare leaning trunk, a fan of branches and a few wide, thin crowns. */
-function umbrellaPine() {
+export function umbrellaPine() {
   const m = new Mason(), r = mulberry(5), bark = "#7a5f49", top = new THREE.Vector3(0.7, 6.6, 0.3);
   const limb = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number) => m.add(new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), 6, 1, true).translate(0, a.distanceTo(b) / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize())).translate(a.x, a.y, a.z), bark);
   limb(new THREE.Vector3(0, -0.6, 0), new THREE.Vector3(0.45, 3.4, 0.1), 0.42, 0.3); limb(new THREE.Vector3(0.45, 3.3, 0.1), top, 0.3, 0.24);
@@ -282,7 +299,7 @@ function umbrellaPine() {
 }
 
 /** Round shrub, about 1.6 m across. */
-const shrub = () => { const m = new Mason(); for (const [x, y, z, r] of [[0, 0.5, 0, 0.8], [0.6, 0.4, 0.3, 0.58], [-0.5, 0.38, -0.35, 0.6]]) m.add(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.85, 1).translate(x, y, z), "#ffffff", LEAF); return m.mesh(); };
+export const shrub = () => { const m = new Mason(); for (const [x, y, z, r] of [[0, 0.5, 0, 0.8], [0.6, 0.4, 0.3, 0.58], [-0.5, 0.38, -0.35, 0.6]]) m.add(new THREE.IcosahedronGeometry(r, 1).scale(1, 0.85, 1).translate(x, y, z), "#ffffff", LEAF); return m.mesh(); };
 
 const LEAN = 0.5; // how far the flagpoles tip out from the wall
 /** A flag in red over white; its cloth blows level although the pole leans. */
@@ -371,24 +388,25 @@ export function buildLandmarks({ kit, squareY, paving, to, beside, claim, nightL
         m.add(new THREE.CylinderGeometry(1.15, 1.15, 0.3, 18).rotateX(Math.PI / 2).translate(0, h + 1.9, -0.4), GOLD); m.add(new THREE.CylinderGeometry(0.95, 0.95, 0.34, 18).rotateX(Math.PI / 2).translate(0, h + 1.9, -0.39), "#fbfaf4");
       }
       m.at.copy(top); m.box(CREAM, w - 0.9, 3, w - 0.9, 0, h + 1.9, 0); m.box(CREAM, w - 0.2, 0.35, w - 0.2, 0, h + 3.5, 0);
-      m.add(new THREE.SphereGeometry(w * 0.5, 16, 8, 0, 7, 0, 1.6).scale(1, 1.2, 1).translate(0, h + 3.6, 0), GREEN, COPPER); m.drum(CREAM, 0.7, 0.6, 1.8, 0, h + 3.4 + w * 0.6, 0, PLAIN, 8); m.add(new THREE.ConeGeometry(0.5, 3, 8).translate(0, h + 6.6 + w * 0.6, 0), GOLD);
+      m.add(new THREE.SphereGeometry(w * 0.5, 16, 8, 0, 7, 0, 1.6).scale(1, 1.2, 1).translate(0, h + 3.6, 0), GREEN, DOME); m.drum(CREAM, 0.7, 0.6, 1.8, 0, h + 3.4 + w * 0.6, 0, PLAIN, 8); m.add(new THREE.ConeGeometry(0.5, 3, 8).translate(0, h + 6.6 + w * 0.6, 0), GOLD);
     };
     for (const s of [-1, 1]) { m.at.copy(front0).multiply(new THREE.Matrix4().makeTranslation(s * 15, 0, 16)); tower(6.6, 21.5); }
     /** Round corner pavilion, the part that meets the car first. */
-    const turret = ([x, , z]: P3, r: number, h: number) => {
+    const turret = ([x, , z]: P3, r: number, h: number, tall: number) => {
       m.at.makeTranslation(x, Y, z); m.drum(STONE, r + 0.35, r + 0.35, 27, 0, -26, 0, RUSTIC); m.drum(SAND, r, r, h - 1, 0, 1, 0, ASHLAR);
       for (const [y, d, t] of [[1, 0.6, 0.35], [8.6, 0.3, 0.3], [h - 1.2, 0.45, 0.4], [h - 0.5, 0.95, 0.35], [h - 0.15, 1.2, 0.3]]) m.drum(CREAM, r + d, r + d, t, 0, y, 0);
-      m.drum(SAND, r - 0.6, r - 0.6, 6.2, 0, h, 0, ASHLAR); m.drum(CREAM, r + 0.1, r + 0.1, 0.5, 0, h + 6, 0);
+      m.drum(SAND, r - 0.6, r - 0.6, tall, 0, h, 0, ASHLAR); m.drum(CREAM, r + 0.1, r + 0.1, 0.5, 0, h + tall - 0.2, 0);
       for (let s = 0; s < 8; s++) {
         const a = ((s + 0.5) * Math.PI) / 4, f = Math.cos(Math.PI / 16); // the drums have sixteen sides, a window takes every other one
         m.at.makeTranslation(x, Y, z).multiply(new THREE.Matrix4().makeRotationY(a - Math.PI / 16)).multiply(new THREE.Matrix4().makeTranslation(0, 0, r * f));
         m.window({ x: 0, y: 1.9, w: 1.15, h: 4.8, arch: true, trim: 0.22, hex: CREAM, bars: [2, 4], glass: "#6a7780" }); m.window({ x: 0, y: 9.4, w: 0.9, h: 1.4, trim: 0.18, hex: CREAM, bars: [2, 1] });
-        m.at.multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.6 * f)); m.window({ x: 0, y: h + 0.7, w: 0.95, h: 3.4, arch: true, trim: 0.2, hex: CREAM, glass: "#3c464c", sill: false });
+        m.at.multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.6 * f)); m.window({ x: 0, y: h + 0.7, w: 0.95, h: tall - 2.4, arch: true, trim: 0.2, hex: CREAM, glass: "#3c464c", sill: false });
       }
-      m.at.makeTranslation(x, Y, z); m.add(new THREE.SphereGeometry(r, 18, 9, 0, 7, 0, 1.6).scale(1, 1.05, 1).translate(0, h + 6.4, 0), GREEN, COPPER);
-      m.drum(CREAM, 0.8, 0.7, 1.9, 0, h + 6.2 + r, 0, PLAIN, 8); m.add(new THREE.SphereGeometry(0.95, 10, 5, 0, 7, 0, 1.6).translate(0, h + 8 + r, 0), GREEN, COPPER); m.add(new THREE.ConeGeometry(0.16, 2.6, 6).translate(0, h + 10 + r, 0), GOLD);
+      m.at.makeTranslation(x, Y, z); m.add(new THREE.SphereGeometry(r, 18, 9, 0, 7, 0, 1.6).scale(1, 1.05, 1).translate(0, h + tall + 0.2, 0), GREEN, DOME);
+      m.drum(CREAM, 0.8, 0.7, 1.9, 0, h + tall + r, 0, PLAIN, 8); m.add(new THREE.SphereGeometry(0.95, 10, 5, 0, 7, 0, 1.6).translate(0, h + tall + 1.8 + r, 0), GREEN, DOME); m.add(new THREE.ConeGeometry(0.16, 2.6, 6).translate(0, h + tall + 3.6 + r, 0), GOLD);
     };
-    turret(sw, 4.4, PALACE_H); turret(nw, 4.4, PALACE_H); turret(north[0], 3.6, PALACE_H); turret(south[1], 3.6, PALACE_H);
+    const inward = ([x, y, z]: P3, d: number): P3 => { const l = Math.hypot(mid[0] - dx * 25 - x, mid[2] - dz * 25 - z); return [x + ((mid[0] - dx * 25 - x) / l) * d, y, z + ((mid[2] - dz * 25 - z) / l) * d]; };
+    turret(inward(sw, 0.9), 4.1, PALACE_H, 4.4); turret(inward(nw, 0.9), 4.1, PALACE_H, 4.4); turret(north[0], 3.6, PALACE_H, 6.2); turret(south[1], 3.6, PALACE_H, 6.2);
     // Red and white along the road, on every other pier
     flank.slice(1, -1).forEach(([x, , z], i) => { const a = flank[i], b = flank[i + 2], l2 = Math.hypot(b[0] - a[0], b[2] - a[2]), fx = -(b[2] - a[2]) / l2, fz = (b[0] - a[0]) / l2; flags.push(facing(x + fx * 0.8, Y + 5.4, z + fz * 0.8, fx, fz).multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2)).multiply(new THREE.Matrix4().makeRotationZ(-LEAN))); });
     claimFront(flank, 12, 4); claimFront(north, 34, 3); claim(mid[0] + dx * 15, mid[2] + dz * 15, dx, dz, 56, 30);
@@ -410,15 +428,16 @@ export function buildLandmarks({ kit, squareY, paving, to, beside, claim, nightL
   {
     const m = new Mason(); m.flood = 0.55;
     for (const [from, to, tint, gate] of [[0.2035, 0.2492, "#ffffff", 0.236], [0.2575, 0.2885, "#fff2dd", 0.27]] as Array<[number, number, string, number]>) {
-      const y = beside((from + to) / 2, 0, 5).y, path = front(from, to, 0, 5, HOTEL_W * 2.5, y), found = bays(path, HOTEL_W); m.foot = y;
+      const y = beside((from + to) / 2, 0, 5).y, path = front(from, to, 0, 5, HOTEL_W * 2.5, y), rear = Mason.shift(path, -13.7), found = bays(path, HOTEL_W); m.foot = y;
+      const ends = [[rear[0], path[0]], [path[path.length - 1], rear[rear.length - 1]]].flatMap((p) => bays(Mason.shift(p, 0.7), HOTEL_W)); hotels.push(...ends); ends.forEach(() => hotelTint.push(C(tint)));
       hotels.push(...found); found.forEach(() => hotelTint.push(C(tint))); claimFront(path, 16, 3);
       m.body(Mason.shift(path, -0.7), 13, -8, 16.4, "#e9d6b2"); m.shelf(Mason.shift(path, 0.95), Mason.shift(path, -0.7), 16.76, CREAM); m.body(Mason.shift(path, -1.75), 10.6, 16, HOTEL_H + 3.2, "#6f7f84", COPPER, "#8f8a80");
       // Domed corners close each front
-      for (const [x, , z] of [path[0], path[path.length - 1]]) {
-        m.at.makeTranslation(x, y, z); m.drum(STONE, 3.3, 3.3, 13.3, 0, -8, 0, RUSTIC); m.drum("#f3e2c1", 3.1, 3.1, 14, 0, 5.3, 0, ASHLAR);
+      for (const [x, , z0] of [path[0], path[path.length - 1]]) {
+        m.at.makeTranslation(x, y, z0); m.drum(STONE, 3.3, 3.3, 13.3, 0, -8, 0, RUSTIC); m.drum("#f3e2c1", 3.1, 3.1, 14, 0, 5.3, 0, ASHLAR);
         for (const [h, r] of [[5.2, 3.6], [16.1, 3.7], [16.5, 4], [19.2, 3.5]]) m.drum(CREAM, r, r, 0.42, 0, h, 0);
-        for (let s = 0; s < 8; s++) { m.at.makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationY(((s + 0.25) * Math.PI) / 4 + Math.PI / 16)).multiply(new THREE.Matrix4().makeTranslation(0, 0, 3.05)); for (const [h, t, a] of [[1, 2, 1], [6, 2.4, 0], [9.6, 2.3, 0], [13.1, 1.8, 0]]) m.window({ x: 0, y: h, w: 0.8, h: t, arch: a > 0, trim: 0.13, bars: [2, 2], hex: CREAM, sill: false }); }
-        m.at.makeTranslation(x, y, z); m.add(new THREE.SphereGeometry(3.2, 16, 8, 0, 7, 0, 1.6).scale(1, 1.3, 1).translate(0, 19.5, 0), GREEN, COPPER); m.drum(CREAM, 0.5, 0.4, 1.2, 0, 23.4, 0, PLAIN, 8); m.add(new THREE.ConeGeometry(0.3, 2.4, 6).translate(0, 25.6, 0), GOLD);
+        for (let s = 0; s < 8; s++) { for (const [h, t, a, z] of [[1, 2, 1, 3.24], [6, 2.4, 0, 3.04], [9.6, 2.3, 0, 3.04], [13.1, 1.8, 0, 3.04]]) { m.at.makeTranslation(x, y, z0).multiply(new THREE.Matrix4().makeRotationY(((s + 0.25) * Math.PI) / 4)).multiply(new THREE.Matrix4().makeTranslation(0, 0, z)); m.window({ x: 0, y: h, w: 0.8, h: t, arch: a > 0, trim: 0.13, bars: [2, 2], hex: CREAM, sill: false }); } }
+        m.at.makeTranslation(x, y, z0); m.add(new THREE.SphereGeometry(3.2, 16, 8, 0, 7, 0, 1.6).scale(1, 1.3, 1).translate(0, 19.5, 0), GREEN, DOME); m.drum(CREAM, 0.5, 0.4, 1.2, 0, 23.4, 0, PLAIN, 8); m.add(new THREE.ConeGeometry(0.3, 2.4, 6).translate(0, 25.6, 0), GOLD);
       }
       m.at.identity();
       const p = beside(gate, 0, 5), g = facing(p.x, y, p.z, -p.ox, -p.oz); m.at.copy(g);
@@ -469,8 +488,8 @@ export function buildLandmarks({ kit, squareY, paving, to, beside, claim, nightL
     const garden = (from: number, to: number, off: number, h: number, deep: number, rise: number) => {
       // The far end comes down to the pavement
       const path = front(from, to, 0, off, 6), n = path.length - 1, low = (i: number) => Math.min(1, 0.3 + (n - i) * 0.25), top = path.map(([x, y, z], i): P3 => [x, y + h * low(i), z]), back = Mason.shift(top, -deep).map(([x, y, z], i): P3 => [x, y + rise * low(i), z]);
-      for (let i = 0; i < n; i++) m.quad([path[i][0], path[i][1] - 4, path[i][2]], [path[i + 1][0], path[i + 1][1] - 4, path[i + 1][2]], top[i + 1], top[i], "#d9bf95", ASHLAR); m.band(Mason.shift(top, 0.14), -0.1, 0.24, CREAM); m.shelf(Mason.shift(top, 0.14), Mason.shift(top, -0.5), 0.24, CREAM); m.band(Mason.shift(top, -0.5).reverse(), -0.1, 0.24, CREAM);
-      for (let i = 0; i < n; i++) m.quad(top[i], top[i + 1], back[i + 1], back[i], "#66733f"); m.band([...back].reverse(), -14, 0, "#cbb58c", ASHLAR); m.band([back[0], top[0]], -14, 0, "#cbb58c", ASHLAR); m.band([top[n], back[n]], -14, 0, "#cbb58c", ASHLAR);
+      for (let i = 0; i < n; i++) m.quad([path[i][0], path[i][1] - 4, path[i][2]], [path[i + 1][0], path[i + 1][1] - 4, path[i + 1][2]], top[i + 1], top[i], "#c9b594", RUBBLE); m.band(Mason.shift(top, 0.14), -0.1, 0.24, CREAM); m.shelf(Mason.shift(top, 0.14), Mason.shift(top, -0.5), 0.24, CREAM); m.band(Mason.shift(top, -0.5).reverse(), -0.1, 0.24, CREAM);
+      for (let i = 0; i < n; i++) m.quad(top[i], top[i + 1], back[i + 1], back[i], "#6f7d44", GRASS); m.band([...back].reverse(), -14, 0, "#b9a688", RUBBLE); m.band([back[0], top[0]], -14, 0, "#b9a688", RUBBLE); m.band([top[n], back[n]], -14, 0, "#b9a688", RUBBLE);
       const hedge = [Mason.shift(top, -0.7), Mason.shift(top, -1.5)]; green.band(hedge[0], 0.1, 1.15, "#54752f", LEAF); green.shelf(hedge[0], hedge[1], 1.15, "#5f8236", LEAF); green.band([...hedge[1]].reverse(), 0, 1.15, "#54752f", LEAF); green.band([hedge[1][0], hedge[0][0]], 0, 1.15, "#54752f", LEAF); green.band([hedge[0][n], hedge[1][n]], 0, 1.15, "#54752f", LEAF);
       claimFront(path, deep + 1, 1); return { path, top, back };
     };
@@ -483,11 +502,11 @@ export function buildLandmarks({ kit, squareY, paving, to, beside, claim, nightL
     {
       const N = 8, at = (i: number, u0: number, u1: number, off: number): P3 => { const p = beside(u0 + ((u1 - u0) * i) / N, 0, off); return [p.x, p.y, p.z]; };
       const foot = Array.from({ length: N + 1 }, (_, i) => at(i, 0.3912, 0.3985, 1.5)), head = Array.from({ length: N + 1 }, (_, i) => at(i, 0.3472, 0.3372, 1.2));
-      const step = (t: number, y: number) => foot.map((a, i): P3 => { const b = head[i]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - 0.1 - a[1]) * y, a[2] + (b[2] - a[2]) * t]; }), face = (low: P3[], high: P3[]) => { for (let i = 0; i < N; i++) m.quad(low[i], low[i + 1], high[i + 1], high[i], "#d9bf95", ASHLAR); };
+      const step = (t: number, y: number) => foot.map((a, i): P3 => { const b = head[i]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - 0.1 - a[1]) * y, a[2] + (b[2] - a[2]) * t]; }), face = (low: P3[], high: P3[]) => { for (let i = 0; i < N; i++) m.quad(low[i], low[i + 1], high[i + 1], high[i], "#c9b594", RUBBLE); };
       const rows: Array<[P3[], P3[]]> = [[step(0, 0.34), step(0.34, 0.37)], [step(0.34, 0.74), step(0.68, 0.77)], [step(0.68, 0.98), step(1, 1)]];
-      face(step(0, -0.15), rows[0][0]); face(rows[0][1], rows[1][0]); face(rows[1][1], rows[2][0]); m.band([rows[2][1][N], rows[0][0][N]].reverse(), -6, 0, "#cbb58c", ASHLAR);
+      face(step(0, -0.15), rows[0][0]); face(rows[0][1], rows[1][0]); face(rows[1][1], rows[2][0]); m.band([rows[2][1][N], rows[0][0][N]].reverse(), -6, 0, "#b9a688", RUBBLE);
       rows.forEach(([a, b], k) => {
-        for (let i = 0; i < N; i++) m.quad(a[i], a[i + 1], b[i + 1], b[i], "#66733f");
+        for (let i = 0; i < N; i++) m.quad(a[i], a[i + 1], b[i + 1], b[i], "#6f7d44", GRASS);
         const rim = Mason.shift(a, 0.1); m.band(rim, -0.15, 0.14, CREAM); m.shelf(rim, Mason.shift(a, -0.4), 0.14, CREAM);
         for (let i = 2; i < N; i++) { green.band([a[i], a[i + 1]].map((p, j): P3 => [p[0] * 0.9 + b[i + j][0] * 0.1, p[1], p[2] * 0.9 + b[i + j][2] * 0.1]), 0, 0.8, "#54752f", LEAF); for (let q = 0; q < 2; q++) { const s = 0.3 + rand() * 0.5, t = rand(), n = (j: 0 | 1 | 2) => (a[i][j] * (1 - t) + a[i + 1][j] * t) * (1 - s) + (b[i][j] * (1 - t) + b[i + 1][j] * t) * s; bush(n(0), n(1) - 0.1, n(2), 0.6 + rand() * 0.5, 0.4); } }
         if (k < 2) palm((a[N - 1][0] + b[N - 1][0]) / 2, a[N - 1][1], (a[N - 1][2] + b[N - 1][2]) / 2, 0.55);
@@ -562,5 +581,5 @@ function house(m: Mason, at: THREE.Matrix4, w: number, d: number, floors: number
     m.box("#efe2c6", a + 0.3, 0.3, 0.3, 0, F + 0.1, 0.05); m.box("#efe2c6", a + 1, 0.35, 1.1, 0, h + 0.1, 0.1); m.box("#cdb388", a, 6, 0.3, 0, -3, 0, RUSTIC);
     if (!s) { m.box("#efe2c6", a * 0.62, 0.2, 1.2, 0, F + 0.35, 0.6); m.box(IRON, a * 0.62, 0.07, 0.07, 0, F + 1.45, 1.15); for (let k = 0; k <= 26; k++) m.box(IRON, 0.035, 1, 0.035, (k / 26 - 0.5) * a * 0.62, F + 0.95, 1.15); }
   }
-  m.at.copy(at); m.hip("#b96a47", w + 1.8, 2.6, d + 1.8, 0, h + 0.25, 0); m.at.identity();
+  m.at.copy(at); m.hip("#c27a55", w + 1.8, 2.6, d + 1.8, 0, h + 0.25, 0, TILED); for (const [x, z] of [[-w * 0.22, 1.2], [w * 0.2, -1.5]]) { m.box("#dcc6a0", 1.1, 2.4, 0.8, x, h + 2.4, z, ASHLAR); m.box("#c27a55", 1.3, 0.2, 1, x, h + 3.7, z); } m.at.identity();
 }

@@ -295,17 +295,8 @@ function ChartControlHeader({
                     : "bg-brand text-white hover:bg-[#ff1e17] shadow-[0_0_12px_rgba(225,6,0,0.28)]",
                 )}
               >
-                {isPlaying ? (
-                  <>
-                    <Pause className="h-3 w-3 fill-current" />
-                    Pause
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-3 w-3 fill-current" />
-                    Play
-                  </>
-                )}
+                {isPlaying ? <Pause className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
+                <span>{isPlaying ? "Pause" : "Play"}</span>
               </button>
 
               <button

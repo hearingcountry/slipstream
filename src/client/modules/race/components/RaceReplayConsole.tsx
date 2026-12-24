@@ -1440,17 +1440,8 @@ export function RaceReplayConsole({
               className="h-8 min-w-[84px] gap-1.5 font-semibold"
               aria-label={isPlaying ? "Pause race replay" : "Play race replay"}
             >
-              {isPlaying ? (
-                <>
-                  <Pause className="h-3.5 w-3.5" />
-                  Pause
-                </>
-              ) : (
-                <>
-                  <Play className="h-3.5 w-3.5 fill-current" />
-                  Play
-                </>
-              )}
+              {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+              <span>{isPlaying ? "Pause" : "Play"}</span>
             </Button>
 
             <Button

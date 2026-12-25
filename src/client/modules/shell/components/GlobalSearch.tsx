@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Search } from "@/components/ui/icons";
 import { api } from "@/lib/api";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { SearchHit, SeasonOverviewResponse } from "@shared/types";
 
 /** Loads the page's data while the pointer rests on a result. */
@@ -15,6 +17,7 @@ function prefetch({ type, to }: SearchHit) {
 }
 
 export function GlobalSearch({ year }: { year: number }) {
+  const locale = useSlipstreamStore((s) => s.language);
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | "Driver" | "Constructor" | "Race">("all");
@@ -88,7 +91,7 @@ export function GlobalSearch({ year }: { year: number }) {
       type: "Constructor", label: entry.teamName, detail: String(seasonYear), to: `/constructors/${entry.constructorId}?year=${seasonYear}`,
     });
     for (const race of data.races) items.set(`/${seasonYear}/race/${race.round}`, {
-      type: "Race", label: race.shortName, detail: `${seasonYear} · Round ${race.round} · ${race.circuitName}`, to: `/${seasonYear}/race/${race.round}`,
+      type: "Race", label: race.shortName, detail: `${seasonYear} · ${t("nav.round", locale)} ${race.round} · ${race.circuitName}`, to: `/${seasonYear}/race/${race.round}`,
     });
     // The open season first, then every other season without repeating a page.
     const found = new Map([...items].filter(([, item]) => `${item.label} ${item.type} ${item.detail}`.toLocaleLowerCase().includes(needle)));
@@ -97,25 +100,25 @@ export function GlobalSearch({ year }: { year: number }) {
       if (!found.has(key)) found.set(key, hit);
     }
     return [...found.values()].filter((item) => category === "all" || item.type === category).slice(0, 40);
-  }, [data, hits, term, category]);
+  }, [data, hits, term, category, locale]);
 
   return <>
     <button type="button" onClick={() => { dialog.current?.showModal(); setOpen(true); }}
       className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-muted-foreground hover:text-white"
-      aria-label="Search drivers, constructors and races">
-      <Search className="size-4" /><span className="hidden sm:inline">Search</span><span className="hidden text-xs lg:inline">Ctrl K</span>
+      aria-label={t("search.label", locale)}>
+      <Search className="size-4" /><span className="hidden sm:inline">{t("search.button", locale)}</span><span className="hidden text-xs lg:inline">Ctrl K</span>
     </button>
     <dialog ref={dialog} onClose={() => { setOpen(false); setQuery(""); setCategory("all"); }}
       className="fixed inset-0 m-auto max-h-[min(80vh,700px)] w-[min(94vw,560px)] overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
       <div className="flex items-center gap-2 border-b border-border p-4">
         <Search className="size-5 text-muted-foreground" />
         <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} type="search"
-          aria-label="Search drivers, constructors and races" placeholder={`Search ${year} drivers, teams, races…`}
+          aria-label={t("search.label", locale)} placeholder={t("search.placeholder", locale, { year })}
           className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-        <button type="button" onClick={() => dialog.current?.close()} className="rounded p-2 text-xs text-muted-foreground hover:text-white">Close</button>
+        <button type="button" onClick={() => dialog.current?.close()} className="rounded p-2 text-xs text-muted-foreground hover:text-white">{t("nav.close", locale)}</button>
       </div>
       <p className="px-4 pt-3 text-xs text-muted-foreground">Showing {year} first. Enter at least two characters to search every season since 1950.</p>
-      <div className="flex flex-wrap gap-1 px-4 pt-3" role="group" aria-label="Filter search results">
+      <div className="flex flex-wrap gap-1 px-4 pt-3" role="group" aria-label={t("search.filter", locale)}>
         {(["all", "Driver", "Constructor", "Race"] as const).map((filter) => (
           <button key={filter} type="button" aria-pressed={category === filter}
             onClick={() => setCategory(filter)}
@@ -125,23 +128,23 @@ export function GlobalSearch({ year }: { year: number }) {
                 ? "bg-accent text-white shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
                 : "text-muted-foreground hover:bg-white/[0.06] hover:text-white",
             )}>
-            {filter === "all" ? "All" : filter === "Race" ? "Races" : filter + "s"}
+            {filter === "all" ? t("search.all", locale) : filter === "Race" ? t("search.races", locale) : filter === "Driver" ? t("search.drivers", locale) : t("search.constructors", locale)}
           </button>
         ))}
       </div>
       <div className="max-h-[55vh] overflow-y-auto p-2">
-        {archiveLoading && <p className="p-3 text-sm text-muted-foreground" role="status">Searching other seasons…</p>}
-        {archiveError && <p className="p-3 text-sm text-amber-300" role="status">The other seasons could not be searched. Reopen search to retry.</p>}
-        {loading && <p className="p-3 text-sm text-muted-foreground" role="status">Loading search…</p>}
-        {error && <p className="p-3 text-sm text-red-300" role="alert">Search is unavailable. Close and try again.</p>}
-        {!loading && !error && !archiveLoading && results.length === 0 && <p className="p-3 text-sm text-muted-foreground">No results found.</p>}
+        {archiveLoading && <p className="p-3 text-sm text-muted-foreground" role="status">{t("search.archiveLoading", locale)}</p>}
+        {archiveError && <p className="p-3 text-sm text-amber-300" role="status">{t("search.archiveError", locale)}</p>}
+        {loading && <p className="p-3 text-sm text-muted-foreground" role="status">{t("search.loading", locale)}</p>}
+        {error && <p className="p-3 text-sm text-red-300" role="alert">{t("search.error", locale)}</p>}
+        {!loading && !error && !archiveLoading && results.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("search.empty", locale)}</p>}
         {results.map((item) => <Link key={item.to} to={item.to}
           onClick={() => dialog.current?.close()}
           onMouseEnter={() => prefetch(item)}
           onFocus={() => prefetch(item)}
           className="block rounded-lg px-3 py-2.5 transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-accent focus-visible:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <span className="block text-sm font-medium">{item.label}</span>
-          <span className="block text-xs text-muted-foreground">{item.type} · {item.detail}</span>
+          <span className="block text-xs text-muted-foreground">{item.type === "Driver" ? t("search.drivers", locale) : item.type === "Constructor" ? t("search.constructors", locale) : t("search.races", locale)} · {item.detail}</span>
         </Link>)}
       </div>
     </dialog>

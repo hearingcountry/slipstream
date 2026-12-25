@@ -27,6 +27,8 @@ import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { explainDriverStandings } from "@/components/charts/chart-explain";
 import { cn } from "@/lib/utils";
+import { count, DEFAULT_LOCALE, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   describeDelta,
   rankSnapshot,
@@ -80,21 +82,23 @@ interface ConstructorStandingTableRow extends ConstructorStandingRound {
 
 /** Places moved versus the previous round. Arrow + number + hidden sentence, so colour is never the only cue. */
 function PlaceChange({ delta }: { delta: StandingDelta | undefined }) {
+  const locale = useSlipstreamStore((s) => s.language);
   if (!delta) return null;
   const { places } = delta;
   const tone =
     places === null ? "text-sky-300" : places > 0 ? "text-emerald-400" : places < 0 ? "text-red-400" : "text-zinc-500";
   return (
-    <span className={cn("font-mono text-xs font-semibold tabular-nums", tone)} title={describeDelta(delta)}>
+    <span className={cn("font-mono text-xs font-semibold tabular-nums", tone)} title={describeDelta(delta, locale)}>
       <span aria-hidden="true">
-        {places === null ? "NEW" : places > 0 ? `▲${places}` : places < 0 ? `▼${-places}` : "–"}
+        {places === null ? t("season.delta.new", locale) : places > 0 ? `▲${places}` : places < 0 ? `▼${-places}` : "–"}
       </span>
-      <span className="sr-only">{describeDelta(delta)}</span>
+      <span className="sr-only">{describeDelta(delta, locale)}</span>
     </span>
   );
 }
 
 function PointsGained({ delta }: { delta: StandingDelta | undefined }) {
+  const locale = useSlipstreamStore((s) => s.language);
   if (!delta) return null;
   const { pointsGained } = delta;
   return (
@@ -105,7 +109,7 @@ function PointsGained({ delta }: { delta: StandingDelta | undefined }) {
       )}
     >
       {pointsGained > 0 ? `+${formatPoints(pointsGained)}` : "0"}
-      <span className="sr-only"> points in the last round</span>
+      <span className="sr-only">{t("season.delta.pointsLast", locale)}</span>
     </span>
   );
 }
@@ -129,10 +133,11 @@ function roundDelta<T extends RankedRow>(
 }
 
 function LineStyleBadge({ lineType, color }: { lineType: LineDashKind; color: string }) {
+  const locale = useSlipstreamStore((s) => s.language);
   if (lineType === "solid") {
     return (
       <span
-        title="Primary teammate (solid trajectory)"
+        title={t("season.line.primary", locale)}
         className="inline-block h-[2.5px] w-3.5 shrink-0 rounded-full"
         style={{ backgroundColor: color }}
       />
@@ -142,8 +147,8 @@ function LineStyleBadge({ lineType, color }: { lineType: LineDashKind; color: st
     <span
       title={
         lineType === "dashed"
-          ? "Teammate #2 (dashed trajectory)"
-          : "Reserve / Teammate #3 (dotted trajectory)"
+          ? t("season.line.second", locale)
+          : t("season.line.third", locale)
       }
       className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-1 py-0.5"
     >
@@ -189,6 +194,7 @@ function ChartControlHeader({
   onSpeedToggle,
   onScrub,
 }: ChartControlHeaderProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const maxIdx = Math.max(0, rounds.length - 1);
   const canPlay = rounds.length > 1;
   const firstRound = rounds[0] ?? 1;
@@ -204,7 +210,7 @@ function ChartControlHeader({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
         <div
           role="group"
-          aria-label="Championship visualization mode"
+          aria-label={t("chart.mode", locale)}
           className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs"
         >
           <button
@@ -219,7 +225,7 @@ function ChartControlHeader({
             )}
           >
             <TrendingUp className="h-3.5 w-3.5 text-red-400" />
-            Trajectory
+            {t("chart.trajectory", locale)}
           </button>
           <button
             type="button"
@@ -233,7 +239,7 @@ function ChartControlHeader({
             )}
           >
             <BarChart3 className="h-3.5 w-3.5 text-amber-400" />
-            Bar Race
+            {t("chart.barRace", locale)}
           </button>
         </div>
 
@@ -264,7 +270,7 @@ function ChartControlHeader({
               <>
                 <span className="text-zinc-600">·</span>
                 <span className="inline-flex shrink-0 items-center gap-1">
-                  <span className="text-zinc-500">Winner:</span>
+                  <span className="text-zinc-500">{t("chart.winner", locale)}</span>
                   {winnerColor && (
                     <span
                       className="h-1.5 w-1.5 rounded-full"
@@ -288,7 +294,7 @@ function ChartControlHeader({
                 type="button"
                 onClick={onPlayToggle}
                 disabled={!canPlay}
-                aria-label={isPlaying ? "Pause season playback" : "Play season playback"}
+                aria-label={isPlaying ? t("chart.pauseAria", locale) : t("chart.playAria", locale)}
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-xs font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
                   isPlaying
@@ -297,27 +303,27 @@ function ChartControlHeader({
                 )}
               >
                 {isPlaying ? <Pause className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
-                <span>{isPlaying ? "Pause" : "Play"}</span>
+                <span>{isPlaying ? t("chart.pause", locale) : t("chart.play", locale)}</span>
               </button>
 
               <button
                 type="button"
                 onClick={onReset}
                 disabled={!isMidSeason && !isPlaying}
-                title="Reset to final round"
-                aria-label="Reset to final round"
+                title={t("chart.resetAria", locale)}
+                aria-label={t("chart.resetAria", locale)}
                 className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.07] hover:text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <RotateCcw className="h-3 w-3" />
-                <span className="hidden sm:inline">Reset</span>
+                <span className="hidden sm:inline">{t("chart.reset", locale)}</span>
               </button>
 
               <button
                 type="button"
                 onClick={onSpeedToggle}
                 disabled={!canPlay}
-                title={`Playback speed: ${speed === "2x" ? "2× (320ms/round)" : "1× (650ms/round)"}`}
-                aria-label={`Toggle playback speed, currently ${speed}`}
+                title={t("chart.speedTitle", locale, { speed: speed === "2x" ? t("chart.fastSpeed", locale) : t("chart.normalSpeed", locale) })}
+                aria-label={t("chart.speedAria", locale, { speed })}
                 className={cn(
                   "inline-flex min-w-[36px] items-center justify-center rounded-md border px-2 py-1 font-mono text-xs font-semibold tabular-nums transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
                   speed === "2x"
@@ -346,13 +352,13 @@ function ChartControlHeader({
               value={activeIdx}
               disabled={!canPlay}
               onChange={(e) => onScrub(Number(e.target.value))}
-              aria-label="Scrub championship round"
+              aria-label={t("chart.scrub", locale)}
               aria-valuemin={firstRound}
               aria-valuemax={lastRound}
               aria-valuenow={activeRound ?? lastRound}
               aria-valuetext={
                 activeRound != null
-                  ? `Round ${activeRound}${activeRace ? ` ${formatShortGpName(activeRace.shortName)}` : ""}`
+                  ? `${t("chart.round", locale, { n: activeRound })}${activeRace ? ` ${formatShortGpName(activeRace.shortName)}` : ""}`
                   : undefined
               }
               className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/[0.09] accent-[#e10600] disabled:cursor-not-allowed disabled:opacity-40"
@@ -390,6 +396,7 @@ function readTooltipRows(rawParams: unknown): TooltipSeriesDatum[] {
 }
 
 export function ChampionshipProgression({ overview }: ChampionshipProgressionProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const {
     season,
     races,
@@ -890,7 +897,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           const renderRow = (item: TooltipSeriesDatum, rank: number, highlighted: boolean) => {
             const code = item.seriesName ?? "";
             const pts = item.value ?? 0;
-            const gap = rank === 0 ? "LDR" : `-${formatPoints(leaderPts - pts)}`;
+            const gap = rank === 0 ? t("chart.leaderTag", locale) : `-${formatPoints(leaderPts - pts)}`;
             const lineType = lineTypeByCode.get(code) ?? "solid";
             const swatchStyle =
               lineType === "solid"
@@ -926,7 +933,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             sorted.length - top8.length - (focusedOutsideTop8 ? 1 : 0);
           const overflowNote =
             overflowCount > 0
-              ? `<div style="margin-top:4px;color:#71717a;font-size:10px;">+${overflowCount} more classified</div>`
+              ? `<div style="margin-top:4px;color:#71717a;font-size:10px;">+${overflowCount} ${t("chart.moreClassified", locale)}</div>`
               : "";
 
           return `<div style="min-width:210px;">
@@ -958,7 +965,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         type: "value",
         // Fixed to the final total, so the axis stays still during playback.
         max: pointsAxisMax(sortedFinalDrivers),
-        name: "PTS",
+        name: t("chart.pointsAxis", locale),
         nameTextStyle: {
           color: "#71717a",
           fontSize: 10,
@@ -976,7 +983,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       },
       series,
     };
-  }, [
+  }, [locale,
     sortedFinalDrivers,
     driverProgression,
     driverRounds,
@@ -1051,7 +1058,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ? `R${String(activeDriverRound).padStart(2, "0")}${roundCode ? ` · ${roundCode}` : ""}`
         : "";
     const watermarkSub = race
-      ? `${formatShortGpName(race.shortName).toUpperCase()}${race.winnerDriverCode ? ` · WIN: ${race.winnerDriverCode}` : ""}`
+      ? `${formatShortGpName(race.shortName).toUpperCase()}${race.winnerDriverCode ? ` · ${t("chart.winTag", locale)}: ${race.winnerDriverCode}` : ""}`
       : "";
 
     const disableTween = reducedMotion || snapBarFrame;
@@ -1097,14 +1104,14 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           if (!meta) return "";
           const gap =
             meta.points >= leaderPts && leaderPts > 0
-              ? "LDR"
+              ? t("chart.leaderTag", locale)
               : leaderPts > 0
                 ? `-${formatPoints(leaderPts - meta.points)}`
                 : "0";
           const roundHeader =
             activeDriverRound != null
               ? `R${String(activeDriverRound).padStart(2, "0")}${race ? ` · ${escapeHtml(formatShortGpName(race.shortName))}` : ""}`
-              : "Standings";
+              : t("chart.standings", locale);
 
           return `<div style="min-width:190px;">
             <div style="margin-bottom:5px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,0.08);font-family:'Chakra Petch',sans-serif;font-size:10px;color:#a1a1aa;">${roundHeader}</div>
@@ -1120,12 +1127,12 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             <div style="margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:'Chakra Petch',sans-serif;font-size:11px;">
               <span style="color:#a1a1aa;">${escapeHtml(meta.teamName)}</span>
               <span style="display:inline-flex;align-items:center;gap:6px;">
-                <strong style="color:#ffffff;">${formatPoints(meta.points)} pts</strong>
+                <strong style="color:#ffffff;">${formatPoints(meta.points)} ${t("chart.pts", locale)}</strong>
                 <span style="color:${gap === "LDR" ? "#34d399" : "#71717a"};font-size:10px;">${gap}</span>
               </span>
             </div>
             <div style="margin-top:3px;font-family:'Chakra Petch',sans-serif;font-size:10px;color:#71717a;">
-              ${meta.position != null ? `P${meta.position}` : "Unclassified"} · ${meta.wins} ${meta.wins === 1 ? "Win" : "Wins"}
+              ${meta.position != null ? `P${meta.position}` : t("chart.unclassified", locale)} · ${meta.wins} ${meta.wins === 1 ? t("chart.win", locale) : t("chart.wins", locale)}
             </div>
           </div>`;
         },
@@ -1202,7 +1209,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       series: [
         {
           id: "championship-bar-race",
-          name: "WDC Points",
+          name: t("chart.wdcPoints", locale),
           type: "bar",
           realtimeSort: true,
           barMaxWidth: showAllDrivers ? 18 : 22,
@@ -1212,7 +1219,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             position: "right",
             distance: 6,
             valueAnimation: !disableTween,
-            formatter: "{c} pts",
+            formatter: `{c} ${t("chart.pts", locale)}`,
             color: "#e4e4e7",
             fontFamily: '"Chakra Petch", sans-serif',
             fontSize: isMobile ? 10 : 11,
@@ -1225,7 +1232,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         },
       ],
     };
-  }, [
+  }, [locale,
     sortedFinalDrivers,
     driverSnapshotByRound,
     activeDriverRound,
@@ -1436,7 +1443,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           const renderRow = (item: TooltipSeriesDatum, rank: number, highlighted: boolean) => {
             const name = item.seriesName ?? "";
             const pts = item.value ?? 0;
-            const gap = rank === 0 ? "LDR" : `-${formatPoints(leaderPts - pts)}`;
+            const gap = rank === 0 ? t("chart.leaderTag", locale) : `-${formatPoints(leaderPts - pts)}`;
             return `<div style="display:flex;align-items:center;justify-content:space-between;gap:14px;line-height:1.6;font-size:11px;${highlighted ? "background:rgba(255,255,255,0.06);margin:0 -6px;padding:1px 6px;border-radius:4px;" : ""}">
               <span style="display:inline-flex;align-items:center;gap:6px;">
                 <span style="display:inline-block;width:10px;height:3px;border-radius:2px;background:${item.color ?? "#71717a"};"></span>
@@ -1465,7 +1472,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             sorted.length - top8.length - (focusedOutsideTop8 ? 1 : 0);
           const overflowNote =
             overflowCount > 0
-              ? `<div style="margin-top:4px;color:#71717a;font-size:10px;">+${overflowCount} more teams</div>`
+              ? `<div style="margin-top:4px;color:#71717a;font-size:10px;">+${overflowCount} ${t("chart.moreTeams", locale)}</div>`
               : "";
 
           return `<div style="min-width:215px;">
@@ -1497,7 +1504,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         type: "value",
         // Fixed to the final total, so the axis stays still during playback.
         max: pointsAxisMax(sortedFinalConstructors),
-        name: "PTS",
+        name: t("chart.pointsAxis", locale),
         nameTextStyle: {
           color: "#71717a",
           fontSize: 10,
@@ -1515,7 +1522,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       },
       series,
     };
-  }, [
+  }, [locale,
     sortedFinalConstructors,
     constructorProgression,
     constructorRounds,
@@ -1585,7 +1592,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ? `R${String(activeConstructorRound).padStart(2, "0")}${roundCode ? ` · ${roundCode}` : ""}`
         : "";
     const watermarkSub = race
-      ? `${formatShortGpName(race.shortName).toUpperCase()}${race.winnerDriverCode ? ` · WIN: ${race.winnerDriverCode}` : ""}`
+      ? `${formatShortGpName(race.shortName).toUpperCase()}${race.winnerDriverCode ? ` · ${t("chart.winTag", locale)}: ${race.winnerDriverCode}` : ""}`
       : "";
 
     const disableTween = reducedMotion || snapBarFrame;
@@ -1625,14 +1632,14 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
           if (!meta) return "";
           const gap =
             meta.points >= leaderPts && leaderPts > 0
-              ? "LDR"
+              ? t("chart.leaderTag", locale)
               : leaderPts > 0
                 ? `-${formatPoints(leaderPts - meta.points)}`
                 : "0";
           const roundHeader =
             activeConstructorRound != null
               ? `R${String(activeConstructorRound).padStart(2, "0")}${race ? ` · ${escapeHtml(formatShortGpName(race.shortName))}` : ""}`
-              : "Standings";
+              : t("chart.standings", locale);
 
           return `<div style="min-width:195px;">
             <div style="margin-bottom:5px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,0.08);font-family:'Chakra Petch',sans-serif;font-size:10px;color:#a1a1aa;">${roundHeader}</div>
@@ -1641,9 +1648,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               <strong style="color:#ffffff;">${escapeHtml(meta.teamName)}</strong>
             </div>
             <div style="margin-top:5px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:'Chakra Petch',sans-serif;font-size:11px;">
-              <span style="color:#71717a;">${meta.position != null ? `P${meta.position}` : "Unclassified"} · ${meta.wins} ${meta.wins === 1 ? "Win" : "Wins"}</span>
+              <span style="color:#71717a;">${meta.position != null ? `P${meta.position}` : t("chart.unclassified", locale)} · ${meta.wins} ${meta.wins === 1 ? t("chart.win", locale) : t("chart.wins", locale)}</span>
               <span style="display:inline-flex;align-items:center;gap:6px;">
-                <strong style="color:#ffffff;">${formatPoints(meta.points)} pts</strong>
+                <strong style="color:#ffffff;">${formatPoints(meta.points)} ${t("chart.pts", locale)}</strong>
                 <span style="color:${gap === "LDR" ? "#34d399" : "#71717a"};font-size:10px;">${gap}</span>
               </span>
             </div>
@@ -1724,7 +1731,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       series: [
         {
           id: "championship-bar-race",
-          name: "WCC Points",
+          name: t("chart.wccPoints", locale),
           type: "bar",
           realtimeSort: true,
           barMaxWidth: 22,
@@ -1734,7 +1741,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             position: "right",
             distance: 6,
             valueAnimation: !disableTween,
-            formatter: "{c} pts",
+            formatter: `{c} ${t("chart.pts", locale)}`,
             color: "#e4e4e7",
             fontFamily: '"Chakra Petch", sans-serif',
             fontSize: isMobile ? 10 : 11,
@@ -1747,7 +1754,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         },
       ],
     };
-  }, [
+  }, [locale,
     sortedFinalConstructors,
     constructorSnapshotByRound,
     activeConstructorRound,
@@ -1806,7 +1813,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
   const moveNote = (prevRound: number | null) => {
     if (prevRound == null) return null;
     const gp = raceByRound.get(prevRound);
-    return `vs after Round ${prevRound}${gp ? ` (${formatShortGpName(gp.shortName)})` : ""}`;
+    return `${t("season.champ.moveVs", locale, { n: prevRound })}${gp ? ` (${formatShortGpName(gp.shortName)})` : ""}`;
   };
 
   const driverTableData = useMemo<DriverStandingTableRow[]>(() => {
@@ -1883,20 +1890,21 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       explainDriverStandings(
         driverTableData.map((row) => ({ code: row.driverCode, points: row.points })),
         driverRoundLabel,
+        locale,
       ),
-    [driverTableData, driverRoundLabel],
+    [driverTableData, driverRoundLabel, locale],
   );
   const driverNumbers = useMemo(
     () => ({
-      caption: `Drivers' championship points${driverRoundLabel ? `, ${driverRoundLabel}` : ""}`,
-      headers: ["Pos", "Driver", "Pts"],
+      caption: `${t("chart.driverCaption", locale)}${driverRoundLabel ? `, ${driverRoundLabel}` : ""}`,
+      headers: ["Pos", t("season.table.driver", locale), t("season.table.pts", locale)],
       rows: driverTableData.map((row) => [
         String(row.position),
         row.driverCode,
         formatPoints(row.points),
       ]),
     }),
-    [driverTableData, driverRoundLabel],
+    [driverTableData, driverRoundLabel, locale],
   );
 
   // 4 Breathing Columns for Drivers: #, Driver (Avatar + Code + Name + Dashed Badge), W, Pts/Gap
@@ -1924,7 +1932,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       },
       {
         accessorKey: "driverName",
-        header: "Driver",
+        header: t("season.table.driver", locale),
         cell: ({ row }) => {
           const color = getConstructorColor(row.original.constructorId, row.original.teamColor);
           const asset =
@@ -1935,7 +1943,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               <Link
                 to={`/drivers/${row.original.driverId}`}
                 onClick={(e) => e.stopPropagation()}
-                title={`Open ${row.original.driverName} Career Dossier`}
+                title={t("season.dossier", locale, { name: row.original.driverName })}
                 className="group/drv flex min-w-0 items-center gap-2 rounded py-0.5 transition hover:text-white"
               >
                 <DriverAvatar
@@ -1969,7 +1977,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       },
       {
         accessorKey: "wins",
-        header: "W",
+        header: t("season.table.wins", locale),
         cell: ({ row }) => (
           <span
             className={cn(
@@ -1985,7 +1993,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ? ([
             {
               id: "move",
-              header: () => <span title="Places moved versus the previous round">±</span>,
+              header: () => <span title={t("season.table.moved", locale)}>±</span>,
               enableSorting: false,
               cell: ({ row }) => <PlaceChange delta={driverMove.delta.get(row.original.driverId)} />,
             },
@@ -1993,7 +2001,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               id: "gained",
               // Longer names in old seasons would push the points column out of the side panel.
               meta: hasLapData(season.year) ? undefined : { className: "xl:hidden 2xl:table-cell" },
-              header: () => <span title="Points scored in the last round">+Pts</span>,
+              header: () => <span title={t("season.table.ptsGained", locale)}>{t("season.table.ptsPlus", locale)}</span>,
               enableSorting: false,
               cell: ({ row }) => <PointsGained delta={driverMove.delta.get(row.original.driverId)} />,
             },
@@ -2001,14 +2009,14 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         : []),
       {
         accessorKey: "points",
-        header: () => <span className="block w-full text-right">Pts</span>,
+        header: () => <span className="block w-full text-right">{t("season.table.pts", locale)}</span>,
         cell: ({ row }) => (
           <div className="flex flex-col items-end leading-tight font-mono tabular-nums">
             <span className="text-xs font-bold text-white">
               {formatPoints(row.original.points)}
             </span>
             {row.original.position === 1 || row.original.gapToLeader === 0 ? (
-              <span className="text-xs font-semibold text-emerald-400">LDR</span>
+              <span className="text-xs font-semibold text-emerald-400">{t("chart.leaderTag", locale)}</span>
             ) : (
               <span className="text-xs text-zinc-500">
                 -{formatPoints(row.original.gapToLeader)}
@@ -2018,7 +2026,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ),
       },
     ],
-    [driverAssets, season.year, driverMove],
+    [driverAssets, season.year, driverMove, locale],
   );
 
   // 4 Breathing Columns for Constructors: #, Team (Bar + Name + Tiny Car), W, Pts/Gap
@@ -2046,7 +2054,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       },
       {
         accessorKey: "teamName",
-        header: "Constructor",
+        header: t("season.table.constructor", locale),
         cell: ({ row }) => {
           const color = getConstructorColor(row.original.constructorId, row.original.teamColor);
           const asset = constructorAssets.get(row.original.constructorId);
@@ -2082,7 +2090,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
       },
       {
         accessorKey: "wins",
-        header: "W",
+        header: t("season.table.wins", locale),
         cell: ({ row }) => (
           <span
             className={cn(
@@ -2098,7 +2106,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ? ([
             {
               id: "move",
-              header: () => <span title="Places moved versus the previous round">±</span>,
+              header: () => <span title={t("season.table.moved", locale)}>±</span>,
               enableSorting: false,
               cell: ({ row }) => (
                 <PlaceChange delta={constructorMove.delta.get(row.original.constructorId)} />
@@ -2108,7 +2116,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               id: "gained",
               // Longer names in old seasons would push the points column out of the side panel.
               meta: hasLapData(season.year) ? undefined : { className: "xl:hidden 2xl:table-cell" },
-              header: () => <span title="Points scored in the last round">+Pts</span>,
+              header: () => <span title={t("season.table.ptsGained", locale)}>{t("season.table.ptsPlus", locale)}</span>,
               enableSorting: false,
               cell: ({ row }) => (
                 <PointsGained delta={constructorMove.delta.get(row.original.constructorId)} />
@@ -2118,14 +2126,14 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         : []),
       {
         accessorKey: "points",
-        header: () => <span className="block w-full text-right">Pts</span>,
+        header: () => <span className="block w-full text-right">{t("season.table.pts", locale)}</span>,
         cell: ({ row }) => (
           <div className="flex flex-col items-end leading-tight font-mono tabular-nums">
             <span className="text-xs font-bold text-white">
               {formatPoints(row.original.points)}
             </span>
             {row.original.position === 1 || row.original.gapToLeader === 0 ? (
-              <span className="text-xs font-semibold text-emerald-400">LDR</span>
+              <span className="text-xs font-semibold text-emerald-400">{t("chart.leaderTag", locale)}</span>
             ) : (
               <span className="text-xs text-zinc-500">
                 -{formatPoints(row.original.gapToLeader)}
@@ -2135,7 +2143,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
         ),
       },
     ],
-    [constructorAssets, season.year, constructorMove],
+    [constructorAssets, season.year, constructorMove, locale],
   );
 
   const driverChartHeight =
@@ -2167,15 +2175,15 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-red-400" />
               <h2 className="font-display text-base font-bold tracking-tight text-white">
-                Championship Progression & Standings
+                {t("season.champ.title", locale)}
               </h2>
             </div>
             <p className="text-xs text-zinc-400">
               {isMobile
-                ? "Points after each round · tap a row to highlight its line"
+                ? t("season.champ.mobile", locale)
                 : viewMode === "bar-race"
-                ? "Animated round-by-round championship bar race · press Play or scrub any round"
-                : "Cumulative trajectory across rounds · hover or click any row in the standings table to isolate a line"}
+                ? t("season.champ.bar", locale)
+                : t("season.champ.trajectory", locale)}
             </p>
           </div>
 
@@ -2240,7 +2248,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                       : "text-zinc-400 hover:text-zinc-200",
                   )}
                 >
-                  All ({driverStandingsFinal.length})
+                  {t("season.cal.all", locale, { n: driverStandingsFinal.length })}
                 </button>
               </div>
             )}
@@ -2248,7 +2256,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
             <TabsList>
               <TabsTrigger value="drivers">
                 <Users className="h-3.5 w-3.5 text-red-400" />
-                Drivers (WDC)
+                {t("season.champ.driversTab", locale)}
               </TabsTrigger>
               <TabsTrigger value="constructors">
                 <Building2 className="h-3.5 w-3.5 text-emerald-400" />
@@ -2302,7 +2310,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-zinc-300">
-                    WDC Standings
+                    {t("season.champ.wdc", locale)}
                   </span>
                   {driverIsMidSeason && activeDriverRound != null && (
                     <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-red-300">
@@ -2316,16 +2324,16 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                     onClick={handleReset}
                     className="font-mono text-xs font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
                   >
-                    Jump to Final
+                    {t("chart.jumpFinal", locale)}
                   </button>
                 ) : (
                   <span className="hidden font-mono text-xs text-zinc-500 sm:inline">
-                    Hover to preview, click to pin
+                    {t("chart.hoverPin", locale)}
                   </span>
                 )}
               </div>
               <p className="border-b border-white/[0.06] px-3.5 py-1.5 text-xs text-zinc-400">
-                The driver with the most points over the season wins the Drivers’ title, under that season’s points rules.
+                {t("season.champ.explainDrivers", locale)}
               </p>
               {moveNote(driverMove.prevRound) && (
                 <p className="border-b border-white/[0.06] px-3.5 py-1.5 font-mono text-xs text-zinc-400">
@@ -2360,7 +2368,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                       "opacity-65 hover:opacity-100",
                   )
                 }
-                emptyMessage="No driver standings available."
+                emptyMessage={t("season.table.noDrivers", locale)}
               />
             </div>
           </div>
@@ -2436,11 +2444,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                     onClick={handleReset}
                     className="font-mono text-xs font-medium text-zinc-300 underline decoration-white/25 underline-offset-2 transition hover:text-white hover:decoration-white/60 cursor-pointer"
                   >
-                    Jump to Final
+                    {t("chart.jumpFinal", locale)}
                   </button>
                 ) : (
                   <span className="hidden font-mono text-xs text-zinc-500 sm:inline">
-                    Hover to preview, click to pin
+                    {t("chart.hoverPin", locale)}
                   </span>
                 )}
               </div>
@@ -2480,7 +2488,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                       "opacity-65 hover:opacity-100",
                   )
                 }
-                emptyMessage="No constructor standings available."
+                emptyMessage={t("season.table.noConstructors", locale)}
               />
             </div>
           </div>

@@ -3,6 +3,8 @@ import { Link } from "react-router";
 import { HERO, heroBackground, seasonHeadline, tiAssetUrl } from "@shared/season-headline";
 import { hasLapData } from "@shared/f1-constants";
 import type { SeasonOverviewResponse } from "@shared/types";
+import { t, type MessageKey } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { buildConstructorAssetMap } from "./season-helpers";
 
 const formatInteger = new Intl.NumberFormat("en-US");
@@ -19,7 +21,8 @@ export function SeasonKpiStrip({
   overview: SeasonOverviewResponse;
 }) {
   const { season, kpis, races, entrants, reliability } = overview;
-  const { completed, title, meta, champion, constructor: team } = seasonHeadline(overview);
+  const locale = useSlipstreamStore((s) => s.language);
+  const { completed, title, meta, champion, constructor: team } = seasonHeadline(overview, (key, vars) => t(`headline.${key}` as MessageKey, locale, vars));
   const pit = kpis.fastestPitStop;
   const poles = kpis.mostPoles;
   const carImagePath = team ? buildConstructorAssetMap(entrants).get(team.constructorId)?.carImagePath : null;
@@ -33,19 +36,19 @@ export function SeasonKpiStrip({
   const middleTiles = hasLapData(season.year)
     ? [
         {
-          label: "Fastest pit stop",
+          label: t("season.kpi.fastestPit", locale),
           value: pit ? `${pit.durationSec.toFixed(2)}s` : "—",
-          note: pit ? <Link className="rounded-md hover:text-white hover:underline" to={`/${season.year}/race/${pit.round}`}>{pit.driverSurname} · {pit.teamName}</Link> : "No pit timing",
+          note: pit ? <Link className="rounded-md hover:text-white hover:underline" to={`/${season.year}/race/${pit.round}`}>{pit.driverSurname} · {pit.teamName}</Link> : t("season.kpi.noPitTiming", locale),
         },
         {
-          label: "Overtakes",
+          label: t("race.overtakes", locale),
           value: tracked.length ? formatInteger.format(kpis.totalOvertakes) : "—",
-          note: tracked.length ? `across ${tracked.length} races` : "No overtake data",
+          note: tracked.length ? t("season.kpi.acrossRaces", locale, { n: tracked.length }) : t("season.kpi.noOvertakes", locale),
         },
       ]
     : [
-        { label: "Different winners", value: String(winners.length), note: `in ${completed.length} races` },
-        { label: "Drivers", value: String(new Set(entrants.map((e) => e.driverId)).size), note: `for ${new Set(entrants.map((e) => e.constructorId)).size} constructors` },
+        { label: t("season.kpi.differentWinners", locale), value: String(winners.length), note: t("season.kpi.inRaces", locale, { n: completed.length }) },
+        { label: t("season.kpi.drivers", locale), value: String(new Set(entrants.map((e) => e.driverId)).size), note: t("season.kpi.forConstructors", locale, { n: new Set(entrants.map((e) => e.constructorId)).size }) },
       ];
 
   return (
@@ -68,7 +71,7 @@ export function SeasonKpiStrip({
             <span className={HERO.last}>{champion.lastName}</span>
           </h2>
           <p className={HERO.stats}>
-            <span><b className={HERO.points}>{champion.points}</b> points</span>
+            <span><b className={HERO.points}>{champion.points}</b> {t("season.kpi.points", locale)}</span>
             <span>{champion.wins}</span>
             <span>{champion.teamName}</span>
             {champion.gap && <span>{champion.gap}</span>}
@@ -95,7 +98,7 @@ export function SeasonKpiStrip({
             )}
           </div>
           <p className={HERO.teamStats}>
-            <span><b className={HERO.points}>{team.points}</b> points</span>
+            <span><b className={HERO.points}>{team.points}</b> {t("season.kpi.points", locale)}</span>
             <span>{team.wins}</span>
           </p>
         </Link>
@@ -105,15 +108,15 @@ export function SeasonKpiStrip({
       <dl className="grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-xl border border-border bg-card xl:grid-cols-4 xl:divide-y-0">
         {[
           {
-            label: "Most poles",
+            label: t("season.kpi.mostPoles", locale),
             value: poles ? formatInteger.format(poles.poles) : "—",
-            note: poles ? <Link className="rounded-md hover:text-white hover:underline" to={`/drivers/${poles.driverId}`}>{poles.name}</Link> : "No qualifying data",
+            note: poles ? <Link className="rounded-md hover:text-white hover:underline" to={`/drivers/${poles.driverId}`}>{poles.name}</Link> : t("season.kpi.noQuali", locale),
           },
           ...middleTiles,
           {
-            label: "Retirements",
+            label: t("season.kpi.retirements", locale),
             value: completed.length ? formatInteger.format(kpis.totalDnfs) : "—",
-            note: finishRate == null ? "No finish data" : `${finishRate.toFixed(0)}% of starts finished`,
+            note: finishRate == null ? t("season.kpi.noFinish", locale) : t("season.kpi.finishedPct", locale, { pct: finishRate.toFixed(0) }),
           },
         ].map((stat) => (
           <div key={stat.label} className="min-w-0 p-4 sm:p-5">

@@ -96,11 +96,11 @@ export function AppShell({ children }: AppShellProps) {
     seasons.length > 0
       ? seasons.map((s) => ({
           value: String(s.year),
-          label: `${s.year} Season`,
+          label: t("season.yearLabel", language, { year: s.year }),
           sublabel: `${s.totalRounds} rounds${s.championDriverName ? ` · ${s.championDriverName}` : ""}`,
           keywords: `${Math.floor(s.year / 10) * 10}s`,
         }))
-      : [{ value: String(selectedSeason), label: `${selectedSeason} Season` }];
+      : [{ value: String(selectedSeason), label: t("season.yearLabel", language, { year: selectedSeason }) }];
 
   const raceOptions = races.map((r) => ({
     value: String(r.round),
@@ -168,18 +168,18 @@ export function AppShell({ children }: AppShellProps) {
     const query = new URLSearchParams(location.search);
     const year = Number(cleanPath.match(/^\/(\d{4})(\/|$)/)?.[1]) || Number(query.get("year")) || selectedSeason;
     const race = races.find((r) => r.seasonYear === year && r.round === routeRound);
-    const gp = race ? `${gpName(race)} ${year}` : `Round ${routeRound} ${year}`;
+    const gp = race ? `${gpName(race)} ${year}` : t("title.round", language, { round: String(routeRound), year });
     let title: string;
-    if (isTelemetryRoute) title = `Telemetry · ${gp}`;
+    if (isTelemetryRoute) title = t("title.telemetry", language, { gp });
     else if (isRaceRoute) {
       const view = RACE_VIEWS.find((v) => v.id === parseRaceView(query.get("tab"), year));
       title = `${gp} · ${view ? t(view.label, language) : ""}`;
-    } else if (isAtlasRoute) title = `World atlas ${year}`;
-    else if (isCompareRoute) title = "Era compare";
-    else if (isDriverRoute) title = "Driver dossier";
-    else if (isConstructorRoute) title = `Constructors ${year}`;
-    else if (isRadioRoute) title = "Radio archive";
-    else title = `Season ${year}`;
+    } else if (isAtlasRoute) title = t("title.atlas", language, { year });
+    else if (isCompareRoute) title = t("title.compare", language);
+    else if (isDriverRoute) title = t("title.driver", language);
+    else if (isConstructorRoute) title = t("title.constructors", language, { year });
+    else if (isRadioRoute) title = t("title.radio", language);
+    else title = t("title.season", language, { year });
     document.title = `${title} — Slipstream`;
   }, [cleanPath, location.search, routeSuffix, routeRound, races, selectedSeason, language, isTelemetryRoute, isRaceRoute, isAtlasRoute, isCompareRoute, isDriverRoute, isConstructorRoute, isRadioRoute]);
 
@@ -188,20 +188,20 @@ export function AppShell({ children }: AppShellProps) {
   }, [language]);
 
   const menuItems = [
-    ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/3d`, label: "3D circuit", icon: Route }] : []),
-    { to: `/constructors?year=${selectedSeason}`, label: "Constructors", icon: Building2 },
-    { to: "/compare", label: "Era compare", icon: GitCompareArrows },
-    { to: "/radio", label: "Radio archive", icon: Radio },
+    ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/3d`, label: t("race.circuit3d", language), icon: Route }] : []),
+    { to: `/constructors?year=${selectedSeason}`, label: t("nav.constructors", language), icon: Building2 },
+    { to: "/compare", label: t("nav.compare", language), icon: GitCompareArrows },
+    { to: "/radio", label: t("nav.radio", language), icon: Radio },
   ];
 
-  const activeSection = isTelemetryRoute ? "Telemetry Lab"
-    : isRaceRoute ? "Race Weekend"
-    : isAtlasRoute ? "World Atlas"
-    : isCompareRoute ? "Era Compare"
-    : isDriverRoute ? "Driver Dossier"
-    : isConstructorRoute ? "Constructors"
-    : isRadioRoute ? "Radio Archive"
-    : "Season Overview";
+  const activeSection = isTelemetryRoute ? t("race.telemetryLab", language)
+    : isRaceRoute ? t("shell.section.race", language)
+    : isAtlasRoute ? t("shell.section.atlas", language)
+    : isCompareRoute ? t("shell.section.compare", language)
+    : isDriverRoute ? t("shell.section.driver", language)
+    : isConstructorRoute ? t("shell.section.constructors", language)
+    : isRadioRoute ? t("shell.section.radio", language)
+    : t("shell.section.season", language);
 
   const brand = (
     <Link
@@ -225,7 +225,7 @@ export function AppShell({ children }: AppShellProps) {
       style={{ "--sidebar-w": sidebarCollapsed ? "68px" : "248px" } as React.CSSProperties}
     >
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-card focus:p-3">
-        Skip to content
+        {t("shell.skip", language)}
       </a>
       <Sidebar
         year={selectedSeason}
@@ -251,8 +251,8 @@ export function AppShell({ children }: AppShellProps) {
               <GlobalSearch year={selectedSeason} />
               {showSeasonSelector && (
                 <Combobox
-                  ariaLabel="Select season"
-                  searchPlaceholder="Year, 1980s or champion"
+                  ariaLabel={t("shell.selectSeason", language)}
+                  searchPlaceholder={t("shell.seasonSearch", language)}
                   value={String(selectedSeason)}
                   onValueChange={handleSeasonChange}
                   options={seasonOptions}
@@ -262,7 +262,7 @@ export function AppShell({ children }: AppShellProps) {
 
               {isRaceRoute && raceOptions.length > 0 && (
                 <ReuiSelect
-                  ariaLabel="Select Grand Prix"
+                  ariaLabel={t("shell.selectRound", language)}
                   align="end"
                   value={String(activeRound)}
                   onValueChange={handleRoundChange}
@@ -278,7 +278,7 @@ export function AppShell({ children }: AppShellProps) {
         {/* Rendered before the race list loads so the page does not shift down. */}
         {isRaceRoute && (
           <div className="border-b border-border px-3 py-2 sm:hidden">
-            <ReuiSelect ariaLabel="Select Grand Prix" value={String(activeRound)}
+            <ReuiSelect ariaLabel={t("shell.selectRound", language)} value={String(activeRound)}
               onValueChange={handleRoundChange} options={raceOptions} className="w-full" />
           </div>
         )}
@@ -286,28 +286,28 @@ export function AppShell({ children }: AppShellProps) {
         <dialog ref={mobileMenu} aria-labelledby="mobile-menu-title"
           className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground backdrop:bg-black/70 lg:hidden">
           <div className="mb-3 flex items-center justify-between">
-            <h2 id="mobile-menu-title" className="text-base font-semibold">More</h2>
-            <button type="button" onClick={() => mobileMenu.current?.close()} className="min-h-11 rounded-md px-3 text-sm text-muted-foreground">Close</button>
+            <h2 id="mobile-menu-title" className="text-base font-semibold">{t("nav.more", language)}</h2>
+            <button type="button" onClick={() => mobileMenu.current?.close()} className="min-h-11 rounded-md px-3 text-sm text-muted-foreground">{t("nav.close", language)}</button>
           </div>
-          <nav aria-label="More pages">
+          <nav aria-label={t("nav.morePages", language)}>
             {menuItems.map(({ to, label, icon: Icon }) => (
               <Link key={to} to={to} onClick={() => mobileMenu.current?.close()} className={menuItemClass}>
                 <Icon aria-hidden="true" className="size-5" /> {label}
               </Link>
             ))}
             <button type="button" onClick={() => { mobileMenu.current?.close(); window.dispatchEvent(new Event("slipstream:search")); }} className={menuItemClass}>
-              <Users aria-hidden="true" className="size-5" /> Find a driver
+              <Users aria-hidden="true" className="size-5" /> {t("nav.findDriver", language)}
             </button>
           </nav>
         </dialog>
 
-        <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+        <nav aria-label={t("nav.quickNav", language)} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
           <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2 py-1.5">
             {[
-              { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute && !isRadioRoute },
-              { to: `/${selectedSeason}/race/${activeRound}${crossPageSearch(pageQuery, "race", linkSession)}`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
-              ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/telemetry${crossPageSearch(pageQuery, "telemetry", linkSession)}`, label: "Telemetry", icon: Activity, active: isTelemetryRoute }] : []),
-              { to: `/atlas?year=${selectedSeason}`, label: "Atlas", icon: Globe2, active: isAtlasRoute },
+              { to: `/${selectedSeason}`, label: t("nav.season", language), icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute && !isRadioRoute },
+              { to: `/${selectedSeason}/race/${activeRound}${crossPageSearch(pageQuery, "race", linkSession)}`, label: t("nav.race", language), icon: Flag, active: isRaceRoute && !isTelemetryRoute },
+              ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/telemetry${crossPageSearch(pageQuery, "telemetry", linkSession)}`, label: t("nav.telemetryShort", language), icon: Activity, active: isTelemetryRoute }] : []),
+              { to: `/atlas?year=${selectedSeason}`, label: t("nav.atlasShort", language), icon: Globe2, active: isAtlasRoute },
             ].map(({ to, label, icon: Icon, active }) => (
               <Link key={label} to={to} aria-current={active ? "page" : undefined}
                 className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium", active ? "bg-accent text-white" : "text-muted-foreground")}>
@@ -316,7 +316,7 @@ export function AppShell({ children }: AppShellProps) {
             ))}
             <button type="button" onClick={() => mobileMenu.current?.showModal()}
               aria-haspopup="dialog" className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium", isCompareRoute || isDriverRoute || isConstructorRoute || isRadioRoute ? "bg-accent text-white" : "text-muted-foreground")}>
-              <Menu className="size-5" /><span>More</span>
+              <Menu className="size-5" /><span>{t("nav.more", language)}</span>
             </button>
           </div>
         </nav>
@@ -333,10 +333,10 @@ export function AppShell({ children }: AppShellProps) {
                 SLIPSTREAM
               </span>
               <span>·</span>
-              <span>Unofficial motorsport telemetry &amp; analytics dashboard.</span>
+              <span>{t("shell.footer", language)}</span>
               <span>·</span>
               <span>
-                Created by Dicky Surya:{" "}
+                {t("shell.createdBy", language, { name: "Dicky Surya" })}{" "}
                 <a
                   href="https://github.com/hearingcountry"
                   target="_blank"

@@ -1,3 +1,5 @@
+import { count, DEFAULT_LOCALE, t, type Locale } from "@/lib/i18n";
+
 /** Standings change between two round snapshots (pure; no React). */
 
 export interface RankedRow {
@@ -49,10 +51,10 @@ export function standingsDelta(
 }
 
 /** Screen-reader sentence for a delta cell. */
-export function describeDelta(d: StandingDelta | undefined): string {
+export function describeDelta(d: StandingDelta | undefined, locale: Locale = DEFAULT_LOCALE): string {
   if (!d) return "";
-  if (d.places === null) return "New in standings";
-  if (d.places > 0) return `Up ${d.places} ${d.places === 1 ? "place" : "places"}`;
-  if (d.places < 0) return `Down ${-d.places} ${d.places === -1 ? "place" : "places"}`;
-  return "No change in position";
+  if (d.places === null) return t("season.delta.entry", locale);
+  if (d.places > 0) return t("season.delta.up", locale, { places: count("place", d.places, locale) });
+  if (d.places < 0) return t("season.delta.down", locale, { places: count("place", -d.places, locale) });
+  return t("season.delta.same", locale);
 }

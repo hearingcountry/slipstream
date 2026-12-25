@@ -1,3 +1,5 @@
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { t, type Locale } from "@/lib/i18n";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ECharts, EChartsOption } from "@/lib/echarts";
 import { AlertTriangle, RotateCcw, TrendingUp } from "@/components/ui/icons";
@@ -53,6 +55,7 @@ export function PositionTraceChart({
   onResetHighlight,
   highlightedSet,
 }: PositionTraceChartProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const [showAllChips, setShowAllChips] = useState(false);
   const isMobile = useIsMobile();
   const toggleDriverRef = useRef<(code: string) => void>(onToggleCustomDriver);
@@ -438,7 +441,7 @@ export function PositionTraceChart({
           fontFamily: '"Chakra Petch", sans-serif',
           hideOverlap: true,
         },
-        name: "Lap",
+        name: t("race.lapAxis", locale),
         nameLocation: "middle",
         nameGap: isMobile ? 16 : 22,
         nameTextStyle: { color: "#71717a", fontSize: isMobile ? 9 : 10 },
@@ -471,7 +474,7 @@ export function PositionTraceChart({
       },
       series,
     };
-  }, [
+  }, [locale, 
     hasPositionData,
     driverSeriesData,
     trackStatusBands,
@@ -496,10 +499,10 @@ export function PositionTraceChart({
   }, []);
 
   const scopeButtons: Array<{ id: Exclude<StrategyScope, "custom">; label: string }> = [
-    { id: "top8", label: "Top 8" },
-    { id: "top10", label: "Top 10" },
-    { id: "midfield", label: "Midfield" },
-    { id: "all", label: `All ${driverSeriesData.length || 22}` },
+    { id: "top8", label: t("race.top8", locale) },
+    { id: "top10", label: t("race.top10", locale) },
+    { id: "midfield", label: t("race.midfield", locale) },
+    { id: "all", label: t("race.allN", locale, { n: driverSeriesData.length || 22 }) },
   ];
 
   return (
@@ -508,7 +511,7 @@ export function PositionTraceChart({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <TrendingUp className="h-4 w-4 text-red-400" />
-            <CardTitle>Lap-by-Lap Position Trace</CardTitle>
+            <CardTitle>{t("race.posTitle", locale)}</CardTitle>
             {hasGridColumn && (
               <Badge variant="mono" className="text-xs">
                 Grid → Lap {totalLaps}
@@ -537,7 +540,7 @@ export function PositionTraceChart({
             )}
           </div>
           <CardDescription>
-            Grid on the left, finish on the right. Click drivers to follow their battles; ✕ marks a retirement.
+            {t("race.posDesc", locale)}
           </CardDescription>
         </div>
 
@@ -605,7 +608,7 @@ export function PositionTraceChart({
             />
 
             {/* Multi-Driver Interactive Selection Strip */}
-            <MobileFold label="Pick drivers to follow">
+            <MobileFold label={t("race.pickDrivers", locale)}>
             <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-3">
               {(showAllChips ? driverSeriesData : driverSeriesData.filter((entry) => highlightedSet === null || highlightedSet.has(entry.code))).map((entry) => {
                 const color = entry.meta?.teamColor ?? "#9ca3af";
@@ -654,7 +657,7 @@ export function PositionTraceChart({
                   aria-expanded={showAllChips}
                   className="inline-flex min-h-8 items-center rounded-md px-2.5 text-xs font-medium text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white"
                 >
-                  {showAllChips ? "Show fewer drivers" : `Show all ${driverSeriesData.length} drivers`}
+                  {showAllChips ? t("race.showFewer", locale) : t("race.showAllDrivers", locale, { n: driverSeriesData.length })}
                 </button>
               )}
             </div>

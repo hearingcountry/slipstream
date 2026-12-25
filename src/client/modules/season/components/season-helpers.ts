@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, t, type Locale } from "@/lib/i18n";
 import type { EntrantInfo, RaceSummary } from "@shared/types";
 
 export { prepareCircuitSvg } from "@/lib/svg-utils";
@@ -150,12 +151,12 @@ export function formatAxisTeamName(teamName: string): string {
   return cleaned.length > 0 ? cleaned : teamName;
 }
 
-export function formatCircuitType(raw: string | null | undefined): string | null {
+export function formatCircuitType(raw: string | null | undefined, locale: Locale = DEFAULT_LOCALE): string | null {
   if (!raw) return null;
   const upper = raw.trim().toUpperCase();
-  if (upper === "STREET") return "Street";
-  if (upper === "RACE" || upper === "PERMANENT") return "Permanent";
-  if (upper === "ROAD") return "Road";
+  if (upper === "STREET") return t("circuit.street", locale);
+  if (upper === "RACE" || upper === "PERMANENT") return t("circuit.permanent", locale);
+  if (upper === "ROAD") return t("circuit.road", locale);
   return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
 }
 

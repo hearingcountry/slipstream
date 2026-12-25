@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { useEffect, useId, useRef, useState } from "react";
 import { Download, Info } from "@/components/ui/icons";
 import { echarts, SLIPSTREAM_ECHARTS_THEME, type ECharts, type EChartsOption } from "@/lib/echarts";
@@ -46,6 +48,7 @@ export function EChartBox({
   explain,
   dataTable,
 }: EChartBoxProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const [explainOpen, setExplainOpen] = useState(false);
   const explainId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -100,7 +103,7 @@ export function EChartBox({
     if (!chart) return;
     if (loading) {
       chart.showLoading("default", {
-        text: "Loading telemetry...",
+        text: t("chart.loading", locale),
         color: "#e10600",
         textColor: "#a1a1aa",
         maskColor: "rgba(8, 9, 12, 0.72)",
@@ -143,18 +146,18 @@ export function EChartBox({
               onClick={() => setExplainOpen((open) => !open)}
               aria-expanded={explainOpen}
               aria-controls={explainId}
-              title="Explain this chart"
+              title={t("chart.explainTitle", locale)}
               className={toolButtonClass}
             >
               <Info className="h-2.5 w-2.5" />
-              Explain
+              {t("chart.explain", locale)}
             </button>
           )}
           {exportName && (
             <button
               type="button"
               onClick={handleExportPng}
-              title="Export high-DPI PNG"
+              title={t("chart.exportPng", locale)}
               className={toolButtonClass}
             >
               <Download className="h-2.5 w-2.5" />
@@ -174,7 +177,7 @@ export function EChartBox({
         <div
           id={explainId}
           role="region"
-          aria-label="Chart explanation"
+          aria-label={t("chart.explanation", locale)}
           className="mt-2 space-y-1.5 rounded-lg border border-white/[0.08] bg-surface-sunken/85 px-3 py-2.5 text-xs leading-relaxed text-zinc-300"
         >
           <p>
@@ -197,7 +200,7 @@ export function EChartBox({
       {dataTable && (
         <details className="mt-2 text-xs text-zinc-300">
           <summary className="inline-flex cursor-pointer items-center rounded px-1 py-0.5 font-medium text-zinc-400 transition hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
-            Show as table
+            {t("chart.showTable", locale)}
           </summary>
           <div className="mt-2 overflow-x-auto">
             <table className="w-full font-mono tabular-nums">

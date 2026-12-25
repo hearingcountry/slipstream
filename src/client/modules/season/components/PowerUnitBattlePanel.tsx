@@ -1,3 +1,5 @@
+import { intlLocale, t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { useMemo } from "react";
 import { Cpu } from "@/components/ui/icons";
 import type { PowerUnitSummary, SeasonOverviewResponse } from "@shared/types";
@@ -15,6 +17,7 @@ interface PowerUnitBattlePanelProps {
 }
 
 export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const { season, powerUnitSummary } = overview;
 
   const suppliers = useMemo<PowerUnitSummary[]>(() => {
@@ -56,15 +59,15 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
           <div className="flex items-center gap-2">
             <Cpu className="h-4 w-4 text-emerald-400" />
             <h2 className="font-display text-base font-bold tracking-tight text-white">
-              {hasLapData(season.year) ? "Power Unit Manufacturer Battle" : "Engine manufacturers"}
+              {hasLapData(season.year) ? t("season.pu.title", locale) : t("season.pu.enginesTitle", locale)}
             </h2>
           </div>
           <p className="text-xs text-zinc-400">
-            Combined championship points, wins, poles, podiums, race mileage, and reliability by engine supplier
+            {t("season.pu.desc", locale)}
           </p>
         </div>
         <Badge variant="mono" className="text-xs">
-          {suppliers.length} {hasLapData(season.year) ? "PU Suppliers" : "engine makes"} · {season.year}
+          {suppliers.length} {hasLapData(season.year) ? t("season.pu.puSuppliers", locale) : t("season.pu.engineMakes", locale)} · {season.year}
         </Badge>
       </div>
 
@@ -99,7 +102,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-xs font-semibold text-zinc-500">
-                      P{idx + 1} Supplier
+                      {t("season.pu.rank", locale, { n: idx + 1 })}
                     </span>
                     <h3 className="truncate font-display text-sm font-bold text-white">
                       {pu.engineManufacturer}
@@ -140,19 +143,19 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
                 <div className="grid grid-cols-3 gap-2 font-mono text-xs tabular-nums">
                   <div>
                     <div className="font-sans text-xs font-semibold text-zinc-500">
-                      Wins
+                      {t("season.pu.wins", locale)}
                     </div>
                     <div className="font-bold text-zinc-100">{pu.wins}</div>
                   </div>
                   <div>
                     <div className="font-sans text-xs font-semibold text-zinc-500">
-                      Poles
+                      {t("season.pu.poles", locale)}
                     </div>
                     <div className="font-bold text-zinc-100">{pu.poles}</div>
                   </div>
                   <div>
                     <div className="font-sans text-xs font-semibold text-zinc-500">
-                      Podiums
+                      {t("season.pu.podiums", locale)}
                     </div>
                     <div className="font-bold text-zinc-100">{pu.podiums}</div>
                   </div>
@@ -160,11 +163,11 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
 
                 <div className="flex items-center justify-between border-t border-white/[0.05] pt-2 font-mono text-xs tabular-nums">
                   <span className="text-zinc-400">
-                    Rel{" "}
+                    {t("season.pu.rel", locale)}{" "}
                     <strong className={rateColor}>{pu.completionRate.toFixed(1)}%</strong>
                   </span>
                   <span className="text-zinc-400">
-                    {pu.totalLaps > 0 ? `${pu.totalLaps.toLocaleString()} laps` : `${pu.finishedStarts}/${pu.totalStarts} fin`}
+                    {pu.totalLaps > 0 ? t("season.pu.laps", locale, { n: pu.totalLaps.toLocaleString(intlLocale(locale)) }) : t("season.pu.fin", locale, { done: pu.finishedStarts, total: pu.totalStarts })}
                   </span>
                 </div>
               </div>

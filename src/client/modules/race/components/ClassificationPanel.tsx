@@ -1,3 +1,12 @@
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { t, type Locale } from "@/lib/i18n";
+
+/** Lapped gaps arrive from the data as English text; translate the known shape. */
+function localizeGap(gap: string | null, locale: Locale): string | null {
+  const m = gap?.match(/^\+?(\d+) laps?$/i);
+  if (!m) return gap;
+  return t(m[1] === "1" ? "race.lapsDown.one" : "race.lapsDown.other", locale, { n: m[1] });
+}
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -82,13 +91,14 @@ function getInitialSubTab(
 
 /** Adds or removes a driver from the ?drivers= focus shared by the race tabs. */
 function FocusToggle({ code, focused, onToggle }: { code: string; focused: boolean; onToggle: (code: string) => void }) {
+  const locale = useSlipstreamStore((s) => s.language);
   return (
     <button
       type="button"
       onClick={() => onToggle(code)}
       aria-pressed={focused}
       aria-label={`${focused ? "Remove" : "Add"} ${code} ${focused ? "from" : "to"} the driver focus`}
-      title={focused ? `Stop following ${code}` : `Follow ${code} on every tab`}
+      title={focused ? t("race.focus.stop", locale, { code }) : t("race.focus.follow", locale, { code })}
       className={cn(
         "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition",
         focused
@@ -165,6 +175,7 @@ export function ClassificationPanel({
   driverOfTheDay,
   activeSession,
 }: ClassificationPanelProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const defaultTab = getInitialSubTab(
     activeSession,
     raceResults.length > 0,
@@ -400,7 +411,7 @@ export function ClassificationPanel({
       },
       {
         accessorKey: "driverName",
-        header: "Driver",
+        header: t("season.table.driver", locale),
         cell: ({ row }) => {
           const r = row.original;
           const code = r.driverCode.toUpperCase();
@@ -447,7 +458,7 @@ export function ClassificationPanel({
       },
       {
         accessorKey: "teamName",
-        header: "Team",
+        header: t("season.table.team", locale),
         meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => {
           const color = getConstructorColor(
@@ -476,7 +487,7 @@ export function ClassificationPanel({
             <div className="inline-flex items-center gap-1">
               {isPl ? (
                 <span
-                  title="Pit Lane Start"
+                  title={t("race.pitLaneStart", locale)}
                   className="rounded border border-amber-500/35 bg-amber-500/15 px-1.5 py-0 font-mono text-xs font-bold text-amber-300"
                 >
                   PL
@@ -533,7 +544,7 @@ export function ClassificationPanel({
       },
       {
         accessorKey: "laps",
-        header: "Laps",
+        header: t("lis.laps", locale),
         meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => (
           <span className="font-mono tabular-nums text-zinc-400">
@@ -543,7 +554,7 @@ export function ClassificationPanel({
       },
       {
         accessorKey: "gapMillis",
-        header: "Time / Gap",
+        header: t("race.timeGap", locale),
         cell: ({ row }) => {
           const r = row.original;
           if (r.reasonRetired) {
@@ -560,14 +571,14 @@ export function ClassificationPanel({
           }
           return (
             <span className="font-mono tabular-nums text-zinc-300">
-              {r.gapText ?? r.timeText ?? "—"}
+              {localizeGap(r.gapText, locale) ?? r.timeText ?? "—"}
             </span>
           );
         },
       },
       {
         accessorKey: "fastestLapTime",
-        header: "Best Lap",
+        header: t("race.bestLap", locale),
         meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => {
           const r = row.original;
@@ -588,7 +599,7 @@ export function ClassificationPanel({
     if (hasAnyMiniSectors) {
       cols.push({
         id: "miniSectors",
-        header: "Best lap segments",
+        header: t("race.bestSegments", locale),
         meta: { className: "hidden md:table-cell" },
         enableSorting: false,
         cell: ({ row }) => {
@@ -608,7 +619,7 @@ export function ClassificationPanel({
 
     cols.push({
       accessorKey: "points",
-      header: "Pts",
+      header: t("season.table.pts", locale),
       cell: ({ row }) =>
         row.original.points > 0 ? (
           <span className="font-mono font-bold tabular-nums text-emerald-300">
@@ -620,7 +631,7 @@ export function ClassificationPanel({
     });
 
     return cols;
-  }, [driverMap, entrantByCode, year, hasAnyMiniSectors, driverTelemetryMap, focus, toggleFocus]);
+  }, [locale, driverMap, entrantByCode, year, hasAnyMiniSectors, driverTelemetryMap, focus, toggleFocus]);
 
   const singleQualiTime = !hasLapData(year) && qualifyingResults.every((r) => r.q1Millis == null && r.q2Millis == null && r.q3Millis == null);
   const hasQualiLaps = qualifyingResults.some((r) => r.laps != null);
@@ -647,7 +658,7 @@ export function ClassificationPanel({
       },
       {
         accessorKey: "driverName",
-        header: "Driver",
+        header: t("season.table.driver", locale),
         cell: ({ row }) => {
           const r = row.original;
           const code = r.driverCode.toUpperCase();
@@ -693,7 +704,7 @@ export function ClassificationPanel({
       },
       {
         accessorKey: "teamName",
-        header: "Team",
+        header: t("season.table.team", locale),
         cell: ({ row }) => {
           const color = getConstructorColor(
             row.original.constructorId,
@@ -710,7 +721,7 @@ export function ClassificationPanel({
       // Before 2006 qualifying had one time per driver instead of three parts.
       ...(singleQualiTime ? [{
         accessorKey: "bestMillis",
-        header: "Time",
+        header: t("race.time", locale),
         cell: ({ row }) => (
           <span className={cn("font-mono tabular-nums", row.original.positionNumber === 1 ? "font-bold text-purple-300" : "font-semibold text-zinc-100")}>
             {formatMillisLap(row.original.bestMillis)}
@@ -768,7 +779,7 @@ export function ClassificationPanel({
       ] satisfies ColumnDef<QualifyingResultRow, unknown>[]),
       {
         accessorKey: "gapMillis",
-        header: "Gap",
+        header: t("race.gap", locale),
         cell: ({ row }) => {
           const r = row.original;
           if (r.positionNumber === 1) {
@@ -815,14 +826,14 @@ export function ClassificationPanel({
               <span className="text-zinc-200">{formatLapTime(tel.idealSec)}</span>
               {left >= 0.001 ? (
                 <span
-                  title={`Theoretical best S1+S2+S3 was ${left.toFixed(3)}s faster than actual best lap`}
+                  title={t("race.theoretical", locale, { s: left.toFixed(3) })}
                   className={cn("text-xs font-semibold", deltaColor)}
                 >
                   −{left.toFixed(3)}s
                 </span>
               ) : (
                 <span
-                  title="Driver stitched all 3 personal best sectors on a single lap!"
+                  title={t("race.stitched", locale)}
                   className="text-xs font-semibold text-emerald-400"
                 >
                   0.000s
@@ -840,7 +851,7 @@ export function ClassificationPanel({
         id: "miniSectors",
         header:
           effectiveQualiSeg === "ALL"
-            ? "Best lap segments"
+            ? t("race.bestSegments", locale)
             : `${effectiveQualiSeg} Mini-Sectors`,
         enableSorting: false,
         cell: ({ row }) => {
@@ -860,7 +871,7 @@ export function ClassificationPanel({
 
     if (hasLapData(year) || hasQualiLaps) cols.push({
       accessorKey: "laps",
-      header: "Laps",
+      header: t("lis.laps", locale),
       cell: ({ row }) => (
         <span className="font-mono tabular-nums text-zinc-400">
           {row.original.laps ?? "—"}
@@ -869,7 +880,7 @@ export function ClassificationPanel({
     });
 
     return cols;
-  }, [
+  }, [locale, 
     driverMap,
     entrantByCode,
     year,
@@ -898,18 +909,18 @@ export function ClassificationPanel({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Trophy className="h-4 w-4 text-amber-400" />
-              <CardTitle>Official Weekend Classification</CardTitle>
+              <CardTitle>{t("race.officialWeekend", locale)}</CardTitle>
               {hasAnyMiniSectors && (
                 <Badge
                   variant="outline"
                   className="border-purple-500/35 bg-purple-500/10 font-mono text-xs text-purple-300"
                 >
-                  Best lap in 24 segments
+                  {t("race.bestIn24", locale)}
                 </Badge>
               )}
             </div>
             <CardDescription>
-              Official results.{hasLapData(year) && " The coloured strip splits each driver’s best lap into 24 segments: purple is fastest overall, green a personal best."}
+              {t("race.officialResults", locale)}{hasLapData(year) && t("race.stripNote", locale)}
             </CardDescription>
           </div>
 
@@ -918,15 +929,15 @@ export function ClassificationPanel({
             <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-zinc-400">
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-1.5 rounded-[1px] bg-[#A855F7]" />
-                Best
+                {t("race.sectorBest", locale)}
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-1.5 rounded-[1px] bg-[#22C55E]" />
-                PB
+                {t("race.pb", locale)}
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-1.5 rounded-[1px] bg-[#EAB308]" />
-                Slower
+                {t("race.slower", locale)}
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-1.5 rounded-[1px] bg-[#38BDF8]" />
@@ -944,7 +955,7 @@ export function ClassificationPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <TabsList className="max-w-full overflow-x-auto">
                 <TabsTrigger value="race" disabled={raceResults.length === 0}>
-                  Race
+                  {t("session.race", locale)}
                   {raceResults.length > 0 && (
                     <span className="font-mono text-xs text-zinc-500">
                       {raceResults.length}
@@ -952,7 +963,7 @@ export function ClassificationPanel({
                   )}
                 </TabsTrigger>
                 <TabsTrigger value="qualifying" disabled={qualifyingResults.length === 0}>
-                  Qualifying
+                  {t("session.qualifying", locale)}
                   {qualifyingResults.length > 0 && (
                     <span className="font-mono text-xs text-zinc-500">
                       {qualifyingResults.length}
@@ -1018,7 +1029,7 @@ export function ClassificationPanel({
                 compact
                 getRowClassName={focusRowClass}
                 initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
-                emptyMessage="Official Race classification not yet available."
+                emptyMessage={t("race.noRaceClass", locale)}
               />
               {raceNotes.length > 0 && (
                 <ul aria-label="Notes on shared cars" className="mt-3 space-y-1 text-xs text-zinc-400">
@@ -1050,7 +1061,7 @@ export function ClassificationPanel({
                 compact
                 getRowClassName={focusRowClass}
                 initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
-                emptyMessage="Official Qualifying classification not yet available."
+                emptyMessage={t("race.noQualiClass", locale)}
               />
             </TabsContent>
 
@@ -1062,7 +1073,7 @@ export function ClassificationPanel({
                   compact
                   getRowClassName={focusRowClass}
                   initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
-                  emptyMessage="Sprint classification unavailable."
+                  emptyMessage={t("race.noSprintClass", locale)}
                 />
               </TabsContent>
             )}
@@ -1087,7 +1098,7 @@ export function ClassificationPanel({
                   compact
                   getRowClassName={focusRowClass}
                   initialSorting={[{ id: "positionDisplayOrder", desc: false }]}
-                  emptyMessage="Sprint Qualifying classification unavailable."
+                  emptyMessage={t("race.noSprintQualiClass", locale)}
                 />
               </TabsContent>
             )}
@@ -1100,20 +1111,20 @@ export function ClassificationPanel({
                 <div className="flex items-center gap-2">
                   <AlertOctagon className="h-3.5 w-3.5 text-sky-400" />
                   <span className="font-display text-xs font-semibold text-zinc-100">
-                    Deleted Laps &amp; Track Limits Tally ({activeSession})
+                    {t("race.trackLimits", locale, { session: activeSession })}
                   </span>
                   <Badge
                     variant="outline"
                     className="border-sky-500/35 bg-sky-500/15 py-0 font-mono text-xs text-sky-200"
                   >
-                    {trackLimitsTally.totalDeleted} Deleted
+                    {t("race.deletedCount", locale, { n: trackLimitsTally.totalDeleted })}
                   </Badge>
                 </div>
 
                 {trackLimitsTally.turns.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs text-zinc-500">
-                      Hotspot Turns:
+                      {t("race.hotspot", locale)}
                     </span>
                     {trackLimitsTally.turns.slice(0, 6).map((t) => (
                       <span
@@ -1185,16 +1196,16 @@ export function ClassificationPanel({
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Sparkles className="h-4 w-4 text-amber-400" />
-                <CardTitle>Driver of the Day — Fan Vote</CardTitle>
+                <CardTitle>{t("race.dotd", locale)}</CardTitle>
                 {winner && (
                   <Badge variant="warning" className="font-mono">
-                    Winner: {winner.driverCode}
+                    {t("race.winnerLabel", locale, { code: winner.driverCode })}
                     {winner.percentage != null && ` (${winner.percentage.toFixed(1)}%)`}
                   </Badge>
                 )}
               </div>
               <CardDescription>
-                Official post-race fan poll results.
+                {t("race.fanPoll", locale)}
               </CardDescription>
             </div>
           </CardHeader>
@@ -1244,7 +1255,7 @@ export function ClassificationPanel({
                       </Link>
                     </div>
                     <span className="shrink-0 font-mono font-bold tabular-nums text-zinc-100">
-                      {row.percentage == null ? "Vote share unavailable" : `${row.percentage.toFixed(1)}%`}
+                      {row.percentage == null ? t("race.noVote", locale) : `${row.percentage.toFixed(1)}%`}
                     </span>
                   </div>
                   {row.percentage != null && (

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { BuiltCircuit3D } from "./nightflight-types";
+import { HELI_CAM, type BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { C, GLSL_NOISE, clamp, computeTrackside, densifyCircuit, groundUniforms, makeBox, makeCanvasTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
 import { makeHoardingTex } from "./nightflight-barriers";
@@ -617,7 +617,7 @@ const build: Venue["build"] = (kit: VenueKit) => {
   // --- Room for buildings: nothing may stand between the helicopter camera and the car ---
   const CELL = 4, key = (x: number, z: number) => Math.round(x / CELL) * 65536 + Math.round(z / CELL), roomY = new Map<number, number>(), used = new Set<number>();
   {
-    const off = new THREE.Vector3(), goal = new THREE.Vector3(), aim = (u: number, out: THREE.Vector3) => { const f = sampleFrame(frames, u); out.set(14 * f.right[0] - 28 * f.tangent[0], 30, 14 * f.right[2] - 28 * f.tangent[2]); return f; };
+    const off = new THREE.Vector3(), goal = new THREE.Vector3(), aim = (u: number, out: THREE.Vector3) => { const f = sampleFrame(frames, u); out.set(HELI_CAM.right * f.right[0] - HELI_CAM.back * f.tangent[0], HELI_CAM.up, HELI_CAM.right * f.right[2] - HELI_CAM.back * f.tangent[2]); return f; };
     aim(0.9, off);
     for (let u = 0.9, cut = false; u < 1.91; u += 3 / len) {
       const f = aim(u, goal), under = (u % 1) - circuit.tunnel![0] > 4 / len && (u % 1) - circuit.tunnel![1] < 14 / len;
@@ -625,10 +625,14 @@ const build: Venue["build"] = (kit: VenueKit) => {
       if (under || cut) off.copy(goal);
       cut = under;
       if (under) continue;
-      off.lerp(goal, 1 - Math.exp((-4.6 * 3) / Math.max(12, f.speedHintKph / 3.6)));
-      for (let t = 0.1; t <= 1.12; t += 0.05) {
-        const k = key(f.pos[0] + off.x * t, f.pos[2] + off.z * t), y = f.pos[1] + off.y * t - 2;
-        if (y < (roomY.get(k) ?? Infinity)) roomY.set(k, y);
+      off.lerp(goal, 1 - Math.exp((-HELI_CAM.follow * 3) / Math.max(12, f.speedHintKph / 3.6)));
+      // Both the car and the road it is about to reach stay in sight
+      for (const ahead of [0, 15]) {
+        const aimAt = sampleFrame(frames, u + ahead / len).pos, [x, y0, z] = [0, 1, 2].map((i) => f.pos[i] - aimAt[i]);
+        for (let t = 0.1; t <= 1.12; t += 0.05) {
+          const k = key(aimAt[0] + (x + off.x) * t, aimAt[2] + (z + off.z) * t), y = aimAt[1] + (y0 + off.y) * t - 2;
+          if (y < (roomY.get(k) ?? Infinity)) roomY.set(k, y);
+        }
       }
     }
   }

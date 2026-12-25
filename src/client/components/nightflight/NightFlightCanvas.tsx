@@ -16,9 +16,9 @@ import {
   crankRpm, findNextCorner, lapTimeAtProgress, runUpSec, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
 } from "@/lib/nightflight-track";
 import { lapLabel } from "@/lib/nightflight-duel";
-import type {
-  BuiltCircuit3D, MiniMapCarDot, NightFlightAtmosphere, NightFlightAudioMode, NightFlightCameraMode,
-  NightFlightDriverLap, NightFlightEngineHandle, NightFlightFrameSnapshot, NightFlightLayers,
+import {
+  HELI_CAM, type BuiltCircuit3D, type MiniMapCarDot, type NightFlightAtmosphere, type NightFlightAudioMode, type NightFlightCameraMode,
+  type NightFlightDriverLap, type NightFlightEngineHandle, type NightFlightFrameSnapshot, type NightFlightLayers,
 } from "@/lib/nightflight-types";
 
 export interface NightFlightCanvasProps {
@@ -429,7 +429,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       } else {
         // A rival behind would slip under the dock: climb and aim between the two until the gap is too big for one picture
         const tail = Math.min(rivalTailM, 45) * (1 - THREE.MathUtils.smoothstep(rivalTailM, 45, 75));
-        vGoalOffset.copy(vFwd).multiplyScalar(-36 - tail * 0.7).addScaledVector(vUp, 25 + tail * 0.7).addScaledVector(vRight, 15);
+        vGoalOffset.copy(vFwd).multiplyScalar(-HELI_CAM.back - tail * 0.7).addScaledVector(vUp, HELI_CAM.up + tail * 0.7).addScaledVector(vRight, HELI_CAM.right);
         vGoalLookOffset.copy(vFwd).multiplyScalar(8 - tail * 0.6).addScaledVector(vUp, 0.8); // The car sits in the middle, clear of the dock and the play button
       }
       if (rt.lookYaw !== 0) vGoalOffset.applyQuaternion(qYaw.setFromAxisAngle(WORLD_UP, rt.lookYaw));
@@ -441,7 +441,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         camera.up.copy(WORLD_UP); camera.fov = targetFov;
         camera.updateProjectionMatrix(); rt.snapCamera = false;
       } else {
-        vSmoothOffset.lerp(vGoalOffset, 1 - Math.exp(-(isChase ? 5 : 2.6) * dt));
+        vSmoothOffset.lerp(vGoalOffset, 1 - Math.exp(-(isChase ? 5 : HELI_CAM.follow) * dt));
         vSmoothLookOffset.lerp(vGoalLookOffset, 1 - Math.exp(-(isChase ? 9 : 4) * dt));
         camera.up.lerp(WORLD_UP, 1 - Math.exp(-8 * dt)).normalize();
         if (Math.abs(camera.fov - targetFov) > 0.03) {

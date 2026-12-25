@@ -6,6 +6,8 @@
 //     z3d = -(Y - cy) * 0.1       (negated so top-down +Y view matches 2D broadcast maps)
 
 export type NightFlightCameraMode = "orbit" | "tcam" | "cockpit" | "chase" | "heli";
+/** Helicopter camera: metres behind, above and to the right of the car, and how fast it follows. Venues keep their buildings below this line of sight. */
+export const HELI_CAM = { back: 36, up: 25, right: 15, follow: 2.6 } as const;
 
 export type NightFlightAtmosphere = "midnight" | "dusk" | "daylight";
 

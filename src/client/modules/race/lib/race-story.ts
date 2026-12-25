@@ -59,10 +59,10 @@ export function buildRaceStory(input: RaceStoryInput): StoryLine[] {
   // "Led" is claimed only when the lap-by-lap data has a P1 entry for every lap of the winner's race.
   const total = winner.laps ?? 0;
   const ahead = new Set(laps.filter((l) => l.driverCode === winner.driverCode && l.position === 1).map((l) => l.lap));
-  if (grid === 1 && total > 0 && Array.from({ length: total }, (_, i) => i + 1).every((n) => ahead.has(n))) {
-    head += `, ahead at the end of all ${total} laps`;
-  }
-  lines.push({ key: "winner", text: `${head}.`, lap: null });
+  const leadAtEnd = grid === 1 && total > 0 && Array.from({ length: total }, (_, i) => i + 1).every((n) => ahead.has(n));
+  if (leadAtEnd) head += `, ahead at the end of all ${total} laps`;
+  // The finish is the lap the line can link to: the last lap, when the lead claim is made.
+  lines.push({ key: "winner", text: `${head}.`, lap: leadAtEnd ? total : null });
 
   // Biggest climb from the grid among classified finishers, the winner included.
   // Ties go to the better finish, whatever the row order.
@@ -123,6 +123,15 @@ export function buildRaceStory(input: RaceStoryInput): StoryLine[] {
 
   if (input.hasRain) {
     lines.push({ key: "wet", text: `Wet ${noun}: rain in ${Math.round(input.rainShare * 100)}% of the weather readings.`, lap: null });
+  }
+
+  // Points for the top three classified scorers. Championship standings are not in this input, so no lead change is claimed.
+  const scorers = results
+    .filter((r) => r.positionNumber != null && r.points > 0)
+    .sort((a, b) => (a.positionNumber ?? 0) - (b.positionNumber ?? 0))
+    .slice(0, 3);
+  if (scorers.length > 0) {
+    lines.push({ key: "points", text: `Points: ${scorers.map((r) => `${surname(r.driverName)} ${r.points}`).join(", ")}.`, lap: null });
   }
   return lines;
 }

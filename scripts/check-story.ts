@@ -65,6 +65,27 @@ assert.equal(fl([])?.text, "Fastest lap: Piastri, 1:27.335.");
 // Weather and the replay helper.
 assert.ok(text({ ...base, hasRain: true, rainShare: 0.381 }).includes("Wet race: rain in 38% of the weather readings."));
 
+// Finish link: the winner line links to the last lap only when the lead-at-the-end claim is made.
+assert.equal(buildRaceStory({ ...base, laps: lead([1, 2, 3]) })[0].lap, 3, "lead claim links to the final lap");
+assert.equal(buildRaceStory({ ...base, laps: lead([1, 3]) })[0].lap, null, "no lead claim, no finish link");
+
+// Points: the top three classified scorers in finishing order, as the last line. No points data, no line.
+const scored = [
+  row({ positionNumber: 1, driverCode: "VER", driverName: "Max Verstappen", gridPosition: 1, points: 25 }),
+  row({ positionNumber: 2, driverCode: "PIA", driverName: "Oscar Piastri", gridPosition: 5, points: 18 }),
+  row({ positionNumber: 3, driverCode: "HAM", driverName: "Lewis Hamilton", gridPosition: 9, points: 15 }),
+  row({ positionNumber: 4, driverCode: "NOR", driverName: "Lando Norris", gridPosition: 3, points: 12 }),
+  row({ positionNumber: null, driverCode: "RET", driverName: "Rex Retired", gridPosition: 20, points: 0 }),
+];
+const lastLine = (i: Parameters<typeof buildRaceStory>[0]) => {
+  const lines = buildRaceStory(i);
+  return lines[lines.length - 1];
+};
+assert.deepEqual(lastLine({ ...base, results: scored }), { key: "points", text: "Points: Verstappen 25, Piastri 18, Hamilton 15.", lap: null }, "top three scorers, no fourth");
+assert.equal(lastLine({ ...base, results: scored, hasRain: true, rainShare: 0.2 }).key, "points", "points comes after the weather line");
+assert.equal(lastLine({ ...base, session: "Sprint", results: scored }).text, "Points: Verstappen 25, Piastri 18, Hamilton 15.", "sprint points use the sprint results");
+assert.equal(buildRaceStory(base).some((l) => l.key === "points"), false, "no points data, no points line");
+
 // Track status bands: real 2026 timelines (raw track_status + each lap's end time), checked against the raw events by hand.
 // Format per band: status:startLap-endLap.
 const sessionWith = (start: number, Time: number[], Status: string[]) =>

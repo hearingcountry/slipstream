@@ -9,7 +9,8 @@
 | Rencana | 10 |
 | Lanjutan | 7 |
 | Periksa | 6 |
-| Verifikasi | 13 |
+| Verifikasi | 7 |
+| Selesai | 6 |
 
 Kriteria selesai: **21/79** (27%).
 
@@ -27,15 +28,15 @@ Kriteria selesai: **21/79** (27%).
 
 | ID | Status | Pekerjaan | Kriteria |
 |---|---|---|---:|
-| [F01](docs/roadmap/01-fondasi.md) | Verifikasi | Biggest climb | 3/3 |
-| [F02](docs/roadmap/01-fondasi.md) | Verifikasi | Ringkasan GP di HP | 2/2 |
-| [F03](docs/roadmap/01-fondasi.md) | Verifikasi | Replay dan 3D dari Race | 2/2 |
-| [F04](docs/roadmap/01-fondasi.md) | Verifikasi | Konteks lintas halaman | 4/4 |
+| [F01](docs/roadmap/01-fondasi.md) | Selesai | Biggest climb | 3/3 |
+| [F02](docs/roadmap/01-fondasi.md) | Selesai | Ringkasan GP di HP | 2/2 |
+| [F03](docs/roadmap/01-fondasi.md) | Selesai | Replay dan 3D dari Race | 2/2 |
+| [F04](docs/roadmap/01-fondasi.md) | Selesai | Konteks lintas halaman | 4/4 |
 | [F05](docs/roadmap/01-fondasi.md) | Verifikasi | Target sentuh | 1/3 |
 | [F06](docs/roadmap/01-fondasi.md) | Lanjutan | Jeda 3D | 0/3 |
 | [F07](docs/roadmap/01-fondasi.md) | Periksa | Pemulihan WebGL | 0/2 |
 | [F08](docs/roadmap/01-fondasi.md) | Periksa | Loading 3D | 0/2 |
-| [F09](docs/roadmap/01-fondasi.md) | Verifikasi | Jam lokal | 2/2 |
+| [F09](docs/roadmap/01-fondasi.md) | Selesai | Jam lokal | 2/2 |
 
 ## 2 · F1 untuk pemula
 
@@ -45,7 +46,7 @@ Kriteria selesai: **21/79** (27%).
 | [P02](docs/roadmap/02-pemula.md) | Verifikasi | Race in 60 Seconds | 2/3 |
 | [P03](docs/roadmap/02-pemula.md) | Verifikasi | Explain this chart | 1/2 |
 | [P04](docs/roadmap/02-pemula.md) | Verifikasi | Navigasi Race | 1/2 |
-| [P05](docs/roadmap/02-pemula.md) | Verifikasi | Grafik aksesibel | 1/1 |
+| [P05](docs/roadmap/02-pemula.md) | Selesai | Grafik aksesibel | 1/1 |
 | [P06](docs/roadmap/02-pemula.md) | Rencana | Bebas spoiler | 0/2 |
 | [P07](docs/roadmap/02-pemula.md) | Verifikasi | Identitas pembalap dan tim | 1/2 |
 | [P08](docs/roadmap/02-pemula.md) | Verifikasi | Asal dan kepastian data | 0/2 |

@@ -4,7 +4,7 @@
 
 | ID | Status | Pekerjaan (kriteria di bawah tabel) | Konteks / bukti |
 |---|---|---|---|
-| E01 | Rencana | **Follow My Driver** · kriteria E01.1–E01.3 | Hormati P06 bila aktif. |
+| E01 | Verifikasi | **Follow My Driver** · kriteria E01.1–E01.3 | Hormati P06 bila aktif. · 2026-12-25 · feat/follow-driver e4182c3 · `pnpm check:follow`, typecheck, check:boundaries, check:i18n dan build lulus · browser 1440, 390 dan 360 px: simpan, muat ulang, sembunyikan hasil lalu Reveal, berhenti mengikuti · Deploy: — · belum: PR belum digabung, belum diuji di Safari, radio dan lap tingkat balapan (bukan per pembalap), belum ada petunjuk bila belum mengikuti siapa pun |
 | E02 | Rencana | **Time Machine** · kriteria E02.1–E02.2 | Uji musim dengan aturan poin berbeda dan data tidak lengkap. |
 | E03 | Lanjutan | **Be the Strategist** · kriteria E03.1–E03.2 | Gunakan simulator yang ada dan P08. |
 | E04 | Verifikasi | **How Close Was It?** · kriteria E04.1–E04.2 | Uji 0,150 detik pada 300 km/jam ≈ 12,5 m. · 2026-12-25 · cabang `feat/e04-gap-distance` · strip jarak di mode Battle 3D memakai `gapM` yang sudah ada (lintasan, bukan kecepatan konstan); `check:gap-strip` lulus, uji putus-sengaja gagal lalu pulih · `check:duel`, `check:story`, `check:i18n`, `check:boundaries`, `typecheck` lulus · browser 1440, 390, 360 px: tanpa overflow, teks 11 px, tidak ada galat · belum di-merge · sisa: E04.2 (asumsi kecepatan konstan tidak dipakai) dan keputusan pemilik soal tampilan kedua |
@@ -17,9 +17,9 @@
 Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit, hasil uji, atau catatan verifikasi). Status tetap di tabel.
 
 - **E01** · Follow My Driver
-  - [ ] E01.1 Simpan pilihan lokal tanpa akun.
-  - [ ] E01.2 Tampilkan hasil, perubahan poin, rekan setim, radio dan lap yang tersedia.
-  - [ ] E01.3 Bisa dihapus.
+  - [x] E01.1 Simpan pilihan lokal tanpa akun.
+  - [x] E01.2 Tampilkan hasil, perubahan poin, rekan setim, radio dan lap yang tersedia.
+  - [x] E01.3 Bisa dihapus.
 - **E02** · Time Machine
   - [ ] E02.1 Pilih tahun dan ronde.
   - [ ] E02.2 Klasemen, peluang juara dan hasil hanya memakai data sampai saat itu.

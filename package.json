@@ -24,6 +24,7 @@
     "check:historic": "tsx --tsconfig tsconfig.app.json scripts/check-historic.ts",
     "check:radio": "tsx --tsconfig tsconfig.app.json scripts/check-radio.ts",
     "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:gap-strip": "tsx --tsconfig tsconfig.app.json scripts/check-gap-strip.ts",
     "audit:ui": "node scripts/ui-audit.mjs",
     "smoke": "node scripts/smoke-flows.mjs",
     "cf-typegen": "wrangler types",

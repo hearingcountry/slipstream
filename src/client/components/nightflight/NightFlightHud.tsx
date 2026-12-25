@@ -39,7 +39,7 @@ import { ReuiSelect } from "@/components/ui/select";
 import type { CircuitSeasonRaceOption } from "@shared/types";
 import { cornerExitGap, lapKey, lapLabel } from "@/lib/nightflight-duel";
 import { RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
-import { battleDelta } from "@/lib/nightflight-track";
+import { battleDelta, GAP_STRIP_M, gapStripBehindPct } from "@/lib/nightflight-track";
 import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import {
   SECTOR_NEON_HEX,
@@ -449,6 +449,22 @@ const BattleLive = memo(function BattleLive({
           <dt className="flex items-center justify-end gap-1.5"><span className="size-2 rounded-full" style={{ backgroundColor: rival.teamColor }} />{rivalLabel}</dt><dd className="font-semibold text-white">{live ? Math.round(live.speedKph) : "–"} km/h</dd>
         </dl>
       </div>
+
+      {live && snapshot.lapTimeSec >= 0 && (
+        <div className="mt-2 short:hidden">
+          <div className="flex items-center gap-2 text-xs tabular-nums text-zinc-400">
+            <div className="relative h-3 flex-1" role="img" aria-label={`The cars are ${Math.round(Math.abs(live.gapM))} m apart on the lap`}>
+              <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/25" />
+              <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${gapStripBehindPct(live.gapM)}%`, backgroundColor: ahead ? rival.teamColor : driver.teamColor }} />
+              <span className="absolute right-0 top-1/2 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: ahead ? driver.teamColor : rival.teamColor }} />
+            </div>
+            <span className="whitespace-nowrap font-semibold text-zinc-200">{Math.abs(live.gapSec).toFixed(2)} s</span>
+          </div>
+          <p className="mt-1 text-[11px] leading-snug text-zinc-400">
+            Metres are measured along the lap from the car positions. The strip is {GAP_STRIP_M} m long. Seconds are the time gap: how long the car behind takes to reach the same point.
+          </p>
+        </div>
+      )}
 
       {exit && (
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs leading-snug text-zinc-300">

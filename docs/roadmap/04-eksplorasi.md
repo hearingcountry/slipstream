@@ -7,7 +7,7 @@
 | E01 | Rencana | **Follow My Driver** · kriteria E01.1–E01.3 | Hormati P06 bila aktif. |
 | E02 | Rencana | **Time Machine** · kriteria E02.1–E02.2 | Uji musim dengan aturan poin berbeda dan data tidak lengkap. |
 | E03 | Lanjutan | **Be the Strategist** · kriteria E03.1–E03.2 | Gunakan simulator yang ada dan P08. |
-| E04 | Rencana | **How Close Was It?** · kriteria E04.1–E04.2 | Uji 0,150 detik pada 300 km/jam ≈ 12,5 m. |
+| E04 | Verifikasi | **How Close Was It?** · kriteria E04.1–E04.2 | Uji 0,150 detik pada 300 km/jam ≈ 12,5 m. · 2026-12-25 · cabang `feat/e04-gap-distance` · strip jarak di mode Battle 3D memakai `gapM` yang sudah ada (lintasan, bukan kecepatan konstan); `check:gap-strip` lulus, uji putus-sengaja gagal lalu pulih · `check:duel`, `check:story`, `check:i18n`, `check:boundaries`, `typecheck` lulus · browser 1440, 390, 360 px: tanpa overflow, teks 11 px, tidak ada galat · belum di-merge · sisa: E04.2 (asumsi kecepatan konstan tidak dipakai) dan keputusan pemilik soal tampilan kedua |
 | E05 | Lanjutan | **Kartu berbagi** · kriteria E05.1–E05.2 | Cek [NOTICE](../../NOTICE.md) dan hak setiap aset. Bedakan dari ekspor grafik P05. |
 | E06 | Rencana | **Beranda personal** · kriteria E06.1–E06.2 | Gunakan preferensi E01, uji kunjungan pertama. |
 | E07 | Rencana | **Tebak sebelum replay** · kriteria E07.1–E07.2 | Gunakan P06 dan P02. Bedakan dari simulasi pit E03. |
@@ -27,7 +27,7 @@ Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit,
   - [ ] E03.1 Pilih pit atau bertahan saat kejadian historis.
   - [ ] E03.2 Tampilkan keputusan asli dan simulasi berlabel terpisah.
 - **E04** · How Close Was It?
-  - [ ] E04.1 Ubah selisih waktu menjadi visual jarak dua mobil.
+  - [x] E04.1 Ubah selisih waktu menjadi visual jarak dua mobil.
   - [ ] E04.2 Nyatakan asumsi kecepatan konstan dan satuan.
 - **E05** · Kartu berbagi
   - [ ] E05.1 Hasil, comeback, duel atau sirkuit dalam format 9:16 dan 1:1.

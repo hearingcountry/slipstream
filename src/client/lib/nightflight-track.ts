@@ -1285,6 +1285,15 @@ export function battleDelta(lead: NightFlightDriverLap, rival: NightFlightDriver
       : lapTimeAtProgress(rival, i / points) - lapTimeAtProgress(lead, i / points));
 }
 
+/** Length of the duel strip in metres. Gaps longer than this stop at its left end; the readout still shows the true metres. */
+export const GAP_STRIP_M = 500;
+
+/** Where the car behind sits on the duel strip, in percent from the left. The car ahead is always at the right end. */
+export function gapStripBehindPct(gapM: number): number {
+  const d = Number.isFinite(gapM) ? Math.abs(gapM) : 0;
+  return 100 - Math.min(d / GAP_STRIP_M, 1) * 100;
+}
+
 // ============================================================================
 // Sector Boundaries, Corners, Pit Lane & Straight Mode Zones
 // ============================================================================

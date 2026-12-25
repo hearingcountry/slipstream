@@ -61,7 +61,7 @@ import { NightFlightHud, type SnapshotStore } from "@/components/nightflight/Nig
 // Constants & Pure Helpers
 // ============================================================================
 
-type LoadStage = "geometry" | "telemetry" | "shaders" | "ready";
+type LoadStage = "circuit" | "car" | "track" | "frame" | "ready";
 
 /** A round that is ready to drive: its track, its classified laps, and every lap loaded so far. */
 interface Scene {
@@ -96,21 +96,24 @@ const CAMERA_CYCLE_ORDER: ReadonlyArray<Exclude<NightFlightCameraMode, "orbit">>
   "heli",
 ];
 
+// Order matters: the track is drawn from the pole lap, so the car and telemetry come before the track
 const LOADING_STEPS: ReadonlyArray<{
   id: Exclude<LoadStage, "ready">;
   label: string;
   sector: 1 | 2 | 3;
 }> = [
-  { id: "geometry", label: "Syncing Circuit Geometry", sector: 1 },
-  { id: "telemetry", label: "Loading Pole Telemetry", sector: 2 },
-  { id: "shaders", label: "Compiling WebGL Shaders", sector: 3 },
+  { id: "circuit", label: "Loading circuit", sector: 1 },
+  { id: "car", label: "Loading car and telemetry", sector: 2 },
+  { id: "track", label: "Preparing track", sector: 3 },
+  { id: "frame", label: "First frame", sector: 1 },
 ];
 
 const STAGE_ORDER: Record<LoadStage, number> = {
-  geometry: 0,
-  telemetry: 1,
-  shaders: 2,
-  ready: 3,
+  circuit: 0,
+  car: 1,
+  track: 2,
+  frame: 3,
+  ready: 4,
 };
 
 const TOP_COUNT = 10;
@@ -489,7 +492,11 @@ export function NightFlight3DPage() {
   const [snapshotStore] = useState<SnapshotStore>(() => createStore(() => EMPTY_SNAPSHOT));
 
   // Loading, error & toast state
-  const [loadStage, setLoadStage] = useState<LoadStage>("geometry");
+  const [loadStage, setLoadStage] = useState<LoadStage>("circuit");
+  // Reported by the canvas once its track is built, once a picture is drawn, and when an asset fails
+  const onTrackReady = useCallback(() => setLoadStage("frame"), []);
+  const onFirstFrame = useCallback(() => setLoadStage("ready"), []);
+  const onAssetError = useCallback((message: string) => setError(message), []);
   const [error, setError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -556,7 +563,7 @@ export function NightFlight3DPage() {
     let cancelled = false;
 
     setError(null);
-    setLoadStage("geometry");
+    setLoadStage("circuit");
     setScene(null);
     setActiveLap(null);
     setOpponents(NO_OPPONENTS);
@@ -628,7 +635,7 @@ export function NightFlight3DPage() {
       const entries = extractLapEntries(detail, lapsBundle, bestSession);
 
       // 3. The pole lap draws the track (or the next best one with telemetry); fetch the wanted driver along with it
-      setLoadStage("telemetry");
+      setLoadStage("car");
       const wanted = entries.find((e) => e.driverCode === wantedDriverRef.current);
       const wantedInput = wanted ? fetchLap(wanted) : null;
       let pole: NightFlightDriverPayloadInput | null = null;
@@ -640,7 +647,7 @@ export function NightFlight3DPage() {
       await wantedInput;
       if (cancelled) return;
 
-      setLoadStage("shaders");
+      setLoadStage("track");
       const built = buildNightFlightData({ raceDetail: detail, lapsBundle, cornersRaw, pole });
       const next: Scene = { ...built, circuitId: detail.race.circuitId, entries, laps: new Map() };
       if (built.poleLap) next.laps.set(built.poleLap.key, Promise.resolve({ lap: built.poleLap }));
@@ -648,7 +655,7 @@ export function NightFlight3DPage() {
       if (cancelled) return;
       setScene(next);
       setActiveLap(first?.lap ?? built.poleLap);
-      setLoadStage("ready");
+      // The canvas moves on from here: onTrackReady, then onFirstFrame ends the loading
     }
 
     loadNightFlightRound().catch((err: unknown) => {
@@ -1070,7 +1077,7 @@ export function NightFlight3DPage() {
     >
       {/* 1. Telemetry Loading State */}
       {!error && (loadStage !== "ready" || !circuit) && (
-        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6">
+        <div className={cn("flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6", circuit ? "absolute inset-0 z-20" : "relative")}>
           {/* Subtle sector atmosphere glows */}
           <div
             className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full blur-[140px] opacity-20"
@@ -1248,8 +1255,8 @@ export function NightFlight3DPage() {
       )}
 
       {/* 2. Error State (Full-Viewport #04060b with Retry + Back Controls) */}
-      {error && !circuit && (
-        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6">
+      {error && (
+        <div className={cn("flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6", circuit ? "absolute inset-0 z-30" : "relative")}>
           <div
             className="pointer-events-none absolute top-1/3 h-80 w-80 rounded-full blur-[140px] opacity-18"
             style={{ backgroundColor: SECTOR_NEON_HEX[1] }}
@@ -1319,6 +1326,9 @@ export function NightFlight3DPage() {
             isPaused={isPaused}
             playbackSpeed={playbackSpeed}
             onSnapshot={handleSnapshot}
+            onTrackReady={onTrackReady}
+            onFirstFrame={onFirstFrame}
+            onLoadError={onAssetError}
             onRecordingStateChange={setIsRecording}
             engineRef={engineRef}
           />

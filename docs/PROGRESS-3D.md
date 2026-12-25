@@ -158,3 +158,14 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Interaksi sesudah perubahan: drag 20 bingkai saat drag, 43 bingkai dalam 2,5 detik setelah dilepas; seek 1 bingkai; putar 50 bingkai dalam 3 detik; gambar jeda sudah dicek (mobil, lintasan, HUD).
 - Dicek: `pnpm typecheck` dan `pnpm check:3d` lulus.
 - Belum diverifikasi: tab tersembunyi (hanya lewat kode), HP, Safari, build produksi, dan rekaman saat jeda. Snapshot HUD tetap 24 Hz saat jeda (re-render React), belum diubah.
+
+## Muat 3D: tahap berurutan dan coba lagi (25 Desember 2026, cabang `feat/3d-batch-3`, F08)
+
+- [x] Tahap: memuat sirkuit, memuat mobil dan telemetri, menyiapkan lintasan, bingkai pertama, siap. Tahap "menyiapkan lintasan" datang setelah mobil dan telemetri karena lintasan digambar dari lap pole. Urutan yang diminta semula (lintasan sebelum mobil) tidak bisa, karena lintasan butuh data pole.
+- [x] Kanvas melapor ke halaman: lintasan sudah dibangun, bingkai pertama sudah digambar, dan aset gagal dimuat. Tanda "siap" hanya setelah bingkai pertama.
+- [x] Galat yang sebelumnya tidak tertangkap (pembangunan lintasan atau model mobil yang gagal) kini tampil sebagai panel galat dengan "Retry Load", juga saat kanvas sudah ada.
+- Diukur di dev server, jaringan diperlambat 700 md sampai 900 md per permintaan `/api/` (dicoba pada 2026 R1 dan R22): sirkuit ±2,1 detik, mobil dan telemetri ±3,4 detik, lalu HUD. Tahap lintasan dan bingkai pertama selesai di bawah 150 md (tidak terpisah dalam sampel). Tangkapan layar tahap mobil ada di `.cache/shots/3d3`.
+- [x] Gagal muat dan coba lagi: permintaan `/api/` ditolak, muncul panel "Unable to Load 3D Studio" dengan "Retry Load". Setelah jaringan dipulihkan, Retry memuat sampai HUD (2026 R4).
+- Catatan: peta OSM (`loadScenery`) dan model mobil (`createRealF1CarVisual`) sengaja tidak menghentikan halaman (peta dilewati, mobil memakai cadangan prosedural). Uji gagal-muat memakai data API, bukan aset itu. Uji dengan URL palsu hanya dibuat sementara dan sudah dikembalikan; tidak di-commit.
+- `pnpm typecheck` dan `pnpm check:3d` lulus.
+- Belum diverifikasi: HP sungguhan, Safari, pemuatan dingin dengan cache browser kosong dari server (sampel memakai cache API dalam dokumen), dan tahap lintasan/bingkai pertama dalam sampel yang lebih rapat.

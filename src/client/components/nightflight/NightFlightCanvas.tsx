@@ -38,6 +38,10 @@ export interface NightFlightCanvasProps {
   isPaused: boolean;
   playbackSpeed: number;
   onSnapshot: (snapshot: NightFlightFrameSnapshot) => void;
+  /** Loading progress for the page: the track meshes are built, the first picture is drawn, an asset failed to load. */
+  onTrackReady?: () => void;
+  onFirstFrame?: () => void;
+  onLoadError?: (message: string) => void;
   onRecordingStateChange?: (recording: boolean) => void;
   engineRef: React.MutableRefObject<NightFlightEngineHandle | null>;
 }
@@ -142,6 +146,8 @@ function buildCarParams(
     steerAngle, lateralG, longitudinalG, dt: carDt,
   };
 }
+
+const assetError = (err: unknown) => (err instanceof Error ? err.message : "An asset did not load.");
 
 function chamferRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cut: number) {
   const c = Math.min(cut, w * 0.35, h * 0.35);
@@ -262,7 +268,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const vCamUp = new THREE.Vector3(0, 1, 0), vProj = new THREE.Vector3(), vSun = new THREE.Vector3();
     const qYaw = new THREE.Quaternion(), qPitch = new THREE.Quaternion(), qRoll = new THREE.Quaternion();
     // Paused, the picture only changes when something asks for it or the camera moves: see the gate in stepAndRender
-    let frameDirty = true;
+    let frameDirty = true, firstFrameShown = false;
     const requestFrame = () => { frameDirty = true; };
     const poseSig = new Float64Array(11), lastPoseSig = new Float64Array(11);
     const readPoseSig = (o: Float64Array) => {
@@ -715,6 +721,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         composer.readBuffer.resolveDepthBuffer = lens.expose(camera, cut ? 0 : dt, cut ? [] : carsRoot.children.filter((o) => o instanceof THREE.Group && o.visible));
         composer.render();
         drawOverlay(view, activeCar, tags, showSeason ? tags.length : 4);
+        if (!firstFrameShown && rt.track) { firstFrameShown = true; s.onFirstFrame?.(); }
       }
       if (snapshot) { lastSnapshotMs = nowMs; s.onSnapshot(snapshot); }
     };
@@ -910,7 +917,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         if (rt.track === track) rt.track = null;
         if (rt.env === env) rt.env = null;
       };
-    });
+      stateRef.current.onTrackReady?.();
+    }).catch((err: unknown) => { if (!cancelled) stateRef.current.onLoadError?.(assetError(err)); });
     return () => { cancelled = true; tearDown(); };
   }, [props.circuit, props.circuitId]);
 
@@ -930,7 +938,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       // Without a lap yet, the next frame paints and places it
       rt.car = { visual: v, lap: null, lastProgress: -1, lastSpeedKph: null, smoothLongG: 0, showTrail };
       rt.requestFrame();
-    });
+    }).catch((err: unknown) => { if (!cancelled) stateRef.current.onLoadError?.(assetError(err)); });
     return () => {
       cancelled = true;
       rt.car = null;

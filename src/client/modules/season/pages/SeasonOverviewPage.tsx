@@ -25,6 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FirstPaint } from "@/modules/season/components/FirstPaint";
 import { SeasonKpiStrip } from "@/modules/season/components/SeasonKpiStrip";
 import { LatestRaceInSixty } from "@/modules/season/components/LatestRaceInSixty";
+import { FollowedDriverCard } from "@/modules/season/components/FollowedDriverCard";
 import { ChampionshipProgression } from "@/modules/season/components/ChampionshipProgression";
 import { SeasonResultsMatrix } from "@/modules/season/components/SeasonResultsMatrix";
 import { TeammateH2HSection } from "@/modules/season/components/TeammateH2HSection";
@@ -251,6 +252,7 @@ export function SeasonOverviewPage() {
         )}
       >
         <SeasonKpiStrip overview={overview} />
+        <FollowedDriverCard overview={overview} year={activeYear} />
 
       {/* 4 Focused Workspace Tabs synced with ?tab= */}
       <Tabs

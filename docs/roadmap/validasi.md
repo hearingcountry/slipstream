@@ -4,7 +4,7 @@
 
 | ID | Status | Pekerjaan (kriteria di bawah tabel) | Konteks / bukti |
 |---|---|---|---|
-| V01 | Verifikasi | **Performa dan aksesibilitas halaman** · kriteria V01.1–V01.2 | Lab 60 sel (10 rute × 6 perangkat), 2026-12-25 · [bukti](bukti/v01-2026-12-25.md) · overflow horizontal di 320/360 px, CLS tinggi di constructors dan telemetry, LCP race tidak stabil antar jalan · belum: perbaikan, median LCP, data lapangan, INP, HP fisik. |
+| V01 | Verifikasi | **Performa dan aksesibilitas halaman** · kriteria V01.1–V01.2 | Lab 60 sel (10 rute × 6 perangkat), 2026-12-25 · [bukti](bukti/v01-2026-12-25.md) · overflow horizontal di 320/360 px, CLS tinggi di constructors dan telemetry, LCP race tidak stabil antar jalan · ukur ulang 2026-12-25 · [bukti ulang](bukti/v01-ulang-2026-12-25.md): 16 sel overflow dan 13 sel melewati ambang, sama seperti awal karena PR #26 (b5e584b) belum ada di produksi · belum: deploy PR #26, median LCP, data lapangan, INP, CLS constructors/telemetry, HP fisik. |
 | V02 | Periksa | **Profil 3D di HP fisik** · kriteria V02.1 | Angka desktop di [log teknis](../PROGRESS-3D.md) tidak mewakili HP. |
 | V03 | Rencana | **Uji tugas pemula** · kriteria V03.1–V03.2 | Status target: **Usulan**, perlu validasi dengan uji pengguna. Angka di bawah disetujui pemilik tanpa perubahan (25 Desember 2026) dan belum diuji dengan pengguna. |
 | V04 | Lanjutan | **Pemisahan modul besar** · kriteria V04.1–V04.2 | Ikuti [arsitektur](../ARCHITECTURE.md). Hindari refactor massal. |

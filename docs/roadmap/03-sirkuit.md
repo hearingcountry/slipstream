@@ -7,7 +7,7 @@ Periksa F06–F08 sebelum mengubah renderer. Untuk pekerjaan lingkungan, ikuti k
 | ID | Status | Pekerjaan (kriteria di bawah tabel) | Konteks / bukti |
 |---|---|---|---|
 | S01 | Lanjutan | **Kualitas Hemat, Seimbang, Tinggi** · kriteria S01.1–S01.3 | Sudah ada DPR adaptif. Hipotesis awal DPR 1 / 1,25 / 1,5, bayangan minimal / 1024 / 2048. Validasi V02 dahulu. |
-| S02 | Lanjutan | **Guided Circuit Tour** · kriteria S02.1–S02.2 | Gunakan [kontrol tikungan HUD](../../src/client/components/nightflight/NightFlightHud.tsx) dan data lap. Pilot satu sirkuit sebelum memperluas. |
+| S02 | Lanjutan | **Guided Circuit Tour** · kriteria S02.1–S02.2 | Gunakan [kontrol tikungan HUD](../../src/client/components/nightflight/NightFlightHud.tsx) dan data lap. Pilot satu sirkuit sebelum memperluas. · 2026-12-25 · cabang feat/s02-guided-tour, belum di-merge · tur Monaco: [lib](../../src/client/lib/nightflight-tour.ts) memilih tiga tikungan dari data (pertama, apex paling pelan, pengereman paling tajam), kamera terbang 4 detik dan berhenti 80 m sebelum apex, kecepatan masuk dan keluar dari lap pole · diuji browser di desktop dan HP: Lewati, Berikutnya, Selesai · belum: marker T2 dan T9 jatuh di lintasan lurus (apex 265 km/h), tur sudah memilih pengereman paling tajam sehingga keduanya tidak dipakai; perbaikan sumber data dibahas di PR #28; titik pengereman belum ditandai; uji reduced motion hanya dari kode |
 | S03 | Lanjutan | **Ghost Battle** · kriteria S03.1–S03.2 | [Log 3D](../PROGRESS-3D.md) 24 Desember mencatat Duel lintas musim, rekan setim, pole dan URL berbagi. Cek cabang aktif. |
 | S04 | Rencana | **Brake Challenge** · kriteria S04.1–S04.2 | Gunakan satu tikungan S02 untuk uji awal. |
 | S05 | Rencana | **Circuit DNA** · kriteria S05.1 | Hubungkan Atlas dan 3D. Jangan mengisi data hilang dengan nol. |
@@ -24,7 +24,7 @@ Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit,
   - [ ] S01.3 Uji penurunan dan pemulihan otomatis. Belum diuji untuk preset Hemat.
 - **S02** · Guided Circuit Tour
   - [ ] S02.1 Pilih tiga tikungan Monaco, navigasi satu tangan, perlambat menjelang pengereman dan jelaskan kecepatan masuk/keluar bila ada.
-  - [ ] S02.2 Sediakan lewati dan reduced motion.
+  - [x] S02.2 Sediakan lewati dan reduced motion. Bukti: Lewati diuji browser (desktop dan 390 px). Reduced motion: kamera berpindah langsung tanpa terbang, dilihat dari kode dan panel diuji dengan emulasi reduced motion (2026-12-25).
 - **S03** · Ghost Battle
   - [ ] S03.1 Tambahkan pembanding transparan dan penjelasan selisih saat keluar tikungan pada Duel yang kompatibel.
   - [ ] S03.2 Tandai estimasi GPS.

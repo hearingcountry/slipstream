@@ -32,6 +32,7 @@ import {
   LINEUP_WORD, cameraParam, fitLapToCircuit, lapKey, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam,
 } from "@/lib/nightflight-duel";
 import { lightFor } from "@/lib/nightflight-light";
+import { buildCircuitTour } from "@/lib/nightflight-tour";
 import type { RenderQuality } from "@/lib/nightflight-quality";
 import {
   DEFAULT_NIGHT_FLIGHT_LAYERS,
@@ -57,6 +58,7 @@ import { cn } from "@/lib/utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { NightFlightCanvas } from "@/components/nightflight/NightFlightCanvas";
 import { NightFlightHud, type SnapshotStore } from "@/components/nightflight/NightFlightHud";
+import { NightFlightTour } from "@/components/nightflight/NightFlightTour";
 
 // ============================================================================
 // Constants & Pure Helpers
@@ -490,6 +492,11 @@ export function NightFlight3DPage() {
   const circuit = scene?.circuit ?? null;
   // Without a car to follow only the overview makes sense
   const cameraMode: NightFlightCameraMode = activeLap ? cameraChoice : "orbit";
+  // Guided tour of three corners on the overview; it ends when the circuit or the camera changes
+  const tourStops = useMemo(() => (circuit ? buildCircuitTour(circuit, raceDetail?.race.circuitId ?? "") : []), [circuit, raceDetail]);
+  const [tourIndex, setTourIndex] = useState<number | null>(null);
+  useEffect(() => { setTourIndex(null); }, [circuit, cameraMode]);
+  const tourStop = tourIndex != null ? tourStops[tourIndex] ?? null : null;
   const [snapshotStore] = useState<SnapshotStore>(() => createStore(() => EMPTY_SNAPSHOT));
 
   // Loading, error & toast state
@@ -1343,6 +1350,7 @@ export function NightFlight3DPage() {
             rivals={rivals}
             isDuel={isDuel}
             cameraMode={cameraMode}
+            tourStop={tourStop}
             atmosphere={atmosphere}
             audioMode={audioMode}
             layers={layers}
@@ -1436,6 +1444,16 @@ export function NightFlight3DPage() {
             onExit={handleExit}
             rootRef={rootRef}
           />
+
+          {tourStops.length > 0 && cameraMode === "orbit" && (
+            <NightFlightTour
+              stops={tourStops}
+              index={tourIndex}
+              onStart={() => setTourIndex(0)}
+              onGo={setTourIndex}
+              onExit={() => setTourIndex(null)}
+            />
+          )}
 
           {/* Subtle Circuit Diorama notice when an un-run/legacy race has no car telemetry yet */}
           {!activeLap && (

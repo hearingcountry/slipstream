@@ -17,6 +17,8 @@
     "check:standings": "tsx --tsconfig tsconfig.app.json scripts/check-standings.ts",
     "check:story": "tsx --tsconfig tsconfig.app.json scripts/check-story.ts",
     "check:race-time": "tsx --tsconfig tsconfig.app.json scripts/check-race-local-time.ts",
+    "check:i18n": "tsx --tsconfig tsconfig.app.json scripts/check-i18n.ts",
+    "check:tour": "tsx --tsconfig tsconfig.app.json scripts/check-tour.ts",
     "check:constructors": "tsx --tsconfig tsconfig.app.json scripts/check-constructor-history.ts",
     "check:historic": "tsx --tsconfig tsconfig.app.json scripts/check-historic.ts",
     "check:radio": "tsx --tsconfig tsconfig.app.json scripts/check-radio.ts",

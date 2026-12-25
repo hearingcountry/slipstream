@@ -17,6 +17,7 @@ import {
   crankRpm, findNextCorner, lapTimeAtProgress, runUpSec, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
 } from "@/lib/nightflight-track";
 import { lapLabel } from "@/lib/nightflight-duel";
+import type { TourStop } from "@/lib/nightflight-tour";
 import { DEFAULT_RENDER_QUALITY, RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 import {
   HELI_CAM, type BuiltCircuit3D, type MiniMapCarDot, type NightFlightAtmosphere, type NightFlightAudioMode, type NightFlightCameraMode,
@@ -33,6 +34,8 @@ export interface NightFlightCanvasProps {
   /** True when the one rival is a direct opponent with a live gap. */
   isDuel: boolean;
   cameraMode: NightFlightCameraMode;
+  /** The corner the guided tour is showing; null when no tour is running. */
+  tourStop?: TourStop | null;
   atmosphere: NightFlightAtmosphere;
   audioMode: NightFlightAudioMode;
   layers: NightFlightLayers;
@@ -110,6 +113,12 @@ interface EngineRuntime {
   isDraggingLook: boolean; orbitAutoAfterMs: number;
   applyAtmosphere: (a: NightFlightAtmosphere) => void; turnSky: (degrees: number) => void;
   resetOrbitView: () => void; resetAllTrails: () => void; requestFrame: () => void;
+  tour: TourFlight | null; flyTour: (stop: TourStop | null) => void;
+}
+/** One camera flight of the guided tour, from where the camera was to the stop. */
+interface TourFlight {
+  fromPos: THREE.Vector3; fromTarget: THREE.Vector3; toPos: THREE.Vector3; toTarget: THREE.Vector3;
+  startMs: number; durMs: number;
 }
 
 const HUD_INTERVAL_MS = 41.6;
@@ -301,7 +310,9 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       rt.env?.applyAtmosphere(a);
     };
 
+    let tourOn = false; // The tour is on until a snap, a reset or Skip ends it
     const snapOrbit = (px: number, py: number, pz: number, cx: number, cy: number, cz: number, autoAfterMs: number) => {
+      rt.tour = null; tourOn = false;
       camera.up.set(0, 1, 0); camera.fov = 44; camera.updateProjectionMatrix();
       camera.position.set(px, py, pz);
       controls.target.set(cx, cy, cz);
@@ -338,6 +349,26 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       snapOrbit(cx, cy + radius * 1.65, cz + 0.05, cx, cy, cz, performance.now() + 6000);
     };
 
+    // Guided tour: fly to the stop over its flight time, or cut to it when the reader asked for less motion
+    const flyTour = (stop: TourStop | null) => {
+      if (!stop) {
+        // Ending the tour returns to the overview; a camera mode change ends it without moving the camera
+        if (tourOn && stateRef.current.cameraMode === "orbit") resetOrbitView();
+        tourOn = false;
+        return;
+      }
+      const [px, py, pz] = stop.camera, [cx, cy, cz] = stop.target;
+      if (calm.matches) { snapOrbit(px, py, pz, cx, cy, cz, Number.POSITIVE_INFINITY); tourOn = true; return; }
+      rt.tour = {
+        fromPos: camera.position.clone(), fromTarget: controls.target.clone(),
+        toPos: new THREE.Vector3(px, py, pz), toTarget: new THREE.Vector3(cx, cy, cz),
+        startMs: performance.now(), durMs: stop.flightSec * 1000,
+      };
+      rt.orbitAutoAfterMs = Number.POSITIVE_INFINITY;
+      tourOn = true;
+      requestFrame();
+    };
+
     const resetAllTrails = () => {
       if (rt.car) { rt.car.visual.resetTrail(); rt.car.lastProgress = -1; rt.car.lastSpeedKph = null; }
     };
@@ -348,6 +379,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       cameraOverride: null,
       lookYaw: 0, lookPitch: 0, isDraggingLook: false, orbitAutoAfterMs: 0,
       applyAtmosphere, turnSky: sky.turn, resetOrbitView, resetAllTrails, requestFrame,
+      tour: null, flyTour,
     };
     runtimeRef.current = rt;
     applyAtmosphere(stateRef.current.atmosphere);
@@ -387,6 +419,17 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       const near = camMode === "orbit" || !car ? clamp(camera.position.distanceTo(controls.target) * 0.02, 0.5, 20) : camMode === "heli" ? 1.5 : 0.25;
       if (Math.abs(camera.near / near - 1) > 0.1) { camera.near = near; camera.updateProjectionMatrix(); }
       if (camMode === "orbit" || !car) {
+        if (rt.tour) {
+          // The camera flies on its own: drag and auto-rotate wait until the tour ends
+          const tour = rt.tour, t = clamp((nowMs - tour.startMs) / tour.durMs, 0, 1);
+          const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // ease in and out, so the camera slows into the corner
+          camera.position.lerpVectors(tour.fromPos, tour.toPos, e);
+          controls.target.lerpVectors(tour.fromTarget, tour.toTarget, e);
+          controls.enabled = false; controls.autoRotate = false;
+          controls.enableDamping = false; controls.update(); controls.enableDamping = true;
+          if (t >= 1) rt.tour = null;
+          return;
+        }
         controls.enabled = true;
         controls.autoRotate = !stateRef.current.isPaused && nowMs >= rt.orbitAutoAfterMs;
         camera.up.set(0, 1, 0);
@@ -399,6 +442,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       }
 
       controls.enabled = false;
+      rt.tour = null;
       if (!rt.isDraggingLook) {
         const spring = Math.exp(-6.5 * dt);
         rt.lookYaw = Math.abs(rt.lookYaw * spring) < 0.001 ? 0 : rt.lookYaw * spring;
@@ -999,6 +1043,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const rt = runtimeRef.current;
     if (rt) rt.snapCamera = true;
   }, [props.activeLap?.key]);
+  useEffect(() => { runtimeRef.current?.flyTour(props.tourStop ?? null); }, [props.tourStop]);
   // Paused, these change the picture without moving the camera: draw the new state once
   useEffect(() => {
     runtimeRef.current?.requestFrame();

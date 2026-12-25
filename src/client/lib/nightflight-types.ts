@@ -113,6 +113,9 @@ export interface CircuitCorner3D {
   z: number;
   direction: "Left" | "Right" | "Chicane";
   apexSpeedKph: number | null;
+  /** Pole lap speed about 25 m before and after the apex. Null when the pole lap has no sample that close. */
+  entrySpeedKph: number | null;
+  exitSpeedKph: number | null;
 }
 
 export interface StraightZone3D {

@@ -1585,6 +1585,18 @@ function buildCircuitCorners(
       apexSpeedKph = Number.isFinite(minHint) ? Math.round(minHint) : null;
     }
 
+    // Speed of the pole lap at a metre offset from the apex; the nearest sample must be within 15 m
+    const speedNear = (offsetM: number): number | null => {
+      if (!primaryLap || primaryLap.samples.length < 12) return null;
+      let best: TelemetrySample3D | null = null;
+      let bestErr = Number.POSITIVE_INFINITY;
+      for (const s of primaryLap.samples) {
+        const err = Math.abs(signedWrapDelta(c.progress, s.progress) - offsetM / totalLengthM);
+        if (err < bestErr) { bestErr = err; best = s; }
+      }
+      return best && bestErr * totalLengthM <= 15 ? Math.round(best.speed) : null;
+    };
+
     return {
       number: c.number,
       letter: c.letter,
@@ -1596,6 +1608,8 @@ function buildCircuitCorners(
       z: frame.pos[2],
       direction,
       apexSpeedKph,
+      entrySpeedKph: speedNear(-25),
+      exitSpeedKph: speedNear(25),
     };
   });
 }

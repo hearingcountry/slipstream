@@ -1,10 +1,12 @@
 // Helper for building a 3D circuit by the guide in docs/3d-guide. `pnpm dev` must run for `data` and `measure`.
 //   node scripts/circuit-3d.mjs data 2025/race/7       reads the circuit from the page: corner table, .cache/<id>.json and .cache/<id>-map.svg
 //   node scripts/circuit-3d.mjs new imola A B G        writes src/client/lib/nightflight-venue-<id>.ts with those recipes and registers it
+//   node scripts/circuit-3d.mjs map baku               downloads the real houses, streets and trees round the circuit to public/3d/<id>.bin (recipe L)
 //   node scripts/circuit-3d.mjs measure 2025/race/7    draw calls, triangles, and how often a building hides the car from the helicopter
 // Env: BASE (default http://localhost:5173), CHANNEL (browser, default chrome)
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { downloadCityMap } from "./lib/city-map.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url)), CODE = `${root}docs/3d-guide/code/`, LIB = `${root}src/client/lib/`;
 const [command, target, ...recipes] = process.argv.slice(2);
@@ -59,7 +61,7 @@ function create() {
   const corners = circuit.corners.filter((c) => !c.letter).map((c) => `${c.number}: ${xz(c.x, c.z)}`).join(", ");
   const f = circuit.frames[Math.floor(circuit.frames.length / 4)], spot = xz(f.pos[0] + f.right[0] * 90, f.pos[2] + f.right[2] * 90);
   let text = read(`${CODE}venue.ts`), imports = "", outside = "", inside = "";
-  for (const letter of new Set(recipes.map((x) => x.toLowerCase()))) {
+  for (const letter of [...new Set(recipes.map((x) => x.toLowerCase()))].sort()) { // L comes last: the town fills what the others leave free
     const found = readdirSync(CODE).find((n) => n.startsWith(`recipe-${letter}-`));
     if (!found) stop(`there is no recipe ${letter.toUpperCase()}`);
     for (const [, kind, code] of read(CODE + found).matchAll(/^\/\/ --- (\w+):.*\n([^]*?)(?=^\/\/ --- |$(?![^]))/gm)) {
@@ -69,10 +71,20 @@ function create() {
   text = text.replace(/(MAP_CORNERS.*= )\{.*\};/, `$1{ ${corners} };`).replace(/(LANDMARK: XZ = ).*;/, `$1${id === "imola" ? "[-560, 380]" : spot};`)
     .replace("// Imola.", `// ${id}.`).replace("export const imola:", `export const ${name}:`)
     .replace("\ntype XZ =", `${imports}\ntype XZ =`).replace("  // RECIPES GO HERE\n", `${inside}  // RECIPES GO HERE\n`) + outside;
-  writeFileSync(file, text.replaceAll("imola-paving", `${id}-paving`));
+  if (/^l$/im.test(recipes.join("\n")) && !existsSync(`${root}public/3d/${id}.bin`)) stop(`recipe L needs the map. Run "node scripts/circuit-3d.mjs map ${id}" first`);
+  writeFileSync(file, text.replaceAll("imola-paving", `${id}-paving`).replaceAll("imola.load", `${name}.load`).replaceAll('"imola"', `"${id}"`));
   const gap = list.indexOf("\n\n") + 1;
   writeFileSync(venues, `${list.slice(0, gap)}import { ${name} } from "./nightflight-venue-${id}";\n${list.slice(gap, end)}\n  ${name === id ? name : `"${id}": ${name}`},${list.slice(end)}`);
   console.log(`written: src/client/lib/nightflight-venue-${id}.ts\nregistered: ${id} in src/client/lib/nightflight-venues.ts\nnext: pnpm typecheck`);
+}
+
+async function map() {
+  const line = read(`${root}src/worker/services/external-datasets.ts`).match(new RegExp(`^ {2}"?${target}"?: "([a-z]{2}-\\d{4})",$`, "m"))?.[1];
+  if (!line) stop(`${target ?? "that"} is not in F1DB_TO_BACINGER_ID (src/worker/services/external-datasets.ts)`);
+  if (target === "monaco") stop("the map of Monaco has surveyed land and photos that this command does not make; it would be overwritten");
+  mkdirSync(`${root}public/3d`, { recursive: true });
+  const m = await downloadCityMap(line, (file) => writeFileSync(`${root}public/3d/${target}.bin`, file));
+  console.log(`written: public/3d/${target}.bin (${Math.round(m.bytes / 1024)} KB)\nhouses near the road: ${m.buildings}, further out: ${m.blocks}; heights guessed for ${m.guessed} houses of the whole download\nstreets: ${m.roads}, trees: ${m.trees}\ncredit: ${m.credit.join("; ")}\nnext: recipe L in docs/3d-guide/en/06-recipes.md`);
 }
 
 async function measure(page) {
@@ -106,5 +118,6 @@ async function measure(page) {
 }
 
 if (command === "new") create();
+else if (command === "map") await map().catch((e) => stop(e.message));
 else if (command === "data" || command === "measure") await withPage(command === "data" ? data : measure).catch((e) => stop(e.message));
-else stop("use data, new or measure; see the first lines of this file");
+else stop("use data, new, map or measure; see the first lines of this file");

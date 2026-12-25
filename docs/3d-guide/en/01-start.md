@@ -13,6 +13,15 @@ node scripts/circuit-3d.mjs new imola A G J
 
 These two commands make a venue for Imola that works right away, with stands, trees and one house. [04-steps](04-steps.md) explains them. Set up the project first, see below.
 
+**A town round the circuit?** One more command brings the real houses, streets and trees, drawn in the style of Monaco:
+
+```sh
+node scripts/circuit-3d.mjs map imola
+node scripts/circuit-3d.mjs new imola A G J L
+```
+
+Baku was made this way. See [Recipe L](06-recipes.md#recipe-l-a-real-town).
+
 ## Fifteen main rules
 
 1. **The track is real data.** Shape, length and height come from telemetry. Never move the road to fit a building. The building adapts.
@@ -33,7 +42,7 @@ These two commands make a venue for Imola that works right away, with stands, tr
 
 ## What result to expect
 
-The reference game Monaco Opus looks very real because it brings 327 MB of models, textures and light that was worked out beforehand, and it uses WebGPU. The code of that game is only about 0.8 MB. Slipstream draws everything with code, without large downloads, for dozens of circuits.
+The reference game Monaco Opus looks very real because it brings 327 MB of models, textures and light that was worked out beforehand, and it uses WebGPU. The code of that game is only about 0.8 MB. Slipstream draws almost everything with code, for dozens of circuits. A map of a real town is a download of 0.1 MB. Only Monaco also has surveyed ground and aerial photos, 4.6 MB together.
 
 So your target is: the place is recognised at once, the sizes are right, and the picture is clean. Photo-like textures cannot be reached by following this guide alone.
 

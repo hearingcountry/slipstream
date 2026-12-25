@@ -9,7 +9,8 @@ import {
   createGhostCarVisual, createRealF1CarVisual, preloadF1CarModels, type F1CarVisual, type GhostCarVisual,
 } from "@/lib/nightflight-car";
 import { buildTrackMeshes } from "@/lib/nightflight-scene-builders";
-import { buildNightEnvironment, sceneryFor } from "@/lib/nightflight-scenery";
+import { mapOf } from "@/lib/nightflight-map";
+import { buildNightEnvironment, loadScenery, sceneryFor } from "@/lib/nightflight-scenery";
 import { INVALID_GLSL, LensPass } from "@/lib/nightflight-lens";
 import { SUN_DIR, createSky } from "@/lib/nightflight-sky";
 import {
@@ -95,7 +96,7 @@ interface EngineRuntime {
   car: CarEntry | null; ghosts: Map<string, GhostCarVisual>; playbackTimeSec: number; snapCamera: boolean;
   cameraOverride: NightFlightCameraMode | null; lookYaw: number; lookPitch: number;
   isDraggingLook: boolean; orbitAutoAfterMs: number;
-  applyAtmosphere: (a: NightFlightAtmosphere) => void;
+  applyAtmosphere: (a: NightFlightAtmosphere) => void; turnSky: (degrees: number) => void;
   resetOrbitView: () => void; resetAllTrails: () => void;
 }
 
@@ -156,6 +157,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
   const webglCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [credit, setCredit] = useState<string[] | null>(null);
 
   const stateRef = useRef(props);
   stateRef.current = props;
@@ -321,7 +323,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       playbackTimeSec: Number.NEGATIVE_INFINITY, snapCamera: true, // The first frame clamps it to the start of the run-up
       cameraOverride: null,
       lookYaw: 0, lookPitch: 0, isDraggingLook: false, orbitAutoAfterMs: 0,
-      applyAtmosphere, resetOrbitView, resetAllTrails,
+      applyAtmosphere, turnSky: sky.turn, resetOrbitView, resetAllTrails,
     };
     runtimeRef.current = rt;
     applyAtmosphere(stateRef.current.atmosphere);
@@ -429,7 +431,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       } else {
         // A rival behind would slip under the dock: climb and aim between the two until the gap is too big for one picture
         const tail = Math.min(rivalTailM, 45) * (1 - THREE.MathUtils.smoothstep(rivalTailM, 45, 75));
-        vGoalOffset.copy(vFwd).multiplyScalar(-HELI_CAM.back - tail * 0.7).addScaledVector(vUp, HELI_CAM.up + tail * 0.7).addScaledVector(vRight, HELI_CAM.right);
+        const at = rt.env?.heli?.(car.progress) ?? HELI_CAM;
+        vGoalOffset.copy(vFwd).multiplyScalar(-at.back - tail * 0.7).addScaledVector(vUp, at.up + tail * 0.7).addScaledVector(vRight, at.right);
         vGoalLookOffset.copy(vFwd).multiplyScalar(8 - tail * 0.6).addScaledVector(vUp, 0.8); // The car sits in the middle, clear of the dock and the play button
       }
       if (rt.lookYaw !== 0) vGoalOffset.applyQuaternion(qYaw.setFromAxisAngle(WORLD_UP, rt.lookYaw));
@@ -560,7 +563,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       if (advanceTime && !s.isPaused) elapsedSec += dt;
       rt.track?.updateUniforms(elapsedSec);
       sky.update(elapsedSec);
-      rt.env?.update(elapsedSec);
+      rt.env?.update(elapsedSec, camera);
 
       const primaryLap = s.activeLap;
       const totalLapSec = Math.max(1, primaryLap?.lapTimeSec ?? 90), startSec = -runUpSec(primaryLap);
@@ -868,21 +871,27 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const rt = runtimeRef.current;
     if (!rt) return;
     const scenery = sceneryFor(props.circuitId);
-    const track = buildTrackMeshes(props.circuit, scenery);
-    const env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
-    rt.scene.add(env.group, track.group);
-    rt.track = track; rt.env = env; rt.playbackTimeSec = Number.NEGATIVE_INFINITY; rt.snapCamera = true;
-    track.setLayers(stateRef.current.layers);
-    env.architectureGroup.visible = stateRef.current.layers.architecture;
-    rt.applyAtmosphere(stateRef.current.atmosphere);
-    rt.resetOrbitView();
-
-    return () => {
-      rt.scene.remove(track.group, env.group);
-      track.dispose(); env.dispose();
-      if (rt.track === track) rt.track = null;
-      if (rt.env === env) rt.env = null;
-    };
+    let cancelled = false, tearDown = () => { /* Nothing built yet */ };
+    void loadScenery(props.circuitId).then(() => {
+      if (cancelled) return;
+      setCredit(mapOf(props.circuitId)?.credit ?? null);
+      rt.turnSky(scenery.sunTurn ?? 0);
+      const track = buildTrackMeshes(props.circuit, scenery);
+      const env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
+      rt.scene.add(env.group, track.group);
+      rt.track = track; rt.env = env; rt.playbackTimeSec = Number.NEGATIVE_INFINITY; rt.snapCamera = true;
+      track.setLayers(stateRef.current.layers);
+      env.architectureGroup.visible = stateRef.current.layers.architecture;
+      rt.applyAtmosphere(stateRef.current.atmosphere);
+      rt.resetOrbitView();
+      tearDown = () => {
+        rt.scene.remove(track.group, env.group);
+        track.dispose(); env.dispose();
+        if (rt.track === track) rt.track = null;
+        if (rt.env === env) rt.env = null;
+      };
+    });
+    return () => { cancelled = true; tearDown(); };
   }, [props.circuit, props.circuitId]);
 
   // 3. One detailed car for the selected driver; switching driver only repaints it
@@ -967,6 +976,12 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-surface-sunken select-none">
       <canvas ref={webglCanvasRef} className="block h-full w-full touch-none" />
       <canvas ref={overlayCanvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
+      {credit && (
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" title={credit.join("\n")}
+          className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap text-[9px] leading-[9px] text-white/75 [text-shadow:0_0_3px_#000] hover:text-white hover:underline">
+          {credit[0]}
+        </a>
+      )}
     </div>
   );
 }

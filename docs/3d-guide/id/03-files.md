@@ -25,6 +25,10 @@ Semua ada di `src/client/lib/` kecuali disebut lain.
 | `nightflight-vegetation.ts` | Pohon: `buildForest` |
 | `nightflight-water.ts` | Permukaan air |
 | `nightflight-boats.ts` | Dermaga dan kapal: `buildMarina` |
+| `nightflight-town.ts` | Kota asli dari berkas peta: `buildMapTown` |
+| `nightflight-map.ts` | Memuat berkas peta dan memasangnya di lap: `loadMap`, `fitMap` |
+| `nightflight-heli.ts` | Jalur helikopter melewati rumah tinggi: `planHelicopter` |
+| `src/client/vendor/riviera/` | Kotanya sendiri: dinding rumah, balkon, pohon, kapal, dan bangunan khas Monaco. Diambil dari game Astra dengan izin |
 | `nightflight-sky.ts` | Langit dan arah matahari `SUN_DIR` |
 | `nightflight-noise.ts` | `mulberry` (dadu tetap), `smooth`, `fbm` (acak halus) |
 | `src/client/components/nightflight/NightFlightCanvas.tsx` | Kamera, cahaya utama, efek akhir |
@@ -38,7 +42,8 @@ Berkas ini dipakai **semua** sirkuit. Kalau kamu mengubahnya, periksa juga Monac
 | `nightflight-venue-lusail.ts` (180 baris) | Malam sederhana |
 | `nightflight-venue-jeddah.ts` (188 baris) | Kota tepi laut sederhana |
 | `nightflight-venue-monza.ts` (192 baris) | Sirkuit permanen di hutan |
-| `nightflight-venue-monaco.ts` dan tiga berkas `-tunnel`, `-landmarks`, `-harbour` | Siang kelas atas |
+| `nightflight-venue-baku.ts` | Kota asli dengan Resep L dan bangunan khas sendiri |
+| `nightflight-venue-monaco.ts` dan tiga berkas `-tunnel`, `-pool`, `-mason` | Siang kelas atas |
 | `nightflight-venue-marina-bay.ts` dan dua berkas `-landmarks`, `-lights` | Malam kelas atas |
 
 Mulailah dari yang pendek. Berkas Monaco dan Marina Bay padat sekali, jadi baca setelah [08-monaco](08-monaco.md) dan 12.

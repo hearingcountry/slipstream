@@ -34,13 +34,14 @@ Jangan membaca `nightflight-venue-monaco.ts` atau `nightflight-venue-marina-bay.
 | `src/client/lib/nightflight-venues.ts` | Tidak dengan tangan. Skrip yang menambahkan sirkuitmu |
 | `src/client/lib/nightflight-scenery.ts` | Hanya baris sirkuitmu di `SCENERY` |
 | `src/client/lib/nightflight-light.ts` | Hanya baris sirkuitmu di `RACE_LIGHT` |
+| `public/3d/<id>.bin` | Tidak dengan tangan. Perintah `map` dari skrip yang menulisnya |
 
 ## Aturan tanpa pengecualian
 
 1. Satu kartu setiap kali. Satu perubahan, lalu periksa, lalu perubahan berikutnya.
 2. Jangan mengarang nama fungsi. Pakai yang ada di [05-toolbox](05-toolbox.md) atau di resep. Kalau tidak ada di sana, buka berkas sumbernya dan baca dulu parameternya.
 3. Jangan pakai `Math.random()`. Pakai `rand()`.
-4. Jangan menambah paket, unduhan, foto, model, atau tekstur.
+4. Jangan menambah paket, unduhan, foto, model, atau tekstur. Satu-satunya pengecualian adalah berkas yang ditulis `node scripts/circuit-3d.mjs map <id>`.
 5. Jangan menulis nama merek, sponsor, hotel, atau perusahaan asli. Yang boleh di papan: SLIPSTREAM, PIT WALL, NIGHT FLIGHT.
 6. Jangan mengubah jalan, kerb, pagar, atau kamera.
 7. Jangan mengarang fakta tentang sirkuitnya. Kalau tidak tahu letak sebuah bangunan, tanyakan.
@@ -120,7 +121,19 @@ node scripts/circuit-3d.mjs new imola A G J
 - **Benar:** `written:`, `registered:`, dan `next: pnpm typecheck`.
 - **Salah:** `STOP: ... already exists`. Berkasnya sudah ada; lanjut ke kartu 6.
 
-Untuk sirkuit senja atau malam, tambahkan `I`. Lalu jalankan **tiga pemeriksaan**:
+Untuk sirkuit senja atau malam, tambahkan `I`.
+
+**Sirkuitnya di dalam atau di tepi kota?** Biarkan skrip mengambil rumah, jalan, dan pohon aslinya dulu, lalu tambahkan `L`:
+
+```sh
+node scripts/circuit-3d.mjs map imola
+node scripts/circuit-3d.mjs new imola A G J L
+```
+
+- **Benar:** `written: public/3d/imola.bin` dengan jumlah rumah lebih dari 0.
+- **Salah:** `STOP: OpenStreetMap did not answer`. Tunggu satu menit, lalu ulangi, paling banyak tiga kali.
+
+Lalu jalankan **tiga pemeriksaan**:
 
 ```sh
 pnpm typecheck
@@ -142,6 +155,7 @@ Kerjakan kartu ini sekali untuk setiap ciri khas di kartu 3, mulai dari yang pal
 | --- | --- |
 | Bangunan dekat tikungan | [J](../code/recipe-j-corner-building.ts) |
 | Bangunan di titik peta yang diketahui | [K](../code/recipe-k-map-building.ts) |
+| Kotanya sendiri | [L](../code/recipe-l-real-town.ts), setelah `circuit-3d.mjs map <id>` |
 | Deretan bangunan | [C](../code/recipe-c-street.ts) |
 | Tribun | [A](../code/recipe-a-stand.ts) |
 | Jembatan di atas lintasan | [F](../code/recipe-f-bridge.ts) |

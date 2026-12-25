@@ -20,6 +20,8 @@ node scripts/circuit-3d.mjs new imola A B J
 | `inside` | In `build()`, right above the line `// RECIPES GO HERE` |
 | `outside` | At the very bottom, after the closing brace of `build()` |
 
+**L goes below all other recipes**, because the town fills what they leave free. `new` does that by itself.
+
 Then run `pnpm typecheck`. Then **change the numbers**: the places in the example suit Imola.
 
 ## The recipes
@@ -37,6 +39,7 @@ Then run `pnpm typecheck`. Then **change the numbers**: the places in the exampl
 | [I](../code/recipe-i-night.ts) | Simple night light. Only for `"dusk"` or `"midnight"` | `0.16` and `0.9` |
 | [J](../code/recipe-j-corner-building.ts) | One house near a corner | The line of constants at the top |
 | [K](../code/recipe-k-map-building.ts) | One building at a point on the map, facing the track | The line of constants at the top |
+| [L](../code/recipe-l-real-town.ts) | The real town: houses with balconies, streets, trees. Needs `circuit-3d.mjs map <id>` first | Only the circuit id |
 
 You may paste J and K many times. The others only once, because their variable names would clash.
 
@@ -61,3 +64,37 @@ You may paste J and K many times. The others only once, because their variable n
 **I, night.** If the road looks like chocolate milk, lower `0.16`. If barriers and stands are too dark, raise `0.9`. See [09-marina-bay](09-marina-bay.md).
 
 **J and K, buildings.** If there is no room, the clearance check prints `recipe J: no room there` or `recipe K: that point is ...`. When the building stands, delete the part `else console.log(...)`.
+
+## Recipe L: a real town
+
+This is how a circuit gets the look of Monaco without drawing houses by hand.
+
+```sh
+node scripts/circuit-3d.mjs map imola
+node scripts/circuit-3d.mjs new imola A G J L
+```
+
+The first command downloads all houses, streets and trees round the circuit from OpenStreetMap and writes `public/3d/imola.bin`, about 0.1 MB. The second one makes the venue. If you already have a venue, paste the recipe.
+
+**What you get**
+
+- Every house stands where it really stands, with its real outline. Within 380 m of the road it has windows, balconies, awnings and people. Up to 900 m it is a plain house.
+- The map is laid on the lap that is open, for every season. Houses near the road move with it and stay behind the barrier.
+- Houses, streets and trees keep off everything you marked with `claim`. So build your landmarks first.
+- The helicopter climbs or changes sides where a house would hide the car. You do not need Recipe D for these houses.
+- The credit "© OpenStreetMap contributors" appears at the bottom of the screen. **It has to stay.** The licence asks for it.
+
+**What it does not know**
+
+| Missing | What to do |
+| --- | --- |
+| Heights that nobody has mapped. The script then guesses 1 to 6 storeys from the kind and size of the house, and prints how many | Build the important ones yourself with J or K. `claim` them, and the mapped house at that place stays away |
+| Famous buildings: a tower on the map is only a box | The same: landmarks first, with J, K or your own code |
+| The look of other countries. All houses have the plaster and balconies of the Riviera, and those above nine storeys look modern | Good for Europe and old city centres. For glass towers use `createTowers`, as in Marina Bay |
+| Hills | Use `shape`. Houses, streets and trees follow the ground |
+| Water | `waterDeg` in `SCENERY`, and Recipe H for boats |
+| Other layouts. The line of the circuit is the present one | Look at an old season too. Where the road was different, houses are pushed aside or left out |
+
+**Refreshing the map.** Run `map` again. Houses may change, because people keep improving OpenStreetMap. Never run it for Monaco: that map also has surveyed ground and photos, and the script refuses.
+
+**Which circuits?** Street circuits gain most. In a park, the town shows only on the horizon and near the entrance.

@@ -4,7 +4,7 @@ How to build a 3D circuit like Monaco (day) or Marina Bay (night) in Slipstream.
 
 Cara membuat sirkuit 3D seperti Monaco (siang) atau Marina Bay (malam) di Slipstream. Mulai dari sini, lalu buka hanya berkas yang kamu butuhkan.
 
-![Four pictures of Monaco: harbour road, tunnel, casino square and quayside stand](../screenshots/3d-monaco.jpg)
+![Four pictures of Monaco: harbour with yachts, tunnel, casino square, and houses beside the pit lane](../screenshots/3d-monaco.jpg)
 
 ## Where to start · Mulai dari mana
 
@@ -26,7 +26,7 @@ Cara membuat sirkuit 3D seperti Monaco (siang) atau Marina Bay (malam) di Slipst
 | Which file does what, what is automatic · Peta berkas, yang sudah otomatis | [03](en/03-files.md) | [03](id/03-files.md) |
 | Step by step, from research to check · Langkah demi langkah | [04](en/04-steps.md) | [04](id/04-steps.md) |
 | `VenueKit` and every helper · `VenueKit` dan semua alat | [05](en/05-toolbox.md) | [05](id/05-toolbox.md) |
-| Eleven recipes to paste · Sebelas resep siap tempel | [06](en/06-recipes.md) | [06](id/06-recipes.md) |
+| Twelve recipes to paste, from one stand to a whole real town · Dua belas resep siap tempel, dari satu tribun sampai satu kota asli | [06](en/06-recipes.md) | [06](id/06-recipes.md) |
 | Materials, textures, shaders · Material, tekstur, shader | [07](en/07-materials.md) | [07](id/07-materials.md) |
 | Case study by day: Monaco · Studi kasus siang | [08](en/08-monaco.md) | [08](id/08-monaco.md) |
 | Case study by night: Marina Bay · Studi kasus malam | [09](en/09-marina-bay.md) | [09](id/09-marina-bay.md) |

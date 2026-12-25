@@ -39,6 +39,20 @@ The V8, V10 and the fallback V6 are synthesised in the browser. Their overtone l
 
 Building and shoreline positions around the Marina Bay circuit were checked against [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors, ODbL. The models are our own.
 
+## 3D towns and maps
+
+The town code in `src/client/vendor/riviera/` and the first version of the Monaco map come from [experiments_and_benchmarks](https://github.com/diegocp01/experiments_and_benchmarks) by diegocp01, folder `monaco/gpt-6.3-astra-persistent`, changed by us. The maker announced that it may be used freely. The data inside keeps its own licences:
+
+| Files | Source | Licence |
+| --- | --- | --- |
+| `public/3d/*.bin`: houses, streets, trees, shoreline | [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These files are derived databases and stay under the ODbL |
+| `public/3d/*.bin`: line of the circuit | [f1-circuits](https://github.com/bacinger/f1-circuits), © Tomislav Bacinger | MIT |
+| `public/3d/monaco.bin`: heights of houses. `monaco-town.webp`, `monaco-hills.webp`: aerial photos | BD TOPO and BD ORTHO, © [IGN](https://geoservices.ign.fr/), read on 20 and 21 December 2026 | [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) |
+| `public/3d/monaco.bin`: height of the ground | Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European Union and ESA; all rights reserved | Copernicus DEM licence |
+| `public/textures/rock-wall.webp`, `harbour-env.webp` | Poly Haven: [Rock Wall 09](https://polyhaven.com/a/rock_wall_09), [Simons Town Harbour](https://polyhaven.com/a/simons_town_harbour) | CC0 |
+
+The 3D page shows these credits at the bottom of the screen for circuits with such a map.
+
 ## Team photos
 
 `src/client/assets/teams/<year>/` holds resized, cropped copies of photos from Wikimedia Commons. File names on Commons are in quotes:

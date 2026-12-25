@@ -22,7 +22,7 @@ Artinya untuk pekerjaanmu:
 - **Ujung lurusan adalah tempat terbaik** untuk bangunan terkenal, karena terlihat paling lama.
 - Kamera kejar tidak boleh menembus dinding. Jangan menaruh benda di antara pagar kiri dan kanan.
 
-Angka helikopter ada di satu tempat: `HELI_CAM` di `nightflight-types.ts`. Kamera, Monaco, dan Resep D memakainya bersama. Kalau diubah, batas tinggi gedung ikut berubah, jadi jalankan lagi `measure` ([12-checks](12-checks.md)) di Monaco dan sirkuitmu.
+Angka helikopter ada di satu tempat: `HELI_CAM` di `nightflight-types.ts`. Kamera dan Resep D memakainya bersama. Di kota asli (`planHeli: true`, Monaco dan Baku) angka ini hanya posisi yang paling disukai: di sana helikopter naik sampai 68 m atau pindah sisi kalau ada rumah yang menghalangi. Kalau diubah, batas tinggi gedung ikut berubah, jadi jalankan lagi `measure` ([12-checks](12-checks.md)) di Monaco dan sirkuitmu.
 
 
 ## Lakukan dan jangan

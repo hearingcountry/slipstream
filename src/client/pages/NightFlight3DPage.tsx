@@ -32,6 +32,7 @@ import {
   LINEUP_WORD, cameraParam, fitLapToCircuit, lapKey, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam,
 } from "@/lib/nightflight-duel";
 import { lightFor } from "@/lib/nightflight-light";
+import type { RenderQuality } from "@/lib/nightflight-quality";
 import {
   DEFAULT_NIGHT_FLIGHT_LAYERS,
   SECTOR_NEON_HEX,
@@ -61,7 +62,7 @@ import { NightFlightHud, type SnapshotStore } from "@/components/nightflight/Nig
 // Constants & Pure Helpers
 // ============================================================================
 
-type LoadStage = "geometry" | "telemetry" | "shaders" | "ready";
+type LoadStage = "circuit" | "car" | "track" | "frame" | "ready";
 
 /** A round that is ready to drive: its track, its classified laps, and every lap loaded so far. */
 interface Scene {
@@ -96,21 +97,24 @@ const CAMERA_CYCLE_ORDER: ReadonlyArray<Exclude<NightFlightCameraMode, "orbit">>
   "heli",
 ];
 
+// Order matters: the track is drawn from the pole lap, so the car and telemetry come before the track
 const LOADING_STEPS: ReadonlyArray<{
   id: Exclude<LoadStage, "ready">;
   label: string;
   sector: 1 | 2 | 3;
 }> = [
-  { id: "geometry", label: "Syncing Circuit Geometry", sector: 1 },
-  { id: "telemetry", label: "Loading Pole Telemetry", sector: 2 },
-  { id: "shaders", label: "Compiling WebGL Shaders", sector: 3 },
+  { id: "circuit", label: "Loading circuit", sector: 1 },
+  { id: "car", label: "Loading car and telemetry", sector: 2 },
+  { id: "track", label: "Preparing track", sector: 3 },
+  { id: "frame", label: "First frame", sector: 1 },
 ];
 
 const STAGE_ORDER: Record<LoadStage, number> = {
-  geometry: 0,
-  telemetry: 1,
-  shaders: 2,
-  ready: 3,
+  circuit: 0,
+  car: 1,
+  track: 2,
+  frame: 3,
+  ready: 4,
 };
 
 const TOP_COUNT = 10;
@@ -489,7 +493,26 @@ export function NightFlight3DPage() {
   const [snapshotStore] = useState<SnapshotStore>(() => createStore(() => EMPTY_SNAPSHOT));
 
   // Loading, error & toast state
-  const [loadStage, setLoadStage] = useState<LoadStage>("geometry");
+  const [loadStage, setLoadStage] = useState<LoadStage>("circuit");
+  // A lost GPU context: the page shows Retry / Back to 2D map over the kept canvas; Retry or a restore remounts the canvas at the same lap
+  const [glLost, setGlLost] = useState(false);
+  const [canvasEpoch, setCanvasEpoch] = useState(0);
+  const [resumeAtSec, setResumeAtSec] = useState<number | undefined>(undefined);
+  const onContextLost = useCallback((lapTimeSec: number) => { setResumeAtSec(lapTimeSec); setGlLost(true); }, []);
+  const recoverCanvas = useCallback(() => { setGlLost(false); setCanvasEpoch((n) => n + 1); }, []);
+  // Quality is fixed when the canvas is made, so a change remounts it at the lap on screen (the HUD snapshot has it)
+  const renderQuality = useSlipstreamStore((s) => s.renderQuality);
+  const setRenderQuality = useSlipstreamStore((s) => s.setRenderQuality);
+  const changeQuality = useCallback((quality: RenderQuality) => {
+    if (quality === renderQuality) return;
+    setResumeAtSec(snapshotStore.getState().lapTimeSec);
+    setRenderQuality(quality);
+    setCanvasEpoch((n) => n + 1);
+  }, [renderQuality, setRenderQuality, snapshotStore]);
+  // Reported by the canvas once its track is built, once a picture is drawn, and when an asset fails
+  const onTrackReady = useCallback(() => setLoadStage("frame"), []);
+  const onFirstFrame = useCallback(() => setLoadStage("ready"), []);
+  const onAssetError = useCallback((message: string) => setError(message), []);
   const [error, setError] = useState<string | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -556,7 +579,9 @@ export function NightFlight3DPage() {
     let cancelled = false;
 
     setError(null);
-    setLoadStage("geometry");
+    setGlLost(false);
+    setResumeAtSec(undefined);
+    setLoadStage("circuit");
     setScene(null);
     setActiveLap(null);
     setOpponents(NO_OPPONENTS);
@@ -628,7 +653,7 @@ export function NightFlight3DPage() {
       const entries = extractLapEntries(detail, lapsBundle, bestSession);
 
       // 3. The pole lap draws the track (or the next best one with telemetry); fetch the wanted driver along with it
-      setLoadStage("telemetry");
+      setLoadStage("car");
       const wanted = entries.find((e) => e.driverCode === wantedDriverRef.current);
       const wantedInput = wanted ? fetchLap(wanted) : null;
       let pole: NightFlightDriverPayloadInput | null = null;
@@ -640,7 +665,7 @@ export function NightFlight3DPage() {
       await wantedInput;
       if (cancelled) return;
 
-      setLoadStage("shaders");
+      setLoadStage("track");
       const built = buildNightFlightData({ raceDetail: detail, lapsBundle, cornersRaw, pole });
       const next: Scene = { ...built, circuitId: detail.race.circuitId, entries, laps: new Map() };
       if (built.poleLap) next.laps.set(built.poleLap.key, Promise.resolve({ lap: built.poleLap }));
@@ -648,7 +673,7 @@ export function NightFlight3DPage() {
       if (cancelled) return;
       setScene(next);
       setActiveLap(first?.lap ?? built.poleLap);
-      setLoadStage("ready");
+      // The canvas moves on from here: onTrackReady, then onFirstFrame ends the loading
     }
 
     loadNightFlightRound().catch((err: unknown) => {
@@ -1070,7 +1095,7 @@ export function NightFlight3DPage() {
     >
       {/* 1. Telemetry Loading State */}
       {!error && (loadStage !== "ready" || !circuit) && (
-        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6">
+        <div className={cn("flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6", circuit ? "absolute inset-0 z-20" : "relative")}>
           {/* Subtle sector atmosphere glows */}
           <div
             className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full blur-[140px] opacity-20"
@@ -1248,8 +1273,8 @@ export function NightFlight3DPage() {
       )}
 
       {/* 2. Error State (Full-Viewport #04060b with Retry + Back Controls) */}
-      {error && !circuit && (
-        <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6">
+      {error && (
+        <div className={cn("flex h-full w-full flex-col items-center justify-center overflow-hidden bg-surface-sunken px-6", circuit ? "absolute inset-0 z-30" : "relative")}>
           <div
             className="pointer-events-none absolute top-1/3 h-80 w-80 rounded-full blur-[140px] opacity-18"
             style={{ backgroundColor: SECTOR_NEON_HEX[1] }}
@@ -1307,6 +1332,11 @@ export function NightFlight3DPage() {
       {circuit && (
         <>
           <NightFlightCanvas
+            key={canvasEpoch}
+            resumeAtSec={resumeAtSec}
+            quality={renderQuality}
+            onContextLost={onContextLost}
+            onContextRestored={recoverCanvas}
             circuitId={raceDetail?.race.circuitId ?? ""}
             circuit={circuit}
             activeLap={activeLap}
@@ -1319,9 +1349,41 @@ export function NightFlight3DPage() {
             isPaused={isPaused}
             playbackSpeed={playbackSpeed}
             onSnapshot={handleSnapshot}
+            onTrackReady={onTrackReady}
+            onFirstFrame={onFirstFrame}
+            onLoadError={onAssetError}
             onRecordingStateChange={setIsRecording}
             engineRef={engineRef}
           />
+
+          {glLost && (
+            <div className="absolute inset-0 z-40 flex items-center justify-center bg-surface-sunken/80 p-6 backdrop-blur-sm">
+              <div role="alert" className="w-full max-w-md rounded-lg border border-red-500/25 border-t-2 border-t-[#e10600] bg-surface-sunken/95 p-6 text-center shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
+                <p className="text-[11px] font-bold text-red-400/90">GRAPHICS CONTEXT LOST · {activeYear} R{activeRound}</p>
+                <h2 className="mt-1.5 font-display text-xl font-bold text-white">The 3D view stopped</h2>
+                <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-zinc-400">
+                  The browser dropped the graphics card. Your lap position is kept.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={recoverCanvas}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 font-display text-xs font-bold text-white transition hover:border-white/35 hover:bg-white/18 cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Retry</span>
+                  </button>
+                  <Link
+                    to={`/${activeYear}/race/${activeRound}/telemetry`}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] px-4 py-2 font-display text-xs font-bold text-zinc-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Back to 2D map</span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
 
           <NightFlightHud
             year={activeYear}
@@ -1351,6 +1413,8 @@ export function NightFlight3DPage() {
             atmosphere={atmosphere}
             audioMode={audioMode}
             onAudioModeChange={setAudioMode}
+            renderQuality={renderQuality}
+            onRenderQualityChange={changeQuality}
             layers={layers}
             onToggleLayer={handleToggleLayer}
             isPaused={isPaused}

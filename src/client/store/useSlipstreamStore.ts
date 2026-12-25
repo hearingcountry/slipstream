@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { DEFAULT_RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 
 export type TrackColorMode = "dominance" | "speed" | "gear" | "pedals";
 export type TelemetrySyncMode = "distance" | "time";
@@ -27,6 +28,8 @@ interface SlipstreamState {
   showElevationCheck: boolean;
   showDirtyAirChannel: boolean;
   trackColorMode: TrackColorMode;
+  /** 3D view quality preset; the default matches the look before presets existed. */
+  renderQuality: RenderQuality;
   telemetrySyncMode: TelemetrySyncMode;
   telemetryZoomRange: [number, number] | null;
 
@@ -47,6 +50,7 @@ interface SlipstreamState {
   setShowElevationCheck: (val: boolean) => void;
   setShowDirtyAirChannel: (val: boolean) => void;
   setTrackColorMode: (mode: TrackColorMode) => void;
+  setRenderQuality: (quality: RenderQuality) => void;
   setTelemetrySyncMode: (mode: TelemetrySyncMode) => void;
   setTelemetryZoomRange: (range: [number, number] | null) => void;
 }
@@ -71,6 +75,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       showElevationCheck: false,
       showDirtyAirChannel: false,
       trackColorMode: "dominance",
+      renderQuality: DEFAULT_RENDER_QUALITY,
       telemetrySyncMode: "distance",
       telemetryZoomRange: null,
 
@@ -137,6 +142,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       setShowElevationCheck: (val) => set({ showElevationCheck: val }),
       setShowDirtyAirChannel: (val) => set({ showDirtyAirChannel: val }),
       setTrackColorMode: (mode) => set({ trackColorMode: mode }),
+      setRenderQuality: (quality) => set({ renderQuality: quality }),
       setTelemetrySyncMode: (mode) => set({ telemetrySyncMode: mode }),
       setTelemetryZoomRange: (range) => set({ telemetryZoomRange: range }),
     }),
@@ -150,6 +156,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
         showStraightModeZones: state.showStraightModeZones,
         showCornerNumbers: state.showCornerNumbers,
         trackColorMode: state.trackColorMode,
+        renderQuality: state.renderQuality,
       }),
     },
   ),

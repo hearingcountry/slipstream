@@ -20,6 +20,7 @@
     "check:i18n": "tsx --tsconfig tsconfig.app.json scripts/check-i18n.ts",
     "check:tour": "tsx --tsconfig tsconfig.app.json scripts/check-tour.ts",
     "check:constructors": "tsx --tsconfig tsconfig.app.json scripts/check-constructor-history.ts",
+    "check:circuit-dna": "tsx --tsconfig tsconfig.app.json scripts/check-circuit-dna.ts",
     "check:historic": "tsx --tsconfig tsconfig.app.json scripts/check-historic.ts",
     "check:radio": "tsx --tsconfig tsconfig.app.json scripts/check-radio.ts",
     "check:boundaries": "node scripts/check-boundaries.mjs",

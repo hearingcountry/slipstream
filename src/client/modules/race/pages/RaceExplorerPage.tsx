@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { AlertCircle, ArrowLeft, RefreshCw } from "@/components/ui/icons";
 import type {
@@ -515,11 +515,14 @@ export function RaceExplorerPage() {
         <div className="sticky top-14 z-30 -mx-3 border-y border-white/[0.06] bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5 lg:in-data-[sidebar=open]:hidden">
           <div ref={tabScroller} className="flex w-full overflow-x-auto">
             <TabsList className="min-w-full shrink-0 flex-nowrap justify-start">
-              {raceViews.map(({ id, label, icon: Icon, color }) => (
-                <TabsTrigger key={id} value={id} className="shrink-0 whitespace-nowrap">
-                  <Icon className={`h-3.5 w-3.5 ${color}`} />
-                  {label}
-                </TabsTrigger>
+              {raceViews.map(({ id, label, icon: Icon, color, group }, i) => (
+                <Fragment key={id}>
+                  {i > 0 && raceViews[i - 1].group !== group && <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/10" />}
+                  <TabsTrigger value={id} className="shrink-0 whitespace-nowrap">
+                    <Icon className={`h-3.5 w-3.5 ${color}`} />
+                    {label}
+                  </TabsTrigger>
+                </Fragment>
               ))}
             </TabsList>
           </div>

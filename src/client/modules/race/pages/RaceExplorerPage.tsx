@@ -105,6 +105,8 @@ export function RaceExplorerPage() {
   const [radio, setRadio] = useState<TiTeamRadioRaw | null>(null);
   const [sessionLoading, setSessionLoading] = useState(false);
   const [lapsUnavailableMsg, setLapsUnavailableMsg] = useState<string | null>(null);
+  // Set when the URL asked for a session this weekend lacks; kept after the URL is rewritten to the one shown.
+  const [sessionFallback, setSessionFallback] = useState<{ requested: string; shown: string } | null>(null);
 
   const lapData = hasLapData(year);
   const activeTab = parseRaceView(searchParams.get("tab"), year);
@@ -152,6 +154,7 @@ export function RaceExplorerPage() {
     setRcm(null);
     setRadio(null);
     setLapsUnavailableMsg(null);
+    setSessionFallback(null);
 
     api
       .getRaceDetail(year, round)
@@ -194,8 +197,21 @@ export function RaceExplorerPage() {
     return availableSessions[availableSessions.length - 1];
   }, [availableSessions, selectedSession, urlSession, lapData]);
 
-  const sessionFallback =
-    urlSession && availableSessions.length > 0 && !availableSessions.includes(urlSession) ? urlSession : null;
+  // A session this weekend lacks shows Race (activeSession) and says so. The URL is rewritten with replace,
+  // so Back does not return to the missing session; the note is state so it survives that rewrite.
+  useEffect(() => {
+    if (!urlSession || availableSessions.length === 0 || availableSessions.includes(urlSession)) return;
+    if (urlSession === activeSession) return; // no Race to fall back to: the URL already names what is shown
+    setSessionFallback({ requested: urlSession, shown: activeSession });
+    setSearchParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev);
+        updated.set("session", activeSession);
+        return updated;
+      },
+      { replace: true },
+    );
+  }, [urlSession, availableSessions, activeSession, setSearchParams]);
 
   // Keep store aligned when fallback session differs on a weekend without the previous session
   useEffect(() => {
@@ -212,6 +228,7 @@ export function RaceExplorerPage() {
   const handleSessionChange = useCallback(
     (next: string) => {
       setSession(next);
+      setSessionFallback(null);
       setSearchParams(
         (prev) => {
           const updated = new URLSearchParams(prev);
@@ -453,7 +470,7 @@ export function RaceExplorerPage() {
     <div className="space-y-5">
       {sessionFallback && (
         <p role="status" className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-zinc-300">
-          {sessionFallback} is not part of this weekend, so {activeSession} is shown.
+          {sessionFallback.requested} is not part of this weekend, so {sessionFallback.shown} is shown.
         </p>
       )}
       {/* Compact Hero Header + Session Switcher */}

@@ -21,6 +21,8 @@
 | `clear(x, z, jarak, jarakPit?)` | `true` kalau titik itu bebas dari pagar, pit, air, dan benda yang sudah di-`claim`. `jarakPit` bawaannya `jarak + 6` |
 | `settle(titik, setengahLebar, dalam, jangkauan?)` | Menggeser tapak menjauhi jalan sampai bebas. `null` kalau tidak ada tempat dalam 60 m |
 | `claim(x, z, r)` | Menandai lingkaran sebagai terisi |
+| `taken(x, z)` | `true` di tanah yang sudah ditandai, di sekitar jalur pit, dan di laut |
+| `surface(x, z)` | Tinggi tanah seperti yang digambar. Pakai untuk benda datar di atasnya, misalnya jalan |
 | `facing(x, y, z, arahX, arahZ, sx?, sy?, sz?)` | Matriks posisi, dengan **sisi depan (+z) menghadap arah itu** |
 | `instance(geo, material, matriks[], induk, warna?)` | Menggambar banyak benda sama. Di atas 100 buah, otomatis dibagi per 350 m |
 | `keep(tekstur)` | Mendaftarkan tekstur supaya dibersihkan |
@@ -39,7 +41,8 @@ Bentuk `Venue` sendiri:
 | --- | --- | --- |
 | `shape` | tidak | Mengubah tinggi tanah |
 | `woods` | tidak | Mengatur letak hutan |
-| `build` | ya | Membuat isi. Mengembalikan `skip` dan `applyAtmosphere` |
+| `build` | ya | Membuat isi. Mengembalikan `skip` dan `applyAtmosphere`, dan bila perlu `update` (setiap bingkai) dan `planHeli` (helikopter mencari jalannya sendiri melewati rumah tinggi) |
+| `load` | tidak | Mengunduh sesuatu sebelum `build` berjalan, misalnya peta |
 
 ## Bentuk
 

@@ -21,6 +21,8 @@
 | `clear(x, z, distance, pitDistance?)` | `true` if that point is free of barriers, pits, water and things marked with `claim`. `pitDistance` defaults to `distance + 6` |
 | `settle(point, halfWidth, depth, reach?)` | Moves a plot away from the road until it is free. `null` if there is no room within 60 m |
 | `claim(x, z, r)` | Marks a circle as taken |
+| `taken(x, z)` | `true` on claimed ground, round the pit lane and in the sea |
+| `surface(x, z)` | Height of the ground as it is drawn. Use it for flat things that lie on it, such as streets |
 | `facing(x, y, z, dirX, dirZ, sx?, sy?, sz?)` | Position matrix whose **front (+z) faces that direction** |
 | `instance(geo, material, matrices[], parent, colours?)` | Draws many equal objects. Above 100 they are split per 350 m by themselves |
 | `keep(texture)` | Registers a texture for cleaning up |
@@ -39,7 +41,8 @@ The `Venue` itself:
 | --- | --- | --- |
 | `shape` | no | Changes the ground height |
 | `woods` | no | Places forests |
-| `build` | yes | Makes the content. Returns `skip` and `applyAtmosphere` |
+| `build` | yes | Makes the content. Returns `skip` and `applyAtmosphere`, and if needed `update` (every frame) and `planHeli` (the helicopter looks for its own way past tall houses) |
+| `load` | no | Downloads something before `build` runs, such as a map |
 
 ## Shapes
 

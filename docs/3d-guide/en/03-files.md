@@ -25,6 +25,10 @@ Everything is in `src/client/lib/` unless it says otherwise.
 | `nightflight-vegetation.ts` | Trees: `buildForest` |
 | `nightflight-water.ts` | Water surface |
 | `nightflight-boats.ts` | Piers and boats: `buildMarina` |
+| `nightflight-town.ts` | A real town from a map file: `buildMapTown` |
+| `nightflight-map.ts` | Loads the map file and lays it on the lap: `loadMap`, `fitMap` |
+| `nightflight-heli.ts` | Path of the helicopter past tall houses: `planHelicopter` |
+| `src/client/vendor/riviera/` | The town itself: facades, balconies, trees, boats, and the landmarks of Monaco. Taken from the Astra game with permission |
 | `nightflight-sky.ts` | Sky and sun direction `SUN_DIR` |
 | `nightflight-noise.ts` | `mulberry` (fixed dice), `smooth`, `fbm` (soft noise) |
 | `src/client/components/nightflight/NightFlightCanvas.tsx` | Cameras, main light, final effects |
@@ -38,7 +42,8 @@ Everything is in `src/client/lib/` unless it says otherwise.
 | `nightflight-venue-lusail.ts` (180 lines) | Simple night |
 | `nightflight-venue-jeddah.ts` (188 lines) | Simple seaside city |
 | `nightflight-venue-monza.ts` (192 lines) | Permanent circuit in a forest |
-| `nightflight-venue-monaco.ts` with `-tunnel`, `-landmarks`, `-harbour` | Best day circuit |
+| `nightflight-venue-baku.ts` | A real town with Recipe L and landmarks of its own |
+| `nightflight-venue-monaco.ts` with `-tunnel`, `-pool`, `-mason` | Best day circuit |
 | `nightflight-venue-marina-bay.ts` with `-landmarks`, `-lights` | Best night circuit |
 
 Start with a short one. The Monaco and Marina Bay files are very dense, so read them after [08-monaco](08-monaco.md) and [09-marina-bay](09-marina-bay.md).

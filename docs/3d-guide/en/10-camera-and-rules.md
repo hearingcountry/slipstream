@@ -22,7 +22,7 @@ What this means for your work:
 - **The end of a straight is the best place** for a famous building, because it stays in view the longest.
 - The chase camera must not go through walls. Do not place anything between the left and right barrier.
 
-The helicopter numbers are in one place: `HELI_CAM` in `nightflight-types.ts`. The camera, Monaco and Recipe D share them. If you change them, the height limit of the buildings changes too, so run `measure` again ([12-checks](12-checks.md)) for Monaco and for your circuit.
+The helicopter numbers are in one place: `HELI_CAM` in `nightflight-types.ts`. The camera and Recipe D share them. With a real town (`planHeli: true`, Monaco and Baku) they are only the preferred position: there the helicopter climbs up to 68 m or changes sides where a house is in the way. If you change them, the height limit of the buildings changes too, so run `measure` again ([12-checks](12-checks.md)) for Monaco and for your circuit.
 
 ## Do and don't
 

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { strict as assert } from "node:assert";
 import * as THREE from "three";
 import { bankRise, buildTrackMeshes, computeTrackside, densifyCircuit } from "../src/client/lib/nightflight-scene-builders";
-import { buildNightEnvironment, sceneryFor } from "../src/client/lib/nightflight-scenery";
+import { buildNightEnvironment, loadScenery, sceneryFor } from "../src/client/lib/nightflight-scenery";
 import { buildNightFlightData } from "../src/client/lib/nightflight-track";
 import type { BuiltCircuit3D } from "../src/client/lib/nightflight-types";
 
@@ -13,6 +13,8 @@ import type { BuiltCircuit3D } from "../src/client/lib/nightflight-types";
 const pen: unknown = new Proxy(() => pen, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : pen), set: () => true });
 (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 1, height: 1, getContext: () => pen }), createElementNS: () => ({}) };
 THREE.TextureLoader.prototype.load = (() => new THREE.Texture()) as never;
+// The maps of real towns come from the public folder
+globalThis.fetch = (async (url: string) => new Response(readFileSync(new URL(`../public${url}`, import.meta.url)))) as never;
 
 const CELL = 8, LOW = 0.07, HIGH = 4.6; // kerbs stand 5.6 cm proud; cars and cameras need 4.6 m
 interface Spot { x: number; y: number; z: number; s: number; lat: number; road: boolean }
@@ -121,6 +123,7 @@ const laps: Array<[string, string, BuiltCircuit3D]> = process.argv.length > 2
     ]);
 let bad = 0;
 for (const [name, id, circuit] of laps) {
+  await loadScenery(id);
   const faults = clearanceFaults(circuit, id), road = faults.reduce((s, f) => s + f.road, 0), verge = faults.reduce((s, f) => s + f.verge, 0);
   bad += road + verge;
   console.log(`${name}: ${circuit.frames.length} frames, ${road} spots covered on the road, ${verge} beside it`);

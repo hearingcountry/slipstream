@@ -1,15 +1,18 @@
 import * as THREE from "three";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
-import { C, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
-import { createTowers, facadeTextures, planBox } from "./nightflight-buildings";
+import { makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { createTowers, planBox } from "./nightflight-buildings";
 import { fbm, smooth } from "./nightflight-noise";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Baku City Circuit, Azerbaijan. The race starts at 15:00, so this is a daylight build only.
 // What makes it Baku: a street circuit along the Caspian with the walled Old City (Icherisheher) on the land side.
 // The Castle section (turns 8-12) runs along the old stone walls, the Old City rises behind them, the Maiden Tower
-// stands at the walls' end, the Flame Towers sit on the hill beyond, and cream limestone blocks line the seafront.
+// stands at the walls' end, the Flame Towers sit on the hill beyond. The houses and streets are the real ones (OpenStreetMap).
 // Layout 2026: corners are read from kit.circuit by number, so nothing is in fixed world coordinates.
 // Sources (checked 2026): formula1.com circuit guide; Honda and Mercedes previews (Castle section, Turn 8 at 7.6 m
 // wide); Red Bull circuit guide (Turns 1 and 3 are 90° left-handers at the end of the DRS zones); bakucitycircuit.com
@@ -58,6 +61,7 @@ function inland(circuit: BuiltCircuit3D, p: number) {
 }
 
 export const baku: Venue = {
+  load: () => loadMap("baku"),
   // The Old City rises gently behind the walls; the flat ground stays level with the road next to the track
   shape: (x, z, h, d, circuit) => {
     const c = anchors(circuit).centre;
@@ -76,7 +80,7 @@ function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
   const idx = (p: number) => Math.round(wrap(p) * n) % n;
   const seafront = (x: number, z: number) => x * SEA[0] + z * SEA[1] > A.seaEdge - 160;
 
-  // Stone is one procedural ashlar texture, tinted per house; limestone and glass are plain colours
+  // Stone is one procedural ashlar texture, tinted per house; glass and plaster are plain colours
   const stoneTex = keep(makeCanvasTex(256, 256, (ctx) => {
     ctx.fillStyle = "#c8b898"; ctx.fillRect(0, 0, 256, 256);
     for (let y = 0; y < 256; y += 32) {
@@ -94,9 +98,6 @@ function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
   const glass = new THREE.MeshStandardMaterial({ color: 0x3c5566, roughness: 0.15, metalness: 0.5 });
   const domeMat = new THREE.MeshStandardMaterial({ color: 0x5f8f86, roughness: 0.5 });
   const white = new THREE.MeshStandardMaterial({ color: 0xe9e7e1, roughness: 0.7 });
-  const facades = facadeTextures("riviera", rand);
-  keep(facades.map); keep(facades.emissiveMap);
-  const facadeMat = new THREE.MeshStandardMaterial({ ...facades, roughness: 0.6, metalness: 0.05 });
 
   // Every piece goes into one merged mesh per material, placed in its own frame first
   const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -145,50 +146,7 @@ function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
       claim(x, z, 2);
     }
   }
-  const houses: THREE.Matrix4[] = [], tints: THREE.Color[] = [];
-  const palette = ["#d8c9a6", "#c9b893", "#e2d5b8", "#bfae8c", "#d1bfa0"].map(C);
-  if (wallsOk) for (let t = 0, placed = 0; t < 1400 && placed < 420; t++) {
-    const p = wrap(A.castle[0] + (rand() * castleSpan) / L), { f, dir, side } = inland(circuit, p);
-    const dist = sides[side].wall[idx(p)] + 10 + rand() ** 1.3 * 130;
-    const x = f.pos[0] + dir[0] * dist, z = f.pos[2] + dir[1] * dist;
-    const w = 6 + rand() * 6, d = 6 + rand() * 6, r = Math.hypot(w, d) / 2;
-    if (!clear(x, z, r + 1.5, r + 3)) continue;
-    claim(x, z, r);
-    // Lanes run either along the track or across it, the way the Old City's streets do
-    const face = rand() < 0.5 ? f.tangent : [dir[0], dir[1]];
-    houses.push(facing(x, ground(x, z).h, z, face[0], face[1], w, 6 + rand() * 9, d));
-    tints.push(palette[Math.floor(rand() * palette.length)]);
-    placed++;
-  }
-  instance(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), stoneMat, houses, arch, tints);
-
-  // --- Seafront: cream limestone blocks on the land side of the lap, and a promenade rail on the sea side ---
-  const slab = (w: number, h: number, d: number) => {
-    const g = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), uv = g.attributes.uv, nrm = g.attributes.normal;
-    for (let i = 0; i < uv.count; i++) {
-      if (Math.abs(nrm.getY(i)) > 0.5) uv.setXY(i, 0.01, 0.98);
-      else uv.setXY(i, (uv.getX(i) * (Math.abs(nrm.getX(i)) > 0.5 ? d : w)) / 14, (uv.getY(i) * h) / 14);
-    }
-    return g;
-  };
-  const blocks = [[34, 46, 22], [26, 62, 24], [44, 28, 26]] as const;
-  const blockMats = blocks.map(() => [] as THREE.Matrix4[]), blockCols = blocks.map(() => [] as THREE.Color[]);
-  const cream = ["#e9dcc3", "#f0e4cf", "#d9c7a6", "#e6d3b3"].map(C);
-  if (wallsOk) for (let t = 0, placed = 0; t < 900 && placed < 48; t++) {
-    const p = rand(), i = idx(p), f = frames[i];
-    if (!seafront(f.pos[0], f.pos[2])) continue;
-    const { dir, side } = inland(circuit, p), k = Math.floor(rand() * blocks.length), [w, h, d] = blocks[k];
-    const off = sides[side].wall[i] + 30 + d / 2 + rand() * 35;
-    const x = f.pos[0] + dir[0] * off, z = f.pos[2] + dir[1] * off, r = Math.hypot(w, d) / 2;
-    if (!clear(x, z, r + 2, r + 8)) continue;
-    claim(x, z, r + 4);
-    // Faces the track: local +z points back at the lap
-    blockMats[k].push(facing(x, ground(x, z).h, z, -dir[0], -dir[1]));
-    blockCols[k].push(cream[Math.floor(rand() * cream.length)]);
-    placed++;
-  }
-  blocks.forEach(([w, h, d], k) => instance(slab(w, h, d), facadeMat, blockMats[k], arch, blockCols[k]));
-
+  // --- Seafront: a promenade rail on the sea side ---
   if (wallsOk) for (let s = 0; s < L; s += 5) {
     const p = s / L, i = idx(p), f = frames[i], { seaSide, g } = inland(circuit, p);
     if (!seafront(f.pos[0], f.pos[2])) continue;
@@ -272,19 +230,13 @@ function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
     claim(mx, mz, 8);
   }
 
-  // --- Mid-rise limestone blocks: the city round the walls, none on the sea side or in the Old City ---
-  const blockTints = ["#e6dcc6", "#dccfb6", "#ece6d8", "#d3c3a6", "#e0d8c8"];
-  for (let tries = 0, placed = 0; tries < 1400 && placed < 150; tries++) {
-    const p = rand(), i = idx(p), f = frames[i], side = rand() > 0.5 ? 1 : 0, sg = side ? 1 : -1, w = 20 + rand() * 14, d = 18 + rand() * 8, h = 16 + rand() * 34;
-    const off = sides[side].wall[i] + 16 + d / 2 + rand() ** 1.6 * 240, x = f.pos[0] + f.right[0] * sg * off, z = f.pos[2] + f.right[2] * sg * off;
-    if (seafront(x, z) || (A.centre && Math.hypot(x - A.centre[0], z - A.centre[1]) < 260) || !clear(x, z, Math.max(w, d) * 0.6, 20)) continue;
-    towers.tower(x, ground(x, z).h, z, w, d, h, Math.atan2(-f.tangent[2], f.tangent[0]), rand, [1, 3, 1, 3, 0][placed % 5], blockTints[placed % 5], false);
-    claim(x, z, Math.max(w, d) * 0.6);
-    placed++;
-  }
   towers.flush(arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
-  return { skip: ["city", "bridges"] };
+  // --- The real town, from OpenStreetMap: it fills whatever the landmarks above have left free ---
+  const town = buildMapTown(kit, { id: "baku" });
+  if (town) buildPeople(kit, town.people, arch);
+
+  return { skip: town ? ["city", "bridges", "trees"] : ["bridges"], applyAtmosphere: (a) => town?.setNight(a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0), update: town?.update, planHeli: !!town };
 }

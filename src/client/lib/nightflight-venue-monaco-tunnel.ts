@@ -4,7 +4,7 @@ import type { VenueKit } from "./nightflight-scenery";
 import { C, GLSL_NOISE, makeBox, makeCanvasTex, sampleFrame, surfaceMaterial, TUNNEL_VERGE_M, type SurfaceUniforms } from "./nightflight-scene-builders";
 import { mulberry } from "./nightflight-noise";
 import { buildPeople, type Person } from "./nightflight-people";
-import { ASHLAR, CREAM, GRASS, landmarkMaterial, LEAF, Mason, RUSTIC, shrub, STONE, umbrellaPine } from "./nightflight-venue-monaco-landmarks";
+import { ASHLAR, CREAM, GRASS, landmarkMaterial, LEAF, Mason, RUSTIC, shrub, STONE, umbrellaPine } from "./nightflight-venue-monaco-mason";
 
 // ============================================================================
 // The tunnel under the seafront hotel. Shapes are given in road metres: [past the entry, right of the centre line, above the road].

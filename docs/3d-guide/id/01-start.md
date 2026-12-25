@@ -13,6 +13,15 @@ node scripts/circuit-3d.mjs new imola A G J
 
 Dua perintah ini membuat venue Imola yang langsung jalan, lengkap dengan tribun, pohon, dan satu rumah. Penjelasannya ada di [04-steps](04-steps.md). Siapkan projeknya dulu di bawah.
 
+**Ada kota di sekitar sirkuitnya?** Satu perintah lagi mengambil rumah, jalan, dan pohon aslinya, digambar dengan gaya Monaco:
+
+```sh
+node scripts/circuit-3d.mjs map imola
+node scripts/circuit-3d.mjs new imola A G J L
+```
+
+Baku dibuat dengan cara ini. Lihat [Resep L](06-recipes.md#resep-l-kota-asli).
+
 ## Lima belas aturan utama
 
 1. **Lintasan adalah data asli.** Bentuk, panjang, dan ketinggian datang dari telemetri. Jangan pernah menggeser jalan supaya cocok dengan bangunan. Bangunanlah yang menyesuaikan.
@@ -33,7 +42,7 @@ Dua perintah ini membuat venue Imola yang langsung jalan, lengkap dengan tribun,
 
 ## Hasil seperti apa yang wajar
 
-Game acuan Monaco Opus terlihat sangat nyata karena membawa 327 MB model, tekstur, dan cahaya yang sudah dihitung sebelumnya, dan memakai WebGPU. Kode game itu sendiri hanya sekitar 0,8 MB. Slipstream menggambar semuanya dengan kode, tanpa unduhan besar, untuk puluhan sirkuit sekaligus.
+Game acuan Monaco Opus terlihat sangat nyata karena membawa 327 MB model, tekstur, dan cahaya yang sudah dihitung sebelumnya, dan memakai WebGPU. Kode game itu sendiri hanya sekitar 0,8 MB. Slipstream menggambar hampir semuanya dengan kode, untuk puluhan sirkuit sekaligus. Peta satu kota asli hanya unduhan 0,1 MB. Cuma Monaco yang juga punya tanah hasil ukur dan foto udara, seluruhnya 4,6 MB.
 
 Jadi targetmu: tempatnya langsung dikenali, ukurannya benar, dan gambarnya bersih. Tekstur sehalus foto tidak bisa dicapai hanya dengan mengikuti panduan ini.
 

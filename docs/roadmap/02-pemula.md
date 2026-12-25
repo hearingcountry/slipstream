@@ -14,7 +14,7 @@ Urutkan informasi dari kejadian, arti, bukti, lalu detail teknis. Pertahankan ak
 | P06 | Verifikasi | **Bebas spoiler** · kriteria P06.1–P06.2 | Mulai dari [season-headline](../../src/shared/season-headline.ts). · 2026-12-25 · cc9ec75, e1247f1 · pemenang dan podium tersembunyi sampai Reveal; persist di muat ulang (diuji browser) · belum: reveal berdasarkan lap, klasemen dan kalender, HTML awal dan metadata server |
 | P07 | Selesai | **Identitas pembalap dan tim** · kriteria P07.1–P07.2 | Utamakan beranda dan legenda grafik di HP. · 2026-12-25 · 01eec4c · kalimat dua kejuaraan dan nama sebelum kode di tabel standings diuji browser · belum: label grafik dan inisial avatar masih kode · 2026-12-25 · 01eec4c, c8ab492 · kalimat dua kejuaraan, nama sebelum kode di standings dan label grafik 1280 px diuji · belum: inisial avatar tanpa foto di HP, label bar race di 390 px tidak diuji (kontrol tersembunyi) · digabung ke main di a9653af (PR #22) · semua kriteria tercentang dengan bukti tercatat |
 | P08 | Verifikasi | **Asal dan kepastian data** · kriteria P08.1–P08.2 | Periksa [RaceExplorerPage](../../src/client/modules/race/pages/RaceExplorerPage.tsx) dan sumber per sesi. · 2026-12-25 · b304a39 · label dan komponen diuji skrip; tampil di desktop · belum: badge tidak tampil di HP; Estimated, Simulated, Reconstructed belum dipasang; catatan cakupan belum terlihat saat QA · 2026-12-25 · b304a39, 134aeaa, e1247f1 · badge di HP dan catatan pra-2018 diuji browser · belum: Reconstructed belum dipakai; Official dan Calculated belum diberi label |
-| P09 | Rencana | **Bahasa Indonesia** · kriteria P09.1–P09.3 | Selaraskan istilah dengan P01 dan waktu dengan F09. |
+| P09 | Lanjutan | **Bahasa Indonesia** · kriteria P09.1–P09.3 | Selaraskan istilah dengan P01 dan waktu dengan F09. · 2026-12-25 · 68e0f48, d084944, 08663b0, e75664c (digabung di 228af81, PR #24) · pilihan bahasa tersimpan, Season, header race dan story dalam Indonesia, `check:i18n` lulus · belum: QA browser alur Season → Race → Story; istilah belum dicocokkan dengan P01 |
 
 ## Kriteria selesai
 
@@ -45,6 +45,6 @@ Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit,
   - [ ] P08.1 Bedakan hasil resmi, hitungan, estimasi, simulasi, rekonstruksi dan data kosong.
   - [x] P08.2 Jelaskan cakupan musim sebelum membuka fitur terbatas. Bukti: QA browser 390 px: catatan pra-2018 tampil di hero sebelum fitur terbatas (2026-12-25).
 - **P09** · Bahasa Indonesia
-  - [ ] P09.1 Mulai dari alur Season → Race → Story.
-  - [ ] P09.2 Simpan pilihan, jaga format angka dan waktu lokal.
-  - [ ] P09.3 Uji teks panjang serta fallback Inggris.
+  - [ ] P09.1 Mulai dari alur Season → Race → Story. Sebagian: tab Season, header race dan story sudah Indonesia (d084944, 08663b0). Belum: QA browser alur penuh.
+  - [x] P09.2 Simpan pilihan, jaga format angka dan waktu lokal. Bukti: pilihan bahasa disimpan di store (68e0f48); `check:i18n` memastikan angka koma tanpa pemisah ribuan dan tanggal hari-dulu (2026-12-25).
+  - [x] P09.3 Uji teks panjang serta fallback Inggris. Bukti: `check:i18n` memastikan kunci id yang hilang jatuh ke Inggris, tab terpanjang 23 karakter (batas 24), dan nama panjang tidak terpotong (e75664c, 2026-12-25).

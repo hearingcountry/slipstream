@@ -6,21 +6,21 @@
 
 | Status | Jumlah |
 |---|---:|
-| Rencana | 9 |
-| Lanjutan | 6 |
+| Rencana | 8 |
+| Lanjutan | 7 |
 | Periksa | 3 |
 | Verifikasi | 10 |
 | Selesai | 8 |
 
-Kriteria selesai: **34/79** (43%).
+Kriteria selesai: **38/79** (48%).
 
 ## Fase
 
 | Fase | ID | Kriteria selesai |
 |---|---:|---:|
-| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 21/23 |
-| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 10/19 |
-| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 1/15 |
+| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 22/23 |
+| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 12/19 |
+| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 2/15 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 0/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 2/7 |
 
@@ -32,7 +32,7 @@ Kriteria selesai: **34/79** (43%).
 | [F02](docs/roadmap/01-fondasi.md) | Selesai | Ringkasan GP di HP | 2/2 |
 | [F03](docs/roadmap/01-fondasi.md) | Selesai | Replay dan 3D dari Race | 2/2 |
 | [F04](docs/roadmap/01-fondasi.md) | Selesai | Konteks lintas halaman | 4/4 |
-| [F05](docs/roadmap/01-fondasi.md) | Verifikasi | Target sentuh | 1/3 |
+| [F05](docs/roadmap/01-fondasi.md) | Verifikasi | Target sentuh | 2/3 |
 | [F06](docs/roadmap/01-fondasi.md) | Verifikasi | Jeda 3D | 3/3 |
 | [F07](docs/roadmap/01-fondasi.md) | Verifikasi | Pemulihan WebGL | 2/2 |
 | [F08](docs/roadmap/01-fondasi.md) | Verifikasi | Loading 3D | 2/2 |
@@ -50,14 +50,14 @@ Kriteria selesai: **34/79** (43%).
 | [P06](docs/roadmap/02-pemula.md) | Verifikasi | Bebas spoiler | 0/2 |
 | [P07](docs/roadmap/02-pemula.md) | Selesai | Identitas pembalap dan tim | 2/2 |
 | [P08](docs/roadmap/02-pemula.md) | Verifikasi | Asal dan kepastian data | 1/2 |
-| [P09](docs/roadmap/02-pemula.md) | Rencana | Bahasa Indonesia | 0/3 |
+| [P09](docs/roadmap/02-pemula.md) | Lanjutan | Bahasa Indonesia | 2/3 |
 
 ## 3 · Sirkuit 3D
 
 | ID | Status | Pekerjaan | Kriteria |
 |---|---|---|---:|
 | [S01](docs/roadmap/03-sirkuit.md) | Lanjutan | Kualitas Hemat, Seimbang, Tinggi | 1/3 |
-| [S02](docs/roadmap/03-sirkuit.md) | Lanjutan | Guided Circuit Tour | 0/2 |
+| [S02](docs/roadmap/03-sirkuit.md) | Lanjutan | Guided Circuit Tour | 1/2 |
 | [S03](docs/roadmap/03-sirkuit.md) | Lanjutan | Ghost Battle | 0/2 |
 | [S04](docs/roadmap/03-sirkuit.md) | Rencana | Brake Challenge | 0/2 |
 | [S05](docs/roadmap/03-sirkuit.md) | Rencana | Circuit DNA | 0/1 |

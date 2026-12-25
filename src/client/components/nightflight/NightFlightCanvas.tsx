@@ -17,6 +17,7 @@ import {
   crankRpm, findNextCorner, lapTimeAtProgress, runUpSec, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
 } from "@/lib/nightflight-track";
 import { lapLabel } from "@/lib/nightflight-duel";
+import { DEFAULT_RENDER_QUALITY, RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 import {
   HELI_CAM, type BuiltCircuit3D, type MiniMapCarDot, type NightFlightAtmosphere, type NightFlightAudioMode, type NightFlightCameraMode,
   type NightFlightDriverLap, type NightFlightEngineHandle, type NightFlightFrameSnapshot, type NightFlightLayers,
@@ -38,6 +39,17 @@ export interface NightFlightCanvasProps {
   isPaused: boolean;
   playbackSpeed: number;
   onSnapshot: (snapshot: NightFlightFrameSnapshot) => void;
+  /** Loading progress for the page: the track meshes are built, the first picture is drawn, an asset failed to load. */
+  onTrackReady?: () => void;
+  onFirstFrame?: () => void;
+  onLoadError?: (message: string) => void;
+  /** The GPU context was lost: the lap time at the moment of loss. A restore calls onContextRestored. */
+  onContextLost?: (lapTimeSec: number) => void;
+  onContextRestored?: () => void;
+  /** Where a remounted canvas picks the lap up again, after a context loss or a quality change. */
+  resumeAtSec?: number;
+  /** Set at mount: a change needs a remount (the key on the page), since the MSAA target and shadow map are made once. */
+  quality?: RenderQuality;
   onRecordingStateChange?: (recording: boolean) => void;
   engineRef: React.MutableRefObject<NightFlightEngineHandle | null>;
 }
@@ -97,11 +109,10 @@ interface EngineRuntime {
   cameraOverride: NightFlightCameraMode | null; lookYaw: number; lookPitch: number;
   isDraggingLook: boolean; orbitAutoAfterMs: number;
   applyAtmosphere: (a: NightFlightAtmosphere) => void; turnSky: (degrees: number) => void;
-  resetOrbitView: () => void; resetAllTrails: () => void;
+  resetOrbitView: () => void; resetAllTrails: () => void; requestFrame: () => void;
 }
 
 const HUD_INTERVAL_MS = 41.6;
-const SHADOW_MAP_PX = 2048;
 const EDGE_INSET = 48;
 const MIN_TAG_DIST_SQ = 42 * 42;
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
@@ -143,6 +154,8 @@ function buildCarParams(
   };
 }
 
+const assetError = (err: unknown) => (err instanceof Error ? err.message : "An asset did not load.");
+
 function chamferRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cut: number) {
   const c = Math.min(cut, w * 0.35, h * 0.35);
   ctx.beginPath();
@@ -179,7 +192,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     }
 
     const w0 = Math.max(1, container.clientWidth), h0 = Math.max(1, container.clientHeight);
-    const maxDpr = 1.5; // MSAA already cleans the edges; a full 2x costs almost twice the pixels
+    const preset = RENDER_QUALITY[stateRef.current.quality ?? DEFAULT_RENDER_QUALITY];
+    const maxDpr = preset.maxDpr; // MSAA already cleans the edges; a full 2x costs almost twice the pixels
     const pr0 = Math.min(window.devicePixelRatio || 1, maxDpr);
     renderer.setPixelRatio(pr0);
     renderer.setSize(w0, h0, false);
@@ -198,14 +212,14 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const hemiLight = new THREE.HemisphereLight();
     const keyLight = new THREE.DirectionalLight();
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(SHADOW_MAP_PX, SHADOW_MAP_PX);
+    keyLight.shadow.mapSize.set(preset.shadowPx, preset.shadowPx);
     const carsRoot = new THREE.Group();
     carsRoot.name = "SlipstreamCarsRoot";
     scene.add(hemiLight, keyLight, keyLight.target, carsRoot);
 
     // The composer renders off-screen, so canvas antialias does nothing: fences and trees need MSAA here
     const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w0 * pr0, h0 * pr0, {
-      type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(w0 * pr0, h0 * pr0, THREE.UnsignedIntType),
+      type: THREE.HalfFloatType, samples: preset.msaa, depthTexture: new THREE.DepthTexture(w0 * pr0, h0 * pr0, THREE.UnsignedIntType),
     }));
     composer.setPixelRatio(pr0);
     composer.setSize(w0, h0);
@@ -261,8 +275,18 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const vDir = new THREE.Vector3(), vSmoothDir = new THREE.Vector3(0, 0, 1);
     const vCamUp = new THREE.Vector3(0, 1, 0), vProj = new THREE.Vector3(), vSun = new THREE.Vector3();
     const qYaw = new THREE.Quaternion(), qPitch = new THREE.Quaternion(), qRoll = new THREE.Quaternion();
+    // Paused, the picture only changes when something asks for it or the camera moves: see the gate in stepAndRender
+    let frameDirty = true, firstFrameShown = false;
+    const requestFrame = () => { frameDirty = true; };
+    const poseSig = new Float64Array(11), lastPoseSig = new Float64Array(11);
+    const readPoseSig = (o: Float64Array) => {
+      const p = camera.position, q = camera.quaternion;
+      o[0] = p.x; o[1] = p.y; o[2] = p.z; o[3] = q.x; o[4] = q.y; o[5] = q.z; o[6] = q.w;
+      o[7] = camera.fov; o[8] = camera.near; o[9] = camera.aspect; o[10] = camera.zoom;
+    };
 
     const applyAtmosphere = (a: NightFlightAtmosphere) => {
+      requestFrame();
       const c = ATMO_CONFIG[a], dim = a === "midnight" ? sceneryFor(stateRef.current.circuitId).moon ?? 1 : 1;
       if (scene.fog instanceof THREE.FogExp2) { scene.fog.color.setHex(c.fog); scene.fog.density = c.fogD; }
       scene.environmentIntensity = c.envInt * dim;
@@ -320,10 +344,10 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
     const rt: EngineRuntime = {
       scene, carsRoot, audio, track: null, env: null, car: null, ghosts: new Map(),
-      playbackTimeSec: Number.NEGATIVE_INFINITY, snapCamera: true, // The first frame clamps it to the start of the run-up
+      playbackTimeSec: stateRef.current.resumeAtSec ?? Number.NEGATIVE_INFINITY, snapCamera: true, // The first frame clamps it to the start of the run-up
       cameraOverride: null,
       lookYaw: 0, lookPitch: 0, isDraggingLook: false, orbitAutoAfterMs: 0,
-      applyAtmosphere, turnSky: sky.turn, resetOrbitView, resetAllTrails,
+      applyAtmosphere, turnSky: sky.turn, resetOrbitView, resetAllTrails, requestFrame,
     };
     runtimeRef.current = rt;
     applyAtmosphere(stateRef.current.atmosphere);
@@ -341,8 +365,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         cam.left = cam.bottom = -half; cam.right = cam.top = half;
         cam.near = half * 0.5; cam.far = half * 6;
         // Bias is a fraction of the depth range; one texel's worth keeps low cars grounded without acne
-        keyLight.shadow.bias = -(half * 2 / SHADOW_MAP_PX) / (cam.far - cam.near);
-        keyLight.shadow.normalBias = half * 2 / SHADOW_MAP_PX;
+        keyLight.shadow.bias = -(half * 2 / preset.shadowPx) / (cam.far - cam.near);
+        keyLight.shadow.normalBias = half * 2 / preset.shadowPx;
         cam.updateProjectionMatrix();
         renderer.shadowMap.needsUpdate = true;
       }
@@ -694,10 +718,19 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
           camera: view, tunnel, team: primaryLap.teamName, ersBoosting: false, isPlaying: !s.isPaused,
         });
       }
-      updateSun(activeCar, view);
-      composer.readBuffer.resolveDepthBuffer = lens.expose(camera, cut ? 0 : dt, cut ? [] : carsRoot.children.filter((o) => o instanceof THREE.Group && o.visible));
-      composer.render();
-      drawOverlay(view, activeCar, tags, showSeason ? tags.length : 4);
+      // Paused, a full GPU frame is drawn only when asked for (seek, asset ready, prop change, recording) or when the camera moved; the canvas keeps the last picture
+      readPoseSig(poseSig);
+      let needFrame = frameDirty || !advanceTime || !s.isPaused || recorder?.state === "recording";
+      // The eased camera settles exponentially; below 2e-4 (a fraction of a pixel) the rest is not worth a frame
+      for (let i = 0; i < poseSig.length && !needFrame; i++) needFrame = Math.abs(poseSig[i] - lastPoseSig[i]) > 2e-4;
+      if (needFrame) {
+        frameDirty = false; lastPoseSig.set(poseSig);
+        updateSun(activeCar, view);
+        composer.readBuffer.resolveDepthBuffer = lens.expose(camera, cut ? 0 : dt, cut ? [] : carsRoot.children.filter((o) => o instanceof THREE.Group && o.visible));
+        composer.render();
+        drawOverlay(view, activeCar, tags, showSeason ? tags.length : 4);
+        if (!firstFrameShown && rt.track) { firstFrameShown = true; s.onFirstFrame?.(); }
+      }
       if (snapshot) { lastSnapshotMs = nowMs; s.onSnapshot(snapshot); }
     };
 
@@ -804,11 +837,13 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     };
     canvas.addEventListener("pointerup", endDrag, { signal });
     canvas.addEventListener("pointercancel", endDrag, { signal });
+    // Keeps the canvas in place; the page shows Retry and "Back to 2D map", and a restore remounts this canvas (fresh resources, same lap)
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault(); contextLost = true;
-      setWebglError("WebGL graphics context was lost. Attempting recovery...");
+      stateRef.current.onContextLost?.(rt.playbackTimeSec);
     }, { signal });
-    canvas.addEventListener("webglcontextrestored", () => { contextLost = false; setWebglError(null); }, { signal });
+    // A canvas already replaced by Retry is detached: its late restore event must not remount the new one
+    canvas.addEventListener("webglcontextrestored", () => { if (canvas.isConnected) stateRef.current.onContextRestored?.(); }, { signal });
     window.addEventListener("blur", () => { rt.isDraggingLook = false; }, { signal });
 
     let quality = 1;
@@ -819,6 +854,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       composer.setPixelRatio(dpr); composer.setSize(w, h);
       bloomPass.resolution.set(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
       syncOverlay(w, h);
+      requestFrame();
     };
     const resizeObserver = new ResizeObserver(([entry]) => {
       if (!entry) return;
@@ -846,6 +882,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       }
       const dt = clamp((nowMs - lastFrameMs) * 0.001, 0.001, 0.05);
       lastFrameMs = nowMs;
+      if (document.hidden) return; // A background tab draws nothing; the first frame back clamps dt
       stepAndRender(dt, nowMs, false, true);
     };
     rafId = window.requestAnimationFrame(loop);
@@ -879,7 +916,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       const track = buildTrackMeshes(props.circuit, scenery);
       const env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
       rt.scene.add(env.group, track.group);
-      rt.track = track; rt.env = env; rt.playbackTimeSec = Number.NEGATIVE_INFINITY; rt.snapCamera = true;
+      rt.track = track; rt.env = env; rt.playbackTimeSec = stateRef.current.resumeAtSec ?? Number.NEGATIVE_INFINITY; rt.snapCamera = true; rt.requestFrame();
       track.setLayers(stateRef.current.layers);
       env.architectureGroup.visible = stateRef.current.layers.architecture;
       rt.applyAtmosphere(stateRef.current.atmosphere);
@@ -890,7 +927,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         if (rt.track === track) rt.track = null;
         if (rt.env === env) rt.env = null;
       };
-    });
+      stateRef.current.onTrackReady?.();
+    }).catch((err: unknown) => { if (!cancelled) stateRef.current.onLoadError?.(assetError(err)); });
     return () => { cancelled = true; tearDown(); };
   }, [props.circuit, props.circuitId]);
 
@@ -909,7 +947,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       rt.carsRoot.add(v.group, v.trailMesh, v.sparksPoints);
       // Without a lap yet, the next frame paints and places it
       rt.car = { visual: v, lap: null, lastProgress: -1, lastSpeedKph: null, smoothLongG: 0, showTrail };
-    });
+      rt.requestFrame();
+    }).catch((err: unknown) => { if (!cancelled) stateRef.current.onLoadError?.(assetError(err)); });
     return () => {
       cancelled = true;
       rt.car = null;
@@ -930,6 +969,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         ghost.group.visible = false;
         rt.carsRoot.add(ghost.group);
         ghosts.set(lap.key, ghost);
+        rt.requestFrame();
       }).catch(() => { /* No model, no ghost: the map, tags and gap still work */ });
     }
     return () => {
@@ -959,6 +999,10 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const rt = runtimeRef.current;
     if (rt) rt.snapCamera = true;
   }, [props.activeLap?.key]);
+  // Paused, these change the picture without moving the camera: draw the new state once
+  useEffect(() => {
+    runtimeRef.current?.requestFrame();
+  }, [props.isPaused, props.activeLap, props.rivals, props.isDuel, props.cameraMode, props.layers]);
 
   if (webglError) {
     return (

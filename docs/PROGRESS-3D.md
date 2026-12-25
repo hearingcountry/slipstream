@@ -148,3 +148,46 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Unduhan Monaco 4,7 MB (peta 1,7, foto udara 2,9, dua tekstur 0,1). Peta Baku 0,09 MB.
 - Kekurangan: segitiga Monaco masih hampir dua kali target 1,2 juta. Ada sentakan sampai 0,56 detik di detik-detik pertama. 948 rumah di unduhan Baku tidak punya tinggi di OpenStreetMap, jadi ditebak. Semua kota memakai gaya rumah Riviera.
 - Belum diperiksa: HP sungguhan dan Safari.
+
+## Jeda 3D: bingkai hanya saat ada perubahan (25 Desember 2026, cabang `feat/3d-batch-3`, F06)
+
+- [x] Saat jeda, GPU hanya menggambar bingkai jika ada seek, aset siap, prop berubah (lap, rival, layer, kamera, jeda), resize, rekaman aktif, atau pose kamera bergerak (toleransi 2e-4 pada posisi, rotasi, FOV, near, aspect). Loop rAF tetap jalan, tanpa pekerjaan GPU. Tab tersembunyi tidak menggambar.
+- Diukur di dev server, viewport 1280x800, GPU bawaan AMD Radeon, Abu Dhabi 2026 (R23), kamera chase, mulai dalam keadaan jeda, dihitung bingkai yang benar-benar digambar (panggilan draw WebGL2 per tick rAF):
+  - Sebelum: 149 bingkai dalam 10 detik.
+  - Sesudah: 0 bingkai dalam 10 detik, setelah kamera mengendap (sekitar 10 detik). Tepat setelah jeda masih ada sekitar 33 bingkai dalam 4 detik karena kamera yang mengendap.
+- Interaksi sesudah perubahan: drag 20 bingkai saat drag, 43 bingkai dalam 2,5 detik setelah dilepas; seek 1 bingkai; putar 50 bingkai dalam 3 detik; gambar jeda sudah dicek (mobil, lintasan, HUD).
+- Dicek: `pnpm typecheck` dan `pnpm check:3d` lulus.
+- Belum diverifikasi: tab tersembunyi (hanya lewat kode), HP, Safari, build produksi, dan rekaman saat jeda. Snapshot HUD tetap 24 Hz saat jeda (re-render React), belum diubah.
+
+## Muat 3D: tahap berurutan dan coba lagi (25 Desember 2026, cabang `feat/3d-batch-3`, F08)
+
+- [x] Tahap: memuat sirkuit, memuat mobil dan telemetri, menyiapkan lintasan, bingkai pertama, siap. Tahap "menyiapkan lintasan" datang setelah mobil dan telemetri karena lintasan digambar dari lap pole. Urutan yang diminta semula (lintasan sebelum mobil) tidak bisa, karena lintasan butuh data pole.
+- [x] Kanvas melapor ke halaman: lintasan sudah dibangun, bingkai pertama sudah digambar, dan aset gagal dimuat. Tanda "siap" hanya setelah bingkai pertama.
+- [x] Galat yang sebelumnya tidak tertangkap (pembangunan lintasan atau model mobil yang gagal) kini tampil sebagai panel galat dengan "Retry Load", juga saat kanvas sudah ada.
+- Diukur di dev server, jaringan diperlambat 700 md sampai 900 md per permintaan `/api/` (dicoba pada 2026 R1 dan R22): sirkuit ±2,1 detik, mobil dan telemetri ±3,4 detik, lalu HUD. Tahap lintasan dan bingkai pertama selesai di bawah 150 md (tidak terpisah dalam sampel). Tangkapan layar tahap mobil ada di `.cache/shots/3d3`.
+- [x] Gagal muat dan coba lagi: permintaan `/api/` ditolak, muncul panel "Unable to Load 3D Studio" dengan "Retry Load". Setelah jaringan dipulihkan, Retry memuat sampai HUD (2026 R4).
+- Catatan: peta OSM (`loadScenery`) dan model mobil (`createRealF1CarVisual`) sengaja tidak menghentikan halaman (peta dilewati, mobil memakai cadangan prosedural). Uji gagal-muat memakai data API, bukan aset itu. Uji dengan URL palsu hanya dibuat sementara dan sudah dikembalikan; tidak di-commit.
+- `pnpm typecheck` dan `pnpm check:3d` lulus.
+- Belum diverifikasi: HP sungguhan, Safari, pemuatan dingin dengan cache browser kosong dari server (sampel memakai cache API dalam dokumen), dan tahap lintasan/bingkai pertama dalam sampel yang lebih rapat.
+
+## Kehilangan konteks WebGL: pertahankan kanvas, coba lagi, kembali ke peta 2D (25 Desember 2026, cabang `feat/3d-batch-3`, F07)
+
+- [x] Saat `webglcontextlost`, kanvas tetap di tempatnya dan halaman menampilkan "The 3D view stopped" dengan **Retry** dan **Back to 2D map** (tautan ke Telemetry lab, yang punya peta lintasan 2D). Posisi lap disimpan pada saat kehilangan.
+- [x] Retry, atau pemulihan otomatis oleh browser (`webglcontextrestored`), memasang ulang kanvas dengan resource baru dan melanjutkan dari posisi lap yang disimpan. Kanvas lama yang sudah lepas tidak memicu pemasangan kedua.
+- Diuji di dev server, Abu Dhabi 2026 R23, dengan ekstensi `WEBGL_lose_context` (tersedia di Chrome ini):
+  - Seek ke 0:30.00, lalu `loseContext()`: overlay tampil, kanvas yang sama masih ada, tautan kembali menuju `/2026/race/23/telemetry`.
+  - Retry: kanvas baru, HUD tetap 0:30.00, overlay hilang, putar 2,5 detik maju ke 0:30.61.
+  - `loseContext()` lalu `restoreContext()`: pemasangan ulang otomatis, HUD tetap 0:30.00, overlay hilang.
+- Catatan: kanvas *dipasang ulang* (elemen baru) saat Retry, bukan dipakai ulang. Konteks yang hilang tidak bisa dipakai oleh renderer baru di elemen yang sama, dan objek GL renderer lama sudah tidak sah.
+- `pnpm typecheck` dan `pnpm check:3d` lulus.
+- Belum diverifikasi: kehilangan konteks sungguhan (GPU reset, bukan simulasi), HP, Safari, dan Firefox, yang menangani restore dengan cara lain.
+
+## Kualitas Hemat, Seimbang, Tinggi (25 Desember 2026, cabang `feat/3d-batch-3`, S01)
+
+- [x] Pilihan kualitas ada di "Scene settings" (grup Kualitas) dan disimpan di `slipstream-preferences-v2` (`renderQuality`). Bawaan **Tinggi** = nilai sebelum ada preset (DPR 1,5, bayangan 2048, MSAA 4x), jadi tampilan bawaan tidak berubah.
+- Nilai (`src/client/lib/nightflight-quality.ts`): Hemat DPR 1, bayangan 512, MSAA 2x. Seimbang DPR 1,25, bayangan 1024, MSAA 4x. Tinggi DPR 1,5, bayangan 2048, MSAA 4x. Target bingkai tetap HalfFloat di semua tingkat, karena R11F memberi layar hitam.
+- Mengganti kualitas memasang ulang kanvas di lap yang sama (diuji: 0:30.00 tetap setelah ganti ke Hemat).
+- Preferensi bertahan setelah muat ulang (diuji: Hemat tetap terpilih).
+- Kecepatan bingkai belum bisa dibandingkan dengan andal di sesi ini. Bingkai yang benar-benar digambar dalam 5 detik saat main: Tinggi 2,7 dan 3 fps, Hemat 3 dan 4,2 fps. Build F07 (sebelum S01) 3 fps dalam kondisi yang sama, jadi perubahan ini tidak memperlambat. Waktu GPU lewat EXT_disjoint_timer_query tidak pernah muncul di Chrome ini. GPU: AMD Radeon (ANGLE D3D11), DPR 1, sehingga batas DPR tidak aktif di sini.
+- Belum diverifikasi: S01.1 (FPS dan panas, perlu sesi tenang dan tampilan terlihat), S01.3 (penurunan otomatis dengan Hemat), DPR di atas 1, dan HP.
+- `pnpm typecheck` dan `pnpm check:3d` lulus.

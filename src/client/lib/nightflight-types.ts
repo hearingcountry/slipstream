@@ -107,6 +107,8 @@ export interface CircuitCorner3D {
   letter: string;
   label: string;
   progress: number;
+  /** Lap progress where the car is out of the corner: the far edge of the apex window. Can pass 1 near the line. */
+  exitProgress: number;
   distanceM: number;
   x: number;
   y: number;

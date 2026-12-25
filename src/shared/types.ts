@@ -787,6 +787,12 @@ export interface CircuitEraPolePoint {
   poleTeamColor: string | null;
   winnerDriverCode: string | null;
   winnerTeamColor: string | null;
+  /** Overtakes recorded for this race (TracingInsights); null when not indexed. */
+  overtakesCount: number | null;
+  /** FIA pit stops in this race; null when none are recorded. */
+  pitStopCount: number | null;
+  /** Mean pit-lane time per FIA stop in seconds; null when no stop has a time. */
+  pitLaneAvgSec: number | null;
 }
 
 export interface CircuitAtlasEntry {

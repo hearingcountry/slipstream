@@ -80,6 +80,9 @@ interface EraRaceHistoryDbRow {
   winner_driver_code: string | null;
   winner_constructor_id: string | null;
   winner_team_color: string | null;
+  overtakes_count: number | null;
+  pit_stop_count: number | null;
+  pit_lane_avg_sec: number | null;
 }
 
 interface EraPoleHistoryDbRow {
@@ -229,14 +232,26 @@ atlasRoutes.get("/atlas", async (c) => {
            COALESCE(pd.code, pd.abbreviation) AS pole_driver_code,
            COALESCE(wd.code, wd.abbreviation) || ${coWinnerSql("code")} AS winner_driver_code,
            r.winner_constructor_id,
-           wc.color_hex AS winner_team_color
+           wc.color_hex AS winner_team_color,
+           r.overtakes_count,
+           ps.pit_stop_count,
+           ps.pit_lane_avg_sec
          FROM races r
          LEFT JOIN drivers pd ON pd.id = r.pole_driver_id
          LEFT JOIN drivers wd ON wd.id = r.winner_driver_id
          LEFT JOIN constructors wc ON wc.id = r.winner_constructor_id
+         LEFT JOIN (
+           SELECT season_year, round, COUNT(*) AS pit_stop_count, AVG(pit_lane_time_sec) AS pit_lane_avg_sec
+           FROM pit_stops_fia
+           WHERE (season_year, round) IN (
+             SELECT season_year, round FROM races
+             WHERE circuit_id IN (SELECT circuit_id FROM races WHERE season_year = ?)
+           )
+           GROUP BY season_year, round
+         ) ps ON ps.season_year = r.season_year AND ps.round = r.round
          WHERE r.circuit_id IN (SELECT circuit_id FROM races WHERE season_year = ?)
          ORDER BY r.season_year ASC, r.round ASC`,
-      ).bind(year),
+      ).bind(year, year),
       c.env.DB.prepare(
         `SELECT
            r.circuit_id,
@@ -330,6 +345,9 @@ atlasRoutes.get("/atlas", async (c) => {
         h.winner_constructor_id,
         h.winner_team_color,
       ),
+      overtakesCount: h.overtakes_count ?? null,
+      pitStopCount: h.pit_stop_count ?? null,
+      pitLaneAvgSec: h.pit_lane_avg_sec == null ? null : Number(h.pit_lane_avg_sec),
     };
     const list = eraByCircuit.get(h.circuit_id);
     if (list) list.push(point);

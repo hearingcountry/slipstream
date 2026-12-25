@@ -31,6 +31,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn, formatDateShort, formatDelta, formatLapTime } from "@/lib/utils";
 import { GeoJsonCircuitPreview } from "./GeoJsonCircuitPreview";
+import { CircuitDnaCard } from "./CircuitDnaCard";
+import { buildCircuitDna } from "../lib/circuit-dna";
 import {
   escapeHtml,
   formatAltitude,
@@ -404,6 +406,11 @@ export function CircuitDossierPanel({
     };
   }, [polePoints, seasonYear, entry.round, accentColor]);
 
+  const circuitDna = useMemo(
+    () => buildCircuitDna(entry.eraEvolution, entry.altitudeM),
+    [entry.eraEvolution, entry.altitudeM],
+  );
+
   const altitudeHighlight =
     entry.altitudeM != null
       ? entry.altitudeM >= 700
@@ -564,6 +571,9 @@ export function CircuitDossierPanel({
               icon={<Compass className="h-3 w-3" />}
             />
           </div>
+
+          {/* 4. Circuit DNA: summary across every season at this venue */}
+          <CircuitDnaCard dna={circuitDna} />
           </TabsContent>
 
           <TabsContent value="contract" className="space-y-4">

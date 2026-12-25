@@ -6,8 +6,8 @@
 
 | Status | Jumlah |
 |---|---:|
-| Rencana | 9 |
-| Lanjutan | 6 |
+| Rencana | 8 |
+| Lanjutan | 7 |
 | Periksa | 3 |
 | Verifikasi | 10 |
 | Selesai | 8 |
@@ -60,7 +60,7 @@ Kriteria selesai: **34/79** (43%).
 | [S02](docs/roadmap/03-sirkuit.md) | Lanjutan | Guided Circuit Tour | 0/2 |
 | [S03](docs/roadmap/03-sirkuit.md) | Lanjutan | Ghost Battle | 0/2 |
 | [S04](docs/roadmap/03-sirkuit.md) | Rencana | Brake Challenge | 0/2 |
-| [S05](docs/roadmap/03-sirkuit.md) | Rencana | Circuit DNA | 0/1 |
+| [S05](docs/roadmap/03-sirkuit.md) | Lanjutan | Circuit DNA | 0/1 |
 | [S06](docs/roadmap/03-sirkuit.md) | Periksa | Tingkat detail dan landmark | 0/3 |
 | [S07](docs/roadmap/03-sirkuit.md) | Periksa | Pemuatan aset bertahap | 0/2 |
 

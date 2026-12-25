@@ -1278,6 +1278,9 @@ export const CircuitEraPolePointSchema = z
     poleTeamColor: z.string().nullable(),
     winnerDriverCode: z.string().nullable(),
     winnerTeamColor: z.string().nullable(),
+    overtakesCount: z.number().int().nullable(),
+    pitStopCount: z.number().int().nullable(),
+    pitLaneAvgSec: z.number().nullable(),
   })
   .openapi("CircuitEraPolePoint");
 

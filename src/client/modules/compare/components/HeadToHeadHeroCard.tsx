@@ -8,6 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
 import { cn } from "@/lib/utils";
+import { ShareCardPanel } from "@/components/share/ShareCardPanel";
+import type { ShareCardInput } from "@/lib/share-card";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   formatDriverYearTag,
   getEraLabel,
@@ -241,6 +244,15 @@ export function HeadToHeadHeroCard({
   colorA,
   colorB,
 }: HeadToHeadHeroCardProps) {
+  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
+  // Points, wins and positions are results: they follow the spoiler-free switch.
+  const shareDuel: ShareCardInput = {
+    kind: "duel",
+    title: driverA.seasonYear === driverB.seasonYear ? String(driverA.seasonYear) : `${driverA.seasonYear} vs ${driverB.seasonYear}`,
+    subtitle: driverA.teamName === driverB.teamName ? driverA.teamName : `${driverA.teamName} · ${driverB.teamName}`,
+    a: { name: driverA.driverName, points: driverA.points, wins: driverA.wins, position: driverA.finalPosition },
+    b: { name: driverB.driverName, points: driverB.points, wins: driverB.wins, position: driverB.finalPosition },
+  };
   const rows = useMemo<StatDuelRowSpec[]>(
     () => [
       {
@@ -574,6 +586,13 @@ export function HeadToHeadHeroCard({
           </span>{" "}
           {driverB.starts} starts ({driverB.finished} fin · {driverB.dnfs} DNF)
         </span>
+      </div>
+      <div className="px-4 pb-4 sm:px-6">
+        <ShareCardPanel
+          cards={[shareDuel]}
+          resultVisible={!spoilerFree}
+          fileBase={`slipstream-duel-${driverA.driverCode}-${driverA.seasonYear}-vs-${driverB.driverCode}-${driverB.seasonYear}`.toLowerCase()}
+        />
       </div>
     </Card>
   );

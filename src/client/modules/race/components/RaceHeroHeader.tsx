@@ -18,7 +18,7 @@ import {
   Zap,
 } from "@/components/ui/icons";
 import { hasLapData } from "@shared/f1-constants";
-import type { PirelliAllocationInfo, RaceSummary } from "@shared/types";
+import type { PirelliAllocationInfo, RaceResultRow, RaceSummary } from "@shared/types";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
@@ -32,6 +32,8 @@ import { cn } from "@/lib/utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { formatCircuitTypeLabel } from "@/modules/atlas";
 import { formatRaceStart } from "../lib/race-local-time";
+import { ShareCardPanel } from "@/components/share/ShareCardPanel";
+import { raceShareCards } from "../lib/race-share-cards";
 import { RaceDataCoverage } from "./RaceDataCoverage";
 import {
   sortSessionsChronologically,
@@ -50,6 +52,8 @@ interface RaceHeroHeaderProps {
   sessionOvertakesCount: number | null;
   driverMap: Map<string, DriverMeta>;
   pirelliAllocation?: PirelliAllocationInfo | null;
+  /** Classified race results, for the share cards. Optional: the cards are left out without them. */
+  raceResults?: RaceResultRow[];
 }
 
 // DB values arrive as "anti_clockwise" / "united-arab-emirates".
@@ -79,12 +83,17 @@ export function RaceHeroHeader({
   sessionOvertakesCount,
   driverMap,
   pirelliAllocation,
+  raceResults,
 }: RaceHeroHeaderProps) {
   const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const setSpoilerFree = useSlipstreamStore((s) => s.setSpoilerFree);
   const locale = useSlipstreamStore((s) => s.language);
   const [revealedRound, setRevealedRound] = useState<number | null>(null);
   const resultVisible = isResultVisible({ spoilerFree, revealedRound, round });
+  const shareCards = useMemo(
+    () => raceShareCards(race, raceResults ?? [], t("race.round", locale, { round, year })),
+    [race, raceResults, round, year, locale],
+  );
   const lapData = hasLapData(year);
   const orderedSessions = useMemo(
     () =>
@@ -454,6 +463,10 @@ export function RaceHeroHeader({
             </div>
           )}
         </div>
+        )}
+
+        {shareCards.length > 0 && (
+          <ShareCardPanel cards={shareCards} resultVisible={resultVisible} fileBase={`slipstream-${year}-r${String(round).padStart(2, "0")}`} />
         )}
       </div>
     </section>

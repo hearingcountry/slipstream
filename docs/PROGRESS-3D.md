@@ -148,3 +148,13 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Unduhan Monaco 4,7 MB (peta 1,7, foto udara 2,9, dua tekstur 0,1). Peta Baku 0,09 MB.
 - Kekurangan: segitiga Monaco masih hampir dua kali target 1,2 juta. Ada sentakan sampai 0,56 detik di detik-detik pertama. 948 rumah di unduhan Baku tidak punya tinggi di OpenStreetMap, jadi ditebak. Semua kota memakai gaya rumah Riviera.
 - Belum diperiksa: HP sungguhan dan Safari.
+
+## Jeda 3D: bingkai hanya saat ada perubahan (25 Desember 2026, cabang `feat/3d-batch-3`, F06)
+
+- [x] Saat jeda, GPU hanya menggambar bingkai jika ada seek, aset siap, prop berubah (lap, rival, layer, kamera, jeda), resize, rekaman aktif, atau pose kamera bergerak (toleransi 2e-4 pada posisi, rotasi, FOV, near, aspect). Loop rAF tetap jalan, tanpa pekerjaan GPU. Tab tersembunyi tidak menggambar.
+- Diukur di dev server, viewport 1280x800, GPU bawaan AMD Radeon, Abu Dhabi 2026 (R23), kamera chase, mulai dalam keadaan jeda, dihitung bingkai yang benar-benar digambar (panggilan draw WebGL2 per tick rAF):
+  - Sebelum: 149 bingkai dalam 10 detik.
+  - Sesudah: 0 bingkai dalam 10 detik, setelah kamera mengendap (sekitar 10 detik). Tepat setelah jeda masih ada sekitar 33 bingkai dalam 4 detik karena kamera yang mengendap.
+- Interaksi sesudah perubahan: drag 20 bingkai saat drag, 43 bingkai dalam 2,5 detik setelah dilepas; seek 1 bingkai; putar 50 bingkai dalam 3 detik; gambar jeda sudah dicek (mobil, lintasan, HUD).
+- Dicek: `pnpm typecheck` dan `pnpm check:3d` lulus.
+- Belum diverifikasi: tab tersembunyi (hanya lewat kode), HP, Safari, build produksi, dan rekaman saat jeda. Snapshot HUD tetap 24 Hz saat jeda (re-render React), belum diubah.

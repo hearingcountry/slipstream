@@ -97,7 +97,7 @@ interface EngineRuntime {
   cameraOverride: NightFlightCameraMode | null; lookYaw: number; lookPitch: number;
   isDraggingLook: boolean; orbitAutoAfterMs: number;
   applyAtmosphere: (a: NightFlightAtmosphere) => void; turnSky: (degrees: number) => void;
-  resetOrbitView: () => void; resetAllTrails: () => void;
+  resetOrbitView: () => void; resetAllTrails: () => void; requestFrame: () => void;
 }
 
 const HUD_INTERVAL_MS = 41.6;
@@ -261,8 +261,18 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const vDir = new THREE.Vector3(), vSmoothDir = new THREE.Vector3(0, 0, 1);
     const vCamUp = new THREE.Vector3(0, 1, 0), vProj = new THREE.Vector3(), vSun = new THREE.Vector3();
     const qYaw = new THREE.Quaternion(), qPitch = new THREE.Quaternion(), qRoll = new THREE.Quaternion();
+    // Paused, the picture only changes when something asks for it or the camera moves: see the gate in stepAndRender
+    let frameDirty = true;
+    const requestFrame = () => { frameDirty = true; };
+    const poseSig = new Float64Array(11), lastPoseSig = new Float64Array(11);
+    const readPoseSig = (o: Float64Array) => {
+      const p = camera.position, q = camera.quaternion;
+      o[0] = p.x; o[1] = p.y; o[2] = p.z; o[3] = q.x; o[4] = q.y; o[5] = q.z; o[6] = q.w;
+      o[7] = camera.fov; o[8] = camera.near; o[9] = camera.aspect; o[10] = camera.zoom;
+    };
 
     const applyAtmosphere = (a: NightFlightAtmosphere) => {
+      requestFrame();
       const c = ATMO_CONFIG[a], dim = a === "midnight" ? sceneryFor(stateRef.current.circuitId).moon ?? 1 : 1;
       if (scene.fog instanceof THREE.FogExp2) { scene.fog.color.setHex(c.fog); scene.fog.density = c.fogD; }
       scene.environmentIntensity = c.envInt * dim;
@@ -323,7 +333,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       playbackTimeSec: Number.NEGATIVE_INFINITY, snapCamera: true, // The first frame clamps it to the start of the run-up
       cameraOverride: null,
       lookYaw: 0, lookPitch: 0, isDraggingLook: false, orbitAutoAfterMs: 0,
-      applyAtmosphere, turnSky: sky.turn, resetOrbitView, resetAllTrails,
+      applyAtmosphere, turnSky: sky.turn, resetOrbitView, resetAllTrails, requestFrame,
     };
     runtimeRef.current = rt;
     applyAtmosphere(stateRef.current.atmosphere);
@@ -694,10 +704,18 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
           camera: view, tunnel, team: primaryLap.teamName, ersBoosting: false, isPlaying: !s.isPaused,
         });
       }
-      updateSun(activeCar, view);
-      composer.readBuffer.resolveDepthBuffer = lens.expose(camera, cut ? 0 : dt, cut ? [] : carsRoot.children.filter((o) => o instanceof THREE.Group && o.visible));
-      composer.render();
-      drawOverlay(view, activeCar, tags, showSeason ? tags.length : 4);
+      // Paused, a full GPU frame is drawn only when asked for (seek, asset ready, prop change, recording) or when the camera moved; the canvas keeps the last picture
+      readPoseSig(poseSig);
+      let needFrame = frameDirty || !advanceTime || !s.isPaused || recorder?.state === "recording";
+      // The eased camera settles exponentially; below 2e-4 (a fraction of a pixel) the rest is not worth a frame
+      for (let i = 0; i < poseSig.length && !needFrame; i++) needFrame = Math.abs(poseSig[i] - lastPoseSig[i]) > 2e-4;
+      if (needFrame) {
+        frameDirty = false; lastPoseSig.set(poseSig);
+        updateSun(activeCar, view);
+        composer.readBuffer.resolveDepthBuffer = lens.expose(camera, cut ? 0 : dt, cut ? [] : carsRoot.children.filter((o) => o instanceof THREE.Group && o.visible));
+        composer.render();
+        drawOverlay(view, activeCar, tags, showSeason ? tags.length : 4);
+      }
       if (snapshot) { lastSnapshotMs = nowMs; s.onSnapshot(snapshot); }
     };
 
@@ -819,6 +837,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       composer.setPixelRatio(dpr); composer.setSize(w, h);
       bloomPass.resolution.set(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
       syncOverlay(w, h);
+      requestFrame();
     };
     const resizeObserver = new ResizeObserver(([entry]) => {
       if (!entry) return;
@@ -846,6 +865,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       }
       const dt = clamp((nowMs - lastFrameMs) * 0.001, 0.001, 0.05);
       lastFrameMs = nowMs;
+      if (document.hidden) return; // A background tab draws nothing; the first frame back clamps dt
       stepAndRender(dt, nowMs, false, true);
     };
     rafId = window.requestAnimationFrame(loop);
@@ -879,7 +899,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       const track = buildTrackMeshes(props.circuit, scenery);
       const env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
       rt.scene.add(env.group, track.group);
-      rt.track = track; rt.env = env; rt.playbackTimeSec = Number.NEGATIVE_INFINITY; rt.snapCamera = true;
+      rt.track = track; rt.env = env; rt.playbackTimeSec = Number.NEGATIVE_INFINITY; rt.snapCamera = true; rt.requestFrame();
       track.setLayers(stateRef.current.layers);
       env.architectureGroup.visible = stateRef.current.layers.architecture;
       rt.applyAtmosphere(stateRef.current.atmosphere);
@@ -909,6 +929,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       rt.carsRoot.add(v.group, v.trailMesh, v.sparksPoints);
       // Without a lap yet, the next frame paints and places it
       rt.car = { visual: v, lap: null, lastProgress: -1, lastSpeedKph: null, smoothLongG: 0, showTrail };
+      rt.requestFrame();
     });
     return () => {
       cancelled = true;
@@ -930,6 +951,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         ghost.group.visible = false;
         rt.carsRoot.add(ghost.group);
         ghosts.set(lap.key, ghost);
+        rt.requestFrame();
       }).catch(() => { /* No model, no ghost: the map, tags and gap still work */ });
     }
     return () => {
@@ -959,6 +981,10 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const rt = runtimeRef.current;
     if (rt) rt.snapCamera = true;
   }, [props.activeLap?.key]);
+  // Paused, these change the picture without moving the camera: draw the new state once
+  useEffect(() => {
+    runtimeRef.current?.requestFrame();
+  }, [props.isPaused, props.activeLap, props.rivals, props.isDuel, props.cameraMode, props.layers]);
 
   if (webglError) {
     return (

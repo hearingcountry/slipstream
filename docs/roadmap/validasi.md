@@ -4,7 +4,7 @@
 
 | ID | Status | Pekerjaan (kriteria di bawah tabel) | Konteks / bukti |
 |---|---|---|---|
-| V01 | Periksa | **Performa dan aksesibilitas halaman** · kriteria V01.1–V01.2 | Belum ada pengukuran lapangan dalam audit ini. |
+| V01 | Verifikasi | **Performa dan aksesibilitas halaman** · kriteria V01.1–V01.2 | Lab 60 sel (10 rute × 6 perangkat), 2026-12-25 · [bukti](bukti/v01-2026-12-25.md) · overflow horizontal di 320/360 px, CLS tinggi di constructors dan telemetry, LCP race tidak stabil antar jalan · belum: perbaikan, median LCP, data lapangan, INP, HP fisik. |
 | V02 | Periksa | **Profil 3D di HP fisik** · kriteria V02.1 | Angka desktop di [log teknis](../PROGRESS-3D.md) tidak mewakili HP. |
 | V03 | Rencana | **Uji tugas pemula** · kriteria V03.1–V03.2 | Status target: **Usulan**, perlu validasi dengan uji pengguna. Angka di bawah disetujui pemilik tanpa perubahan (25 Desember 2026) dan belum diuji dengan pengguna. |
 | V04 | Lanjutan | **Pemisahan modul besar** · kriteria V04.1–V04.2 | Ikuti [arsitektur](../ARCHITECTURE.md). Hindari refactor massal. |
@@ -14,8 +14,8 @@
 Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit, hasil uji, atau catatan verifikasi). Status tetap di tabel.
 
 - **V01** · Performa dan aksesibilitas halaman
-  - [ ] V01.1 Ukur performa halaman reguler dan aksesibilitas pada matriks di bawah.
-  - [ ] V01.2 Simpan hasil per rute dan perangkat.
+  - [x] V01.1 Ukur performa halaman reguler dan aksesibilitas pada matriks di bawah. Bukti: scripts/perf-audit.mjs, 60 sel di produksi (2026-12-25); INP dan data lapangan belum.
+  - [x] V01.2 Simpan hasil per rute dan perangkat. Bukti: [bukti/v01-2026-12-25.md](bukti/v01-2026-12-25.md), satu baris per rute dan perangkat.
 - **V02** · Profil 3D di HP fisik
   - [ ] V02.1 Profilkan 3D pada HP fisik, termasuk jeda, pemulihan dan pergantian sirkuit.
 - **V03** · Uji tugas pemula

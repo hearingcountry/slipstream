@@ -7,17 +7,17 @@
 | Status | Jumlah |
 |---|---:|
 | Rencana | 11 |
-| Lanjutan | 14 |
+| Lanjutan | 13 |
 | Periksa | 6 |
-| Verifikasi | 5 |
+| Verifikasi | 6 |
 
-Kriteria selesai: **7/79** (9%).
+Kriteria selesai: **11/79** (14%).
 
 ## Fase
 
 | Fase | ID | Kriteria selesai |
 |---|---:|---:|
-| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 7/23 |
+| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 11/23 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 0/19 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 0/15 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 0/15 |
@@ -28,9 +28,9 @@ Kriteria selesai: **7/79** (9%).
 | ID | Status | Pekerjaan | Kriteria |
 |---|---|---|---:|
 | [F01](docs/roadmap/01-fondasi.md) | Verifikasi | Biggest climb | 3/3 |
-| [F02](docs/roadmap/01-fondasi.md) | Verifikasi | Ringkasan GP di HP | 0/2 |
-| [F03](docs/roadmap/01-fondasi.md) | Verifikasi | Replay dan 3D dari Race | 1/2 |
-| [F04](docs/roadmap/01-fondasi.md) | Lanjutan | Konteks lintas halaman | 0/4 |
+| [F02](docs/roadmap/01-fondasi.md) | Verifikasi | Ringkasan GP di HP | 2/2 |
+| [F03](docs/roadmap/01-fondasi.md) | Verifikasi | Replay dan 3D dari Race | 2/2 |
+| [F04](docs/roadmap/01-fondasi.md) | Verifikasi | Konteks lintas halaman | 1/4 |
 | [F05](docs/roadmap/01-fondasi.md) | Verifikasi | Target sentuh | 1/3 |
 | [F06](docs/roadmap/01-fondasi.md) | Lanjutan | Jeda 3D | 0/3 |
 | [F07](docs/roadmap/01-fondasi.md) | Periksa | Pemulihan WebGL | 0/2 |

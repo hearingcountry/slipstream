@@ -1617,14 +1617,15 @@ export function TrackDominanceMap({
 
         {/* 60fps Ghost Car Lap Replay Bar (Fixed Height, Zero Layout Bounce) */}
         {aligned && refDriver && lapDurationSec > 1 && (
-          <div className="border-t border-white/[0.07] bg-surface-sunken px-3 py-2 space-y-1.5">
-            <div className="flex items-center justify-between gap-1.5">
+          <div className="border-t border-white/[0.07] bg-surface-sunken px-3 py-2 space-y-2.5">
+            {/* 44 px row holds Play's 44 px tap area (index.css ::after) inside its own box. shortcut: speed and Dist/Time chips stay unmarked at 24-30 px, upgrade when a finger test asks for 44 px on them. */}
+            <div className="flex min-h-11 items-center justify-between gap-1.5">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setIsPlaying((p) => !p)}
                   className={cn(
-                    "inline-flex h-6 items-center gap-1 rounded-md border px-2 font-mono text-xs font-semibold transition cursor-pointer",
+                    "data-touch-target inline-flex h-6 items-center gap-1 rounded-md border px-2 font-mono text-xs font-semibold transition cursor-pointer",
                     isPlaying
                       ? "border-red-500/50 bg-brand text-white"
                       : "border-white/12 bg-surface-raised text-zinc-200 hover:border-white/25",

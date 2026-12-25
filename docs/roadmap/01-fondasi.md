@@ -10,7 +10,7 @@ Ambil F01 dahulu untuk akurasi atau F02–F05 untuk alur HP. F06–F08 menyentuh
 | F02 | Verifikasi | **Ringkasan GP di HP** · kriteria F02.1–F02.2 | [LatestRaceInSixty](../../src/client/modules/season/components/LatestRaceInSixty.tsx) hanya memberi tautan pada versi ringkas. · 2026-12-25 · cabang feat/dashboard-batch-1 · typecheck, check:standings lulus; browser 360 dan 390 px di /2026: tanpa overflow, Start P4, label juara terpisah · belum: cek data musim lama |
 | F03 | Verifikasi | **Replay dan 3D dari Race** · kriteria F03.1–F03.2 | [RaceHeroHeader](../../src/client/modules/race/components/RaceHeroHeader.tsx) menyembunyikan kelompok aksi di HP. · 2026-12-25 · cabang feat/dashboard-batch-1 · typecheck, check:story, check:boundaries lulus; grep: RaceHeroHeader tidak mengimpor mesin 3D · browser 360 px di /2026/race/23: Replay dan 3D terlihat, 50 px, tanpa overflow; 2017 tanpa kartu (a5bb573) · belum: tap target di HP asli, data 3D per putaran |
 | F04 | Verifikasi | **Konteks lintas halaman** · kriteria F04.1–F04.4 | [AppShell](../../src/client/modules/shell/components/AppShell.tsx) memakai session=Race di navigasi bawah. · 2026-12-25 · cabang feat/dashboard-batch-1, commit f881817 · navigasi bawah kini menjaga sesi dan fokus pembalap; check:cross-page-links lulus · belum: uji browser Qualifying → Telemetry → kembali; Sidebar.tsx masih memakai session=Race |
-| F05 | Verifikasi | **Target sentuh** · kriteria F05.1–F05.3 | [CSS](../../src/client/index.css) mencari atribut, beberapa komponen memakai class. · 2026-12-25 · cabang feat/dashboard-batch-1 · selector kini mencocokkan class, typecheck lulus · belum: uji dengan jari, cek tumpang tindih 44 px di baris tombol yang rapat |
+| F05 | Verifikasi | **Target sentuh** · kriteria F05.1–F05.3 | [CSS](../../src/client/index.css) mencari atribut, beberapa komponen memakai class. · 2026-12-25 · cabang feat/dashboard-batch-1 · selector kini mencocokkan class, typecheck lulus · 7e2f3f8: area 44 px dihapus di baris rapat agar tidak bertumpang tindih · belum: uji dengan jari di HP dan tablet; tombol Play replay kini 24 px, di bawah 44 px (keputusan pemilik) |
 | F06 | Lanjutan | **Jeda 3D** · kriteria F06.1–F06.3 | [NightFlightCanvas](../../src/client/components/nightflight/NightFlightCanvas.tsx) tetap merender saat waktu lap berhenti. |
 | F07 | Periksa | **Pemulihan WebGL** · kriteria F07.1–F07.2 | Periksa lifecycle canvas dan renderer di [NightFlightCanvas](../../src/client/components/nightflight/NightFlightCanvas.tsx). Belum direproduksi di HP. |
 | F08 | Periksa | **Loading 3D** · kriteria F08.1–F08.2 | Cocokkan status [NightFlight3DPage](../../src/client/pages/NightFlight3DPage.tsx) dengan aset asinkron di canvas. |
@@ -38,7 +38,7 @@ Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit,
 - **F05** · Target sentuh
   - [x] F05.1 Cocokkan selector dan markup. Bukti: grep, selector index.css kini `.data-touch-target` (2026-12-25).
   - [ ] F05.2 Uji kontrol telemetri dan peta dengan jari.
-  - [ ] F05.3 Target utama 44 px tanpa area tumpang tindih.
+  - [ ] F05.3 Target utama 44 px tanpa area tumpang tindih. Tumpang tindih sudah dihapus (7e2f3f8), tetapi tombol Play replay kini 24 px. Perlu keputusan pemilik.
 - **F06** · Jeda 3D
   - [ ] F06.1 Hentikan render penuh berulang saat diam atau tab tersembunyi.
   - [ ] F06.2 Drag, seek, aset siap, HUD dan resume tetap bekerja.

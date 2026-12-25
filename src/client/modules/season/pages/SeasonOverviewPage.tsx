@@ -31,6 +31,7 @@ import { TeammateH2HSection } from "@/modules/season/components/TeammateH2HSecti
 import { PowerUnitBattlePanel } from "@/modules/season/components/PowerUnitBattlePanel";
 import { DhlPitStopAnalytics } from "@/modules/season/components/DhlPitStopAnalytics";
 import { SeasonCalendarGrid } from "@/modules/season/components/SeasonCalendarGrid";
+import { t } from "@/lib/i18n";
 
 type WorkspaceTab = "championship" | "teams" | "pitstops" | "calendar";
 
@@ -97,6 +98,7 @@ export function SeasonOverviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedSeason = useSlipstreamStore((s) => s.selectedSeason);
   const setSeason = useSlipstreamStore((s) => s.setSeason);
+  const locale = useSlipstreamStore((s) => s.language);
 
   const parsedYear = yearParam ? Number(yearParam) : Number.NaN;
   const activeYear =
@@ -202,7 +204,7 @@ export function SeasonOverviewPage() {
           </div>
           <div className="space-y-1">
             <h2 className="font-display text-base font-semibold text-white">
-              Unable to load {activeYear} Season Telemetry
+              {t("season.error.title", locale, { year: activeYear })}
             </h2>
             <p className="max-w-md text-xs text-zinc-400">
               {error ?? "Season analytics payload was empty."}
@@ -211,10 +213,10 @@ export function SeasonOverviewPage() {
           <div className="flex flex-wrap items-center justify-center gap-2">
             <Button variant="secondary" onClick={handleRetry}>
               <RefreshCw className="h-3.5 w-3.5" />
-              Retry Telemetry Sync
+              {t("season.error.retry", locale)}
             </Button>
             <Link to="/2026" className={buttonVariants({ variant: "outline" })}>
-              Return to 2026 Season
+              {t("season.error.return", locale)}
             </Link>
           </div>
         </CardContent>
@@ -237,7 +239,7 @@ export function SeasonOverviewPage() {
             className="border-red-500/40 bg-surface-raised/95 font-mono text-xs text-red-200 shadow-lg shadow-black/50 backdrop-blur-md"
           >
             <Loader2 className="h-3 w-3 animate-spin text-red-400" />
-            Syncing {activeYear}…
+            {t("season.syncing", locale, { year: activeYear })}
           </Badge>
         </div>
       )}
@@ -261,21 +263,21 @@ export function SeasonOverviewPage() {
           <TabsList className="flex w-full sm:inline-flex sm:w-auto">
             <TabsTrigger value="championship" className="flex-1 px-1.5 sm:px-3">
               <Trophy className="h-3.5 w-3.5 text-amber-400" />
-              Standings
+              {t("season.tab.standings", locale)}
             </TabsTrigger>
             <TabsTrigger value="teams" className="flex-1 px-1.5 sm:px-3">
               <Swords className="h-3.5 w-3.5 text-emerald-400" />
-              Teams
+              {t("season.tab.teams", locale)}
             </TabsTrigger>
             {hasPitTab && (
             <TabsTrigger value="pitstops" className="flex-1 px-1.5 sm:px-3">
               <Wrench className="h-3.5 w-3.5 text-amber-300" />
-              Pit stops
+              {t("season.tab.pitstops", locale)}
             </TabsTrigger>
             )}
             <TabsTrigger value="calendar" className="flex-1 px-1.5 sm:px-3">
               <Calendar className="h-3.5 w-3.5 text-red-400" />
-              Calendar
+              {t("season.tab.calendar", locale)}
             </TabsTrigger>
           </TabsList>
         </div>
@@ -288,7 +290,7 @@ export function SeasonOverviewPage() {
           </Deferred>
           <LatestRaceInSixty overview={overview} />
           <Deferred minHeight={700}>
-            <MobileFold label="Show every result, race by race">
+            <MobileFold label={t("season.resultsFold", locale)}>
             <SeasonResultsMatrix
               year={activeYear}
               races={overview.races}

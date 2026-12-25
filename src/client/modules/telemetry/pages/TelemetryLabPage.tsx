@@ -1770,7 +1770,7 @@ export function TelemetryLabPage() {
                         type="button"
                         onClick={() => handleSelectSession(ses)}
                         className={cn(
-                          "data-touch-target h-9 rounded border px-2.5 font-mono text-xs font-semibold transition cursor-pointer sm:h-7 sm:px-2",
+                          "h-9 rounded border px-2.5 font-mono text-xs font-semibold transition cursor-pointer sm:h-7 sm:px-2",
                           isActive
                             ? "border-red-500/50 bg-brand text-white shadow-sm shadow-red-950/60"
                             : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",

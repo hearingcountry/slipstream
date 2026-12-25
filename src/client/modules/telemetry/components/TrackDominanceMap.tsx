@@ -1539,7 +1539,7 @@ export function TrackDominanceMap({
                 type="button"
                 onClick={() => setTrackColorMode(tab.id)}
                 className={cn(
-                  "data-touch-target min-h-6 min-w-6 rounded px-2 py-0.5 font-mono text-xs font-semibold transition cursor-pointer",
+                  "min-h-6 min-w-6 rounded px-2 py-0.5 font-mono text-xs font-semibold transition cursor-pointer",
                   active
                     ? "bg-brand text-white shadow-sm"
                     : "text-zinc-400 hover:text-zinc-100",
@@ -1624,7 +1624,7 @@ export function TrackDominanceMap({
                   type="button"
                   onClick={() => setIsPlaying((p) => !p)}
                   className={cn(
-                    "data-touch-target inline-flex h-6 items-center gap-1 rounded-md border px-2 font-mono text-xs font-semibold transition cursor-pointer",
+                    "inline-flex h-6 items-center gap-1 rounded-md border px-2 font-mono text-xs font-semibold transition cursor-pointer",
                     isPlaying
                       ? "border-red-500/50 bg-brand text-white"
                       : "border-white/12 bg-surface-raised text-zinc-200 hover:border-white/25",
@@ -1643,7 +1643,7 @@ export function TrackDominanceMap({
                       type="button"
                       onClick={() => setReplaySpeed(spd)}
                       className={cn(
-                        "data-touch-target min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-xs font-semibold transition cursor-pointer",
+                        "min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-xs font-semibold transition cursor-pointer",
                         replaySpeed === spd
                           ? "bg-white/14 text-white"
                           : "text-zinc-500 hover:text-zinc-300",
@@ -1666,7 +1666,7 @@ export function TrackDominanceMap({
                     type="button"
                     onClick={() => setTelemetrySyncMode(mode)}
                     className={cn(
-                      "data-touch-target min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-xs font-semibold transition cursor-pointer",
+                      "min-h-6 min-w-6 rounded px-1.5 py-1 font-mono text-xs font-semibold transition cursor-pointer",
                       telemetrySyncMode === mode
                         ? mode === "time"
                           ? "bg-emerald-500/25 text-emerald-300"

@@ -11,6 +11,7 @@ import {
   Gauge,
   Loader2,
   MapPin,
+  Play,
   Route,
   Sun,
   Thermometer,
@@ -24,8 +25,9 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { getCircuitPhoto } from "@/lib/photos";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
-import { cn, formatDateShort } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { formatCircuitTypeLabel } from "@/modules/atlas";
+import { formatRaceStart } from "../lib/race-local-time";
 import { RaceDataCoverage } from "./RaceDataCoverage";
 import {
   sortSessionsChronologically,
@@ -157,8 +159,7 @@ export function RaceHeroHeader({
               )}
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3 w-3" aria-hidden="true" />
-                {formatDateShort(race.date)}
-                {race.time ? ` · ${race.time.slice(0, 5)} UTC` : ""}
+                {formatRaceStart(race.date, race.time)}
               </span>
             </p>
 
@@ -329,6 +330,41 @@ export function RaceHeroHeader({
             )}
           </div>
         </div>
+
+        {/* Phones: the desktop actions below sit in a hidden column, so these two cards replace them. */}
+        {lapData && (
+          <div className="grid grid-cols-2 gap-2 sm:hidden">
+            <Link
+              to={{ pathname: `/${year}/race/${round}`, search: `?${new URLSearchParams({ tab: "replay", session: activeSession })}` }}
+              className={cn(buttonVariants({ variant: "default" }), "min-h-11 min-w-0 justify-between gap-2 whitespace-normal px-3 font-display text-xs font-semibold tracking-tight")}
+            >
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                Replay
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </Link>
+            {/* Plain link: the 3D engine loads only on the 3D page. The circuit SVG is already in this component. */}
+            <Link
+              to={`/${year}/race/${round}/3d`}
+              className={cn(buttonVariants({ variant: "secondary" }), "min-h-11 min-w-0 justify-between gap-2 whitespace-normal px-2.5 font-display text-xs font-semibold tracking-tight")}
+            >
+              <span className="inline-flex min-w-0 items-center gap-2">
+                {normalizedCircuitSvg ? (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-8 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-sunken p-1 text-zinc-200 [&_svg]:h-full [&_svg]:w-full"
+                    dangerouslySetInnerHTML={{ __html: normalizedCircuitSvg }}
+                  />
+                ) : (
+                  <Route className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                )}
+                Explore circuit in 3D
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            </Link>
+          </div>
+        )}
 
         <div className="max-sm:hidden empty:hidden"><RaceDataCoverage race={race} /></div>
 

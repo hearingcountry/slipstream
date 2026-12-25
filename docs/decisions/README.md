@@ -28,3 +28,4 @@ Keempat keputusan berasal dari bagian § Keputusan di PROGRESS-3D. Bagian itu ti
 | [DEC-002 · Data GP Bahrain 2026 mengikuti Sepang](DEC-002-data-bahrain-sepang.md) | Diterima (Accepted) | tanggal tidak tercatat |
 | [DEC-003 · Tanpa logo tim atau sponsor asli](DEC-003-tanpa-logo-tim-sponsor.md) | Diterima (Accepted) | tanggal tidak tercatat |
 | [DEC-004 · Bangunan sekitar trek adalah gambaran gaya](DEC-004-bangunan-gambaran-gaya.md) | Diterima (Accepted) | tanggal tidak tercatat |
+| [DEC-005 · Penurunan kualitas otomatis hanya membatasi sesi](DEC-005-penurunan-kualitas-sesi.md) | Diterima (Accepted) | 2026-12-25 |

@@ -33,7 +33,7 @@ import {
 } from "@/lib/nightflight-duel";
 import { lightFor } from "@/lib/nightflight-light";
 import { buildCircuitTour } from "@/lib/nightflight-tour";
-import type { RenderQuality } from "@/lib/nightflight-quality";
+import { QUALITY_LADDER, afterStep, newQualityBudget, pushFrameGap, RENDER_QUALITY, type QualityBudget, type RenderQuality } from "@/lib/nightflight-quality";
 import {
   DEFAULT_NIGHT_FLIGHT_LAYERS,
   SECTOR_NEON_HEX,
@@ -510,10 +510,19 @@ export function NightFlight3DPage() {
   // Quality is fixed when the canvas is made, so a change remounts it at the lap on screen (the HUD snapshot has it)
   const renderQuality = useSlipstreamStore((s) => s.renderQuality);
   const setRenderQuality = useSlipstreamStore((s) => s.setRenderQuality);
+  // Automatic step-down: a cap below the chosen preset while frames are slow. The saved preference is never written.
+  const [autoQuality, setAutoQuality] = useState<RenderQuality | null>(null);
+  const autoRef = useRef<RenderQuality | null>(null);
+  const budgetRef = useRef<QualityBudget>(newQualityBudget());
+  const chosenRef = useRef(renderQuality);
+  chosenRef.current = renderQuality;
+  const effectiveQuality = autoQuality ?? renderQuality;
   const changeQuality = useCallback((quality: RenderQuality) => {
     if (quality === renderQuality) return;
     setResumeAtSec(snapshotStore.getState().lapTimeSec);
     setRenderQuality(quality);
+    // A manual choice ends any automatic cap and starts a fresh measurement
+    autoRef.current = null; budgetRef.current = newQualityBudget(); setAutoQuality(null);
     setCanvasEpoch((n) => n + 1);
   }, [renderQuality, setRenderQuality, snapshotStore]);
   // Reported by the canvas once its track is built, once a picture is drawn, and when an asset fails
@@ -543,6 +552,24 @@ export function NightFlight3DPage() {
       toastTimerRef.current = null;
     }, 3200);
   }, []);
+
+  // Called every frame while the picture moves. A window over budget steps the cap down one preset, a calm one steps it back up.
+  const onFrameGap = useCallback((gapMs: number) => {
+    const step = pushFrameGap(budgetRef.current, gapMs);
+    if (!step) return;
+    const top = QUALITY_LADDER.indexOf(chosenRef.current);
+    const next = QUALITY_LADDER.indexOf(autoRef.current ?? chosenRef.current) + (step === "down" ? -1 : 1);
+    if (next < 0 || next > top) return;
+    budgetRef.current = afterStep(budgetRef.current, step);
+    autoRef.current = next === top ? null : QUALITY_LADDER[next];
+    setAutoQuality(autoRef.current);
+    setResumeAtSec(snapshotStore.getState().lapTimeSec);
+    setCanvasEpoch((n) => n + 1);
+    const label = RENDER_QUALITY[QUALITY_LADDER[next]].label;
+    showToast(step === "down"
+      ? `Frames are slow: quality lowered to ${label}. Your choice stays ${RENDER_QUALITY[chosenRef.current].label}.`
+      : `Frames recovered: quality back to ${label}.`, "info");
+  }, [showToast, snapshotStore]);
 
   useEffect(() => {
     return () => {
@@ -1341,7 +1368,8 @@ export function NightFlight3DPage() {
           <NightFlightCanvas
             key={canvasEpoch}
             resumeAtSec={resumeAtSec}
-            quality={renderQuality}
+            quality={effectiveQuality}
+            onFrameGap={onFrameGap}
             onContextLost={onContextLost}
             onContextRestored={recoverCanvas}
             circuitId={raceDetail?.race.circuitId ?? ""}

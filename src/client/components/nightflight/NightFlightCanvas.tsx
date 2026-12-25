@@ -49,6 +49,8 @@ export interface NightFlightCanvasProps {
   /** The GPU context was lost: the lap time at the moment of loss. A restore calls onContextRestored. */
   onContextLost?: (lapTimeSec: number) => void;
   onContextRestored?: () => void;
+  /** Time between two frames in ms, reported only while the picture moves. The page decides on a step-down from it. */
+  onFrameGap?: (gapMs: number) => void;
   /** Where a remounted canvas picks the lap up again, after a context loss or a quality change. */
   resumeAtSec?: number;
   /** Set at mount: a change needs a remount (the key on the page), since the MSAA target and shadow map are made once. */
@@ -889,6 +891,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     // A canvas already replaced by Retry is detached: its late restore event must not remount the new one
     canvas.addEventListener("webglcontextrestored", () => { if (canvas.isConnected) stateRef.current.onContextRestored?.(); }, { signal });
     window.addEventListener("blur", () => { rt.isDraggingLook = false; }, { signal });
+    // The first frame back from a hidden tab must not read as one slow frame
+    document.addEventListener("visibilitychange", () => { lastFrameMs = performance.now(); }, { signal });
 
     let quality = 1;
     const resize = (w: number, h: number) => {
@@ -912,6 +916,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       // Below ~52 fps for 60 frames (a steady 60 Hz display averages 16.7 ms, so it must not trip): drop the motion blur, then to 2x MSAA; below ~45 fps: trade resolution for smoothness (gaps over 250 ms are tab switches or loading)
       // shortcut: quality never climbs back until the page reloads, add recovery if short GPU spikes prove common
       const gapMs = nowMs - lastFrameMs;
+      if (!stateRef.current.isPaused) stateRef.current.onFrameGap?.(gapMs);
       if (gapMs < 250 && quality > 0.5) {
         slowMs += gapMs; slowFrames++;
         if (slowFrames === 60) {
@@ -1062,7 +1067,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
   }
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-surface-sunken select-none">
+    <div ref={containerRef} data-render-quality={props.quality ?? DEFAULT_RENDER_QUALITY} className="relative h-full w-full overflow-hidden bg-surface-sunken select-none">
       <canvas ref={webglCanvasRef} className="block h-full w-full touch-none" />
       <canvas ref={overlayCanvasRef} className="pointer-events-none absolute inset-0 h-full w-full" />
       {credit && (

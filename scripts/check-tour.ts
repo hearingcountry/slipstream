@@ -22,12 +22,12 @@ const frames: SplineFrame3D[] = Array.from({ length: Math.round(TOTAL) }, (_, i)
   } as SplineFrame3D;
 });
 
-const corner = (number: number, progress: number, apexSpeedKph: number | null): CircuitCorner3D => {
+const corner = (number: number, progress: number, apexSpeedKph: number | null, entrySpeedKph: number | null = null): CircuitCorner3D => {
   const a = progress * 2 * Math.PI;
   return {
     number, letter: "", label: `T${number}`, progress, distanceM: progress * TOTAL,
     x: RADIUS * Math.cos(a), y: 0, z: RADIUS * Math.sin(a),
-    direction: "Left", apexSpeedKph, entrySpeedKph: null, exitSpeedKph: null,
+    direction: "Left", apexSpeedKph, entrySpeedKph, exitSpeedKph: null,
   };
 };
 const circuitWith = (corners: CircuitCorner3D[]) => ({ frames, totalLengthM: TOTAL, corners }) as unknown as BuiltCircuit3D;
@@ -35,13 +35,14 @@ const angle = (x: number, z: number) => Math.atan2(z, x);
 const wrap = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 
 // Only Monaco has a tour.
-const five = circuitWith([corner(3, 0.5, 210), corner(1, 0.02, 120), corner(6, 0.8, 58), corner(9, 0.3, 300), corner(11, 0.65, null)]);
+// T9 is a fast apex with almost no braking (drop 2 km/h): it must not be picked for braking.
+const five = circuitWith([corner(3, 0.5, 210, 230), corner(1, 0.02, 120), corner(6, 0.8, 58, 100), corner(9, 0.3, 300, 302), corner(11, 0.65, null)]);
 assert.deepEqual(buildCircuitTour(five, "spa"), [], "no tour outside Monaco");
 
-// First corner after the line (T1), then the fastest apex (T9) and the slowest apex (T6), in driving order.
+// First corner after the line (T1), then the biggest braking drop (T3), then the slowest apex (T6), in driving order.
 const tour = buildCircuitTour(five, "monaco");
-assert.deepEqual(tour.map((s) => s.label), ["T1", "T9", "T6"], "three corners in driving order");
-assert.deepEqual(tour.map((s) => s.reason), ["first", "fastest", "slowest"], "reason for each pick");
+assert.deepEqual(tour.map((s) => s.label), ["T1", "T3", "T6"], "three corners in driving order");
+assert.deepEqual(tour.map((s) => s.reason), ["first", "braking", "slowest"], "reason for each pick");
 
 // Each camera sits 80 m of lap behind its apex, 14 m up: about 79 m away in straight line.
 const APPROACH_RAD = 80 / RADIUS;

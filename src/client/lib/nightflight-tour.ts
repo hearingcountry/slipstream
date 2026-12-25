@@ -9,7 +9,7 @@ const CAMERA_HEIGHT_M = 14;
 /** Seconds the camera takes to fly from one stop to the next. */
 const FLIGHT_SEC = 4;
 
-export type TourReason = "first" | "slowest" | "fastest";
+export type TourReason = "first" | "slowest" | "braking";
 
 export interface TourStop {
   key: string;
@@ -62,7 +62,8 @@ function stopFor(corner: CircuitCorner3D, reason: TourReason, circuit: BuiltCirc
 }
 
 /**
- * Three corners in driving order: the first corner after the line, the slowest apex and the fastest apex.
+ * Three corners in driving order: the first corner after the line, the slowest apex and the biggest drop from entry to apex.
+ * The braking pick uses the entry-to-apex drop, not the apex alone: a fast apex on a straight has no braking and is not a corner worth a stop.
  * Empty for circuits without a tour. Fewer than three when the data does not give three different corners.
  */
 export function buildCircuitTour(circuit: BuiltCircuit3D, circuitId: string): TourStop[] {
@@ -82,10 +83,11 @@ export function buildCircuitTour(circuit: BuiltCircuit3D, circuitId: string): To
   const slowest = timed.reduce<CircuitCorner3D | undefined>((best, c) => (!best || c.apexSpeedKph! < best.apexSpeedKph! ? c : best), undefined);
   pick(slowest, "slowest");
 
-  const fastest = circuit.corners
-    .filter((c) => c.apexSpeedKph != null && !taken.has(c))
-    .reduce<CircuitCorner3D | undefined>((best, c) => (!best || c.apexSpeedKph! > best.apexSpeedKph! ? c : best), undefined);
-  pick(fastest, "fastest");
+  const drop = (c: CircuitCorner3D) => c.entrySpeedKph! - c.apexSpeedKph!;
+  const braking = circuit.corners
+    .filter((c) => c.entrySpeedKph != null && c.apexSpeedKph != null && drop(c) > 0 && !taken.has(c))
+    .reduce<CircuitCorner3D | undefined>((best, c) => (!best || drop(c) > drop(best) ? c : best), undefined);
+  pick(braking, "braking");
 
   return picks
     .sort((a, b) => a.corner.progress - b.corner.progress)

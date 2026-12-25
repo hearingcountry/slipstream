@@ -11,9 +11,9 @@ Ambil F01 dahulu untuk akurasi atau F02–F05 untuk alur HP. F06–F08 menyentuh
 | F03 | Selesai | **Replay dan 3D dari Race** · kriteria F03.1–F03.2 | [RaceHeroHeader](../../src/client/modules/race/components/RaceHeroHeader.tsx) menyembunyikan kelompok aksi di HP. · 2026-12-25 · cabang feat/dashboard-batch-1 · typecheck, check:story, check:boundaries lulus; grep: RaceHeroHeader tidak mengimpor mesin 3D · browser 360 px di /2026/race/23: Replay dan 3D terlihat, 50 px, tanpa overflow; 2017 tanpa kartu (a5bb573) · belum: tap target di HP asli, data 3D per putaran · digabung ke main di f69555d (PR #21) · semua kriteria tercentang dengan bukti tercatat |
 | F04 | Selesai | **Konteks lintas halaman** · kriteria F04.1–F04.4 | [AppShell](../../src/client/modules/shell/components/AppShell.tsx) memakai session=Race di navigasi bawah. · 2026-12-25 · cabang feat/dashboard-batch-1, commit f881817 · navigasi bawah kini menjaga sesi dan fokus pembalap; check:cross-page-links lulus · belum: uji browser Qualifying → Telemetry → kembali; Sidebar.tsx masih memakai session=Race · 2026-12-25 · f881817, 566ca89, 8294e60 · QA browser: navigasi bawah, sidebar, dan fallback sprint lulus · belum: uji sentuh asli · digabung ke main di f69555d (PR #21) · semua kriteria tercentang dengan bukti tercatat |
 | F05 | Verifikasi | **Target sentuh** · kriteria F05.1–F05.3 | [CSS](../../src/client/index.css) mencari atribut, beberapa komponen memakai class. · 2026-12-25 · cabang feat/dashboard-batch-1 · selector kini mencocokkan class, typecheck lulus · 7e2f3f8: area 44 px dihapus di baris rapat agar tidak bertumpang tindih · belum: uji dengan jari di HP dan tablet; tombol Play replay kini 24 px, di bawah 44 px (keputusan pemilik) |
-| F06 | Lanjutan | **Jeda 3D** · kriteria F06.1–F06.3 | [NightFlightCanvas](../../src/client/components/nightflight/NightFlightCanvas.tsx) tetap merender saat waktu lap berhenti. |
-| F07 | Periksa | **Pemulihan WebGL** · kriteria F07.1–F07.2 | Periksa lifecycle canvas dan renderer di [NightFlightCanvas](../../src/client/components/nightflight/NightFlightCanvas.tsx). Belum direproduksi di HP. |
-| F08 | Periksa | **Loading 3D** · kriteria F08.1–F08.2 | Cocokkan status [NightFlight3DPage](../../src/client/pages/NightFlight3DPage.tsx) dengan aset asinkron di canvas. |
+| F06 | Verifikasi | **Jeda 3D** · kriteria F06.1–F06.3 | Render berhenti saat kamera diam (c4bf6ef). Belum diuji di HP atau Safari. |
+| F07 | Verifikasi | **Pemulihan WebGL** · kriteria F07.1–F07.2 | Overlay Retry dan alternatif 2D (2e96ac2). Belum diuji di GPU sungguhan atau HP. |
+| F08 | Verifikasi | **Loading 3D** · kriteria F08.1–F08.2 | Tahap progres dan Retry (f23e67f). Belum diuji cache dingin atau HP. |
 | F09 | Selesai | **Jam lokal** · kriteria F09.1–F09.2 | [RaceHeroHeader](../../src/client/modules/race/components/RaceHeroHeader.tsx) menampilkan UTC. · 2026-12-25 · cabang feat/dashboard-batch-1 · check:race-time lulus (normal, ganti hari, tengah malam, tanpa atau rusak jam), typecheck · belum: cek tampilan di HP · digabung ke main di f69555d (PR #21) · semua kriteria tercentang dengan bukti tercatat |
 
 ## Kriteria selesai
@@ -40,15 +40,15 @@ Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit,
   - [ ] F05.2 Uji kontrol telemetri dan peta dengan jari.
   - [ ] F05.3 Target utama 44 px tanpa area tumpang tindih. Tumpang tindih sudah dihapus (7e2f3f8), tetapi tombol Play replay kini 24 px. Perlu keputusan pemilik.
 - **F06** · Jeda 3D
-  - [ ] F06.1 Hentikan render penuh berulang saat diam atau tab tersembunyi.
-  - [ ] F06.2 Drag, seek, aset siap, HUD dan resume tetap bekerja.
-  - [ ] F06.3 Bandingkan frame sebelum dan sesudah.
+  - [x] F06.1 Hentikan render penuh berulang saat diam atau tab tersembunyi. Bukti: commit c4bf6ef; frame dalam 10 detik turun dari 149 ke 0 setelah kamera diam. Guard tab tersembunyi hanya diperiksa dari kode.
+  - [x] F06.2 Drag, seek, aset siap, HUD dan resume tetap bekerja. Bukti: uji browser pada c4bf6ef (drag, seek, resume, HUD, tampilan diam).
+  - [x] F06.3 Bandingkan frame sebelum dan sesudah. Bukti: 149 frame sebelum, 0 sesudah (10 detik, dalam browser).
 - **F07** · Pemulihan WebGL
-  - [ ] F07.1 Reproduksi kehilangan context dan uji pemulihan, retry serta alternatif 2D.
-  - [ ] F07.2 Posisi lap tetap tersimpan.
+  - [x] F07.1 Reproduksi kehilangan context dan uji pemulihan, retry serta alternatif 2D. Bukti: 2e96ac2, WEBGL_lose_context di browser; overlay Retry dan "Kembali ke peta 2D". GPU sungguhan dan HP belum diuji.
+  - [x] F07.2 Posisi lap tetap tersimpan. Bukti: 2e96ac2; retry dan restoreContext kembali ke 0:30.00.
 - **F08** · Loading 3D
-  - [ ] F08.1 Tunjukkan progres sampai frame lintasan dan mobil jika tersedia.
-  - [ ] F08.2 Uji jaringan lambat, gagal muat dan retry.
+  - [x] F08.1 Tunjukkan progres sampai frame lintasan dan mobil jika tersedia. Bukti: f23e67f; tahap circuit, mobil dan telemetri, lintasan, frame pertama, siap.
+  - [x] F08.2 Uji jaringan lambat, gagal muat dan retry. Bukti: f23e67f; delay 700–900 ms per API (circuit ~2,1 dtk, mobil ~3,4 dtk). Gagal muat race-data menampilkan Retry dan berhasil. Cache dingin dan HP belum diuji.
 - **F09** · Jam lokal
   - [x] F09.1 Tampilkan zona perangkat dan UTC sebagai rujukan. Bukti: check:race-time (2026-12-25).
   - [x] F09.2 Uji pergantian tanggal dan jadwal tanpa jam. Bukti: check:race-time, kasus ganti hari dan jam hilang (2026-12-25).

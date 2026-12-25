@@ -7,20 +7,20 @@
 | Status | Jumlah |
 |---|---:|
 | Rencana | 9 |
-| Lanjutan | 7 |
-| Periksa | 6 |
-| Verifikasi | 8 |
+| Lanjutan | 6 |
+| Periksa | 4 |
+| Verifikasi | 11 |
 | Selesai | 6 |
 
-Kriteria selesai: **24/79** (30%).
+Kriteria selesai: **32/79** (41%).
 
 ## Fase
 
 | Fase | ID | Kriteria selesai |
 |---|---:|---:|
-| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 14/23 |
+| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 21/23 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 10/19 |
-| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 0/15 |
+| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 1/15 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 0/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 0/7 |
 
@@ -33,9 +33,9 @@ Kriteria selesai: **24/79** (30%).
 | [F03](docs/roadmap/01-fondasi.md) | Selesai | Replay dan 3D dari Race | 2/2 |
 | [F04](docs/roadmap/01-fondasi.md) | Selesai | Konteks lintas halaman | 4/4 |
 | [F05](docs/roadmap/01-fondasi.md) | Verifikasi | Target sentuh | 1/3 |
-| [F06](docs/roadmap/01-fondasi.md) | Lanjutan | Jeda 3D | 0/3 |
-| [F07](docs/roadmap/01-fondasi.md) | Periksa | Pemulihan WebGL | 0/2 |
-| [F08](docs/roadmap/01-fondasi.md) | Periksa | Loading 3D | 0/2 |
+| [F06](docs/roadmap/01-fondasi.md) | Verifikasi | Jeda 3D | 3/3 |
+| [F07](docs/roadmap/01-fondasi.md) | Verifikasi | Pemulihan WebGL | 2/2 |
+| [F08](docs/roadmap/01-fondasi.md) | Verifikasi | Loading 3D | 2/2 |
 | [F09](docs/roadmap/01-fondasi.md) | Selesai | Jam lokal | 2/2 |
 
 ## 2 · F1 untuk pemula
@@ -56,7 +56,7 @@ Kriteria selesai: **24/79** (30%).
 
 | ID | Status | Pekerjaan | Kriteria |
 |---|---|---|---:|
-| [S01](docs/roadmap/03-sirkuit.md) | Lanjutan | Kualitas Hemat, Seimbang, Tinggi | 0/3 |
+| [S01](docs/roadmap/03-sirkuit.md) | Lanjutan | Kualitas Hemat, Seimbang, Tinggi | 1/3 |
 | [S02](docs/roadmap/03-sirkuit.md) | Lanjutan | Guided Circuit Tour | 0/2 |
 | [S03](docs/roadmap/03-sirkuit.md) | Lanjutan | Ghost Battle | 0/2 |
 | [S04](docs/roadmap/03-sirkuit.md) | Rencana | Brake Challenge | 0/2 |

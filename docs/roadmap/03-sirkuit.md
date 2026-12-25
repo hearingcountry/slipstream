@@ -19,9 +19,9 @@ Periksa F06–F08 sebelum mengubah renderer. Untuk pekerjaan lingkungan, ikuti k
 Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit, hasil uji, atau catatan verifikasi). Status tetap di tabel.
 
 - **S01** · Kualitas Hemat, Seimbang, Tinggi
-  - [ ] S01.1 Ukur FPS dan panas.
-  - [ ] S01.2 Pertahankan preferensi.
-  - [ ] S01.3 Uji penurunan dan pemulihan otomatis.
+  - [ ] S01.1 Ukur FPS dan panas. Belum tuntas: A/B FPS tidak meyakinkan (kedua preset 2,7–4,2 fps di browser tanpa GPU idle); suhu belum diukur; DPR cap tidak teruji karena DPR 1.
+  - [x] S01.2 Pertahankan preferensi. Bukti: 9b774b3; pilihan tersimpan setelah reload, lap tetap saat diganti.
+  - [ ] S01.3 Uji penurunan dan pemulihan otomatis. Belum diuji untuk preset Hemat.
 - **S02** · Guided Circuit Tour
   - [ ] S02.1 Pilih tiga tikungan Monaco, navigasi satu tangan, perlambat menjelang pengereman dan jelaskan kecepatan masuk/keluar bila ada.
   - [ ] S02.2 Sediakan lewati dan reduced motion.

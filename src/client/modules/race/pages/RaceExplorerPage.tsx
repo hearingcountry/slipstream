@@ -497,8 +497,8 @@ export function RaceExplorerPage() {
       {!lapData && (
         <p className="text-sm text-zinc-400">
           {year < FIRST_PIT_STOP_SEASON
-            ? "This page shows results and qualifying only. Pit stop times start in 1994, and lap times, telemetry, tyres, weather and radio start in 2018."
-            : "This page shows results, qualifying and pit stops. Lap times, telemetry, tyres, weather and radio start in 2018."}
+            ? "Results and qualifying only. Pit stop times start in 1994; lap times, telemetry, tyres, weather and radio in 2018."
+            : "Results, qualifying and pit stops. Lap times, telemetry, tyres, weather and radio start in 2018."}
         </p>
       )}
 

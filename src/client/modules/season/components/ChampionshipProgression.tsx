@@ -1950,6 +1950,10 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   className="transition-transform group-hover/drv:scale-105"
                 />
                 <div className="flex min-w-0 flex-col leading-tight">
+                  {/* Full name first, then the code: the table is where each driver's code is first shown on this page. */}
+                  <span className="max-w-[132px] xl:max-w-[120px] 2xl:max-w-[132px] truncate text-xs text-zinc-400 group-hover/drv:text-zinc-200 group-hover/drv:underline underline-offset-2">
+                    {row.original.driverName}
+                  </span>
                   <div className="flex items-center gap-1.5">
                     <span className="font-mono text-xs font-bold text-zinc-100 transition-colors group-hover/drv:text-red-300">
                       {row.original.driverCode}
@@ -1957,9 +1961,6 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                     <LineStyleBadge lineType={row.original.lineType} color={color} />
                     <ArrowUpRight className="h-2.5 w-2.5 shrink-0 text-zinc-500 opacity-0 transition-opacity group-hover/drv:opacity-100 group-hover/drv:text-red-400" />
                   </div>
-                  <span className="max-w-[132px] xl:max-w-[120px] 2xl:max-w-[132px] truncate text-xs text-zinc-400 group-hover/drv:text-zinc-200 group-hover/drv:underline underline-offset-2">
-                    {row.original.driverName}
-                  </span>
                 </div>
               </Link>
             </div>
@@ -2323,6 +2324,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   </span>
                 )}
               </div>
+              <p className="border-b border-white/[0.06] px-3.5 py-1.5 text-xs text-zinc-400">
+                The driver with the most points over the season wins the Drivers’ title, under that season’s points rules.
+              </p>
               {moveNote(driverMove.prevRound) && (
                 <p className="border-b border-white/[0.06] px-3.5 py-1.5 font-mono text-xs text-zinc-400">
                   {moveNote(driverMove.prevRound)}
@@ -2440,6 +2444,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   </span>
                 )}
               </div>
+              <p className="border-b border-white/[0.06] px-3.5 py-1.5 text-xs text-zinc-400">
+                The team with the most points from its drivers wins the Constructors’ title, under that season’s rules.
+              </p>
               {moveNote(constructorMove.prevRound) && (
                 <p className="border-b border-white/[0.06] px-3.5 py-1.5 font-mono text-xs text-zinc-400">
                   {moveNote(constructorMove.prevRound)}

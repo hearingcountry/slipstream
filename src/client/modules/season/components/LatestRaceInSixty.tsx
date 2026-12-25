@@ -1,8 +1,12 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { Activity, ArrowRight } from "@/components/ui/icons";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
+import { Switch } from "@/components/ui/switch";
 import { getCircuitPhoto } from "@/lib/photos";
+import { isResultVisible } from "@/lib/spoiler-free";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { buttonVariants } from "@/components/ui/button";
 import { getTextSafeConstructorColor, hasLapData } from "@shared/f1-constants";
 import { cn } from "@/lib/utils";
@@ -26,9 +30,25 @@ interface PodiumEntry {
  */
 export function LatestRaceInSixty({ overview, compact = false }: { overview: SeasonOverviewResponse; compact?: boolean }) {
   const { season, races, resultsMatrix, driverStandingsFinal, kpis } = overview;
+  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
+  const setSpoilerFree = useSlipstreamStore((s) => s.setSpoilerFree);
+  const [revealedRound, setRevealedRound] = useState<number | null>(null);
   const completed = races.filter((race) => race.winnerDriverId != null);
   const race = completed.at(-1);
   if (!race) return null;
+  const resultVisible = isResultVisible({ spoilerFree, revealedRound, round: race.round });
+  const reveal = (
+    <span className="flex min-h-11 items-center gap-2 text-zinc-300 sm:min-h-0">
+      Result hidden ·
+      <button
+        type="button"
+        onClick={() => setRevealedRound(race.round)}
+        className="relative min-h-11 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none sm:min-h-0"
+      >
+        Reveal
+      </button>
+    </span>
+  );
 
   const teamByDriver = new Map(driverStandingsFinal.map((row) => [row.driverId, row.teamName]));
   const podium: PodiumEntry[] = resultsMatrix
@@ -55,33 +75,40 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
     const winnerDetail = [winner?.teamName, startPosition != null ? `Start P${startPosition}` : null].filter(Boolean).join(" · ");
     const championLeader = kpis.wdcLeader;
     return (
-      <Link
-        to={`/${season.year}/race/${race.round}?session=Race`}
-        className="flex min-h-11 min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm sm:hidden"
-      >
-        <span className="text-zinc-400">{label} · R{race.round}</span>
-        <span className="truncate text-lg font-bold tracking-tight text-white">{gpName}</span>
-        {winnerName && (
-          <span className="grid min-w-0 gap-0.5">
-            <span className="text-xs text-zinc-400">Race winner</span>
-            <span className="flex min-w-0 items-center gap-2 font-semibold text-white">
-              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: winner?.color }} />
-              <span className="min-w-0 truncate">{winnerName}</span>
+      <div className="grid gap-2 sm:hidden">
+        <Switch checked={spoilerFree} onCheckedChange={setSpoilerFree} label="Spoiler-free" className="min-h-11 justify-self-start" />
+        {/* The card is a stretched link, so the reveal button can sit inside it without nesting a link and a button. */}
+        <div className="relative flex min-h-11 min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm">
+          <Link
+            to={`/${season.year}/race/${race.round}?session=Race`}
+            aria-label={`Read the race story: ${gpName}`}
+            className="absolute inset-0 rounded-xl"
+          />
+          <span className="text-zinc-400">{label} · R{race.round}</span>
+          <span className="truncate text-lg font-bold tracking-tight text-white">{gpName}</span>
+          {winnerName && resultVisible && (
+            <span className="grid min-w-0 gap-0.5">
+              <span className="text-xs text-zinc-400">Race winner</span>
+              <span className="flex min-w-0 items-center gap-2 font-semibold text-white">
+                <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: winner?.color }} />
+                <span className="min-w-0 truncate">{winnerName}</span>
+              </span>
+              {winnerDetail && <span className="truncate text-xs text-zinc-400">{winnerDetail}</span>}
             </span>
-            {winnerDetail && <span className="truncate text-xs text-zinc-400">{winnerDetail}</span>}
+          )}
+          {winnerName && !resultVisible && reveal}
+          {championLeader && (
+            <span className="grid min-w-0 gap-0.5">
+              <span className="text-xs text-zinc-400">Championship leader</span>
+              <span className="truncate font-semibold text-white">{championLeader.name}</span>
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5 font-medium text-white">
+            Read the race story
+            <ArrowRight aria-hidden="true" className="size-4" />
           </span>
-        )}
-        {championLeader && (
-          <span className="grid min-w-0 gap-0.5">
-            <span className="text-xs text-zinc-400">Championship leader</span>
-            <span className="truncate font-semibold text-white">{championLeader.name}</span>
-          </span>
-        )}
-        <span className="inline-flex items-center gap-1.5 font-medium text-white">
-          Read the race story
-          <ArrowRight aria-hidden="true" className="size-4" />
-        </span>
-      </Link>
+        </div>
+      </div>
     );
   }
   const poleName = race.poleDriverCode
@@ -136,7 +163,11 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
       </Link>
       <div className="p-4 pt-0 sm:p-6 sm:pt-0">
 
-      {podium.length > 0 && (
+      <Switch checked={spoilerFree} onCheckedChange={setSpoilerFree} label="Spoiler-free" className="mt-4" />
+
+      {winnerName && !resultVisible && <div className="mt-2">{reveal}</div>}
+
+      {resultVisible && podium.length > 0 && (
         <ol className="mt-2 grid gap-2 sm:grid-cols-3" aria-label="Podium">
           {podium.map((entry) => (
             <li key={entry.driverId}>
@@ -164,7 +195,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
         </ol>
       )}
 
-      {sentences.length > 0 && <p className="mt-4 max-w-3xl text-base leading-snug text-zinc-200">{sentences.join(" ")}</p>}
+      {resultVisible && sentences.length > 0 && <p className="mt-4 max-w-3xl text-base leading-snug text-zinc-200">{sentences.join(" ")}</p>}
 
       {stats.length > 0 && (
         <dl className="mt-3 flex flex-wrap gap-x-8 gap-y-2">

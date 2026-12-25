@@ -10,6 +10,8 @@ interface SlipstreamState {
   /** 0 = no round picked yet this visit; links then fall back to the season's latest round. */
   selectedRound: number;
   selectedSession: string;
+  /** Hides race winners and podiums until the user reveals a race. */
+  spoilerFree: boolean;
 
   // Race Explorer filters
   fuelCorrected: boolean;
@@ -32,6 +34,7 @@ interface SlipstreamState {
   setSeason: (year: number) => void;
   setRound: (round: number) => void;
   setSession: (session: string) => void;
+  setSpoilerFree: (val: boolean) => void;
   setFuelCorrected: (val: boolean) => void;
   setCleanLapsOnly: (val: boolean) => void;
   setSelectedRaceDrivers: (drivers: string[]) => void;
@@ -54,6 +57,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       selectedSeason: 2026,
       selectedRound: 0,
       selectedSession: "Race",
+      spoilerFree: false,
 
       fuelCorrected: false,
       cleanLapsOnly: true,
@@ -108,6 +112,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
                 telemetryZoomRange: null,
               },
         ),
+      setSpoilerFree: (val) => set({ spoilerFree: val }),
       setFuelCorrected: (val) => set({ fuelCorrected: val }),
       setCleanLapsOnly: (val) => set({ cleanLapsOnly: val }),
       setSelectedRaceDrivers: (drivers) => set({ selectedRaceDrivers: drivers }),
@@ -139,6 +144,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       name: "slipstream-preferences-v2",
       partialize: (state) => ({
         selectedSeason: state.selectedSeason,
+        spoilerFree: state.spoilerFree,
         fuelCorrected: state.fuelCorrected,
         cleanLapsOnly: state.cleanLapsOnly,
         showStraightModeZones: state.showStraightModeZones,

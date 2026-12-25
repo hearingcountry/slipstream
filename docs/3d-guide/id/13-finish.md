@@ -15,7 +15,8 @@
 ## Lisensi dan merek
 
 - **Jangan menyalin** kode, model, tekstur, atau suara dari repo atau game lain tanpa izin tertulis dan catatan di [DATA.md](../../DATA.md#sources-and-credits). Belajar dari tampilannya boleh.
-- **Izin dari pembuat game belum tentu mencakup isinya.** Repo Monaco Opus dan Astra memakai data OpenStreetMap (lisensi ODbL, nama sumber wajib terlihat di aplikasi), foto udara IGN, dan aset lain dengan lisensi masing-masing. Baca berkas kreditnya per aset sebelum memindahkan apa pun.
+- **Izin dari pembuat game belum tentu mencakup isinya.** Repo Monaco Opus dan Astra memakai data OpenStreetMap (lisensi ODbL, nama sumber wajib terlihat di aplikasi), foto udara IGN, dan aset lain dengan lisensi masing-masing. Baca berkas kreditnya per aset sebelum memindahkan apa pun. Yang kita ambil dari Astra tercatat di [NOTICE.md](../../../NOTICE.md).
+- **Peta dari Resep L** adalah data OpenStreetMap. Tulisan sumber di bawah layar harus tetap terlihat, dan berkas di `public/3d/` tetap berlisensi ODbL.
 - Utamakan yang prosedural. Kalau butuh aset, pakai CC0 atau atribusi, dan catat nama, pembuat, tautan, dan lisensinya **saat itu juga**.
 - **Tidak ada merek, logo, atau nama sponsor asli** di papan, gedung, kapal, atau mobil.
 - Bangunan terkenal dibuat dengan bentuk kita sendiri yang mengingatkan pada aslinya. Jangan menulis nama hotel atau perusahaan aslinya.

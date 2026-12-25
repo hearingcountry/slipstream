@@ -2,39 +2,44 @@
 
 [Contents](../README.md) · [← 07-materials](07-materials.md) · [09-marina-bay →](09-marina-bay.md)
 
-![Four pictures of Monaco: harbour road, tunnel, casino square and quayside stand](../../screenshots/3d-monaco.jpg)
+![Four pictures of Monaco: harbour with yachts, tunnel, casino square, and houses beside the pit lane](../../screenshots/3d-monaco.jpg)
 
-Files: `nightflight-venue-monaco.ts` and its three companions.
+Files: `nightflight-venue-monaco.ts` with `-tunnel`, `-pool` and `-mason`, the map `public/3d/monaco.bin`, and the town in `src/client/vendor/riviera/`.
+
+## Where the town comes from
+
+The first version had invented houses, and it never looked like the reference. The reason was not the shaders. **The Astra game has a real map**: 1,500 houses near the road and 3,900 on the hills, with their real outline and height, the real slope, the real harbour. So we took over its map and its code, with permission from its maker, and credited every source.
+
+The lesson: when a reference looks better, first ask **which data** it has. Better data beats better drawing.
 
 ## Building order
 
 | No | Part | Lesson |
 | --- | --- | --- |
-| 1 | Map: 19 corners fitted to the data | Fitted with a turn, a scale and a shift. The result is kept, so it is not worked out twice |
-| 2 | Coastline | Partly written from the map, partly following the road: 17 m from the road, 26 m at the stands, 30 m at the tunnel |
-| 3 | Ground: `shape` | The road, then a slope from 30 to 230 m, a quay 1.1 m high, the seabed at -11 m |
-| 4 | Quay | Its own mesh, because the terrain grid is too coarse for a sharp edge |
-| 5 | Room for buildings | Works out a height limit along the path of the helicopter, for the car and the next 15 m of road. The same as Recipe D |
-| 6 | Famous buildings | Made **before** ordinary houses, so that the houses fill what is left |
-| 7 | Tunnel and the hotel above it | See below |
-| 8 | Harbour, pool, boats | The boats do most for the feeling of Monaco |
-| 9 | Pits, stands, church | |
-| 10 | Rows of houses | See below |
-| 11 | Retaining walls, pavement, railings | Close the gap between the road and the slope |
-| 12 | Tents, trees, cliff | |
-| 13 | People | Last, when all floors exist |
+| 1 | `load`: the map is downloaded before anything is built | If the download fails, the circuit still works, with a general city |
+| 2 | The map is laid on the lap: turn, scale, shift, then a small push near the road | Every season has its own offset. The push keeps houses behind the barrier |
+| 3 | Ground: `shape` uses the surveyed slope | Wherever the land would come through the road, it is sunk |
+| 4 | Whatever we build ourselves claims its ground | The houses of the map keep off it |
+| 5 | Tunnel and the hotel above it | See below |
+| 6 | Pits, stands, church, swimming pool | |
+| 7 | The town: houses, streets, trees, yachts and seven hand-made places | Casino, hairpin hotel, last corner, old town, main street, yacht club, quay |
+| 8 | Retaining walls, pavement, railings, lamps | Close the gap between the road and the slope |
+| 9 | Marquees, shrubs on bare slopes | |
+| 10 | People | Last, when all floors exist |
+| 11 | `planHeli`: path of the helicopter | Works out for the whole lap where it must climb or change sides |
+
+Steps 1, 2, 7 and 11 are the same for every circuit: that is [Recipe L](06-recipes.md#recipe-l-a-real-town). Only the seven places, the surveyed ground and the photos belong to Monaco alone.
 
 ## Why the houses look real
 
-- **They stand right behind the barrier.** On the climb the walls are only 2.4 to 2.9 m behind it. That narrow gap makes the road feel like a canyon.
-- **They are dense.** The gap between houses is 0.5 m. Only a few have an alley of 7 to 13 m.
-- **Widths and heights differ.** 13 to 23 m wide, 5 to 9 storeys high.
-- **The storeys have the right size.** Ground floor 4.4 m, upper floors 3 to 3.5 m.
-- **Near rows have real balconies**, shop awnings and plants. Far rows use only the shader.
-- **Windows have depth.** The shader works out a recess, so there is a shadow along the edge.
-- **Roofs are not empty.** Lift houses, water tanks, small gardens. Flat empty roofs make a city look like a scale model.
-- **The slope has layers.** 24 rows of houses follow the coast, thinner the higher they are.
-- **It has its own dice** (`mulberry(1929)`), so adding a tree does not reshuffle the city.
+- **They stand where the real ones stand**, right behind the barrier. That narrow gap makes the road feel like a canyon.
+- **Every outline is different.** No row of equal boxes.
+- **Detail depends on distance.** Within 95 m of the road: balconies with railings, plants, awnings. Within 375 m: ledges and roof edges. Further out: only windows from a picture.
+- **The storeys have the right size**, about 3.2 m.
+- **Corners are mitred.** Balconies run round the corner instead of ending there.
+- **Roofs are not empty.** Lift houses, aerials, terraces. Flat empty roofs make a city look like a scale model.
+- **The sun lights the side you see.** `sunTurn` in `SCENERY` turns the sky. Monaco has 73 degrees; before that, all facades on the harbour were in the shade.
+- **Few draw calls.** Houses are merged in squares of 440 m, trees in squares of 230 m. Larger squares save calls but draw more triangles.
 
 ## Tunnel
 

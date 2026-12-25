@@ -9,9 +9,13 @@ export const SUN_DIR: Record<NightFlightAtmosphere, THREE.Vector3> = {
   midnight: new THREE.Vector3(0.43, 0.82, 0.36).normalize(),
 };
 
+const PHOTO_SUN = { daylight: SUN_DIR.daylight.toArray(), dusk: SUN_DIR.dusk.toArray(), midnight: SUN_DIR.midnight.toArray() };
+
 const GROUND_BOUNCE: Record<NightFlightAtmosphere, string> = { daylight: "#5d6650", dusk: "#4a3f3c", midnight: "#0b0e14" };
 
 export interface NightFlightSky {
+  /** Turns the sun, the sky and its light together, in degrees from east towards south. Call it before the scenery is built. */
+  turn: (degrees: number) => void;
   applyAtmosphere: (a: NightFlightAtmosphere) => void;
   update: (elapsedSec: number) => void;
   dispose: () => void;
@@ -20,7 +24,7 @@ export interface NightFlightSky {
 /** Sky dome plus the image-based light made from it. Photo skies load on first use; a gradient stands in until then. */
 export function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene): NightFlightSky {
   const uniforms = {
-    uTime: { value: 0 }, uMap: { value: null as THREE.Texture | null }, uPhoto: { value: 0 }, uGain: { value: 1 },
+    uTurn: { value: new THREE.Matrix3() }, uTime: { value: 0 }, uMap: { value: null as THREE.Texture | null }, uPhoto: { value: 0 }, uGain: { value: 1 },
     uZenith: { value: C("#02040a") }, uHorizon: { value: C("#101a2c") }, uGround: { value: C("#0b0e14") }, uStars: { value: 1 }, uLamps: { value: 0 },
   };
   const dome = new THREE.Mesh(
@@ -28,10 +32,10 @@ export function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene): Ni
     new THREE.ShaderMaterial({
       uniforms,
       vertexShader: /* glsl */ `
-        varying vec3 vDir; varying float vU;
+        uniform mat3 uTurn; varying vec3 vDir; varying float vU;
         void main() {
           vDir = position; vU = uv.x;
-          vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * (position * 100.0), 1.0);
+          vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * (uTurn * position * 100.0), 1.0);
           gl_Position = vec4(clip.xy, clip.w * 0.99998, clip.w);
         }
       `,
@@ -88,10 +92,12 @@ export function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene): Ni
     let light = lights.get(key);
     if (!light) {
       const bake = new THREE.Scene();
+      const turned = uniforms.uTurn.value.clone();
+      uniforms.uTurn.value.identity(); // the scene turns the baked light itself
       bake.add(dome);
       uniforms.uLamps.value = a === "midnight" ? 1 : 0;
       light = pmrem.fromScene(bake, 0, 0.1, 100);
-      uniforms.uLamps.value = 0;
+      uniforms.uLamps.value = 0; uniforms.uTurn.value.copy(turned);
       scene.add(dome);
       lights.set(key, light);
     }
@@ -99,6 +105,11 @@ export function createSky(renderer: THREE.WebGLRenderer, scene: THREE.Scene): Ni
   };
 
   return {
+    turn: (degrees) => {
+      const q = new THREE.Matrix4().makeRotationY((-degrees * Math.PI) / 180);
+      for (const a of ["daylight", "dusk", "midnight"] as const) SUN_DIR[a].fromArray(PHOTO_SUN[a]).applyMatrix4(q);
+      uniforms.uTurn.value.setFromMatrix4(q); scene.environmentRotation.y = (-degrees * Math.PI) / 180;
+    },
     applyAtmosphere: (a) => {
       active = a;
       show(a);

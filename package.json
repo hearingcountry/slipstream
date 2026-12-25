@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "deploy": "vite build && wrangler deploy",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.worker.json",
-    "check:3d": "tsx --tsconfig tsconfig.app.json scripts/check-3d-clearance.ts && tsx --tsconfig tsconfig.app.json scripts/check-engine-sound.ts && tsx --tsconfig tsconfig.app.json scripts/check-lap-motion.ts && tsx --tsconfig tsconfig.app.json scripts/check-duel.ts",
+    "check:3d": "node scripts/check-city-map.mjs && tsx --tsconfig tsconfig.app.json scripts/check-3d-clearance.ts && tsx --tsconfig tsconfig.app.json scripts/check-engine-sound.ts && tsx --tsconfig tsconfig.app.json scripts/check-lap-motion.ts && tsx --tsconfig tsconfig.app.json scripts/check-duel.ts",
     "check:data": "tsx --tsconfig tsconfig.app.json scripts/check-weather.ts",
     "check:standings": "tsx --tsconfig tsconfig.app.json scripts/check-standings.ts",
     "check:story": "tsx --tsconfig tsconfig.app.json scripts/check-story.ts",

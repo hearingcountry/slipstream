@@ -34,13 +34,14 @@ Do not read `nightflight-venue-monaco.ts` or `nightflight-venue-marina-bay.ts`. 
 | `src/client/lib/nightflight-venues.ts` | Nothing by hand. The script adds your circuit |
 | `src/client/lib/nightflight-scenery.ts` | Only the line of your circuit in `SCENERY` |
 | `src/client/lib/nightflight-light.ts` | Only the line of your circuit in `RACE_LIGHT` |
+| `public/3d/<id>.bin` | Nothing by hand. The `map` command of the script writes it |
 
 ## Rules without exceptions
 
 1. One card at a time. One change, then the checks, then the next change.
 2. Never invent a function name. Use what is in [05-toolbox](05-toolbox.md) or in the recipes. If it is not there, open the source file and read the signature first.
 3. Never use `Math.random()`. Use `rand()`.
-4. Never add a package, a download, a photo, a model or a texture.
+4. Never add a package, a download, a photo, a model or a texture. The only exception is the file that `node scripts/circuit-3d.mjs map <id>` writes.
 5. Never write a real brand, sponsor, hotel or company name. Allowed on boards: SLIPSTREAM, PIT WALL, NIGHT FLIGHT.
 6. Never change the road, the kerbs, the barriers or the camera.
 7. Never invent facts about the circuit. If you do not know where a building stands, ask.
@@ -120,7 +121,19 @@ node scripts/circuit-3d.mjs new imola A G J
 - **Right:** `written:`, `registered:` and `next: pnpm typecheck`.
 - **Wrong:** `STOP: ... already exists`. The file is there; go to card 6.
 
-For a dusk or night circuit, add `I`. Then run the **three checks**:
+For a dusk or night circuit, add `I`.
+
+**Is the circuit in or beside a town?** Then let the script fetch the real houses, streets and trees first, and add `L`:
+
+```sh
+node scripts/circuit-3d.mjs map imola
+node scripts/circuit-3d.mjs new imola A G J L
+```
+
+- **Right:** `written: public/3d/imola.bin` with a number of houses above 0.
+- **Wrong:** `STOP: OpenStreetMap did not answer`. Wait one minute and run it again, at most three times.
+
+Then run the **three checks**:
 
 ```sh
 pnpm typecheck
@@ -142,6 +155,7 @@ Do this card once for each feature of card 3, the most important first.
 | --- | --- |
 | A building near a corner | [J](../code/recipe-j-corner-building.ts) |
 | A building at a known point on the map | [K](../code/recipe-k-map-building.ts) |
+| The town itself | [L](../code/recipe-l-real-town.ts), after `circuit-3d.mjs map <id>` |
 | A row of buildings | [C](../code/recipe-c-street.ts) |
 | A grandstand | [A](../code/recipe-a-stand.ts) |
 | A bridge over the track | [F](../code/recipe-f-bridge.ts) |

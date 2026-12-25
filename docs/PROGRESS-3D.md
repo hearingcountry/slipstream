@@ -136,3 +136,15 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Waktu bingkai build produksi 1440x810: lama 6,6 sampai 7,5 ms, baru 6,4 sampai 7,1 ms.
 - Ikut diperbaiki: jalan Melbourne T13 ke T14 yang tertimbun rumput, kolam cahaya Lusail yang terpotong lurus, dan tombol panah kanan yang macet di tikungan yang sama.
 - Belum diperiksa: HP sungguhan (hanya emulasi 390x844 di Chrome desktop). Selisih langsung di antara garis sektor bergantung pada GPS, jadi bisa meleset beberapa perseratus detik.
+
+## Kota asli: Monaco dari Astra, dan resepnya untuk sirkuit lain (25 Desember 2026, cabang `feat/3d-city-from-map`, S06 dan S07)
+
+- [x] **Monaco**: kota karangan diganti kota dari game Astra (pembuatnya mengizinkan). Denah dan tinggi rumah, lereng, pelabuhan, pohon, dan tujuh tempat khas berasal dari sana. Terowongan, pit, tribun, gereja, dan kolam tetap buatan kita. Peta dipasang ke lap setiap musim.
+- [x] **Kamera heli** menghitung jalurnya sendiri untuk satu lap (`nightflight-heli.ts`), jadi rumah tidak perlu dipendekkan.
+- [x] **Sirkuit lain**: `node scripts/circuit-3d.mjs map <id>` mengunduh rumah, jalan, dan pohon dari OpenStreetMap, lalu Resep L memasangnya. **Baku** sudah memakainya. Imola dicoba sebagai uji resep, tidak ikut dikirim.
+- [x] Sumber peta tertulis di bawah layar halaman 3D, di `NOTICE.md` dan `docs/DATA.md`.
+- Diukur di dev server, 1440x810, AMD Radeon bawaan (60 titik per kamera): Monaco 2025 429 draw call, 2,26 juta segitiga, mobil tertutup 0 dari 60. Monaco 2026 439, 2,36 juta, 1 dari 60 (hanya setelah melompat ke detik 25,8; saat diputar penuh 0 dari 215). Baku 2025 339, 1,10 juta, 0 dari 60.
+- Waktu bingkai build produksi, Heli, 30 detik: Monaco median 8,4 ms, p95 16,7 ms; Baku median 8,3 ms, p95 8,4 ms.
+- Unduhan Monaco 4,7 MB (peta 1,7, foto udara 2,9, dua tekstur 0,1). Peta Baku 0,09 MB.
+- Kekurangan: segitiga Monaco masih hampir dua kali target 1,2 juta. Ada sentakan sampai 0,56 detik di detik-detik pertama. 948 rumah di unduhan Baku tidak punya tinggi di OpenStreetMap, jadi ditebak. Semua kota memakai gaya rumah Riviera.
+- Belum diperiksa: HP sungguhan dan Safari.

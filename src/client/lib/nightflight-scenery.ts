@@ -9,6 +9,7 @@ import { makeHoardingTex } from "./nightflight-barriers";
 import { createTowers, facadeTextures } from "./nightflight-buildings";
 import { fbm, mulberry, smooth } from "./nightflight-noise";
 import { buildForest, type TreeKind, type TreeSpot } from "./nightflight-vegetation";
+import { planHelicopter, type HeliOffset } from "./nightflight-heli";
 import { VENUES } from "./nightflight-venues";
 import { buildWater } from "./nightflight-water";
 
@@ -19,6 +20,7 @@ import { buildWater } from "./nightflight-water";
 // ============================================================================
 
 export interface Scenery {
+  sunTurn?: number; // degrees from east towards south that the whole sky turns, so that the sun stands where it does on race day
   moon?: number; // share of the usual night light, for venues with their own lamps or none at all
   street: boolean; // walls right at the track edge
   streetPaint?: boolean; // dashed road markings and crossings behind race markings
@@ -66,7 +68,7 @@ const SCENERY: Record<string, Partial<Scenery> & { base: Scenery }> = {
   "las-vegas": { base: DESERT, street: true, groundA: "#58503f", groundB: "#6f6450", hillsM: 420, treeCount: 500, moon: 0.14 },
   "marina-bay": { base: CITY, trees: ["palm", "broadleaf"], waterDeg: 90, hillsM: 0 },
   baku: { base: CITY, ground: "desert", waterDeg: 90, hillsM: 120, groundA: "#8a8070", groundB: "#a89d86", treeCount: 450 },
-  monaco: { base: CITY, streetPaint: false, moon: 0.5, armco: true, facade: "riviera", groundA: "#77726a", groundB: "#928b7e", hillsM: 0, treeCount: 3400 },
+  monaco: { base: CITY, sunTurn: 73, streetPaint: false, moon: 0.5, armco: true, facade: "riviera", groundA: "#77726a", groundB: "#928b7e", hillsM: 0, treeCount: 3400 },
   sirius: { base: CITY, waterDeg: 250, hillsM: 420, city: 120 },
   madring: { base: CITY, ground: "desert", groundA: "#9a8a64", groundB: "#b2a074", hillsM: 90, city: 260 },
 };
@@ -84,25 +86,34 @@ export interface VenueKit {
   group: THREE.Group; arch: THREE.Group;
   rand: () => number; uTime: { value: number };
   ground: (x: number, z: number) => { h: number; d: number };
+  /** Height of the terrain as it is drawn: its triangles are 14 m wide, so it differs a little from `ground`. */
+  surface: (x: number, z: number) => number;
   clear: (x: number, z: number, margin: number, pitMargin?: number) => boolean;
   /** The barrier on each side at every frame of `densifyCircuit(circuit, 3)`, without its quick steps: whatever runs along the track starts behind it. */
   front: [left: Float32Array, right: Float32Array];
   /** Moves a footprint behind the barriers while preserving its height above the ground. Null when no clear position is within `reach`. */
   settle: <T extends { x: number; y: number; z: number; inX: number; inZ: number }>(spot: T, half: number, deep: number, reach?: number) => T | null;
   claim: (x: number, z: number, r: number) => void;
+  /** True on claimed ground, round the pit lane and in the sea. */
+  taken: (x: number, z: number) => boolean;
   facing: (x: number, y: number, z: number, dirX: number, dirZ: number, sx?: number, sy?: number, sz?: number) => THREE.Matrix4;
   instance: (geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], parent: THREE.Group, colors?: THREE.Color[]) => void;
   keep: <T extends THREE.Texture | null>(texture: T) => T;
 }
 export interface Venue {
+  /** What has to be there before anything can be built, such as the map of a town. */
+  load?: () => Promise<unknown>;
   /** Reshapes the terrain; h is the generic height, d the distance to the track. */
   shape?: (x: number, z: number, h: number, d: number, circuit: BuiltCircuit3D) => number;
   /** Where woods stand: 0 open ground to 1 closed forest, the share of conifers in it, and tarmac (0..1) for car parks and paddocks. */
   woods?: (x: number, z: number, d: number, circuit: BuiltCircuit3D) => { wood: number; conifer: number; paved?: number };
   /** Runs before the generic props, so whatever it claims stays free of them. `skip` turns generic parts off. */
   build: (kit: VenueKit) => {
-    skip?: Array<"pit" | "stands" | "masts" | "bridges" | "city" | "trees">;
+    skip?: Array<"terrain" | "pit" | "stands" | "masts" | "bridges" | "city" | "trees">;
     applyAtmosphere?: (atmosphere: NightFlightAtmosphere) => void;
+    update?: (elapsedSec: number, camera: THREE.PerspectiveCamera) => void;
+    /** For real towns: the helicopter camera flies round whatever would hide the car. */
+    planHeli?: boolean;
   };
 }
 
@@ -110,9 +121,14 @@ export interface BuiltNightEnvironment {
   group: THREE.Group;
   architectureGroup: THREE.Group;
   applyAtmosphere: (atmosphere: NightFlightAtmosphere) => void;
-  update: (elapsedSec: number) => void;
+  update: (elapsedSec: number, camera: THREE.PerspectiveCamera) => void;
+  /** Where the helicopter camera belongs at a point of the lap; null = the usual place. */
+  heli: ((progress: number) => HeliOffset) | null;
   dispose: () => void;
 }
+
+/** Without its map a venue falls back to the generic scenery, so a failed download costs the town and not the race. */
+export const loadScenery = async (circuitId: string): Promise<void> => { await VENUES[circuitId]?.load?.().catch((error: unknown) => console.warn("3D scenery:", error)); };
 
 export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circuitId: string): BuiltNightEnvironment {
   const venue = VENUES[circuitId];
@@ -314,6 +330,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
   const claim = (x: number, z: number, r: number) => {
     for (let a = -r; a <= r; a += 8) for (let b = -r; b <= r; b += 8) if (a * a + b * b <= r * r) taken.add(`${cell(x + a)},${cell(z + b)}`);
   };
+  const isTaken = (x: number, z: number) => taken.has(`${cell(x)},${cell(z)}`) || inland(x, z) < 62 || pit.some((p) => (p[0] - x) ** 2 + (p[2] - z) ** 2 < 32 ** 2);
   const facing = (x: number, y: number, z: number, dirX: number, dirZ: number, sx = 1, sy = 1, sz = 1) => {
     const face = new THREE.Vector3(dirX, 0, dirZ).normalize();
     return new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(WORLD_UP, face), WORLD_UP, face).scale(new THREE.Vector3(sx, sy, sz)).setPosition(x, y, z);
@@ -335,8 +352,9 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     }
   };
 
-  const built = venue?.build({ circuit, sc, sides, cx, cz, radius, seaY, group, arch, rand, uTime, ground, clear, front, settle, claim, facing, instance, keep });
+  const built = venue?.build({ circuit, sc, sides, cx, cz, radius, seaY, group, arch, rand, uTime, ground, surface: (x, z) => onMesh(x, z).h, clear, front, settle, claim, taken: isTaken, facing, instance, keep });
   const skip = new Set(built?.skip);
+  terrain.visible = !skip.has("terrain");
 
   const white = new THREE.MeshStandardMaterial({ color: 0xcfd2d5, roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.6 });
   const concrete = new THREE.MeshStandardMaterial({ color: 0xa9a9a6, roughness: 0.92 });
@@ -549,7 +567,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
 
   const disposeAll = createDisposer(group, textures);
   return {
-    group,
+    group, heli: built?.planHeli ? planHelicopter(circuit, group) : null,
     architectureGroup: arch,
     applyAtmosphere: (a) => {
       const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
@@ -559,7 +577,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
       lampMat.emissiveIntensity = night * 3;
       built?.applyAtmosphere?.(a);
     },
-    update: (elapsedSec) => { uTime.value = elapsedSec; },
+    update: (elapsedSec, camera) => { uTime.value = elapsedSec; built?.update?.(elapsedSec, camera); },
     dispose: disposeAll,
   };
 }

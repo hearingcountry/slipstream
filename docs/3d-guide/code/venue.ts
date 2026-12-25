@@ -88,6 +88,15 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     claim(tx, tz, 10);
   }
 
+  /** What the engine gets back; recipes may add to it. */
+  const result: ReturnType<Venue["build"]> = {
+    skip: ["masts"], // our own posts replace the general ones
+    applyAtmosphere: (a) => {
+      const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
+      for (const job of nightJobs) job(night);
+    },
+  };
+
   // RECIPES GO HERE
 
   towers.flush(arch);
@@ -101,11 +110,5 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   }
   buildPeople(kit, crowd, arch);
 
-  return {
-    skip: ["masts"], // our own posts replace the general ones
-    applyAtmosphere: (a) => {
-      const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
-      for (const job of nightJobs) job(night);
-    },
-  };
+  return result;
 }

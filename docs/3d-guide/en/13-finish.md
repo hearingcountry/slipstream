@@ -15,7 +15,8 @@
 ## Licences and brands
 
 - **Do not copy** code, models, textures or sounds from another repo or game without written permission and a note in [DATA.md](../../DATA.md#sources-and-credits). Learning from how it looks is fine.
-- **Permission from the maker of a game may not cover what is inside it.** The Monaco Opus and Astra repos use OpenStreetMap data (ODbL licence, the source must be named visibly in the app), IGN aerial photos, and other assets with their own licences. Read their credits per asset before you move anything.
+- **Permission from the maker of a game may not cover what is inside it.** The Monaco Opus and Astra repos use OpenStreetMap data (ODbL licence, the source must be named visibly in the app), IGN aerial photos, and other assets with their own licences. Read their credits per asset before you move anything. What we took from Astra is listed in [NOTICE.md](../../../NOTICE.md).
+- **Maps from Recipe L** are OpenStreetMap data. The credit at the bottom of the screen must stay visible, and the file in `public/3d/` keeps the ODbL licence.
 - Prefer procedural. If you need an asset, use CC0 or attribution, and note its name, author, link and licence **right away**.
 - **No real brands, logos or sponsor names** on boards, buildings, boats or cars.
 - Famous buildings get our own shapes that remind people of the real ones. Do not write the real name of a hotel or company.

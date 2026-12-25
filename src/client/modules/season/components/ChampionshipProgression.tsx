@@ -25,6 +25,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
 import { EChartBox } from "@/components/charts/EChartBox";
+import { explainDriverStandings } from "@/components/charts/chart-explain";
 import { cn } from "@/lib/utils";
 import {
   describeDelta,
@@ -1872,6 +1873,32 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
     constructorSnapshotByRound,
   ]);
 
+  // Text summary, "Explain" finding and table of numbers for the WDC chart, all from driverTableData.
+  const driverRoundLabel =
+    activeDriverRound != null
+      ? `R${String(activeDriverRound).padStart(2, "0")}${activeDriverRace ? ` ${formatShortGpName(activeDriverRace.shortName)}` : ""}`
+      : null;
+  const driverExplain = useMemo(
+    () =>
+      explainDriverStandings(
+        driverTableData.map((row) => ({ code: row.driverCode, points: row.points })),
+        driverRoundLabel,
+      ),
+    [driverTableData, driverRoundLabel],
+  );
+  const driverNumbers = useMemo(
+    () => ({
+      caption: `Drivers' championship points${driverRoundLabel ? `, ${driverRoundLabel}` : ""}`,
+      headers: ["Pos", "Driver", "Pts"],
+      rows: driverTableData.map((row) => [
+        String(row.position),
+        row.driverCode,
+        formatPoints(row.points),
+      ]),
+    }),
+    [driverTableData, driverRoundLabel],
+  );
+
   // 4 Breathing Columns for Drivers: #, Driver (Avatar + Code + Name + Dashed Badge), W, Pts/Gap
   const driverColumns = useMemo<ColumnDef<DriverStandingTableRow, unknown>[]>(
     () => [
@@ -2259,6 +2286,9 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   onChartReady={handleChartReady}
                   height={driverChartHeight}
                   exportName={`slipstream-${season.year}-wdc-${viewMode}`}
+                  summary={driverExplain.summary}
+                  explain={driverExplain}
+                  dataTable={driverNumbers}
                 />
               ) : (
                 <div className="flex h-[320px] sm:h-[360px] items-center justify-center text-xs text-zinc-500">

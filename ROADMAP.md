@@ -9,10 +9,10 @@
 | Rencana | 5 |
 | Lanjutan | 7 |
 | Periksa | 3 |
-| Verifikasi | 13 |
-| Selesai | 8 |
+| Verifikasi | 11 |
+| Selesai | 10 |
 
-Kriteria selesai: **47/79** (59%).
+Kriteria selesai: **48/79** (61%).
 
 ## Fase
 
@@ -21,7 +21,7 @@ Kriteria selesai: **47/79** (59%).
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 22/23 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 13/19 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 4/15 |
-| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 6/15 |
+| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 7/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 2/7 |
 
 ## 1 · Fondasi
@@ -44,7 +44,7 @@ Kriteria selesai: **47/79** (59%).
 |---|---|---|---:|
 | [P01](docs/roadmap/02-pemula.md) | Verifikasi | Kamus ketuk | 1/2 |
 | [P02](docs/roadmap/02-pemula.md) | Verifikasi | Race in 60 Seconds | 2/3 |
-| [P03](docs/roadmap/02-pemula.md) | Verifikasi | Explain this chart | 2/2 |
+| [P03](docs/roadmap/02-pemula.md) | Selesai | Explain this chart | 2/2 |
 | [P04](docs/roadmap/02-pemula.md) | Selesai | Navigasi Race | 2/2 |
 | [P05](docs/roadmap/02-pemula.md) | Selesai | Grafik aksesibel | 1/1 |
 | [P06](docs/roadmap/02-pemula.md) | Verifikasi | Bebas spoiler | 0/2 |
@@ -71,7 +71,7 @@ Kriteria selesai: **47/79** (59%).
 | [E01](docs/roadmap/04-eksplorasi.md) | Verifikasi | Follow My Driver | 3/3 |
 | [E02](docs/roadmap/04-eksplorasi.md) | Rencana | Time Machine | 0/2 |
 | [E03](docs/roadmap/04-eksplorasi.md) | Lanjutan | Be the Strategist | 0/2 |
-| [E04](docs/roadmap/04-eksplorasi.md) | Verifikasi | How Close Was It? | 1/2 |
+| [E04](docs/roadmap/04-eksplorasi.md) | Selesai | How Close Was It? | 2/2 |
 | [E05](docs/roadmap/04-eksplorasi.md) | Verifikasi | Kartu berbagi | 2/2 |
 | [E06](docs/roadmap/04-eksplorasi.md) | Rencana | Beranda personal | 0/2 |
 | [E07](docs/roadmap/04-eksplorasi.md) | Rencana | Tebak sebelum replay | 0/2 |

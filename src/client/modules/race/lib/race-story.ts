@@ -59,23 +59,26 @@ export function buildRaceStory(input: RaceStoryInput): StoryLine[] {
   // "Led" is claimed only when the lap-by-lap data has a P1 entry for every lap of the winner's race.
   const total = winner.laps ?? 0;
   const ahead = new Set(laps.filter((l) => l.driverCode === winner.driverCode && l.position === 1).map((l) => l.lap));
-  if (grid === 1 && total > 0 && Array.from({ length: total }, (_, i) => i + 1).every((n) => ahead.has(n))) {
-    head += `, ahead at the end of all ${total} laps`;
-  }
-  lines.push({ key: "winner", text: `${head}.`, lap: null });
+  const leadAtEnd = grid === 1 && total > 0 && Array.from({ length: total }, (_, i) => i + 1).every((n) => ahead.has(n));
+  if (leadAtEnd) head += `, ahead at the end of all ${total} laps`;
+  // The finish is the lap the line can link to: the last lap, when the lead claim is made.
+  lines.push({ key: "winner", text: `${head}.`, lap: leadAtEnd ? total : null });
 
-  // Biggest climb from the grid among classified finishers.
+  // Biggest climb from the grid among classified finishers, the winner included.
+  // Ties go to the better finish, whatever the row order.
   let mover: RaceResultRow | null = null;
   let best = 2; // at least 3 places to be worth a line
   for (const r of results) {
-    if (r.positionNumber === 1 || r.positionNumber == null || r.gridPosition == null || r.gridPosition < 1) continue;
+    if (r.positionNumber == null || r.gridPosition == null || r.gridPosition < 1) continue;
     const gained = r.gridPosition - r.positionNumber;
-    if (gained > best) {
+    const tie = gained === best && mover !== null && r.positionNumber < (mover.positionNumber ?? Infinity);
+    if (gained > best || tie) {
       best = gained;
       mover = r;
     }
   }
-  if (mover) {
+  // The winner's climb is already in the winner line ("up N places from PG"), so no second line.
+  if (mover && mover !== winner) {
     lines.push({
       key: "mover",
       text: `Biggest climb: ${surname(mover.driverName)}, P${mover.gridPosition} to P${mover.positionNumber} (+${best}).`,
@@ -120,6 +123,15 @@ export function buildRaceStory(input: RaceStoryInput): StoryLine[] {
 
   if (input.hasRain) {
     lines.push({ key: "wet", text: `Wet ${noun}: rain in ${Math.round(input.rainShare * 100)}% of the weather readings.`, lap: null });
+  }
+
+  // Points for the top three classified scorers. Championship standings are not in this input, so no lead change is claimed.
+  const scorers = results
+    .filter((r) => r.positionNumber != null && r.points > 0)
+    .sort((a, b) => (a.positionNumber ?? 0) - (b.positionNumber ?? 0))
+    .slice(0, 3);
+  if (scorers.length > 0) {
+    lines.push({ key: "points", text: `Points: ${scorers.map((r) => `${surname(r.driverName)} ${r.points}`).join(", ")}.`, lap: null });
   }
   return lines;
 }

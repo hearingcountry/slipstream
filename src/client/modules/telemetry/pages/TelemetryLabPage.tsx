@@ -158,6 +158,11 @@ function pickDefaultSession(sessions: string[]): string {
   return sessions[sessions.length - 1] ?? "Qualifying";
 }
 
+/** The session to show when the one asked for is not on this weekend: Race if it ran, else the usual default. */
+function fallbackSession(sessions: string[]): string {
+  return sessions.includes("Race") ? "Race" : pickDefaultSession(sessions);
+}
+
 function resolveCompatibleSession(available: string[], targetSession: string): string {
   if (available.length === 0) return targetSession;
   if (available.includes(targetSession)) return targetSession;
@@ -301,6 +306,8 @@ export function TelemetryLabPage() {
 
   // Active session & primary session-level payloads (laps + corners)
   const [activeSession, setActiveSession] = useState<string>("");
+  // Set when the URL asked for a session this weekend lacks; kept after the URL is rewritten to the one shown.
+  const [sessionFallback, setSessionFallback] = useState<{ requested: string; shown: string } | null>(null);
   const [lapsBundle, setLapsBundle] = useState<SessionLapsBundleResponse | null>(null);
   const [corners, setCorners] = useState<TiCornersRaw | null>(null);
   const [sessionLoading, setSessionLoading] = useState(false);
@@ -351,6 +358,7 @@ export function TelemetryLabPage() {
     setRaceDetail(null);
     setCircuitRaces([]);
     setActiveSession("");
+    setSessionFallback(null);
     setLapsBundle(null);
     setCorners(null);
     setSlotSpecs([]);
@@ -463,12 +471,16 @@ export function TelemetryLabPage() {
     const ordered = sortSessions(raceDetail.race.tiSessions ?? []);
     if (ordered.length === 0) return;
 
+    const missing = urlSession && !ordered.includes(urlSession) ? urlSession : null;
     const nextSession =
       urlSession && ordered.includes(urlSession)
         ? urlSession
-        : activeSession && ordered.includes(activeSession)
-          ? activeSession
-          : pickDefaultSession(ordered);
+        : missing
+          ? fallbackSession(ordered)
+          : activeSession && ordered.includes(activeSession)
+            ? activeSession
+            : pickDefaultSession(ordered);
+    if (missing) setSessionFallback({ requested: missing, shown: nextSession });
 
     if (nextSession !== activeSession) {
       setActiveSession(nextSession);
@@ -556,7 +568,9 @@ export function TelemetryLabPage() {
       .map((c) => c.trim().toUpperCase())
       .filter((c, idx, arr) => c.length > 0 && driverGroupByCode.has(c) && arr.indexOf(c) === idx)
       .slice(0, 3);
-    const parsedUrlLaps = (urlLaps ?? "")
+    // Laps belong to the session in the URL; after a fallback they would name laps of another session.
+    const lapsForSession = urlSession && urlSession !== activeSession ? null : urlLaps;
+    const parsedUrlLaps = (lapsForSession ?? "")
       .split(",")
       .map((v) => Number(v.trim()));
 
@@ -703,6 +717,7 @@ export function TelemetryLabPage() {
     hydratedSessionKey,
     driversWithLaps,
     driverGroupByCode,
+    urlSession,
     urlDrivers,
     urlLaps,
     urlCompare,
@@ -1431,6 +1446,7 @@ export function TelemetryLabPage() {
     setHydratedSessionKey("");
     setActiveSession(nextSession);
     setSession(nextSession);
+    setSessionFallback(null);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set("session", nextSession);
     nextParams.delete("laps");
@@ -1754,7 +1770,7 @@ export function TelemetryLabPage() {
                         type="button"
                         onClick={() => handleSelectSession(ses)}
                         className={cn(
-                          "data-touch-target h-9 rounded border px-2.5 font-mono text-xs font-semibold transition cursor-pointer sm:h-7 sm:px-2",
+                          "h-9 rounded border px-2.5 font-mono text-xs font-semibold transition cursor-pointer sm:h-7 sm:px-2",
                           isActive
                             ? "border-red-500/50 bg-brand text-white shadow-sm shadow-red-950/60"
                             : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",
@@ -1986,6 +2002,12 @@ export function TelemetryLabPage() {
           </TelemetryMoreMenu>
         </div>
       </div>
+
+      {sessionFallback && (
+        <p role="status" className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-zinc-300">
+          {sessionFallback.requested} is not part of this weekend, so {sessionFallback.shown} is shown.
+        </p>
+      )}
 
       {/* Top-Level Error State */}
       {(raceError || sessionError) && (

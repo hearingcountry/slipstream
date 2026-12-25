@@ -1,0 +1,40 @@
+# 4 · Eksplorasi
+
+[Roadmap dan aturan kerja](README.md) · [Validasi](validasi.md)
+
+| ID | Status | Pekerjaan (kriteria di bawah tabel) | Konteks / bukti |
+|---|---|---|---|
+| E01 | Rencana | **Follow My Driver** · kriteria E01.1–E01.3 | Hormati P06 bila aktif. |
+| E02 | Rencana | **Time Machine** · kriteria E02.1–E02.2 | Uji musim dengan aturan poin berbeda dan data tidak lengkap. |
+| E03 | Lanjutan | **Be the Strategist** · kriteria E03.1–E03.2 | Gunakan simulator yang ada dan P08. |
+| E04 | Rencana | **How Close Was It?** · kriteria E04.1–E04.2 | Uji 0,150 detik pada 300 km/jam ≈ 12,5 m. |
+| E05 | Lanjutan | **Kartu berbagi** · kriteria E05.1–E05.2 | Cek [NOTICE](../../NOTICE.md) dan hak setiap aset. Bedakan dari ekspor grafik P05. |
+| E06 | Rencana | **Beranda personal** · kriteria E06.1–E06.2 | Gunakan preferensi E01, uji kunjungan pertama. |
+| E07 | Rencana | **Tebak sebelum replay** · kriteria E07.1–E07.2 | Gunakan P06 dan P02. Bedakan dari simulasi pit E03. |
+
+## Kriteria selesai
+
+Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit, hasil uji, atau catatan verifikasi). Status tetap di tabel.
+
+- **E01** · Follow My Driver
+  - [ ] E01.1 Simpan pilihan lokal tanpa akun.
+  - [ ] E01.2 Tampilkan hasil, perubahan poin, rekan setim, radio dan lap yang tersedia.
+  - [ ] E01.3 Bisa dihapus.
+- **E02** · Time Machine
+  - [ ] E02.1 Pilih tahun dan ronde.
+  - [ ] E02.2 Klasemen, peluang juara dan hasil hanya memakai data sampai saat itu.
+- **E03** · Be the Strategist
+  - [ ] E03.1 Pilih pit atau bertahan saat kejadian historis.
+  - [ ] E03.2 Tampilkan keputusan asli dan simulasi berlabel terpisah.
+- **E04** · How Close Was It?
+  - [ ] E04.1 Ubah selisih waktu menjadi visual jarak dua mobil.
+  - [ ] E04.2 Nyatakan asumsi kecepatan konstan dan satuan.
+- **E05** · Kartu berbagi
+  - [ ] E05.1 Hasil, comeback, duel atau sirkuit dalam format 9:16 dan 1:1.
+  - [ ] E05.2 Uji unduh di HP, atribusi dan mode spoiler.
+- **E06** · Beranda personal
+  - [ ] E06.1 Pilih urutan ringkasan, favorit dan pintasan.
+  - [ ] E06.2 Sediakan reset ke urutan bawaan.
+- **E07** · Tebak sebelum replay
+  - [ ] E07.1 Pilih prediksi sebelum hasil terungkap.
+  - [ ] E07.2 Buka kejadian per lap.

@@ -23,6 +23,7 @@ import { ReuiSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { hasLapData } from "@shared/f1-constants";
 import { RACE_VIEWS, parseRaceView } from "@/lib/race-views";
+import { crossPageSearch } from "@/lib/cross-page-links";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -42,7 +43,7 @@ export function AppShell({ children }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const mobileMenu = useRef<HTMLDialogElement>(null);
-  const { selectedSeason, selectedRound, setSeason, setRound } = useSlipstreamStore();
+  const { selectedSeason, selectedRound, selectedSession, setSeason, setRound } = useSlipstreamStore();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -109,6 +110,10 @@ export function AppShell({ children }: AppShellProps) {
   // Round for links: the route's own, else the one picked this visit, else the latest with a winner.
   const routeRound = Number(cleanPath.match(/^\/\d{4}\/race\/(\d+)/)?.[1]) || null;
   const activeRound = routeRound ?? (selectedRound > 0 ? selectedRound : (latestPlayedRound(races) ?? 1));
+
+  // Bottom-nav links keep the session on screen (store default when the URL has none) and the driver focus.
+  const pageQuery = new URLSearchParams(location.search);
+  const linkSession = pageQuery.get("session") || selectedSession;
 
   const isTelemetryRoute = location.pathname.includes("/telemetry");
   const isRaceRoute = location.pathname.includes("/race/");
@@ -286,8 +291,8 @@ export function AppShell({ children }: AppShellProps) {
           <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2 py-1.5">
             {[
               { to: `/${selectedSeason}`, label: "Season", icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute && !isRadioRoute },
-              { to: `/${selectedSeason}/race/${activeRound}?session=Race`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
-              ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/telemetry?session=Race`, label: "Telemetry", icon: Activity, active: isTelemetryRoute }] : []),
+              { to: `/${selectedSeason}/race/${activeRound}${crossPageSearch(pageQuery, "race", linkSession)}`, label: "Race", icon: Flag, active: isRaceRoute && !isTelemetryRoute },
+              ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/telemetry${crossPageSearch(pageQuery, "telemetry", linkSession)}`, label: "Telemetry", icon: Activity, active: isTelemetryRoute }] : []),
               { to: `/atlas?year=${selectedSeason}`, label: "Atlas", icon: Globe2, active: isAtlasRoute },
             ].map(({ to, label, icon: Icon, active }) => (
               <Link key={label} to={to} aria-current={active ? "page" : undefined}

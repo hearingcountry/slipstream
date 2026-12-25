@@ -149,29 +149,30 @@
  * Touch target floor.
  *
  * Dense telemetry surfaces pack 10 px micro-toggles into tight rows, which
- * clears the visual density but drops below the 24 px minimum hit area on a
- * touch device. Pseudo-elements extend the tappable region without changing
- * the layout, so nothing shifts.
+ * clears the visual density but drops below the 44 px target on a touch
+ * device. Pseudo-elements extend the tappable region without changing the
+ * layout, so nothing shifts. Markup marks these with the class
+ * `data-touch-target` (not an attribute), so the selector matches the class.
+ * A 44 px area reaches 10 px past each edge, so two marked buttons closer than
+ * 20 px overlap. Stacked rows that fail this (track-mode pills, session pills)
+ * drop the marker: their 24-28 px boxes meet WCAG 2.2 AA 2.5.8. The replay
+ * Play button keeps its marker because its row gives it 20 px of clearance.
+ * shortcut: 24-28 px on those rows, upgrade when the row gets 20 px+ spacing or a finger test asks for 44 px.
  */
 @media (pointer: coarse) {
-  button[data-touch-target],
-  a[data-touch-target] {
+  /* :not(.absolute) keeps absolutely placed buttons (EChartBox export) out of flow. */
+  button.data-touch-target:not(.absolute),
+  a.data-touch-target:not(.absolute) {
     position: relative;
   }
 
-  button[data-touch-target]::after,
-  a[data-touch-target]::after {
+  button.data-touch-target::after,
+  a.data-touch-target::after {
     content: "";
     position: absolute;
     inset: 50% 0 50% 0;
-    min-height: 24px;
-    transform: translateY(-50%);
-  }
-
-  /* The pseudo-element must receive the tap for the enlarged area to count. */
-  button[data-touch-target]::after,
-  a[data-touch-target]::after {
     min-height: 44px;
+    transform: translateY(-50%);
   }
 }
 

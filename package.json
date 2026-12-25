@@ -16,6 +16,7 @@
     "check:data": "tsx --tsconfig tsconfig.app.json scripts/check-weather.ts",
     "check:standings": "tsx --tsconfig tsconfig.app.json scripts/check-standings.ts",
     "check:story": "tsx --tsconfig tsconfig.app.json scripts/check-story.ts",
+    "check:race-time": "tsx --tsconfig tsconfig.app.json scripts/check-race-local-time.ts",
     "check:constructors": "tsx --tsconfig tsconfig.app.json scripts/check-constructor-history.ts",
     "check:historic": "tsx --tsconfig tsconfig.app.json scripts/check-historic.ts",
     "check:radio": "tsx --tsconfig tsconfig.app.json scripts/check-radio.ts",
@@ -26,7 +27,13 @@
     "db:migrate:local": "wrangler d1 migrations apply slipstream-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply slipstream-db --remote",
     "sync": "tsx scripts/sync-season.ts",
-    "sync:2026": "tsx scripts/sync-season.ts --season 2026"
+    "sync:2026": "tsx scripts/sync-season.ts --season 2026",
+    "roadmap": "node scripts/roadmap/cli.mjs",
+    "roadmap:check": "node scripts/roadmap/cli.mjs check",
+    "roadmap:sync": "node scripts/roadmap/cli.mjs sync",
+    "roadmap:show": "node scripts/roadmap/cli.mjs show",
+    "roadmap:next": "node scripts/roadmap/cli.mjs next",
+    "roadmap:test": "node --test scripts/roadmap/parse.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",

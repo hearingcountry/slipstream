@@ -30,6 +30,23 @@ assert.ok(climb.includes("Biggest climb: Hamilton, P9 to P3 (+6)."));
 assert.equal(text({ ...base, results: [results[0], row({ positionNumber: 2, gridPosition: 3 }), row({ positionNumber: 3, gridPosition: 4 })] }).some((t) => t.startsWith("Biggest")), false, "+1 and +2 are not a story");
 assert.equal(text({ ...base, results: [row({ ...results[0], gridPosition: 4 }), results[1]] })[0], "Verstappen won the race by 1.672s, up 3 places from P4.");
 
+// The winner can be the biggest climber: the winner line states the gain, and no second line repeats it.
+const ace = row({ positionNumber: 1, driverCode: "ACE", driverName: "Alpha Ace", gridPosition: 10 });
+const berger = row({ positionNumber: 4, driverCode: "BER", driverName: "Bo Berger", gridPosition: 8 });
+assert.deepEqual(text({ ...base, results: [ace, berger] }), ["Ace won the race, up 9 places from P10."], "winner +9 beats +4: winner line only, no contradiction");
+// Winner gains less than another car: the other car gets the line, the winner line keeps its own gain.
+assert.deepEqual(text({ ...base, results: [row({ ...ace, gridPosition: 2 }), berger] }), ["Ace won the race, up 1 place from P2.", "Biggest climb: Berger, P8 to P4 (+4)."], "winner +1 loses to +4");
+// Tie at +4: the better finish (the winner) keeps it, so no line for the other car.
+assert.deepEqual(text({ ...base, results: [row({ ...ace, gridPosition: 5 }), berger] }), ["Ace won the race, up 4 places from P5."], "tie at +4: better finish wins");
+// Tie between two non-winners at +3: the better finish is named, whatever the row order.
+const p2 = row({ positionNumber: 2, driverCode: "P2X", driverName: "Carl Second", gridPosition: 5 });
+const p3 = row({ positionNumber: 3, driverCode: "P3X", driverName: "Dan Third", gridPosition: 6 });
+assert.ok(text({ ...base, results: [results[0], p3, p2] }).includes("Biggest climb: Second, P5 to P2 (+3)."), "tie at +3: P2 beats P3 regardless of order");
+// No grid data: no climb line, and the winner line has no "up N places".
+assert.deepEqual(text({ ...base, results: [row({ ...ace, gridPosition: null }), row({ positionNumber: 2, driverName: "Bo Berger", gridPosition: null })] }), ["Ace won the race."], "no grid, no climb");
+// A retirement (no classified position) never counts as a climb, even from a deep grid slot.
+assert.equal(text({ ...base, results: [results[0], row({ positionNumber: null, driverCode: "RET", driverName: "Rex Retired", gridPosition: 20 })] }).some((t) => t.startsWith("Biggest")), false, "retirement is not a climb");
+
 // Neutralisations.
 const sc = buildRaceStory({ ...base, bands: [{ startLap: 12, endLap: 15, status: "4" }, { startLap: 40, endLap: 40, status: "4" }, { startLap: 30, endLap: 31, status: "6" }] }).find((l) => l.key === "neutral");
 assert.equal(sc?.text, "2 safety cars (5 laps: 12–15, 40), 1 VSC (2 laps: 30–31).");
@@ -47,6 +64,27 @@ assert.equal(fl([])?.text, "Fastest lap: Piastri, 1:27.335.");
 
 // Weather and the replay helper.
 assert.ok(text({ ...base, hasRain: true, rainShare: 0.381 }).includes("Wet race: rain in 38% of the weather readings."));
+
+// Finish link: the winner line links to the last lap only when the lead-at-the-end claim is made.
+assert.equal(buildRaceStory({ ...base, laps: lead([1, 2, 3]) })[0].lap, 3, "lead claim links to the final lap");
+assert.equal(buildRaceStory({ ...base, laps: lead([1, 3]) })[0].lap, null, "no lead claim, no finish link");
+
+// Points: the top three classified scorers in finishing order, as the last line. No points data, no line.
+const scored = [
+  row({ positionNumber: 1, driverCode: "VER", driverName: "Max Verstappen", gridPosition: 1, points: 25 }),
+  row({ positionNumber: 2, driverCode: "PIA", driverName: "Oscar Piastri", gridPosition: 5, points: 18 }),
+  row({ positionNumber: 3, driverCode: "HAM", driverName: "Lewis Hamilton", gridPosition: 9, points: 15 }),
+  row({ positionNumber: 4, driverCode: "NOR", driverName: "Lando Norris", gridPosition: 3, points: 12 }),
+  row({ positionNumber: null, driverCode: "RET", driverName: "Rex Retired", gridPosition: 20, points: 0 }),
+];
+const lastLine = (i: Parameters<typeof buildRaceStory>[0]) => {
+  const lines = buildRaceStory(i);
+  return lines[lines.length - 1];
+};
+assert.deepEqual(lastLine({ ...base, results: scored }), { key: "points", text: "Points: Verstappen 25, Piastri 18, Hamilton 15.", lap: null }, "top three scorers, no fourth");
+assert.equal(lastLine({ ...base, results: scored, hasRain: true, rainShare: 0.2 }).key, "points", "points comes after the weather line");
+assert.equal(lastLine({ ...base, session: "Sprint", results: scored }).text, "Points: Verstappen 25, Piastri 18, Hamilton 15.", "sprint points use the sprint results");
+assert.equal(buildRaceStory(base).some((l) => l.key === "points"), false, "no points data, no points line");
 
 // Track status bands: real 2026 timelines (raw track_status + each lap's end time), checked against the raw events by hand.
 // Format per band: status:startLap-endLap.

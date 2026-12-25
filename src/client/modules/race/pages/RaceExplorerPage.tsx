@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { AlertCircle, ArrowLeft, RefreshCw } from "@/components/ui/icons";
 import type {
@@ -105,6 +105,8 @@ export function RaceExplorerPage() {
   const [radio, setRadio] = useState<TiTeamRadioRaw | null>(null);
   const [sessionLoading, setSessionLoading] = useState(false);
   const [lapsUnavailableMsg, setLapsUnavailableMsg] = useState<string | null>(null);
+  // Set when the URL asked for a session this weekend lacks; kept after the URL is rewritten to the one shown.
+  const [sessionFallback, setSessionFallback] = useState<{ requested: string; shown: string } | null>(null);
 
   const lapData = hasLapData(year);
   const activeTab = parseRaceView(searchParams.get("tab"), year);
@@ -152,6 +154,7 @@ export function RaceExplorerPage() {
     setRcm(null);
     setRadio(null);
     setLapsUnavailableMsg(null);
+    setSessionFallback(null);
 
     api
       .getRaceDetail(year, round)
@@ -187,10 +190,28 @@ export function RaceExplorerPage() {
     if (!lapData) return "Race";
     if (availableSessions.length === 0) return selectedSession || "Race";
     if (urlSession && availableSessions.includes(urlSession)) return urlSession;
+    // A requested session this weekend lacks falls back to Race (see the note above the hero).
+    if (urlSession) return availableSessions.includes("Race") ? "Race" : availableSessions[availableSessions.length - 1];
     if (availableSessions.includes(selectedSession)) return selectedSession;
     if (availableSessions.includes("Race")) return "Race";
     return availableSessions[availableSessions.length - 1];
   }, [availableSessions, selectedSession, urlSession, lapData]);
+
+  // A session this weekend lacks shows Race (activeSession) and says so. The URL is rewritten with replace,
+  // so Back does not return to the missing session; the note is state so it survives that rewrite.
+  useEffect(() => {
+    if (!urlSession || availableSessions.length === 0 || availableSessions.includes(urlSession)) return;
+    if (urlSession === activeSession) return; // no Race to fall back to: the URL already names what is shown
+    setSessionFallback({ requested: urlSession, shown: activeSession });
+    setSearchParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev);
+        updated.set("session", activeSession);
+        return updated;
+      },
+      { replace: true },
+    );
+  }, [urlSession, availableSessions, activeSession, setSearchParams]);
 
   // Keep store aligned when fallback session differs on a weekend without the previous session
   useEffect(() => {
@@ -207,6 +228,7 @@ export function RaceExplorerPage() {
   const handleSessionChange = useCallback(
     (next: string) => {
       setSession(next);
+      setSessionFallback(null);
       setSearchParams(
         (prev) => {
           const updated = new URLSearchParams(prev);
@@ -446,6 +468,11 @@ export function RaceExplorerPage() {
 
   return (
     <div className="space-y-5">
+      {sessionFallback && (
+        <p role="status" className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-zinc-300">
+          {sessionFallback.requested} is not part of this weekend, so {sessionFallback.shown} is shown.
+        </p>
+      )}
       {/* Compact Hero Header + Session Switcher */}
       <RaceHeroHeader
         year={year}
@@ -487,8 +514,8 @@ export function RaceExplorerPage() {
       {!lapData && (
         <p className="text-sm text-zinc-400">
           {year < FIRST_PIT_STOP_SEASON
-            ? "This page shows results and qualifying only. Pit stop times start in 1994, and lap times, telemetry, tyres, weather and radio start in 2018."
-            : "This page shows results, qualifying and pit stops. Lap times, telemetry, tyres, weather and radio start in 2018."}
+            ? "Results and qualifying only. Pit stop times start in 1994; lap times, telemetry, tyres, weather and radio in 2018."
+            : "Results, qualifying and pit stops. Lap times, telemetry, tyres, weather and radio start in 2018."}
         </p>
       )}
 
@@ -505,11 +532,14 @@ export function RaceExplorerPage() {
         <div className="sticky top-14 z-30 -mx-3 border-y border-white/[0.06] bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5 lg:in-data-[sidebar=open]:hidden">
           <div ref={tabScroller} className="flex w-full overflow-x-auto">
             <TabsList className="min-w-full shrink-0 flex-nowrap justify-start">
-              {raceViews.map(({ id, label, icon: Icon, color }) => (
-                <TabsTrigger key={id} value={id} className="shrink-0 whitespace-nowrap">
-                  <Icon className={`h-3.5 w-3.5 ${color}`} />
-                  {label}
-                </TabsTrigger>
+              {raceViews.map(({ id, label, icon: Icon, color, group }, i) => (
+                <Fragment key={id}>
+                  {i > 0 && raceViews[i - 1].group !== group && <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/10" />}
+                  <TabsTrigger value={id} className="shrink-0 whitespace-nowrap">
+                    <Icon className={`h-3.5 w-3.5 ${color}`} />
+                    {label}
+                  </TabsTrigger>
+                </Fragment>
               ))}
             </TabsList>
           </div>

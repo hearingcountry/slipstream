@@ -211,7 +211,8 @@ export function AppShell({ children }: AppShellProps) {
       <span className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-primary text-white shadow-[0_1px_0_rgba(255,255,255,0.18)_inset] transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover/brand:scale-[1.06]">
         <SlipstreamMark className="size-[22px]" title="Slipstream" />
       </span>
-      <span className="font-display text-sm font-bold tracking-[-0.02em] text-white">
+      {/* Below 390 px the wordmark hides so the header fits 320 px; the mark keeps the name (title on the SVG). */}
+      <span className="font-display text-sm font-bold tracking-[-0.02em] text-white max-[389px]:sr-only">
         Slipstream
       </span>
     </Link>

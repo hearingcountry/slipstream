@@ -22,7 +22,7 @@ interface PodiumEntry {
 /**
  * "Latest race in 60 seconds": a beginner entry point. Every sentence is built
  * from numbers already present on the season overview, so nothing is invented.
- * `compact` renders only the one-row link that phones show above the standings; the full card is sm+ only.
+ * `compact` renders the phone card above the standings (sm:hidden); the full card is sm+ only.
  */
 export function LatestRaceInSixty({ overview, compact = false }: { overview: SeasonOverviewResponse; compact?: boolean }) {
   const { season, races, resultsMatrix, driverStandingsFinal, kpis } = overview;
@@ -47,17 +47,40 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
 
   const label = race.round >= season.totalRounds ? "Final race" : "Latest race";
   const winner = podium[0];
+  const winnerName = winner?.name ?? race.winnerDriverName;
   const gpName = formatShortGpName(race.shortName);
   if (compact) {
+    // Grid 0 means pit-lane start, so it is hidden like a missing grid.
+    const startPosition = winner?.grid != null && winner.grid > 0 ? winner.grid : null;
+    const winnerDetail = [winner?.teamName, startPosition != null ? `Start P${startPosition}` : null].filter(Boolean).join(" · ");
+    const championLeader = kpis.wdcLeader;
     return (
       <Link
         to={`/${season.year}/race/${race.round}?session=Race`}
-        className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 text-sm text-zinc-400 sm:hidden"
+        className="flex min-h-11 min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm sm:hidden"
       >
-        <span className="min-w-0 truncate">
-          {label} · <span className="font-semibold text-white">R{race.round} {gpName}</span>
+        <span className="text-zinc-400">{label} · R{race.round}</span>
+        <span className="truncate text-lg font-bold tracking-tight text-white">{gpName}</span>
+        {winnerName && (
+          <span className="grid min-w-0 gap-0.5">
+            <span className="text-xs text-zinc-400">Race winner</span>
+            <span className="flex min-w-0 items-center gap-2 font-semibold text-white">
+              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: winner?.color }} />
+              <span className="min-w-0 truncate">{winnerName}</span>
+            </span>
+            {winnerDetail && <span className="truncate text-xs text-zinc-400">{winnerDetail}</span>}
+          </span>
+        )}
+        {championLeader && (
+          <span className="grid min-w-0 gap-0.5">
+            <span className="text-xs text-zinc-400">Championship leader</span>
+            <span className="truncate font-semibold text-white">{championLeader.name}</span>
+          </span>
+        )}
+        <span className="inline-flex items-center gap-1.5 font-medium text-white">
+          Read the race story
+          <ArrowRight aria-hidden="true" className="size-4" />
         </span>
-        <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
       </Link>
     );
   }
@@ -69,7 +92,6 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
     : null;
 
   const sentences: string[] = [];
-  const winnerName = winner?.name ?? race.winnerDriverName;
   if (winnerName) {
     const grid = winner?.grid;
     const team = winner?.teamName ? ` for ${winner.teamName}` : "";

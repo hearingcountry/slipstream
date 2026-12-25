@@ -26,6 +26,7 @@ import type { EChartsOption } from "@/lib/echarts";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { Badge } from "@/components/ui/badge";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -690,7 +691,7 @@ export function CircuitDossierPanel({
                   <span>How pole laps got faster</span>
                 </div>
                 <p className="mt-0.5 text-xs text-zinc-500">
-                  Pole lap time at this circuit, year by year. {polePoints.length > 9 && "Layouts changed over time, so not every year can be compared."}
+                  <GlossaryTerm term="Pole position">Pole</GlossaryTerm> lap time at this circuit, year by year. {polePoints.length > 9 && "Layouts changed over time, so not every year can be compared."}
                 </p>
               </div>
 

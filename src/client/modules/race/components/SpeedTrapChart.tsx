@@ -3,6 +3,7 @@ import type { EChartsOption } from "@/lib/echarts";
 import { Gauge } from "@/components/ui/icons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import { cn } from "@/lib/utils";
@@ -298,7 +299,7 @@ export function SpeedTrapChart({
             )}
           </div>
           <CardDescription>
-            {METRIC_META[effectiveMetric].desc} — peak velocity (km/h) &amp; delta to P1 in {activeSession}.
+            {METRIC_META[effectiveMetric].desc} — peak velocity (km/h) &amp; delta to <GlossaryTerm term="P1" /> in {activeSession}.
           </CardDescription>
         </div>
 

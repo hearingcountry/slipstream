@@ -16,6 +16,8 @@ interface SlipstreamState {
   selectedSession: string;
   /** Hides race winners and podiums until the user reveals a race. */
   spoilerFree: boolean;
+  /** Driver the reader follows (E01). Stored by driver id, on this device only. Null = nobody followed. */
+  followedDriverId: string | null;
 
   // Race Explorer filters
   fuelCorrected: boolean;
@@ -42,6 +44,7 @@ interface SlipstreamState {
   setRound: (round: number) => void;
   setSession: (session: string) => void;
   setSpoilerFree: (val: boolean) => void;
+  setFollowedDriverId: (driverId: string | null) => void;
   setFuelCorrected: (val: boolean) => void;
   setCleanLapsOnly: (val: boolean) => void;
   setSelectedRaceDrivers: (drivers: string[]) => void;
@@ -67,6 +70,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       selectedRound: 0,
       selectedSession: "Race",
       spoilerFree: false,
+      followedDriverId: null,
 
       fuelCorrected: false,
       cleanLapsOnly: true,
@@ -124,6 +128,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
               },
         ),
       setSpoilerFree: (val) => set({ spoilerFree: val }),
+      setFollowedDriverId: (driverId) => set({ followedDriverId: driverId }),
       setFuelCorrected: (val) => set({ fuelCorrected: val }),
       setCleanLapsOnly: (val) => set({ cleanLapsOnly: val }),
       setSelectedRaceDrivers: (drivers) => set({ selectedRaceDrivers: drivers }),
@@ -158,6 +163,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
         selectedSeason: state.selectedSeason,
         language: state.language,
         spoilerFree: state.spoilerFree,
+        followedDriverId: state.followedDriverId,
         fuelCorrected: state.fuelCorrected,
         cleanLapsOnly: state.cleanLapsOnly,
         showStraightModeZones: state.showStraightModeZones,

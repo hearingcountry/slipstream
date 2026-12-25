@@ -39,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
+import { FollowDriverButton } from "../components/FollowDriverButton";
 import { Combobox } from "@/components/ui/combobox";
 import type { SelectOption } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -975,6 +976,7 @@ export function DriverDossierPage() {
                   Team radio
                 </Link>
               )}
+              <FollowDriverButton driverId={driver.driverId} />
             </div>
           </div>
 

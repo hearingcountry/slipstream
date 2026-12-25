@@ -149,29 +149,26 @@
  * Touch target floor.
  *
  * Dense telemetry surfaces pack 10 px micro-toggles into tight rows, which
- * clears the visual density but drops below the 24 px minimum hit area on a
- * touch device. Pseudo-elements extend the tappable region without changing
- * the layout, so nothing shifts.
+ * clears the visual density but drops below the 44 px target on a touch
+ * device. Pseudo-elements extend the tappable region without changing the
+ * layout, so nothing shifts. Markup marks these with the class
+ * `data-touch-target` (not an attribute), so the selector matches the class.
+ * shortcut: 44 px areas can overlap neighbouring 24 px buttons in stacked rows,
+ * verify by touch on a phone and tighten per row if taps land on the wrong one.
  */
 @media (pointer: coarse) {
-  button[data-touch-target],
-  a[data-touch-target] {
+  button.data-touch-target,
+  a.data-touch-target {
     position: relative;
   }
 
-  button[data-touch-target]::after,
-  a[data-touch-target]::after {
+  button.data-touch-target::after,
+  a.data-touch-target::after {
     content: "";
     position: absolute;
     inset: 50% 0 50% 0;
-    min-height: 24px;
-    transform: translateY(-50%);
-  }
-
-  /* The pseudo-element must receive the tap for the enlarged area to count. */
-  button[data-touch-target]::after,
-  a[data-touch-target]::after {
     min-height: 44px;
+    transform: translateY(-50%);
   }
 }
 

@@ -191,3 +191,18 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Kecepatan bingkai belum bisa dibandingkan dengan andal di sesi ini. Bingkai yang benar-benar digambar dalam 5 detik saat main: Tinggi 2,7 dan 3 fps, Hemat 3 dan 4,2 fps. Build F07 (sebelum S01) 3 fps dalam kondisi yang sama, jadi perubahan ini tidak memperlambat. Waktu GPU lewat EXT_disjoint_timer_query tidak pernah muncul di Chrome ini. GPU: AMD Radeon (ANGLE D3D11), DPR 1, sehingga batas DPR tidak aktif di sini.
 - Belum diverifikasi: S01.1 (FPS dan panas, perlu sesi tenang dan tampilan terlihat), S01.3 (penurunan otomatis dengan Hemat), DPR di atas 1, dan HP.
 - `pnpm typecheck` dan `pnpm check:3d` lulus.
+
+## Penurunan kualitas otomatis dan uji browser (25 Desember 2026, cabang `feat/quality-step-down`, S01.3)
+
+- Sebelumnya tidak ada penurunan otomatis per preset. Yang ada hanya lapis dalam kanvas (blur, lalu MSAA 2x, lalu skala resolusi). Lapis itu tidak pernah naik lagi dan mengabaikan setiap bingkai di atas 250 ms, jadi di mesin yang sangat lambat ia tidak pernah jalan. Lapis itu belum diubah.
+- Ditambahkan: penurunan satu preset (Tinggi → Seimbang → Hemat) bila rata-rata bingkai di atas 33 ms selama 3 detik. Naik satu preset bila rata-rata di bawah 20 ms selama 20 detik. Tiga bingkai pertama setelah kanvas dibuat dilewati (kompilasi shader). Bingkai di atas 10 detik diabaikan (laptop tidur, tab macet). Naik yang gagal (lambat lagi dalam 3 detik pertama) tidak diulang sampai muat ulang. Logika ada di `nightflight-quality.ts` (`pushFrameGap`, `afterStep`). Keputusan di [DEC-005](decisions/DEC-005-penurunan-kualitas-sesi.md).
+- Pilihan tersimpan (`renderQuality`) tidak pernah ditulis oleh penurunan otomatis. Kanvas mendapat `data-render-quality` yang berisi preset efektif, dan catatan muncul sebagai toast ("Frames are slow: quality lowered to Seimbang. Your choice stays Tinggi.").
+- Uji logika: `scripts/check-quality-step.ts` lulus. Versi yang dibalik (perbandingan lambat dibalik) gagal di assert, lalu dikembalikan.
+- Uji browser (Chromium headless, GPU perangkat lunak SwiftShader, 1280x800, Monaco `/2026/race/6/3d`, build dari cabang ini, port preview 4203, tanpa beban bingkai tambahan):
+  - Awal: canvas Tinggi, pilihan tersimpan `tinggi`. Tombol Play ditekan 41 detik setelah muat.
+  - 68 detik: catatan muncul, canvas Seimbang. 107 detik: catatan muncul, canvas Hemat. Pilihan tersimpan tetap `tinggi`.
+  - Di Hemat, rata-rata bingkai 5,6 detik (5 callback dalam 30 detik) dan 2,1 detik (14 callback dalam 30 detik) sekitar 40 detik kemudian. Pemulihan tidak terjadi, dan memang tidak mungkin di mesin ini: butuh di bawah 20 ms.
+  - Percobaan pertama dengan batas gap 1 detik tidak pernah menurunkan kualitas, karena semua bingkai di atas 1 detik dibuang. Batas itu dinaikkan ke 10 detik.
+- Mesin uji sedang dibebani (load rata-rata sekitar 15 di 16 inti, dengan sesi lain yang juga merender). Angka di atas bukan pengukuran FPS yang bersih dan tidak mewakili HP.
+- Belum terlihat di browser: pemulihan (naik satu preset). Belum diukur: FPS dan suhu di perangkat nyata (S01.1), serta DPR di atas 1.
+- `pnpm typecheck`, `check-boundaries`, `check-lap-motion`, `check-duel`, `check-engine-sound` dan `check-quality-step` lulus. Deploy: — (tidak digabung, tidak dideploy). Workflow CI tidak diubah.

@@ -6,19 +6,19 @@
 
 | Status | Jumlah |
 |---|---:|
-| Rencana | 11 |
-| Lanjutan | 13 |
+| Rencana | 10 |
+| Lanjutan | 7 |
 | Periksa | 6 |
-| Verifikasi | 6 |
+| Verifikasi | 13 |
 
-Kriteria selesai: **11/79** (14%).
+Kriteria selesai: **21/79** (27%).
 
 ## Fase
 
 | Fase | ID | Kriteria selesai |
 |---|---:|---:|
-| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 11/23 |
-| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 0/19 |
+| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 14/23 |
+| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 7/19 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 0/15 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 0/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 0/7 |
@@ -30,7 +30,7 @@ Kriteria selesai: **11/79** (14%).
 | [F01](docs/roadmap/01-fondasi.md) | Verifikasi | Biggest climb | 3/3 |
 | [F02](docs/roadmap/01-fondasi.md) | Verifikasi | Ringkasan GP di HP | 2/2 |
 | [F03](docs/roadmap/01-fondasi.md) | Verifikasi | Replay dan 3D dari Race | 2/2 |
-| [F04](docs/roadmap/01-fondasi.md) | Verifikasi | Konteks lintas halaman | 1/4 |
+| [F04](docs/roadmap/01-fondasi.md) | Verifikasi | Konteks lintas halaman | 4/4 |
 | [F05](docs/roadmap/01-fondasi.md) | Verifikasi | Target sentuh | 1/3 |
 | [F06](docs/roadmap/01-fondasi.md) | Lanjutan | Jeda 3D | 0/3 |
 | [F07](docs/roadmap/01-fondasi.md) | Periksa | Pemulihan WebGL | 0/2 |
@@ -41,14 +41,14 @@ Kriteria selesai: **11/79** (14%).
 
 | ID | Status | Pekerjaan | Kriteria |
 |---|---|---|---:|
-| [P01](docs/roadmap/02-pemula.md) | Lanjutan | Kamus ketuk | 0/2 |
-| [P02](docs/roadmap/02-pemula.md) | Lanjutan | Race in 60 Seconds | 0/3 |
-| [P03](docs/roadmap/02-pemula.md) | Rencana | Explain this chart | 0/2 |
-| [P04](docs/roadmap/02-pemula.md) | Lanjutan | Navigasi Race | 0/2 |
-| [P05](docs/roadmap/02-pemula.md) | Lanjutan | Grafik aksesibel | 0/1 |
+| [P01](docs/roadmap/02-pemula.md) | Verifikasi | Kamus ketuk | 1/2 |
+| [P02](docs/roadmap/02-pemula.md) | Verifikasi | Race in 60 Seconds | 2/3 |
+| [P03](docs/roadmap/02-pemula.md) | Verifikasi | Explain this chart | 1/2 |
+| [P04](docs/roadmap/02-pemula.md) | Verifikasi | Navigasi Race | 1/2 |
+| [P05](docs/roadmap/02-pemula.md) | Verifikasi | Grafik aksesibel | 1/1 |
 | [P06](docs/roadmap/02-pemula.md) | Rencana | Bebas spoiler | 0/2 |
-| [P07](docs/roadmap/02-pemula.md) | Lanjutan | Identitas pembalap dan tim | 0/2 |
-| [P08](docs/roadmap/02-pemula.md) | Lanjutan | Asal dan kepastian data | 0/2 |
+| [P07](docs/roadmap/02-pemula.md) | Verifikasi | Identitas pembalap dan tim | 1/2 |
+| [P08](docs/roadmap/02-pemula.md) | Verifikasi | Asal dan kepastian data | 0/2 |
 | [P09](docs/roadmap/02-pemula.md) | Rencana | Bahasa Indonesia | 0/3 |
 
 ## 3 · Sirkuit 3D

@@ -154,8 +154,9 @@
  * layout, so nothing shifts. Markup marks these with the class
  * `data-touch-target` (not an attribute), so the selector matches the class.
  * A 44 px area reaches 10 px past each edge, so two marked buttons closer than
- * 20 px overlap. Stacked rows that fail this (replay bar, track-mode pills,
- * session pills) drop the marker: their 24-28 px boxes meet WCAG 2.2 AA 2.5.8.
+ * 20 px overlap. Stacked rows that fail this (track-mode pills, session pills)
+ * drop the marker: their 24-28 px boxes meet WCAG 2.2 AA 2.5.8. The replay
+ * Play button keeps its marker because its row gives it 20 px of clearance.
  * shortcut: 24-28 px on those rows, upgrade when the row gets 20 px+ spacing or a finger test asks for 44 px.
  */
 @media (pointer: coarse) {

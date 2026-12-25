@@ -35,7 +35,7 @@ Slipstream adalah dashboard Formula 1 tidak resmi untuk musim **1950 sampai 2026
 | Era Compare | `/compare` | Bandingkan pembalap dan tim lintas musim |
 | World Atlas | `/atlas` | Sirkuit, kalender, dan waktu pole |
 | Driver Dossier | `/drivers/<id>` | Karier pembalap, musim, rekan setim, dan hasil |
-| Sirkuit 3D | `/2026/race/1/3d` | Lap kualifikasi di lintasan 3D. Lihat [docs/3D-CIRCUIT.md](docs/3D-CIRCUIT.md) |
+| Sirkuit 3D | `/2026/race/1/3d` | Lap kualifikasi di lintasan 3D. Lihat [docs/3D-CIRCUIT.md](docs/3D-CIRCUIT.md). Cara membuatnya ada di [panduan sirkuit 3D](docs/PANDUAN-SIRKUIT-3D.md) |
 
 Tautan menyimpan posisi Anda. Musim, putaran, tab, dan sesi ada di URL, jadi tautan yang dibagikan akan membuka tampilan yang sama. Di ponsel, bilah bawah berisi halaman utama.
 

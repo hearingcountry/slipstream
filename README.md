@@ -35,7 +35,7 @@ Slipstream is an unofficial Formula 1 dashboard for the **1950 to 2026** seasons
 | Era Compare | `/compare` | Compare drivers and teams across seasons |
 | World Atlas | `/atlas` | Circuits, calendars and pole times |
 | Driver Dossier | `/drivers/<id>` | A driver's career, seasons, teammates and results |
-| 3D Circuit | `/2026/race/1/3d` | Qualifying laps on a 3D track. See [docs/3D-CIRCUIT.md](docs/3D-CIRCUIT.md) |
+| 3D Circuit | `/2026/race/1/3d` | Qualifying laps on a 3D track. See [docs/3D-CIRCUIT.md](docs/3D-CIRCUIT.md), or the [guide to building one](docs/PANDUAN-SIRKUIT-3D.md) (Indonesian) |
 
 Links keep your place. The season, round, tab and session are in the URL, so a shared link opens the same view. On phones, a bottom bar holds the main pages.
 

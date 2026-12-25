@@ -27,4 +27,6 @@ The street scenery and camera framing draw on [Formula 1 Simulator](https://f1.d
 
 It needs WebGL 2. On slower GPUs the page drops motion blur, then lowers anti-aliasing and resolution. Motion blur also stays off with reduced-motion preferences and on touch-first devices.
 
+To build or improve a circuit, follow the step-by-step guide in Indonesian: [PANDUAN-SIRKUIT-3D.md](PANDUAN-SIRKUIT-3D.md).
+
 Progress and known weak spots are in [PROGRESS-3D.md](PROGRESS-3D.md). Third-party model, texture and sound credits are in [DATA.md](DATA.md#sources-and-credits).

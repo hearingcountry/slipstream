@@ -169,3 +169,15 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Catatan: peta OSM (`loadScenery`) dan model mobil (`createRealF1CarVisual`) sengaja tidak menghentikan halaman (peta dilewati, mobil memakai cadangan prosedural). Uji gagal-muat memakai data API, bukan aset itu. Uji dengan URL palsu hanya dibuat sementara dan sudah dikembalikan; tidak di-commit.
 - `pnpm typecheck` dan `pnpm check:3d` lulus.
 - Belum diverifikasi: HP sungguhan, Safari, pemuatan dingin dengan cache browser kosong dari server (sampel memakai cache API dalam dokumen), dan tahap lintasan/bingkai pertama dalam sampel yang lebih rapat.
+
+## Kehilangan konteks WebGL: pertahankan kanvas, coba lagi, kembali ke peta 2D (25 Desember 2026, cabang `feat/3d-batch-3`, F07)
+
+- [x] Saat `webglcontextlost`, kanvas tetap di tempatnya dan halaman menampilkan "The 3D view stopped" dengan **Retry** dan **Back to 2D map** (tautan ke Telemetry lab, yang punya peta lintasan 2D). Posisi lap disimpan pada saat kehilangan.
+- [x] Retry, atau pemulihan otomatis oleh browser (`webglcontextrestored`), memasang ulang kanvas dengan resource baru dan melanjutkan dari posisi lap yang disimpan. Kanvas lama yang sudah lepas tidak memicu pemasangan kedua.
+- Diuji di dev server, Abu Dhabi 2026 R23, dengan ekstensi `WEBGL_lose_context` (tersedia di Chrome ini):
+  - Seek ke 0:30.00, lalu `loseContext()`: overlay tampil, kanvas yang sama masih ada, tautan kembali menuju `/2026/race/23/telemetry`.
+  - Retry: kanvas baru, HUD tetap 0:30.00, overlay hilang, putar 2,5 detik maju ke 0:30.61.
+  - `loseContext()` lalu `restoreContext()`: pemasangan ulang otomatis, HUD tetap 0:30.00, overlay hilang.
+- Catatan: kanvas *dipasang ulang* (elemen baru) saat Retry, bukan dipakai ulang. Konteks yang hilang tidak bisa dipakai oleh renderer baru di elemen yang sama, dan objek GL renderer lama sudah tidak sah.
+- `pnpm typecheck` dan `pnpm check:3d` lulus.
+- Belum diverifikasi: kehilangan konteks sungguhan (GPU reset, bukan simulasi), HP, Safari, dan Firefox, yang menangani restore dengan cara lain.

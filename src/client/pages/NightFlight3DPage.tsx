@@ -493,6 +493,12 @@ export function NightFlight3DPage() {
 
   // Loading, error & toast state
   const [loadStage, setLoadStage] = useState<LoadStage>("circuit");
+  // A lost GPU context: the page shows Retry / Back to 2D map over the kept canvas; Retry or a restore remounts the canvas at the same lap
+  const [glLost, setGlLost] = useState(false);
+  const [canvasEpoch, setCanvasEpoch] = useState(0);
+  const [resumeAtSec, setResumeAtSec] = useState<number | undefined>(undefined);
+  const onContextLost = useCallback((lapTimeSec: number) => { setResumeAtSec(lapTimeSec); setGlLost(true); }, []);
+  const recoverCanvas = useCallback(() => { setGlLost(false); setCanvasEpoch((n) => n + 1); }, []);
   // Reported by the canvas once its track is built, once a picture is drawn, and when an asset fails
   const onTrackReady = useCallback(() => setLoadStage("frame"), []);
   const onFirstFrame = useCallback(() => setLoadStage("ready"), []);
@@ -563,6 +569,8 @@ export function NightFlight3DPage() {
     let cancelled = false;
 
     setError(null);
+    setGlLost(false);
+    setResumeAtSec(undefined);
     setLoadStage("circuit");
     setScene(null);
     setActiveLap(null);
@@ -1314,6 +1322,10 @@ export function NightFlight3DPage() {
       {circuit && (
         <>
           <NightFlightCanvas
+            key={canvasEpoch}
+            resumeAtSec={resumeAtSec}
+            onContextLost={onContextLost}
+            onContextRestored={recoverCanvas}
             circuitId={raceDetail?.race.circuitId ?? ""}
             circuit={circuit}
             activeLap={activeLap}
@@ -1332,6 +1344,35 @@ export function NightFlight3DPage() {
             onRecordingStateChange={setIsRecording}
             engineRef={engineRef}
           />
+
+          {glLost && (
+            <div className="absolute inset-0 z-40 flex items-center justify-center bg-surface-sunken/80 p-6 backdrop-blur-sm">
+              <div role="alert" className="w-full max-w-md rounded-lg border border-red-500/25 border-t-2 border-t-[#e10600] bg-surface-sunken/95 p-6 text-center shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
+                <p className="text-[11px] font-bold text-red-400/90">GRAPHICS CONTEXT LOST · {activeYear} R{activeRound}</p>
+                <h2 className="mt-1.5 font-display text-xl font-bold text-white">The 3D view stopped</h2>
+                <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-zinc-400">
+                  The browser dropped the graphics card. Your lap position is kept.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={recoverCanvas}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 font-display text-xs font-bold text-white transition hover:border-white/35 hover:bg-white/18 cursor-pointer"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>Retry</span>
+                  </button>
+                  <Link
+                    to={`/${activeYear}/race/${activeRound}/telemetry`}
+                    className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] px-4 py-2 font-display text-xs font-bold text-zinc-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Back to 2D map</span>
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
 
           <NightFlightHud
             year={activeYear}

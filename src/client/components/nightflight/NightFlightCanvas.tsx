@@ -42,6 +42,11 @@ export interface NightFlightCanvasProps {
   onTrackReady?: () => void;
   onFirstFrame?: () => void;
   onLoadError?: (message: string) => void;
+  /** The GPU context was lost: the lap time at the moment of loss. A restore calls onContextRestored. */
+  onContextLost?: (lapTimeSec: number) => void;
+  onContextRestored?: () => void;
+  /** Where a remounted canvas picks the lap up again, after a context loss. */
+  resumeAtSec?: number;
   onRecordingStateChange?: (recording: boolean) => void;
   engineRef: React.MutableRefObject<NightFlightEngineHandle | null>;
 }
@@ -336,7 +341,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
     const rt: EngineRuntime = {
       scene, carsRoot, audio, track: null, env: null, car: null, ghosts: new Map(),
-      playbackTimeSec: Number.NEGATIVE_INFINITY, snapCamera: true, // The first frame clamps it to the start of the run-up
+      playbackTimeSec: stateRef.current.resumeAtSec ?? Number.NEGATIVE_INFINITY, snapCamera: true, // The first frame clamps it to the start of the run-up
       cameraOverride: null,
       lookYaw: 0, lookPitch: 0, isDraggingLook: false, orbitAutoAfterMs: 0,
       applyAtmosphere, turnSky: sky.turn, resetOrbitView, resetAllTrails, requestFrame,
@@ -829,11 +834,13 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     };
     canvas.addEventListener("pointerup", endDrag, { signal });
     canvas.addEventListener("pointercancel", endDrag, { signal });
+    // Keeps the canvas in place; the page shows Retry and "Back to 2D map", and a restore remounts this canvas (fresh resources, same lap)
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault(); contextLost = true;
-      setWebglError("WebGL graphics context was lost. Attempting recovery...");
+      stateRef.current.onContextLost?.(rt.playbackTimeSec);
     }, { signal });
-    canvas.addEventListener("webglcontextrestored", () => { contextLost = false; setWebglError(null); }, { signal });
+    // A canvas already replaced by Retry is detached: its late restore event must not remount the new one
+    canvas.addEventListener("webglcontextrestored", () => { if (canvas.isConnected) stateRef.current.onContextRestored?.(); }, { signal });
     window.addEventListener("blur", () => { rt.isDraggingLook = false; }, { signal });
 
     let quality = 1;
@@ -906,7 +913,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       const track = buildTrackMeshes(props.circuit, scenery);
       const env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
       rt.scene.add(env.group, track.group);
-      rt.track = track; rt.env = env; rt.playbackTimeSec = Number.NEGATIVE_INFINITY; rt.snapCamera = true; rt.requestFrame();
+      rt.track = track; rt.env = env; rt.playbackTimeSec = stateRef.current.resumeAtSec ?? Number.NEGATIVE_INFINITY; rt.snapCamera = true; rt.requestFrame();
       track.setLayers(stateRef.current.layers);
       env.architectureGroup.visible = stateRef.current.layers.architecture;
       rt.applyAtmosphere(stateRef.current.atmosphere);

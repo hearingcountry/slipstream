@@ -1,9 +1,9 @@
 // Self-check: laps of other seasons must land on this track, rebuilt layouts must be refused, and every car must cross the line at 0.
 import assert from "node:assert/strict";
 import type { TiTelemetryPayload } from "../src/shared/types";
-import { fitLapToCircuit, lapLabel, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam } from "../src/client/lib/nightflight-duel";
+import { cornerExitGap, fitLapToCircuit, lapLabel, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam } from "../src/client/lib/nightflight-duel";
 import { buildLapOnCircuit, runUpSec, sampleDriverAtTime } from "../src/client/lib/nightflight-track";
-import type { BuiltCircuit3D, NightFlightLapEntry, SplineFrame3D } from "../src/client/lib/nightflight-types";
+import type { BuiltCircuit3D, CircuitCorner3D, NightFlightLapEntry, SplineFrame3D } from "../src/client/lib/nightflight-types";
 
 // An oval of about 5 km: unlike a circle it has a long and a short side, so a wrong shift cannot hide
 const N = 420, A = 1100, B = 420;
@@ -93,4 +93,20 @@ assert.deepEqual([null, "track", "onboard", "tcam", "nonsense"].map(parseCameraP
 const years = (list: number[], page: number) => orderSeasons(list.map((seasonYear) => ({ seasonYear })), page).map((r) => r.seasonYear);
 assert.deepEqual(years([2026, 2025, 2024, 2020, 2020, 2022], 2024), [2022, 2020, 2025, 2026], "nearest earlier season first");
 assert.equal(lapLabel(entry(2024, 1), true), "VER 24");
+
+// Corner exit: the gap is read at the exit, shown from there to the next apex, and b is one second slower over the lap
+const turn = (n: number, progress: number, exitProgress: number) => ({
+  number: n, letter: "", label: `T${n}`, progress, exitProgress, distanceM: 0, x: 0, y: 0, z: 0, direction: "Left", apexSpeedKph: null,
+}) as CircuitCorner3D;
+const turns = [turn(1, 0.2, 0.22), turn(2, 0.6, 0.62)];
+assert.equal(cornerExitGap(a, b, turns, 0.21), null, "between apex and exit: nothing yet");
+const first = cornerExitGap(a, b, turns, 0.23);
+assert.equal(first?.corner.label, "T1");
+assert.ok(first && first.gapSec > 0 && Math.abs(first.gapSec - 0.22) < 0.05, `gap at T1 exit: ${first?.gapSec}`);
+assert.equal(cornerExitGap(a, b, turns, 0.5)?.corner.label, "T1", "still T1 until the next apex");
+assert.equal(cornerExitGap(a, b, turns, 0.61), null, "T2 apex reached, T2 exit not yet");
+assert.equal(cornerExitGap(a, b, turns, 0.7)?.corner.label, "T2");
+assert.equal(cornerExitGap(a, b, turns, 0.05), null, "after the line nothing from the lap before");
+assert.equal(cornerExitGap(a, b, [turn(1, 0.9, 1.02)], 0.03), null, "an exit over the line belongs to the lap before");
+assert.equal(cornerExitGap(a, b, [turn(1, 0.9, 0.93)], 0.95)?.corner.label, "T1", "last corner: shown to the end of the lap");
 console.log("duel ok");

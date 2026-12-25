@@ -1549,22 +1549,23 @@ function buildCircuitCorners(
       direction = maxPos >= maxNeg ? "Left" : "Right";
     }
 
-    // Compute apex speed from pole telemetry within midpoint-clamped window
+    // The window round the apex: up to 60 m either side, never past halfway to the neighbouring corner
+    const prevCorner = deduped[(idx - 1 + deduped.length) % deduped.length];
+    const nextCorner = deduped[(idx + 1) % deduped.length];
+    const distPrevM =
+      deduped.length > 1
+        ? Math.min(60, 0.5 * forwardWrapDelta(prevCorner.progress, c.progress) * totalLengthM)
+        : 55;
+    const distNextM =
+      deduped.length > 1
+        ? Math.min(60, 0.5 * forwardWrapDelta(c.progress, nextCorner.progress) * totalLengthM)
+        : 55;
+    const winBack = Math.max(18, distPrevM) / totalLengthM;
+    const winFwd = Math.max(18, distNextM) / totalLengthM;
+
+    // Apex speed from pole telemetry within that window
     let apexSpeedKph: number | null = null;
     if (primaryLap && primaryLap.samples.length >= 12) {
-      const prevCorner = deduped[(idx - 1 + deduped.length) % deduped.length];
-      const nextCorner = deduped[(idx + 1) % deduped.length];
-      const distPrevM =
-        deduped.length > 1
-          ? Math.min(60, 0.5 * forwardWrapDelta(prevCorner.progress, c.progress) * totalLengthM)
-          : 55;
-      const distNextM =
-        deduped.length > 1
-          ? Math.min(60, 0.5 * forwardWrapDelta(c.progress, nextCorner.progress) * totalLengthM)
-          : 55;
-      const winBack = Math.max(18, distPrevM) / totalLengthM;
-      const winFwd = Math.max(18, distNextM) / totalLengthM;
-
       let minSpd = Number.POSITIVE_INFINITY;
       for (const s of primaryLap.samples) {
         const delta = signedWrapDelta(c.progress, s.progress);
@@ -1602,6 +1603,8 @@ function buildCircuitCorners(
       letter: c.letter,
       label: c.label,
       progress: c.progress,
+      // shortcut: the exit is the far edge of the apex window (up to 60 m after the apex), not a measured exit, upgrade when the exit is read from the speed trace
+      exitProgress: c.progress + winFwd, // Past 1 when the exit lies over the line, which then never shows within its own lap
       distanceM: Math.round(c.progress * totalLengthM),
       x: frame.pos[0],
       y: frame.pos[1],

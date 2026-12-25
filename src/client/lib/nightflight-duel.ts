@@ -1,7 +1,9 @@
 // Racing laps of different seasons on one circuit: which laps meet, and whether they drove the same track.
 import type { TiTelemetryPayload } from "@shared/types";
-import { projectPointOntoSplineXZ, sampleFrameAtProgress } from "./nightflight-track";
-import type { BuiltCircuit3D, NightFlightCameraMode, NightFlightLapEntry, NightFlightLineup } from "./nightflight-types";
+import { lapTimeAtProgress, projectPointOntoSplineXZ, sampleFrameAtProgress } from "./nightflight-track";
+import type {
+  BuiltCircuit3D, CircuitCorner3D, NightFlightCameraMode, NightFlightDriverLap, NightFlightLapEntry, NightFlightLineup,
+} from "./nightflight-types";
 
 export const lapKey = (season: number, driverCode: string) => `${season}-${driverCode}`;
 
@@ -49,6 +51,23 @@ export function orderSeasons<T extends { seasonYear: number }>(races: T[], pageS
   const first = [...races].sort((a, b) => a.seasonYear - b.seasonYear)
     .filter((r, i, all) => r.seasonYear !== pageSeason && r.seasonYear !== all[i - 1]?.seasonYear);
   return [...first.filter((r) => r.seasonYear < pageSeason).reverse(), ...first.filter((r) => r.seasonYear > pageSeason)];
+}
+
+/**
+ * The corner whose exit this lap has passed most recently, and the duel gap there: positive while the driver is ahead.
+ * Shown from that exit until the next apex, so each exit gets its own line. Nothing carries over the line from the lap before.
+ */
+export function cornerExitGap(
+  driver: NightFlightDriverLap, rival: NightFlightDriverLap, corners: CircuitCorner3D[], progress: number,
+): { corner: CircuitCorner3D; gapSec: number } | null {
+  for (let k = 0; k < corners.length; k++) {
+    const corner = corners[k], nextApex = k + 1 < corners.length ? corners[k + 1].progress : Infinity;
+    if (corner.exitProgress <= progress && progress < nextApex) {
+      const gapSec = lapTimeAtProgress(rival, corner.exitProgress) - lapTimeAtProgress(driver, corner.exitProgress);
+      return { corner, gapSec };
+    }
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------

@@ -37,12 +37,14 @@ import {
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { ReuiSelect } from "@/components/ui/select";
 import type { CircuitSeasonRaceOption } from "@shared/types";
-import { lapKey, lapLabel } from "@/lib/nightflight-duel";
+import { cornerExitGap, lapKey, lapLabel } from "@/lib/nightflight-duel";
 import { RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 import { battleDelta } from "@/lib/nightflight-track";
+import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import {
   SECTOR_NEON_HEX,
   type BuiltCircuit3D,
+  type CircuitCorner3D,
   type NightFlightAtmosphere,
   type NightFlightAudioMode,
   type NightFlightCameraMode,
@@ -399,8 +401,8 @@ const duelLabels = (driver: NightFlightDriverLap, rival: NightFlightDriverLap) =
 
 // The live numbers redraw with every snapshot; the header and its opponent picker must not, or the open list jitters
 const BattleLive = memo(function BattleLive({
-  driver, rival, snapshotStore,
-}: { driver: NightFlightDriverLap; rival: NightFlightDriverLap; snapshotStore: SnapshotStore }) {
+  driver, rival, corners, snapshotStore,
+}: { driver: NightFlightDriverLap; rival: NightFlightDriverLap; corners: CircuitCorner3D[]; snapshotStore: SnapshotStore }) {
   const snapshot = useStore(snapshotStore);
   const live = snapshot.rival?.key === rival.key ? snapshot.rival : null;
   const [driverLabel, rivalLabel] = duelLabels(driver, rival);
@@ -415,6 +417,9 @@ const BattleLive = memo(function BattleLive({
 
   const sectors = [[driver.s1Sec, rival.s1Sec], [driver.s2Sec, rival.s2Sec], [driver.s3Sec, rival.s3Sec]] as const;
   const ahead = (live?.gapSec ?? 0) >= 0;
+  // Gaps read off GPS positions are estimates; the one at a corner exit is a mid-lap value, so it is one too
+  const exit = snapshot.lapTimeSec >= 0 ? cornerExitGap(driver, rival, corners, snapshot.progress) : null;
+  const exitShown = exit ? Math.abs(exit.gapSec).toFixed(2) : "";
 
   return (
     <>
@@ -429,7 +434,10 @@ const BattleLive = memo(function BattleLive({
           </div>
         ) : (
           <div>
-            <p className={cn("text-xs font-semibold", ahead ? "text-emerald-400" : "text-rose-400")}>{ahead ? driverLabel : rivalLabel} ahead by</p>
+            <p className={cn("flex flex-wrap items-center gap-1.5 text-xs font-semibold", ahead ? "text-emerald-400" : "text-rose-400")}>
+              {ahead ? driverLabel : rivalLabel} ahead by
+              {live && <DataOriginBadge origin="estimated" />}
+            </p>
             <p className="whitespace-nowrap leading-tight text-zinc-400">
               <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{live ? Math.abs(live.gapSec).toFixed(2) : "0.00"}</span>
               <span className="ml-1 text-xs tabular-nums">s · {live ? Math.abs(Math.round(live.gapM)) : 0} m</span>
@@ -441,6 +449,17 @@ const BattleLive = memo(function BattleLive({
           <dt className="flex items-center justify-end gap-1.5"><span className="size-2 rounded-full" style={{ backgroundColor: rival.teamColor }} />{rivalLabel}</dt><dd className="font-semibold text-white">{live ? Math.round(live.speedKph) : "–"} km/h</dd>
         </dl>
       </div>
+
+      {exit && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs leading-snug text-zinc-300">
+          <span>
+            {exitShown === "0.00"
+              ? `At ${exit.corner.label} exit, the two are level.`
+              : `At ${exit.corner.label} exit, ${exit.gapSec >= 0 ? driverLabel : rivalLabel} is ${exitShown} s ahead.`}
+          </span>
+          <DataOriginBadge origin="estimated" />
+        </p>
+      )}
 
       <svg
         viewBox={`0 0 ${DELTA_W} ${DELTA_H}`}
@@ -486,6 +505,7 @@ interface OpponentPanelProps extends Pick<
   | "onSelectRival" | "snapshotStore"
 > {
   driver: NightFlightDriverLap;
+  corners: CircuitCorner3D[];
   onClose: () => void;
   container: RefObject<HTMLElement | null>;
 }
@@ -497,7 +517,7 @@ const PANEL_TITLE: Partial<Record<NightFlightLineup, string>> = {
 
 /** Who the selected car is up against: a duel with its live gap, or the pole laps of every season. */
 const OpponentPanel = memo(function OpponentPanel({
-  driver, lineup, entries, rivals, isDuel, opponentNote, isLoadingOpponents, circuitRaces, rivalSeason, rivalSeasonEntries,
+  driver, corners, lineup, entries, rivals, isDuel, opponentNote, isLoadingOpponents, circuitRaces, rivalSeason, rivalSeasonEntries,
   onSelectRival, onClose, snapshotStore, container,
 }: OpponentPanelProps) {
   const rival = isDuel ? rivals[0] ?? null : null;
@@ -567,7 +587,7 @@ const OpponentPanel = memo(function OpponentPanel({
         </button>
       </div>
 
-      {rival && <BattleLive driver={driver} rival={rival} snapshotStore={snapshotStore} />}
+      {rival && <BattleLive driver={driver} rival={rival} corners={corners} snapshotStore={snapshotStore} />}
 
       {poles.length > 1 && (
         <ol className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs tabular-nums @5xl:grid-cols-1">
@@ -1051,6 +1071,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
           <div className={cn("w-full @5xl:block @5xl:w-auto", listOpen && "hidden")}>
             <OpponentPanel
               driver={activeLap}
+              corners={circuit.corners}
               lineup={lineup}
               entries={entries}
               rivals={rivals}

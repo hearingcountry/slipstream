@@ -23,6 +23,8 @@ import { ReuiSelect } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { hasLapData } from "@shared/f1-constants";
 import { RACE_VIEWS, parseRaceView } from "@/lib/race-views";
+import { t } from "@/lib/i18n";
+import { Switch } from "@/components/ui/switch";
 import { crossPageSearch } from "@/lib/cross-page-links";
 
 interface AppShellProps {
@@ -43,7 +45,7 @@ export function AppShell({ children }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const mobileMenu = useRef<HTMLDialogElement>(null);
-  const { selectedSeason, selectedRound, selectedSession, setSeason, setRound } = useSlipstreamStore();
+  const { selectedSeason, selectedRound, selectedSession, language, setSeason, setRound, setLanguage } = useSlipstreamStore();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -171,7 +173,7 @@ export function AppShell({ children }: AppShellProps) {
     if (isTelemetryRoute) title = `Telemetry · ${gp}`;
     else if (isRaceRoute) {
       const view = RACE_VIEWS.find((v) => v.id === parseRaceView(query.get("tab"), year));
-      title = `${gp} · ${view?.label}`;
+      title = `${gp} · ${view ? t(view.label, language) : ""}`;
     } else if (isAtlasRoute) title = `World atlas ${year}`;
     else if (isCompareRoute) title = "Era compare";
     else if (isDriverRoute) title = "Driver dossier";
@@ -179,7 +181,11 @@ export function AppShell({ children }: AppShellProps) {
     else if (isRadioRoute) title = "Radio archive";
     else title = `Season ${year}`;
     document.title = `${title} — Slipstream`;
-  }, [cleanPath, location.search, routeSuffix, routeRound, races, selectedSeason, isTelemetryRoute, isRaceRoute, isAtlasRoute, isCompareRoute, isDriverRoute, isConstructorRoute, isRadioRoute]);
+  }, [cleanPath, location.search, routeSuffix, routeRound, races, selectedSeason, language, isTelemetryRoute, isRaceRoute, isAtlasRoute, isCompareRoute, isDriverRoute, isConstructorRoute, isRadioRoute]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   const menuItems = [
     ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/3d`, label: "3D circuit", icon: Route }] : []),
@@ -234,6 +240,13 @@ export function AppShell({ children }: AppShellProps) {
             <div className="lg:hidden">{brand}</div>
             <p className="hidden text-sm font-semibold text-zinc-200 lg:block">{activeSection}</p>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {/* One language switch for the whole app. English stays the default; 44 px tall on phones. */}
+              <Switch
+                checked={language === "id"}
+                onCheckedChange={(on) => setLanguage(on ? "id" : "en")}
+                label="ID"
+                className="min-h-11 sm:min-h-0"
+              />
               <GlobalSearch year={selectedSeason} />
               {showSeasonSelector && (
                 <Combobox

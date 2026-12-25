@@ -23,6 +23,7 @@ import { crossPageSearch } from "@/lib/cross-page-links";
 import { hasLapData } from "@shared/f1-constants";
 import { DEFAULT_RACE_VIEW, parseRaceView, raceViewsFor } from "@/lib/race-views";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { t } from "@/lib/i18n";
 import type { RaceSummary } from "@shared/types";
 
 interface SidebarProps {
@@ -148,6 +149,7 @@ export function Sidebar({
 }: SidebarProps) {
   const location = useLocation();
   const selectedSession = useSlipstreamStore((s) => s.selectedSession);
+  const locale = useSlipstreamStore((s) => s.language);
   const path = location.pathname.replace(/\/+$/, "") || "/";
 
   const isTelemetry = path.includes("/telemetry");
@@ -182,7 +184,7 @@ export function Sidebar({
       <NavItem to={`${raceBase}${crossPageSearch(query, "race", session)}`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
       {!collapsed && isRace && (
         <ul aria-label="Race weekend views" className="ml-4 space-y-0.5 border-l border-white/[0.08] pl-2">
-          {raceViewsFor(year).map(({ id, label, icon: Icon, color }) => {
+          {raceViewsFor(year).map(({ id, label: labelKey, icon: Icon, color }) => {
             const active = id === activeView;
             return (
               <li key={id}>
@@ -192,7 +194,7 @@ export function Sidebar({
                   className={cn("flex min-h-8 items-center gap-2 rounded-md px-2 text-[13px] transition-colors", active ? itemActive : itemIdle)}
                 >
                   <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", active && color)} />
-                  <span className="truncate">{label}</span>
+                  <span className="truncate">{t(labelKey, locale)}</span>
                 </Link>
               </li>
             );

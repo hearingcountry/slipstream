@@ -9,8 +9,8 @@
 | Rencana | 9 |
 | Lanjutan | 6 |
 | Periksa | 4 |
-| Verifikasi | 11 |
-| Selesai | 6 |
+| Verifikasi | 9 |
+| Selesai | 8 |
 
 Kriteria selesai: **32/79** (41%).
 
@@ -45,10 +45,10 @@ Kriteria selesai: **32/79** (41%).
 | [P01](docs/roadmap/02-pemula.md) | Verifikasi | Kamus ketuk | 1/2 |
 | [P02](docs/roadmap/02-pemula.md) | Verifikasi | Race in 60 Seconds | 2/3 |
 | [P03](docs/roadmap/02-pemula.md) | Verifikasi | Explain this chart | 1/2 |
-| [P04](docs/roadmap/02-pemula.md) | Verifikasi | Navigasi Race | 2/2 |
+| [P04](docs/roadmap/02-pemula.md) | Selesai | Navigasi Race | 2/2 |
 | [P05](docs/roadmap/02-pemula.md) | Selesai | Grafik aksesibel | 1/1 |
 | [P06](docs/roadmap/02-pemula.md) | Verifikasi | Bebas spoiler | 0/2 |
-| [P07](docs/roadmap/02-pemula.md) | Verifikasi | Identitas pembalap dan tim | 2/2 |
+| [P07](docs/roadmap/02-pemula.md) | Selesai | Identitas pembalap dan tim | 2/2 |
 | [P08](docs/roadmap/02-pemula.md) | Verifikasi | Asal dan kepastian data | 1/2 |
 | [P09](docs/roadmap/02-pemula.md) | Rencana | Bahasa Indonesia | 0/3 |
 

@@ -25,6 +25,7 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { Switch } from "@/components/ui/switch";
 import { getCircuitPhoto } from "@/lib/photos";
+import { formatNumber, t, type MessageKey } from "@/lib/i18n";
 import { isResultVisible } from "@/lib/spoiler-free";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,7 @@ export function RaceHeroHeader({
 }: RaceHeroHeaderProps) {
   const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const setSpoilerFree = useSlipstreamStore((s) => s.setSpoilerFree);
+  const locale = useSlipstreamStore((s) => s.language);
   const [revealedRound, setRevealedRound] = useState<number | null>(null);
   const resultVisible = isResultVisible({ spoilerFree, revealedRound, round });
   const lapData = hasLapData(year);
@@ -96,16 +98,16 @@ export function RaceHeroHeader({
   );
 
   // Disambiguate Race overtakes vs active session passes
-  const overtakesDisplay = useMemo(() => {
+  const overtakesDisplay = useMemo((): { label: MessageKey; count: number } | null => {
     if (activeSession === "Race") {
       const count = race.overtakesCount ?? sessionOvertakesCount;
-      return count != null ? { label: "Overtakes", count } : null;
+      return count != null ? { label: "race.overtakes", count } : null;
     }
     if (activeSession === "Sprint" && sessionOvertakesCount != null) {
-      return { label: "Sprint Passes", count: sessionOvertakesCount };
+      return { label: "race.sprintPasses", count: sessionOvertakesCount };
     }
     if (race.overtakesCount != null) {
-      return { label: "Race Overtakes", count: race.overtakesCount };
+      return { label: "race.raceOvertakes", count: race.overtakesCount };
     }
     return null;
   }, [activeSession, race.overtakesCount, sessionOvertakesCount]);
@@ -156,17 +158,17 @@ export function RaceHeroHeader({
             {/* Eyebrow: one quiet line instead of a row of chips */}
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-400">
               <span className="font-semibold text-red-300">
-                Round {race.round} · {year}
+                {t("race.round", locale, { round: race.round, year })}
               </span>
               {race.hasSprint && (
                 <span className="inline-flex items-center gap-1 font-medium text-amber-300">
                   <Zap className="h-3 w-3" aria-hidden="true" />
-                  Sprint weekend
+                  {t("race.sprintWeekend", locale)}
                 </span>
               )}
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3 w-3" aria-hidden="true" />
-                {formatRaceStart(race.date, race.time)}
+                {formatRaceStart(race.date, race.time, undefined, locale)}
               </span>
             </p>
 
@@ -185,13 +187,13 @@ export function RaceHeroHeader({
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-400">
               {[
                 displayLaps != null && (
-                  <span key="laps"><b className="font-semibold tabular-nums text-zinc-100">{displayLaps}</b> laps</span>
+                  <span key="laps"><b className="font-semibold tabular-nums text-zinc-100">{displayLaps}</b> {t("race.laps", locale)}</span>
                 ),
                 race.courseLengthKm != null && (
-                  <span key="len"><b className="font-semibold tabular-nums text-zinc-100">{race.courseLengthKm.toFixed(3)}</b> km</span>
+                  <span key="len"><b className="font-semibold tabular-nums text-zinc-100">{formatNumber(race.courseLengthKm, 3, locale)}</b> km</span>
                 ),
                 race.turns != null && (
-                  <span key="turns"><b className="font-semibold tabular-nums text-zinc-100">{race.turns}</b> turns</span>
+                  <span key="turns"><b className="font-semibold tabular-nums text-zinc-100">{race.turns}</b> {t("race.turns", locale)}</span>
                 ),
                 race.circuitType && (
                   <span key="type">{formatCircuitTypeLabel(race.circuitType)} circuit</span>
@@ -200,7 +202,7 @@ export function RaceHeroHeader({
                   <span key="dir">{formatDirection(race.direction)}</span>
                 ),
                 overtakesDisplay != null && (
-                  <span key="ot"><b className="font-semibold tabular-nums text-emerald-300">{overtakesDisplay.count}</b> {overtakesDisplay.label.toLowerCase()}</span>
+                  <span key="ot"><b className="font-semibold tabular-nums text-emerald-300">{overtakesDisplay.count}</b> {t(overtakesDisplay.label, locale).toLowerCase()}</span>
                 ),
               ]
                 .filter(Boolean)
@@ -211,13 +213,13 @@ export function RaceHeroHeader({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-400">
               {race.winnerDriverCode && !resultVisible && (
                 <span className="flex min-h-11 items-center gap-2 text-zinc-300 sm:min-h-0">
-                  Result hidden ·
+                  {t("race.resultHidden", locale)} ·
                   <button
                     type="button"
                     onClick={() => setRevealedRound(round)}
                     className="relative min-h-11 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none sm:min-h-0"
                   >
-                    Reveal
+                    {t("race.reveal", locale)}
                   </button>
                 </span>
               )}
@@ -235,7 +237,7 @@ export function RaceHeroHeader({
                       headshotUrl={winnerMeta?.headshotUrl}
                       size="sm"
                     />
-                    <span>Won by</span>
+                    <span>{t("race.wonBy", locale)}</span>
                     <span className="font-semibold text-zinc-100 group-hover/win:text-red-300">
                       {race.winnerDriverName ?? winnerMeta?.fullName ?? race.winnerDriverCode}
                     </span>
@@ -254,12 +256,12 @@ export function RaceHeroHeader({
                 );
               })()}
 
-              <Switch checked={spoilerFree} onCheckedChange={setSpoilerFree} label="Spoiler-free" className="min-h-11 sm:min-h-0" />
+              <Switch checked={spoilerFree} onCheckedChange={setSpoilerFree} label={t("race.spoilerFree", locale)} className="min-h-11 sm:min-h-0" />
 
               {/* Weather arrives with the session data, so phones keep its line reserved. */}
               {!hasWeather && lapData && (
                 <span className="min-h-5 basis-full text-zinc-500 sm:hidden">
-                  {sessionLoading ? "Loading weather…" : "No weather data"}
+                  {sessionLoading ? t("race.weatherLoading", locale) : t("race.noWeather", locale)}
                 </span>
               )}
               {hasWeather && (
@@ -270,15 +272,15 @@ export function RaceHeroHeader({
                     <Sun className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
                   )}
                   <span>
-                    {weatherSummary.hasRain ? "Wet" : "Dry"}
+                    {weatherSummary.hasRain ? t("race.wet", locale) : t("race.dry", locale)}
                     {weatherSummary.avgTrackTemp != null && (
-                      <> · <b className="font-semibold tabular-nums text-zinc-100">{Math.round(weatherSummary.avgTrackTemp)}°C</b> track</>
+                      <> · <b className="font-semibold tabular-nums text-zinc-100">{Math.round(weatherSummary.avgTrackTemp)}°C</b> {t("race.track", locale)}</>
                     )}
                     {weatherSummary.avgAirTemp != null && (
-                      <> · <b className="font-semibold tabular-nums text-zinc-100">{Math.round(weatherSummary.avgAirTemp)}°C</b> air</>
+                      <> · <b className="font-semibold tabular-nums text-zinc-100">{Math.round(weatherSummary.avgAirTemp)}°C</b> {t("race.air", locale)}</>
                     )}
                     {weatherSummary.avgHumidity != null && (
-                      <> · <b className="font-semibold tabular-nums text-zinc-100">{Math.round(weatherSummary.avgHumidity)}%</b> humidity</>
+                      <> · <b className="font-semibold tabular-nums text-zinc-100">{Math.round(weatherSummary.avgHumidity)}%</b> {t("race.humidity", locale)}</>
                     )}
                   </span>
                 </span>
@@ -289,7 +291,7 @@ export function RaceHeroHeader({
                   className="inline-flex items-center gap-2"
                   title={`Pirelli allocation: hard ${pirelliAllocation.hard}, medium ${pirelliAllocation.medium}, soft ${pirelliAllocation.soft}`}
                 >
-                  <span>Tyres</span>
+                  <span>{t("race.tyres", locale)}</span>
                   {[
                     { k: "H", v: pirelliAllocation.hard, c: "#F4F4F5" },
                     { k: "M", v: pirelliAllocation.medium, c: "#EAB308" },
@@ -336,7 +338,7 @@ export function RaceHeroHeader({
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <Activity className="h-3.5 w-3.5 shrink-0" />
-                    Telemetry Lab
+                    {t("race.telemetryLab", locale)}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                 </Button>
@@ -345,7 +347,7 @@ export function RaceHeroHeader({
                 to={`/${year}/race/${round}/3d`}
                 className={cn(buttonVariants({ variant: "secondary" }), "h-[38px] w-full justify-between gap-2 px-3 font-display text-xs font-semibold tracking-tight sm:h-[42px] sm:w-auto sm:px-4")}
               >
-                3D Circuit
+                {t("race.circuit3d", locale)}
                 <ArrowRight className="h-3.5 w-3.5 shrink-0" />
               </Link>
             </div>
@@ -362,7 +364,7 @@ export function RaceHeroHeader({
             >
               <span className="inline-flex min-w-0 items-center gap-1.5">
                 <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                Replay
+                {t("race.replay", locale)}
               </span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </Link>
@@ -381,7 +383,7 @@ export function RaceHeroHeader({
                 ) : (
                   <Route className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 )}
-                Explore circuit in 3D
+                {t("race.explore3d", locale)}
               </span>
               <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             </Link>
@@ -396,7 +398,7 @@ export function RaceHeroHeader({
           <div className="flex items-center gap-1.5 max-sm:w-full max-sm:overflow-x-auto sm:flex-wrap">
             {lapData && (
             <span className="mr-1 hidden sm:inline text-xs font-semibold text-zinc-500">
-              Session
+              {t("race.session", locale)}
             </span>
             )}
             {orderedSessions.map((sessionName) => {
@@ -442,7 +444,7 @@ export function RaceHeroHeader({
           {sessionLoading && (
             <div className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
               <Loader2 className="h-3 w-3 animate-spin text-red-400" />
-              <span>Syncing {activeSession}…</span>
+              <span>{t("race.syncing", locale, { session: activeSession })}</span>
             </div>
           )}
         </div>

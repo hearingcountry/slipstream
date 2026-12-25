@@ -131,4 +131,22 @@ const lapEnds10 = Array.from({ length: 10 }, (_, i) => 100 * (i + 1));
 const openRed = extractTrackStatusBands(sessionWith(0, [0, 750], ["1", "5"]), lapsEnding(lapEnds10), 12, "Race");
 assert.deepEqual(bandsOf(openRed), ["5:8-10"], "data ends at lap 10 of 12: the open red flag stops at lap 10");
 
+// Indonesian wording (locale "id"): same facts, comma decimals, no plural for lap, posisi and bendera merah.
+const idText = (i: Parameters<typeof buildRaceStory>[0]) => buildRaceStory(i, "id").map((l) => l.text);
+assert.deepEqual(buildRaceStory(base, "en"), buildRaceStory(base), "explicit en equals the default");
+assert.deepEqual(idText({ ...base, laps: lead([1, 2, 3]) }), [
+  "Verstappen memenangi balapan dari pole dengan selisih 1,672s, memimpin di semua 3 lap.",
+  "Kenaikan terbesar: Hamilton, dari P9 ke P3 (+6).",
+  "Lap tercepat: Piastri, 1:27,335.",
+], "id: winner, biggest climb and fastest lap");
+assert.deepEqual(idText({ ...base, session: "Sprint", results: [ace, berger] }), ["Ace memenangi sprint, naik 9 posisi dari P10."], "id: sprint noun and posisi");
+assert.equal(idText({ ...base, results: [results[0], row({ positionNumber: 2, driverName: "Oscar Piastri", gapText: "+2 laps", gridPosition: 5 })] })[0], "Verstappen memenangi balapan dari pole dengan selisih 2 lap.", "id: laps down margin");
+assert.equal(idText({ ...base, hasRain: true, rainShare: 0.381 }).at(-1), "Kondisi basah saat balapan: hujan pada 38% pembacaan cuaca.", "id: wet line");
+assert.equal(idText({ ...base, results: scored }).at(-1), "Poin: Verstappen 25, Piastri 18, Hamilton 15.", "id: points line");
+const idSc = buildRaceStory({ ...base, bands: [{ startLap: 12, endLap: 15, status: "4" }, { startLap: 40, endLap: 40, status: "4" }, { startLap: 30, endLap: 31, status: "6" }] }, "id").find((l) => l.key === "neutral");
+assert.equal(idSc?.text, "2 safety car (5 lap: 12–15, 40), 1 VSC (2 lap: 30–31).", "id: safety car and VSC counts");
+assert.equal(buildRaceStory({ ...base, bands: [{ startLap: 2, endLap: 2, status: "5" }] }, "id").find((l) => l.key === "neutral")?.text, "1 bendera merah (1 lap: 2).", "id: red flag");
+assert.equal(buildRaceStory({ ...base, pitStops: pits }, "id").find((l) => l.key === "pit")?.text, "Pit stop tercepat: Albon, 1,95 dtk.", "id: pit stop with comma decimal");
+assert.equal(buildRaceStory({ ...base, session: "Qualifying" }, "id").length, 0, "id: still no story outside Race and Sprint");
+
 console.log("race story checks passed");

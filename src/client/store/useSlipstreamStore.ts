@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 
 export type TrackColorMode = "dominance" | "speed" | "gear" | "pedals";
@@ -8,6 +9,8 @@ export type TelemetrySyncMode = "distance" | "time";
 interface SlipstreamState {
   // Active navigation & filters
   selectedSeason: number;
+  /** Interface language. English until the reader picks Bahasa Indonesia. */
+  language: Locale;
   /** 0 = no round picked yet this visit; links then fall back to the season's latest round. */
   selectedRound: number;
   selectedSession: string;
@@ -35,6 +38,7 @@ interface SlipstreamState {
 
   // Actions
   setSeason: (year: number) => void;
+  setLanguage: (locale: Locale) => void;
   setRound: (round: number) => void;
   setSession: (session: string) => void;
   setSpoilerFree: (val: boolean) => void;
@@ -59,6 +63,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
   persist(
     (set) => ({
       selectedSeason: 2026,
+      language: DEFAULT_LOCALE,
       selectedRound: 0,
       selectedSession: "Race",
       spoilerFree: false,
@@ -93,6 +98,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
                 telemetryZoomRange: null,
               },
         ),
+      setLanguage: (locale) => set({ language: locale }),
       setRound: (round) =>
         set((s) =>
           s.selectedRound === round
@@ -150,6 +156,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       name: "slipstream-preferences-v2",
       partialize: (state) => ({
         selectedSeason: state.selectedSeason,
+        language: state.language,
         spoilerFree: state.spoilerFree,
         fuelCorrected: state.fuelCorrected,
         cleanLapsOnly: state.cleanLapsOnly,

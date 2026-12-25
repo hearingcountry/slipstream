@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { buildRaceStory } from "@/modules/race/lib/race-story";
+import { t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { RaceDetailResponse } from "@shared/types";
 import type { ParsedLap, TrackStatusBand, WeatherSummary } from "./race-utils";
 import { ReplayLapLink } from "./ReplayLapLink";
@@ -15,6 +17,7 @@ interface RaceStoryProps {
 
 /** The race in a few lines, at the top of the Result tab. Renders nothing outside Race and Sprint. */
 export function RaceStory({ activeSession, raceDetail, parsedLaps, trackStatusBands, weatherSummary }: RaceStoryProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const lines = useMemo(
     () =>
       buildRaceStory({
@@ -25,15 +28,16 @@ export function RaceStory({ activeSession, raceDetail, parsedLaps, trackStatusBa
         bands: trackStatusBands,
         hasRain: weatherSummary.hasRain,
         rainShare: weatherSummary.rainShare,
-      }),
-    [activeSession, raceDetail, parsedLaps, trackStatusBands, weatherSummary],
+      }, locale),
+    [activeSession, raceDetail, parsedLaps, trackStatusBands, weatherSummary, locale],
   );
   if (lines.length === 0) return null;
 
+  const heading = t(activeSession === "Sprint" ? "race.story.sprint" : "race.story.race", locale);
   return (
-    <Card className="mb-5 px-3.5 py-3 sm:px-5" aria-label="Race story">
+    <Card className="mb-5 px-3.5 py-3 sm:px-5" aria-label={heading}>
       <h3 className="mb-2 font-display text-sm font-semibold tracking-tight text-zinc-100">
-        {activeSession === "Sprint" ? "Sprint story" : "Race story"}
+        {heading}
       </h3>
       <ul className="grid gap-x-8 gap-y-1.5 text-sm text-zinc-300 md:grid-cols-2">
         {lines.map((line) => (

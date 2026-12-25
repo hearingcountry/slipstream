@@ -1,0 +1,69 @@
+// Self-check: every message exists in both locales, English fills gaps, Indonesian numbers use a comma, and long text still fits its slot.
+import assert from "node:assert/strict";
+import { DEFAULT_LOCALE, MESSAGES, count, formatMonthDay, formatNumber, t, type MessageKey } from "../src/client/lib/i18n";
+import { RACE_VIEWS } from "../src/client/lib/race-views";
+import { buildRaceStory } from "../src/client/modules/race/lib/race-story";
+import type { RaceResultRow } from "../src/shared/types";
+
+const en = MESSAGES.en;
+const keys = Object.keys(en) as MessageKey[];
+const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+
+// Every key exists in both locales, is not empty, and keeps the same placeholders.
+for (const key of keys) {
+  const idText = MESSAGES.id[key];
+  assert.ok(typeof idText === "string" && idText.trim().length > 0, `id has ${key}`);
+  assert.equal(placeholders(idText), placeholders(en[key]), `${key}: same placeholders in both locales`);
+}
+// No Indonesian key without an English twin.
+for (const key of Object.keys(MESSAGES.id)) assert.ok(key in en, `id key ${key} exists in en`);
+
+// Default is English, and t() without a locale gives English.
+assert.equal(DEFAULT_LOCALE, "en");
+assert.equal(t("race.round", undefined, { round: 3, year: 2026 }), "Round 3 · 2026");
+assert.equal(t("race.round", "id", { round: 3, year: 2026 }), "Putaran 3 · 2026");
+
+// English fallback: a key missing in the Indonesian table shows English, not the raw key.
+const noIdentity = { en: MESSAGES.en, id: {} };
+assert.equal(t("season.error.retry", "id", undefined, noIdentity), "Retry Telemetry Sync", "missing id key falls back to English");
+assert.equal(t("race.round", "id", { round: 7, year: 2025 }, noIdentity), "Round 7 · 2025", "missing id key keeps its placeholders filled");
+
+// Plurals: English adds an s, Indonesian keeps one form.
+assert.equal(count("lap", 1, "en"), "1 lap");
+assert.equal(count("lap", 2, "en"), "2 laps");
+assert.equal(count("lap", 2, "id"), "2 lap");
+assert.equal(count("redFlag", 2, "id"), "2 bendera merah");
+
+// Numbers: id uses a comma decimal and no grouping; en keeps the dot.
+assert.equal(formatNumber(1.672, 3, "id"), "1,672");
+assert.equal(formatNumber(1234.5, 1, "id"), "1234,5", "no thousands separator in id");
+assert.equal(formatNumber(1.672, 3, "en"), "1.672");
+assert.equal(formatNumber(1.95, 2), "1.95", "default locale is en");
+
+// Dates: day first in Indonesian, month first in English.
+const march8 = new Date(Date.UTC(2026, 2, 8));
+assert.equal(formatMonthDay(march8, "id", "UTC"), "8 Mar");
+assert.equal(formatMonthDay(march8, "en", "UTC"), "Mar 8");
+
+// Long text: the Indonesian tab labels are the longest UI strings in this batch. The tab bar scrolls sideways, so each must stay short enough to read on one line.
+const longestViewLabel = Math.max(...RACE_VIEWS.map((v) => t(v.label, "id").length));
+assert.ok(longestViewLabel <= 24, `longest Indonesian tab label is ${longestViewLabel} characters; the tab bar budget is 24`);
+
+// Long text: a long surname and a four-driver tie for first still produce complete, unbroken sentences.
+const longName = "Maximilian Alexandrovich von Trips-Hohenstaufen";
+const row = (p: Partial<RaceResultRow>) =>
+  ({ positionNumber: null, driverCode: "XXX", driverName: "Some Driver", laps: 3, gapMillis: null, gapText: null, gridPosition: null, fastestLap: false, fastestLapTime: null, points: 0, ...p }) as RaceResultRow;
+const input = {
+  session: "Race",
+  results: [row({ positionNumber: 1, driverCode: "AAA", driverName: longName, gridPosition: 12 }), row({ positionNumber: 2, driverCode: "BBB", driverName: "Jo Bo", gapMillis: 61234 })],
+  pitStops: [],
+  laps: [],
+  bands: [],
+  hasRain: false,
+  rainShare: 0,
+};
+const idWinner = buildRaceStory(input, "id")[0].text;
+assert.ok(idWinner.includes("von Trips-Hohenstaufen memenangi balapan"), `long name kept whole: ${idWinner}`);
+assert.ok(idWinner.endsWith("dengan selisih 61,234s, naik 11 posisi dari P12."), `id winner line: ${idWinner}`);
+
+console.log(`i18n checks passed: ${keys.length} keys in en and id, fallback, comma decimals, longest tab ${longestViewLabel} characters`);

@@ -64,18 +64,21 @@ export function buildRaceStory(input: RaceStoryInput): StoryLine[] {
   }
   lines.push({ key: "winner", text: `${head}.`, lap: null });
 
-  // Biggest climb from the grid among classified finishers.
+  // Biggest climb from the grid among classified finishers, the winner included.
+  // Ties go to the better finish, whatever the row order.
   let mover: RaceResultRow | null = null;
   let best = 2; // at least 3 places to be worth a line
   for (const r of results) {
-    if (r.positionNumber === 1 || r.positionNumber == null || r.gridPosition == null || r.gridPosition < 1) continue;
+    if (r.positionNumber == null || r.gridPosition == null || r.gridPosition < 1) continue;
     const gained = r.gridPosition - r.positionNumber;
-    if (gained > best) {
+    const tie = gained === best && mover !== null && r.positionNumber < (mover.positionNumber ?? Infinity);
+    if (gained > best || tie) {
       best = gained;
       mover = r;
     }
   }
-  if (mover) {
+  // The winner's climb is already in the winner line ("up N places from PG"), so no second line.
+  if (mover && mover !== winner) {
     lines.push({
       key: "mover",
       text: `Biggest climb: ${surname(mover.driverName)}, P${mover.gridPosition} to P${mover.positionNumber} (+${best}).`,

@@ -30,6 +30,23 @@ assert.ok(climb.includes("Biggest climb: Hamilton, P9 to P3 (+6)."));
 assert.equal(text({ ...base, results: [results[0], row({ positionNumber: 2, gridPosition: 3 }), row({ positionNumber: 3, gridPosition: 4 })] }).some((t) => t.startsWith("Biggest")), false, "+1 and +2 are not a story");
 assert.equal(text({ ...base, results: [row({ ...results[0], gridPosition: 4 }), results[1]] })[0], "Verstappen won the race by 1.672s, up 3 places from P4.");
 
+// The winner can be the biggest climber: the winner line states the gain, and no second line repeats it.
+const ace = row({ positionNumber: 1, driverCode: "ACE", driverName: "Alpha Ace", gridPosition: 10 });
+const berger = row({ positionNumber: 4, driverCode: "BER", driverName: "Bo Berger", gridPosition: 8 });
+assert.deepEqual(text({ ...base, results: [ace, berger] }), ["Ace won the race, up 9 places from P10."], "winner +9 beats +4: winner line only, no contradiction");
+// Winner gains less than another car: the other car gets the line, the winner line keeps its own gain.
+assert.deepEqual(text({ ...base, results: [row({ ...ace, gridPosition: 2 }), berger] }), ["Ace won the race, up 1 place from P2.", "Biggest climb: Berger, P8 to P4 (+4)."], "winner +1 loses to +4");
+// Tie at +4: the better finish (the winner) keeps it, so no line for the other car.
+assert.deepEqual(text({ ...base, results: [row({ ...ace, gridPosition: 5 }), berger] }), ["Ace won the race, up 4 places from P5."], "tie at +4: better finish wins");
+// Tie between two non-winners at +3: the better finish is named, whatever the row order.
+const p2 = row({ positionNumber: 2, driverCode: "P2X", driverName: "Carl Second", gridPosition: 5 });
+const p3 = row({ positionNumber: 3, driverCode: "P3X", driverName: "Dan Third", gridPosition: 6 });
+assert.ok(text({ ...base, results: [results[0], p3, p2] }).includes("Biggest climb: Second, P5 to P2 (+3)."), "tie at +3: P2 beats P3 regardless of order");
+// No grid data: no climb line, and the winner line has no "up N places".
+assert.deepEqual(text({ ...base, results: [row({ ...ace, gridPosition: null }), row({ positionNumber: 2, driverName: "Bo Berger", gridPosition: null })] }), ["Ace won the race."], "no grid, no climb");
+// A retirement (no classified position) never counts as a climb, even from a deep grid slot.
+assert.equal(text({ ...base, results: [results[0], row({ positionNumber: null, driverCode: "RET", driverName: "Rex Retired", gridPosition: 20 })] }).some((t) => t.startsWith("Biggest")), false, "retirement is not a climb");
+
 // Neutralisations.
 const sc = buildRaceStory({ ...base, bands: [{ startLap: 12, endLap: 15, status: "4" }, { startLap: 40, endLap: 40, status: "4" }, { startLap: 30, endLap: 31, status: "6" }] }).find((l) => l.key === "neutral");
 assert.equal(sc?.text, "2 safety cars (5 laps: 12–15, 40), 1 VSC (2 laps: 30–31).");

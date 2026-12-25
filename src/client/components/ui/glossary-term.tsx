@@ -1,0 +1,34 @@
+import type { ReactNode } from "react";
+import { Popover } from "@base-ui/react/popover";
+import { lookupGlossary } from "@/lib/telemetry-glossary";
+import { cn } from "@/lib/utils";
+
+/**
+ * A race word that opens its definition on tap, Enter or Space; Escape closes it.
+ * The trigger is a native button, so touch and keyboard work without extra handlers.
+ * Unknown terms render as plain text.
+ */
+export function GlossaryTerm({ term, children, className }: { term: string; children?: ReactNode; className?: string }) {
+  const meaning = lookupGlossary(term);
+  if (!meaning) return <>{children ?? term}</>;
+  return (
+    <Popover.Root>
+      <Popover.Trigger
+        className={cn(
+          "inline-flex min-h-11 cursor-help items-center rounded-sm underline decoration-dotted decoration-zinc-500 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]",
+          className,
+        )}
+      >
+        {children ?? term}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={6} collisionPadding={8} className="z-50">
+          <Popover.Popup className="max-w-[min(280px,calc(100vw-16px))] rounded-md border border-white/12 bg-surface-raised px-2.5 py-2 text-xs leading-snug text-zinc-200 shadow-xl">
+            <span className="block font-semibold text-white">{term}</span>
+            {meaning}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}

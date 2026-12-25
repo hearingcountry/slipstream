@@ -8,3 +8,24 @@ export const TELEMETRY_GLOSSARY: Array<{ term: string; meaning: string }> = [
   { term: "Gear and RPM", meaning: "Gear is the transmission ratio (1 to 8). RPM is how fast the engine spins, topping out around 12,000." },
   { term: "G-force", meaning: "A push on the body. 1 G is normal weight, and 5 G in a corner feels like five times heavier." },
 ];
+
+// Race and season words. Kept apart from the telemetry list, which is shown in full on the telemetry page.
+export const SEASON_GLOSSARY: Array<{ term: string; meaning: string }> = [
+  { term: "P1", meaning: "Position 1, first place. In a race it is the winner; in the standings it is the leader." },
+  { term: "Pole position", meaning: "The first spot on the grid, won by the fastest qualifying lap. Qualifying formats changed over the years, so check the season's rules." },
+  { term: "DNF", meaning: "Did not finish: the car stopped before the race ended, for example after a crash or mechanical failure. Some tables show it as RET (retired)." },
+  { term: "DNS", meaning: "Did not start: the driver was entered but never took the start, for example after a pre-race failure or a withdrawal." },
+  { term: "DSQ", meaning: "Disqualified: the result was removed after the race, usually by the stewards for a rule breach. The driver loses that finish and its points." },
+  { term: "VSC", meaning: "Virtual Safety Car: a race-wide slow-down where drivers must keep to a set minimum lap time, without a Safety Car bunching the field. Pit stops lose less time under it." },
+  { term: "FP", meaning: "Free Practice: untimed running before qualifying, usually FP1 to FP3. Sprint weekends have fewer practice sessions, and practice times do not set the grid." },
+  { term: "Stint", meaning: "One continuous run on one set of tyres, from the start to the first pit stop, or between two stops." },
+  { term: "Undercut", meaning: "Pitting before a rival so your fresh tyres gain time on them. Works best when the new tyres are noticeably faster." },
+  { term: "WDC", meaning: "World Drivers' Championship: the season's driver title, won by the driver with the most points. Held since 1950. Points systems changed over time, so compare titles across eras with care." },
+];
+
+/** Definition for a term from either list, matched ignoring case. Returns null for unknown terms. */
+export function lookupGlossary(term: string): string | null {
+  const key = term.trim().toLowerCase();
+  const entry = [...TELEMETRY_GLOSSARY, ...SEASON_GLOSSARY].find((item) => item.term.toLowerCase() === key);
+  return entry?.meaning ?? null;
+}

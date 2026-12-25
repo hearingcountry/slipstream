@@ -5,6 +5,7 @@ import type { EntrantInfo, RaceSummary, SeasonMatrixDriver } from "@shared/types
 import { getConstructorColor, hasLapData } from "@shared/f1-constants";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { SimpleTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import {
@@ -341,7 +342,7 @@ export function SeasonResultsMatrix({
             </h2>
           </div>
           <p className="text-xs text-zinc-400">
-            Race classifications sorted by WDC rank · click any tile or round header to open the Race Weekend
+            Race classifications sorted by <GlossaryTerm term="WDC" /> rank · click any tile or round header to open the Race Weekend
           </p>
         </div>
 
@@ -396,7 +397,7 @@ export function SeasonResultsMatrix({
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded-[3px] bg-red-500/45" aria-hidden="true" />
-              Retired (DNF)
+              <GlossaryTerm term="DNF">Retired (DNF)</GlossaryTerm>
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-purple-400" aria-hidden="true" />

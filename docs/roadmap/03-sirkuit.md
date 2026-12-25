@@ -1,0 +1,42 @@
+# 3 · Sirkuit 3D
+
+[Roadmap dan aturan kerja](README.md) · [Validasi](validasi.md) · [Riwayat teknis](../PROGRESS-3D.md) · [Panduan agen](../3d-guide/en/00-ai-agent.md)
+
+Periksa F06–F08 sebelum mengubah renderer. Untuk pekerjaan lingkungan, ikuti kartu dan batas file panduan 3D. Pastikan cakupan perubahan mesin atau HUD diizinkan sebelum mengedit. Riwayat per venue tetap di log teknis.
+
+| ID | Status | Pekerjaan (kriteria di bawah tabel) | Konteks / bukti |
+|---|---|---|---|
+| S01 | Lanjutan | **Kualitas Hemat, Seimbang, Tinggi** · kriteria S01.1–S01.3 | Sudah ada DPR adaptif. Hipotesis awal DPR 1 / 1,25 / 1,5, bayangan minimal / 1024 / 2048. Validasi V02 dahulu. |
+| S02 | Lanjutan | **Guided Circuit Tour** · kriteria S02.1–S02.2 | Gunakan [kontrol tikungan HUD](../../src/client/components/nightflight/NightFlightHud.tsx) dan data lap. Pilot satu sirkuit sebelum memperluas. |
+| S03 | Lanjutan | **Ghost Battle** · kriteria S03.1–S03.2 | [Log 3D](../PROGRESS-3D.md) 24 Desember mencatat Duel lintas musim, rekan setim, pole dan URL berbagi. Cek cabang aktif. |
+| S04 | Rencana | **Brake Challenge** · kriteria S04.1–S04.2 | Gunakan satu tikungan S02 untuk uji awal. |
+| S05 | Rencana | **Circuit DNA** · kriteria S05.1 | Hubungkan Atlas dan 3D. Jangan mengisi data hilang dengan nol. |
+| S06 | Periksa | **Tingkat detail dan landmark** · kriteria S06.1–S06.3 | Cocokkan registry dengan entri terbaru [log 3D](../PROGRESS-3D.md). Jangan menyalin jumlah sirkuit tersisa dari ringkasan lama. 2026-12-25 · cabang `feat/3d-city-from-map` · Monaco dan Baku memakai kota asli dari peta, cek jalan bersih lulus · klasifikasi S06.1 belum · Deploy: — |
+| S07 | Periksa | **Pemuatan aset bertahap** · kriteria S07.1–S07.2 | Tiga aset lokal Monaco sekitar 4,56 MB di disk saat audit. Ukur transfer dan memori GPU terpisah. 2026-12-25 · cabang `feat/3d-city-from-map` · unduhan peta Monaco 4,7 MB, Baku 0,09 MB; gagal unduh tidak menghentikan halaman · memori GPU belum diukur · Deploy: — |
+
+## Kriteria selesai
+
+Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit, hasil uji, atau catatan verifikasi). Status tetap di tabel.
+
+- **S01** · Kualitas Hemat, Seimbang, Tinggi
+  - [ ] S01.1 Ukur FPS dan panas.
+  - [ ] S01.2 Pertahankan preferensi.
+  - [ ] S01.3 Uji penurunan dan pemulihan otomatis.
+- **S02** · Guided Circuit Tour
+  - [ ] S02.1 Pilih tiga tikungan Monaco, navigasi satu tangan, perlambat menjelang pengereman dan jelaskan kecepatan masuk/keluar bila ada.
+  - [ ] S02.2 Sediakan lewati dan reduced motion.
+- **S03** · Ghost Battle
+  - [ ] S03.1 Tambahkan pembanding transparan dan penjelasan selisih saat keluar tikungan pada Duel yang kompatibel.
+  - [ ] S03.2 Tandai estimasi GPS.
+- **S04** · Brake Challenge
+  - [ ] S04.1 Tebak titik rem dengan ketukan, bandingkan jarak dengan sampel lap dan putar ulang.
+  - [ ] S04.2 Lewati bila data tidak memadai.
+- **S05** · Circuit DNA
+  - [ ] S05.1 Rangkum kecepatan, pengereman, jenis tikungan, elevasi, salip, pit dan cuaca dengan musim serta ukuran sampel.
+- **S06** · Tingkat detail dan landmark
+  - [ ] S06.1 Klasifikasikan Essential, Enhanced atau Signature berdasarkan isi aktual.
+  - [ ] S06.2 Pilih venue yang masih kurang.
+  - [ ] S06.3 Uji visual dan clearance per venue.
+- **S07** · Pemuatan aset bertahap
+  - [ ] S07.1 Prioritaskan jalan dan mobil, lalu lingkungan dan tekstur bertingkat.
+  - [ ] S07.2 Ukur transfer dan memori setelah beberapa pergantian sirkuit.

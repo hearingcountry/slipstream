@@ -1,0 +1,51 @@
+# Pengujian dan arsitektur
+
+[Roadmap dan aturan kerja](README.md)
+
+| ID | Status | Pekerjaan (kriteria di bawah tabel) | Konteks / bukti |
+|---|---|---|---|
+| V01 | Periksa | **Performa dan aksesibilitas halaman** · kriteria V01.1–V01.2 | Belum ada pengukuran lapangan dalam audit ini. |
+| V02 | Periksa | **Profil 3D di HP fisik** · kriteria V02.1 | Angka desktop di [log teknis](../PROGRESS-3D.md) tidak mewakili HP. |
+| V03 | Rencana | **Uji tugas pemula** · kriteria V03.1–V03.2 | Status target: **Usulan**, perlu validasi dengan uji pengguna. Angka di bawah disetujui pemilik tanpa perubahan (25 Desember 2026) dan belum diuji dengan pengguna. |
+| V04 | Lanjutan | **Pemisahan modul besar** · kriteria V04.1–V04.2 | Ikuti [arsitektur](../ARCHITECTURE.md). Hindari refactor massal. |
+
+## Kriteria selesai
+
+Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit, hasil uji, atau catatan verifikasi). Status tetap di tabel.
+
+- **V01** · Performa dan aksesibilitas halaman
+  - [ ] V01.1 Ukur performa halaman reguler dan aksesibilitas pada matriks di bawah.
+  - [ ] V01.2 Simpan hasil per rute dan perangkat.
+- **V02** · Profil 3D di HP fisik
+  - [ ] V02.1 Profilkan 3D pada HP fisik, termasuk jeda, pemulihan dan pergantian sirkuit.
+- **V03** · Uji tugas pemula
+  - [ ] V03.1 Uji tugas pemula dengan 5–8 peserta.
+  - [ ] V03.2 Catat waktu, keberhasilan tanpa bantuan dan istilah yang membingungkan.
+- **V04** · Pemisahan modul besar
+  - [ ] V04.1 Saat menyentuh modul besar, pisahkan tanggung jawab yang menghambat perubahan.
+  - [ ] V04.2 Pertahankan perilaku dengan tes.
+
+## Pemeriksaan per tugas
+
+- Jalankan `pnpm typecheck` setelah perubahan. Untuk PR ikuti [CONTRIBUTING](../../CONTRIBUTING.md), termasuk `pnpm check:boundaries` dan `pnpm build`. Pilih tes domain yang relevan, misalnya `pnpm check:story` dan `pnpm check:standings`. Ikuti semua pemeriksaan [panduan 3D](../3d-guide/en/00-ai-agent.md) untuk tugas terkait.
+- Catat tanggal, cabang, rute, perangkat, ukuran, hasil, regresi dan yang belum diuji di baris terkait atau tautkan bukti. Tes otomatis tidak menggantikan pemeriksaan visual.
+- Audit 25 Desember 2026 melaporkan typecheck, boundaries, 3D, story dan standings lulus. Contoh tambahan F01 tetap gagal. Clearance mencakup Monaco dan Marina Bay 2025/2026 serta Zandvoort 2026, masing-masing 420 sampel. Ulangi pada revisi yang dikerjakan.
+
+## V01 dan V02 · Target
+
+- Dashboard pada persentil ke-75 kunjungan, LCP ≤ 2,5 detik, INP ≤ 200 ms, CLS ≤ 0,1 menurut [Core Web Vitals](https://web.dev/articles/vitals). Pisahkan data lapangan dan tes laboratorium. Periksa jaringan agar halaman biasa tidak memuat mesin khusus 3D.
+- Uji 320, 360, 390, 430 px, desktop dan landscape. Cek Safari iOS, Android kelas menengah, koneksi lambat dan reduced motion. Tanpa overflow horizontal halaman. Cek keyboard, kontras AA, safe area dan target utama 44 px. [WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) menetapkan minimum 24 × 24 CSS px dengan pengecualian.
+- 3D menargetkan stabil 30 FPS di HP menengah dan mendekati 60 di kelas tinggi. Panduan repo menetapkan ≤ 450 draw call dan mobil terhalang ≤ 3 dari 60 sampel. Bandingkan waktu frame, memori dan kondisi termal saat bergerak, diam, kembali dari latar dan setelah berpindah venue.
+
+## V03 · Tugas tanpa petunjuk
+
+| Tugas | Target awal per tugas |
+|---|---|
+| Temukan pemenang GP terakhir atau pemimpin musim | 10 detik masing-masing |
+| Buka 3D, temukan replay atau cari arti VSC | 15 detik masing-masing |
+| Bedakan juara tim dan pembalap atau bandingkan dua pembalap | 30 detik masing-masing |
+| Jelaskan satu grafik telemetri dengan kata sendiri | 60 detik |
+
+## V04 · Saat modul terkait berubah
+
+Pisahkan pemilihan lap dari tampilan TelemetryLabPage, transformasi dari grafik ChampionshipProgression, timeline dari playback RaceReplayConsole, serta lifecycle GPU dari kebijakan kualitas NightFlightCanvas. Pecah schema OpenAPI per domain ketika perlu. Tambahkan kasus historis lintas era saat mengubah aturan skor. Jaga batas impor modul.

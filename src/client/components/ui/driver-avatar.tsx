@@ -94,6 +94,7 @@ export function DriverAvatar({
   const initials = (code || name?.slice(0, 3) || "?").toUpperCase().slice(0, 3);
   const markSize = mark ? MARK_SIZE[size] : null;
 
+  // role=img is needed: screen readers ignore aria-label on a plain span.
   return (
     <span
       className={cn(
@@ -105,6 +106,8 @@ export function DriverAvatar({
         boxShadow: `0 0 0 1.5px ${teamColor}88`,
       }}
       title={name ?? code}
+      role={name ? "img" : undefined}
+      aria-label={name || undefined}
     >
       {activeSrc ? (
         <img

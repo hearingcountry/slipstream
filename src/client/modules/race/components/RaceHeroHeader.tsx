@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
   Activity,
@@ -23,9 +23,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
+import { Switch } from "@/components/ui/switch";
 import { getCircuitPhoto } from "@/lib/photos";
+import { isResultVisible } from "@/lib/spoiler-free";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { cn } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { formatCircuitTypeLabel } from "@/modules/atlas";
 import { formatRaceStart } from "../lib/race-local-time";
 import { RaceDataCoverage } from "./RaceDataCoverage";
@@ -74,6 +77,10 @@ export function RaceHeroHeader({
   driverMap,
   pirelliAllocation,
 }: RaceHeroHeaderProps) {
+  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
+  const setSpoilerFree = useSlipstreamStore((s) => s.setSpoilerFree);
+  const [revealedRound, setRevealedRound] = useState<number | null>(null);
+  const resultVisible = isResultVisible({ spoilerFree, revealedRound, round });
   const lapData = hasLapData(year);
   const orderedSessions = useMemo(
     () =>
@@ -202,7 +209,20 @@ export function RaceHeroHeader({
 
             {/* Conditions: winner, weather and tyre allocation on a single row */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-400">
-              {race.winnerDriverCode && (() => {
+              {race.winnerDriverCode && !resultVisible && (
+                <span className="flex min-h-11 items-center gap-2 text-zinc-300 sm:min-h-0">
+                  Result hidden ·
+                  <button
+                    type="button"
+                    onClick={() => setRevealedRound(round)}
+                    className="relative min-h-11 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none sm:min-h-0"
+                  >
+                    Reveal
+                  </button>
+                </span>
+              )}
+
+              {race.winnerDriverCode && resultVisible && (() => {
                 const winnerId = race.winnerDriverId ?? winnerMeta?.driverId ?? null;
                 const inner = (
                   <>
@@ -233,6 +253,8 @@ export function RaceHeroHeader({
                   <div className="inline-flex items-center gap-2">{inner}</div>
                 );
               })()}
+
+              <Switch checked={spoilerFree} onCheckedChange={setSpoilerFree} label="Spoiler-free" className="min-h-11 sm:min-h-0" />
 
               {/* Weather arrives with the session data, so phones keep its line reserved. */}
               {!hasWeather && lapData && (
@@ -366,11 +388,11 @@ export function RaceHeroHeader({
           </div>
         )}
 
-        <div className="max-sm:hidden empty:hidden"><RaceDataCoverage race={race} /></div>
+        <div className="empty:hidden"><RaceDataCoverage race={race} /></div>
 
         {/* Session Switcher Bar */}
         {(lapData || photo) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5">
           <div className="flex items-center gap-1.5 max-sm:w-full max-sm:overflow-x-auto sm:flex-wrap">
             {lapData && (
             <span className="mr-1 hidden sm:inline text-xs font-semibold text-zinc-500">
@@ -397,7 +419,7 @@ export function RaceHeroHeader({
                   onClick={() => onSessionChange(sessionName)}
                   title={sessionName}
                   className={cn(
-                    "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition-all cursor-pointer sm:min-h-0 sm:px-2.5",
+                    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition-all cursor-pointer sm:min-h-0 sm:px-2.5",
                     isActive
                       ? "border-brand/60 bg-brand/15 text-white shadow-sm shadow-red-950/40"
                       : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",

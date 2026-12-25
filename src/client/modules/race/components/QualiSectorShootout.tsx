@@ -21,6 +21,7 @@ import {
 } from "@shared/f1-constants";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { ReuiSelect, type SelectOption } from "@/components/ui/select";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
@@ -1609,7 +1610,7 @@ export function QualiSectorShootout({
                   <span className="text-zinc-500">
                     {playbackStatus === "paused"
                       ? "Shootout paused — press Resume"
-                      : "Simulating proportional S1 → S2 → S3 telemetry…"}
+                      : <><DataOriginBadge origin="simulated" className="mr-1.5" />Simulating proportional S1 → S2 → S3 telemetry…</>}
                   </span>
                 )}
               </div>

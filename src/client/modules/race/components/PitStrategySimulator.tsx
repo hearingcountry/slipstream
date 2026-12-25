@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import { ReuiSelect, type SelectOption } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -1783,6 +1784,7 @@ export function PitStrategySimulator({
                 How the tyres wear down
               </CardTitle>
               <CardDescription>
+                <DataOriginBadge origin="estimated" className="mr-1.5" />
                 Estimated lap-time loss as each tyre compound ages (L1–L45)
               </CardDescription>
             </div>

@@ -1,6 +1,6 @@
 import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { AlertCircle, ArrowLeft, RefreshCw } from "@/components/ui/icons";
+import { AlertCircle, ArrowLeft, RefreshCw, Route } from "@/components/ui/icons";
 import type {
   RaceDetailResponse,
   SessionLapsBundleResponse,
@@ -530,18 +530,33 @@ export function RaceExplorerPage() {
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         {raceViews.length > 1 && (
         <div className="sticky top-14 z-30 -mx-3 border-y border-white/[0.06] bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5 lg:in-data-[sidebar=open]:hidden">
-          <div ref={tabScroller} className="flex w-full overflow-x-auto">
-            <TabsList className="min-w-full shrink-0 flex-nowrap justify-start">
-              {raceViews.map(({ id, label, icon: Icon, color, group }, i) => (
-                <Fragment key={id}>
-                  {i > 0 && raceViews[i - 1].group !== group && <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/10" />}
-                  <TabsTrigger value={id} className="shrink-0 whitespace-nowrap">
-                    <Icon className={`h-3.5 w-3.5 ${color}`} />
-                    {label}
-                  </TabsTrigger>
-                </Fragment>
-              ))}
-            </TabsList>
+          <div className="flex items-center">
+            <div ref={tabScroller} className="flex min-w-0 flex-1 overflow-x-auto">
+              <TabsList className="min-w-full shrink-0 flex-nowrap justify-start">
+                {raceViews.map(({ id, label, icon: Icon, color, group }, i) => (
+                  <Fragment key={id}>
+                    {i > 0 && raceViews[i - 1].group !== group && <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/10" />}
+                    <TabsTrigger value={id} className="shrink-0 whitespace-nowrap">
+                      <Icon className={`h-3.5 w-3.5 ${color}`} />
+                      {label}
+                    </TabsTrigger>
+                  </Fragment>
+                ))}
+              </TabsList>
+            </div>
+            {/* Circuit group: a link to the 3D page, outside the tabs so it never becomes the active view. */}
+            {lapData && (
+              <>
+                <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/10" />
+                <Link
+                  to={`/${year}/race/${round}/3d`}
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:py-1.5"
+                >
+                  <Route aria-hidden="true" className="h-3.5 w-3.5" />
+                  Circuit
+                </Link>
+              </>
+            )}
           </div>
         </div>
         )}

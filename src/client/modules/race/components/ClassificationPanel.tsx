@@ -942,7 +942,7 @@ export function ClassificationPanel({
             onValueChange={(val) => setSubTab(val as ClassificationTab)}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <TabsList>
+              <TabsList className="max-w-full overflow-x-auto">
                 <TabsTrigger value="race" disabled={raceResults.length === 0}>
                   Race
                   {raceResults.length > 0 && (

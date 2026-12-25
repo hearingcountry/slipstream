@@ -12,6 +12,7 @@ import type {
 import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { DEFAULT_RACE_VIEW, parseRaceView, raceViewsFor } from "@/lib/race-views";
+import { t } from "@/lib/i18n";
 import { FIRST_PIT_STOP_SEASON, hasLapData } from "@shared/f1-constants";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
@@ -67,6 +68,7 @@ export function RaceExplorerPage() {
     setSeason,
     setRound,
     setSession,
+    language: locale,
   } = useSlipstreamStore();
 
   const parsedYear = Number(params.year);
@@ -538,7 +540,7 @@ export function RaceExplorerPage() {
                     {i > 0 && raceViews[i - 1].group !== group && <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/10" />}
                     <TabsTrigger value={id} className="shrink-0 whitespace-nowrap">
                       <Icon className={`h-3.5 w-3.5 ${color}`} />
-                      {label}
+                      {t(label, locale)}
                     </TabsTrigger>
                   </Fragment>
                 ))}
@@ -553,7 +555,7 @@ export function RaceExplorerPage() {
                   className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium text-zinc-400 transition-colors hover:bg-white/[0.05] hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:py-1.5"
                 >
                   <Route aria-hidden="true" className="h-3.5 w-3.5" />
-                  Circuit
+                  {t("race.circuitTab", locale)}
                 </Link>
               </>
             )}

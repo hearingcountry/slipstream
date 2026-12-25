@@ -19,6 +19,7 @@ import {
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import { cn } from "@/lib/utils";
 import { parseDriverFocus } from "@/hooks/useDriverFocus";
+import { crossPageSearch } from "@/lib/cross-page-links";
 import { hasLapData } from "@shared/f1-constants";
 import { DEFAULT_RACE_VIEW, parseRaceView, raceViewsFor } from "@/lib/race-views";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
@@ -165,7 +166,7 @@ export function Sidebar({
 
   const raceBase = `/${year}/race/${round}`;
   const query = new URLSearchParams(location.search);
-  const session = query.get("session") ?? selectedSession;
+  const session = query.get("session") || selectedSession;
   const activeView = parseRaceView(query.get("tab"), year);
   // The shared driver focus rides along when switching views.
   const drivers = parseDriverFocus(query.get("drivers")).join(",");
@@ -178,7 +179,7 @@ export function Sidebar({
       {!collapsed && races.length > 0 && (
         <RoundStepper races={races} round={round} hrefFor={(r) => `/${year}/race/${r.round}${suffix}${stepSearch}`} />
       )}
-      <NavItem to={`${raceBase}?session=Race`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
+      <NavItem to={`${raceBase}${crossPageSearch(query, "race", session)}`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
       {!collapsed && isRace && (
         <ul aria-label="Race weekend views" className="ml-4 space-y-0.5 border-l border-white/[0.08] pl-2">
           {raceViewsFor(year).map(({ id, label, icon: Icon, color }) => {
@@ -200,7 +201,7 @@ export function Sidebar({
       )}
       {hasLapData(year) ? (
         <>
-          <NavItem to={`${raceBase}/telemetry?session=Race`} label="Telemetry lab" icon={Activity} active={isTelemetry} collapsed={collapsed} />
+          <NavItem to={`${raceBase}/telemetry${crossPageSearch(query, "telemetry", session)}`} label="Telemetry lab" icon={Activity} active={isTelemetry} collapsed={collapsed} />
           <NavItem to={`${raceBase}/3d`} label="3D circuit" icon={Route} active={is3d} collapsed={collapsed} />
         </>
       ) : (
@@ -270,7 +271,7 @@ export function Sidebar({
 
       {!collapsed && latest && (
         <Link
-          to={`/${year}/race/${latest.round}?session=Race`}
+          to={`/${year}/race/${latest.round}${crossPageSearch(query, "race", session)}`}
           className="block rounded-xl border border-border bg-white/[0.03] p-3 transition-colors hover:bg-white/[0.07]"
         >
           <p className="text-xs text-zinc-400">Latest result · Round {latest.round}</p>

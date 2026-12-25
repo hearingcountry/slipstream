@@ -1026,7 +1026,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
     });
 
     // Keep yAxis.data and series[0].data in FIXED canonical order so ECharts realtimeSort smoothly overtakes!
-    const yCategories = sortedFinalDrivers.map((d) => d.driverCode);
+    const yCategories = sortedFinalDrivers.map((d) => `${d.driverName} (${d.driverCode})`);
     const barData = tooltipMeta.map((meta) => {
       const isFocused = meta.driverId === activeDriverFocusId;
       const isDimmed = hasFocus && !isFocused;

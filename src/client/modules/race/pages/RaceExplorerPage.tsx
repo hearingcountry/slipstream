@@ -187,10 +187,15 @@ export function RaceExplorerPage() {
     if (!lapData) return "Race";
     if (availableSessions.length === 0) return selectedSession || "Race";
     if (urlSession && availableSessions.includes(urlSession)) return urlSession;
+    // A requested session this weekend lacks falls back to Race (see the note above the hero).
+    if (urlSession) return availableSessions.includes("Race") ? "Race" : availableSessions[availableSessions.length - 1];
     if (availableSessions.includes(selectedSession)) return selectedSession;
     if (availableSessions.includes("Race")) return "Race";
     return availableSessions[availableSessions.length - 1];
   }, [availableSessions, selectedSession, urlSession, lapData]);
+
+  const sessionFallback =
+    urlSession && availableSessions.length > 0 && !availableSessions.includes(urlSession) ? urlSession : null;
 
   // Keep store aligned when fallback session differs on a weekend without the previous session
   useEffect(() => {
@@ -446,6 +451,11 @@ export function RaceExplorerPage() {
 
   return (
     <div className="space-y-5">
+      {sessionFallback && (
+        <p role="status" className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-zinc-300">
+          {sessionFallback} is not part of this weekend, so {activeSession} is shown.
+        </p>
+      )}
       {/* Compact Hero Header + Session Switcher */}
       <RaceHeroHeader
         year={year}

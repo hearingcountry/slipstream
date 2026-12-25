@@ -1,3 +1,7 @@
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { t, type Locale, type MessageKey } from "@/lib/i18n";
+
+const COMPOUND_LABEL: Record<string, MessageKey> = { hard: "race.compound.hard", medium: "race.compound.medium", soft: "race.compound.soft" };
 import { useMemo } from "react";
 import { echarts, type EChartsOption } from "@/lib/echarts";
 import { CircleDot, Layers } from "@/components/ui/icons";
@@ -72,6 +76,7 @@ export function TyreStrategyChart({
   loading = false,
   highlightedSet = null,
 }: TyreStrategyChartProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const isMobile = useIsMobile();
   const isRaceLike = isRaceLikeSession(activeSession);
 
@@ -308,7 +313,7 @@ export function TyreStrategyChart({
     };
 
     const customSeries = {
-      name: "Tyre Stints",
+      name: t("race.tyreStints", locale),
       type: "custom" as const,
       renderItem: renderStintItem,
       encode: {
@@ -374,13 +379,13 @@ export function TyreStrategyChart({
                 <span style="font-weight:400;color:#a1a1aa;font-size:11px;">${meta?.shortName ?? ""}</span>
               </span>
               <span style="display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:4px;background:${palette.bg};color:${palette.text};font-family:'Chakra Petch',sans-serif;font-size:10px;font-weight:700;">
-                ${datum.compound}
+                ${COMPOUND_LABEL[datum.compound.toLowerCase()] ? t(COMPOUND_LABEL[datum.compound.toLowerCase()], locale) : datum.compound}
               </span>
             </div>
             <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${isRaceLike ? "Stint #" : "Run #"}</span><span style="font-family:'Chakra Petch',sans-serif;">${isRaceLike ? "Stint" : "Run"} ${stintNum}</span></div>
-            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">Lap Span</span><span style="font-family:'Chakra Petch',sans-serif;">L${startLap} → L${endLap} (${lapCount}L)</span></div>
-            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">Tyre Life</span><span style="font-family:'Chakra Petch',sans-serif;">${lifeText}</span></div>
-            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">Set Condition</span><span>${freshFlag ? "Fresh Set" : "Scrubbed / Used"}</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${t("race.lapSpan", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">L${startLap} → L${endLap} (${lapCount}L)</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${t("race.tyreLife", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${lifeText}</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${t("race.setCondition", locale)}</span><span>${freshFlag ? "Fresh Set" : "Scrubbed / Used"}</span></div>
             ${pitFlag ? `<div style="margin-top:4px;font-size:10px;color:${isRaceLike ? "#fbbf24" : "#94a3b8"};font-family:'Chakra Petch',sans-serif;">${boundaryText}</div>` : ""}
           </div>`;
         },
@@ -418,7 +423,7 @@ export function TyreStrategyChart({
           hideOverlap: true,
           formatter: (v: number) => (v === 0 ? "0" : `L${v}`),
         },
-        name: "Lap Number",
+        name: t("race.lapNumber", locale),
         nameLocation: "middle",
         nameGap: isMobile ? 16 : 24,
         nameTextStyle: { color: "#71717a", fontSize: isMobile ? 9 : 10 },
@@ -446,7 +451,7 @@ export function TyreStrategyChart({
       },
       series: [customSeries],
     };
-  }, [
+  }, [locale, 
     driversWithStints,
     stintItems,
     trackStatusBands,
@@ -464,18 +469,18 @@ export function TyreStrategyChart({
           <div className="flex flex-wrap items-center gap-2">
             <Layers className="h-4 w-4 text-red-400" />
             <CardTitle>
-              {isRaceLike ? "Tyre Strategy & Stint Timeline" : "Tyre Sets & Run Timeline"}
+              {isRaceLike ? t("race.tyreTitle", locale) : t("race.tyreSetsTitle", locale)}
             </CardTitle>
             {totalTransitions > 0 && (
               <Badge variant="mono" className="text-xs">
-                {totalTransitions} {isRaceLike ? "Pit Stops" : "Garage Runs"}
+                {totalTransitions} {isRaceLike ? t("race.pitStops", locale) : t("race.garageRuns", locale)}
               </Badge>
             )}
           </div>
           <CardDescription>
             {isRaceLike
-              ? "Each bar is a stint on one tyre, ordered by finishing position. Dashed bands mark safety-car laps."
-              : "Tyre compound allocations and garage runs recorded across the session."}
+              ? t("race.stintDesc", locale)
+              : t("race.noStintDesc", locale)}
           </CardDescription>
         </div>
 
@@ -509,7 +514,7 @@ export function TyreStrategyChart({
               No stint telemetry recorded for {activeSession}
             </p>
             <p className="text-xs text-zinc-500">
-              Tyre compound data will appear once session laps are synced.
+              {t("race.noCompoundData", locale)}
             </p>
           </div>
         ) : (

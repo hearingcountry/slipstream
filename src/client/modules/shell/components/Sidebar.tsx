@@ -73,6 +73,7 @@ const stepClass = "grid size-8 shrink-0 place-items-center rounded-md transition
 
 /** Round stepper: previous and next Grand Prix of the season, on the same view. */
 function RoundStepper({ races, round, hrefFor }: { races: RaceSummary[]; round: number; hrefFor: (r: RaceSummary) => string }) {
+  const locale = useSlipstreamStore((s) => s.language);
   const sorted = [...races].sort((a, b) => a.round - b.round);
   const i = sorted.findIndex((r) => r.round === round);
   if (i < 0) return null;
@@ -88,11 +89,11 @@ function RoundStepper({ races, round, hrefFor }: { races: RaceSummary[]; round: 
     );
   return (
     <div className="flex items-center justify-between gap-1">
-      {step(sorted[i - 1], "Previous round", ChevronLeft)}
+      {step(sorted[i - 1], t("nav.prevRound", locale), ChevronLeft)}
       <p className="min-w-0 truncate text-xs font-medium text-zinc-200" aria-live="polite">
         R{round} · {sorted[i].shortName.replace(/ Grand Prix$/i, "")}
       </p>
-      {step(sorted[i + 1], "Next round", ChevronRight)}
+      {step(sorted[i + 1], t("nav.nextRound", locale), ChevronRight)}
     </div>
   );
 }
@@ -181,9 +182,9 @@ export function Sidebar({
       {!collapsed && races.length > 0 && (
         <RoundStepper races={races} round={round} hrefFor={(r) => `/${year}/race/${r.round}${suffix}${stepSearch}`} />
       )}
-      <NavItem to={`${raceBase}${crossPageSearch(query, "race", session)}`} label="Race weekend" icon={Flag} active={isRace} collapsed={collapsed} />
+      <NavItem to={`${raceBase}${crossPageSearch(query, "race", session)}`} label={t("nav.raceWeekend", locale)} icon={Flag} active={isRace} collapsed={collapsed} />
       {!collapsed && isRace && (
-        <ul aria-label="Race weekend views" className="ml-4 space-y-0.5 border-l border-white/[0.08] pl-2">
+        <ul aria-label={t("nav.raceViews", locale)} className="ml-4 space-y-0.5 border-l border-white/[0.08] pl-2">
           {raceViewsFor(year).map(({ id, label: labelKey, icon: Icon, color }) => {
             const active = id === activeView;
             return (
@@ -203,36 +204,36 @@ export function Sidebar({
       )}
       {hasLapData(year) ? (
         <>
-          <NavItem to={`${raceBase}/telemetry${crossPageSearch(query, "telemetry", session)}`} label="Telemetry lab" icon={Activity} active={isTelemetry} collapsed={collapsed} />
-          <NavItem to={`${raceBase}/3d`} label="3D circuit" icon={Route} active={is3d} collapsed={collapsed} />
+          <NavItem to={`${raceBase}/telemetry${crossPageSearch(query, "telemetry", session)}`} label={t("race.telemetryLab", locale)} icon={Activity} active={isTelemetry} collapsed={collapsed} />
+          <NavItem to={`${raceBase}/3d`} label={t("race.circuit3d", locale)} icon={Route} active={is3d} collapsed={collapsed} />
         </>
       ) : (
-        !collapsed && <p className="px-2.5 py-1 text-xs text-zinc-500">Telemetry and 3D start in 2018.</p>
+        !collapsed && <p className="px-2.5 py-1 text-xs text-zinc-500">{t("nav.startsIn2018", locale)}</p>
       )}
     </>
   );
   const exploreItems = (
     <>
-      <NavItem to={`/constructors?year=${year}`} label="Constructors" icon={Building2} active={isConstructors} collapsed={collapsed} />
-      <NavItem to="/compare" label="Era compare" icon={GitCompareArrows} active={isCompare} collapsed={collapsed} />
-      <NavItem to={`/atlas?year=${year}`} label="World atlas" icon={Globe2} active={isAtlas} collapsed={collapsed} />
-      <NavItem to="/radio" label="Radio archive" icon={Radio} active={isRadio} collapsed={collapsed} />
+      <NavItem to={`/constructors?year=${year}`} label={t("nav.constructors", locale)} icon={Building2} active={isConstructors} collapsed={collapsed} />
+      <NavItem to="/compare" label={t("nav.compare", locale)} icon={GitCompareArrows} active={isCompare} collapsed={collapsed} />
+      <NavItem to={`/atlas?year=${year}`} label={t("nav.atlas", locale)} icon={Globe2} active={isAtlas} collapsed={collapsed} />
+      <NavItem to="/radio" label={t("nav.radio", locale)} icon={Radio} active={isRadio} collapsed={collapsed} />
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event("slipstream:search"))}
-        title={collapsed ? "Find a driver" : undefined}
-        aria-label={collapsed ? "Find a driver" : undefined}
+        title={collapsed ? t("nav.findDriver", locale) : undefined}
+        aria-label={collapsed ? t("nav.findDriver", locale) : undefined}
         className={cn(itemBase, collapsed && "justify-center px-0", isDriver ? itemActive : itemIdle)}
       >
         <Users aria-hidden="true" className="size-4 shrink-0" />
-        {!collapsed && <span className="truncate">Find a driver</span>}
+        {!collapsed && <span className="truncate">{t("nav.findDriver", locale)}</span>}
       </button>
     </>
   );
 
   return (
     <aside
-      aria-label="Sidebar"
+      aria-label={t("nav.sidebar", locale)}
       className="sticky top-0 hidden h-dvh flex-col gap-3 border-r border-border bg-[#141415] px-2.5 py-4 lg:flex"
     >
       <div className={cn("flex items-center", collapsed ? "justify-center" : "justify-between px-1")}>
@@ -247,7 +248,7 @@ export function Sidebar({
         <button
           type="button"
           onClick={onToggleCollapsed}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? t("nav.expand", locale) : t("nav.collapse", locale)}
           aria-pressed={collapsed}
           className="grid size-9 place-items-center rounded-lg text-zinc-400 transition-colors hover:bg-white/[0.07] hover:text-white"
         >
@@ -255,8 +256,8 @@ export function Sidebar({
         </button>
       </div>
 
-      <nav aria-label="Main navigation" className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-2">
-        <NavItem to={`/${year}`} label="Season" icon={Trophy} active={isSeason} collapsed={collapsed} end />
+      <nav aria-label={t("nav.main", locale)} className="-mx-1 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 pb-2">
+        <NavItem to={`/${year}`} label={t("nav.season", locale)} icon={Trophy} active={isSeason} collapsed={collapsed} end />
         {collapsed ? (
           <>
             {raceItems}
@@ -265,8 +266,8 @@ export function Sidebar({
           </>
         ) : (
           <>
-            <NavGroup id="race" label="Race" active={isRace || isTelemetry || is3d}>{raceItems}</NavGroup>
-            <NavGroup id="explore" label="Explore" active={isConstructors || isCompare || isAtlas || isDriver || isRadio}>{exploreItems}</NavGroup>
+            <NavGroup id="race" label={t("nav.race", locale)} active={isRace || isTelemetry || is3d}>{raceItems}</NavGroup>
+            <NavGroup id="explore" label={t("nav.explore", locale)} active={isConstructors || isCompare || isAtlas || isDriver || isRadio}>{exploreItems}</NavGroup>
           </>
         )}
       </nav>
@@ -276,7 +277,7 @@ export function Sidebar({
           to={`/${year}/race/${latest.round}${crossPageSearch(query, "race", session)}`}
           className="block rounded-xl border border-border bg-white/[0.03] p-3 transition-colors hover:bg-white/[0.07]"
         >
-          <p className="text-xs text-zinc-400">Latest result · Round {latest.round}</p>
+          <p className="text-xs text-zinc-400">{t("nav.latestResult", locale, { round: latest.round })}</p>
           <p className="mt-1 truncate text-sm font-semibold text-white">{latest.shortName}</p>
           <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-300">
             <span
@@ -284,7 +285,7 @@ export function Sidebar({
               style={{ backgroundColor: latest.winnerTeamColor ?? "#8b8b96" }}
               aria-hidden="true"
             />
-            {latest.winnerDriverName ?? latest.winnerDriverCode} won
+            {t("nav.won", locale, { name: latest.winnerDriverName ?? latest.winnerDriverCode ?? "" })}
           </p>
         </Link>
       )}

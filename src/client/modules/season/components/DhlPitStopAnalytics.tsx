@@ -12,6 +12,7 @@ import { getConstructorColor } from "@shared/f1-constants";
 import type { EChartsOption } from "@/lib/echarts";
 import { useIsMobile } from "@/hooks/useViewport";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { t } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
@@ -56,6 +57,7 @@ export function DhlPitStopAnalytics({
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   const setRound = useSlipstreamStore((s) => s.setRound);
+  const locale = useSlipstreamStore((s) => s.language);
 
   const driverAssets = useMemo(() => buildDriverAssetMaps(entrants), [entrants]);
 
@@ -160,7 +162,7 @@ export function DhlPitStopAnalytics({
         left: 0,
         itemGap: isMobile ? 10 : 14,
         textStyle: { color: "#94a3b8", fontSize: isMobile ? 10 : 10.5 },
-        data: ["IQR Range", "Median", "Season Best"],
+        data: [t("season.dhl.iqr", locale), t("season.dhl.median", locale), t("season.dhl.seasonBest", locale)],
       },
       tooltip: {
         trigger: "axis",
@@ -185,31 +187,31 @@ export function DhlPitStopAnalytics({
               <span style="color:#71717a;font-family:'Chakra Petch',sans-serif;font-size:10px;">${team.stopCount} stops</span>
             </div>
             <div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-              <span style="color:#34d399;">Season Best</span>
+              <span style="color:#34d399;">{t("season.dhl.seasonBest", locale)}</span>
               <strong style="color:#34d399;">${team.fastestSec.toFixed(2)}s</strong>
             </div>
             <div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-              <span style="color:#a1a1aa;">Q1 (25th pct)</span>
+              <span style="color:#a1a1aa;">{t("season.dhl.q1", locale)}</span>
               <span>${team.stats.q1.toFixed(2)}s</span>
             </div>
             <div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-              <span style="color:#ffffff;">Median</span>
+              <span style="color:#ffffff;">{t("season.dhl.median", locale)}</span>
               <strong>${team.medianSec.toFixed(2)}s</strong>
             </div>
             <div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-              <span style="color:#a1a1aa;">Mean</span>
+              <span style="color:#a1a1aa;">{t("season.dhl.mean", locale)}</span>
               <span>${team.avgSec.toFixed(2)}s</span>
             </div>
             <div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-              <span style="color:#a1a1aa;">Q3 (75th pct)</span>
+              <span style="color:#a1a1aa;">{t("season.dhl.q3", locale)}</span>
               <span>${team.stats.q3.toFixed(2)}s</span>
             </div>
             <div style="display:flex;justify-content:space-between;gap:14px;font-family:'Chakra Petch',sans-serif;line-height:1.6;">
-              <span style="color:#71717a;">Slowest (Top-10)</span>
+              <span style="color:#71717a;">{t("season.dhl.slowest", locale)}</span>
               <span style="color:#a1a1aa;">${team.stats.max.toFixed(2)}s</span>
             </div>
             <div style="display:flex;justify-content:space-between;gap:14px;margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,0.08);font-family:'Chakra Petch',sans-serif;">
-              <span style="color:#fbbf24;">DHL Points</span>
+              <span style="color:#fbbf24;">{t("season.dhl.dhlPoints", locale)}</span>
               <strong style="color:#fbbf24;">${team.dhlPoints} pts</strong>
             </div>
           </div>`;
@@ -253,7 +255,7 @@ export function DhlPitStopAnalytics({
       },
       series: [
         {
-          name: "IQR Range",
+          name: t("season.dhl.iqr", locale),
           type: "boxplot",
           boxWidth: [10, 18],
           // Explicit neutral series-level itemStyle prevents ECharts' default #5470c6 legend swatch
@@ -276,7 +278,7 @@ export function DhlPitStopAnalytics({
                     show: true,
                     position: "end",
                     distance: 4,
-                    formatter: `Grid Median ${gridMedianSec.toFixed(2)}s`,
+                    formatter: t("season.dhl.gridMedianChart", locale, { v: gridMedianSec.toFixed(2) }),
                     color: "#facc15",
                     fontSize: 9.5,
                     fontFamily: '"Chakra Petch", sans-serif',
@@ -303,7 +305,7 @@ export function DhlPitStopAnalytics({
           })),
         },
         {
-          name: "Median",
+          name: t("season.dhl.median", locale),
           type: "scatter",
           symbol: "diamond",
           symbolSize: 8,
@@ -319,7 +321,7 @@ export function DhlPitStopAnalytics({
           })),
         },
         {
-          name: "Season Best",
+          name: t("season.dhl.seasonBest", locale),
           type: "scatter",
           symbol: "circle",
           symbolSize: 7.5,
@@ -336,7 +338,7 @@ export function DhlPitStopAnalytics({
         },
       ],
     };
-  }, [teamsByMedian, gridMedianSec, isMobile]);
+  }, [teamsByMedian, gridMedianSec, isMobile, locale]);
 
   // DHL Points Horizontal Bar Chart (Matched Height, Hidden X-Axis, Subtle Tracks, Direct Labels)
   const dhlPointsOption = useMemo<EChartsOption>(() => {
@@ -395,7 +397,7 @@ export function DhlPitStopAnalytics({
               <span style="display:inline-block;width:7px;height:7px;border-radius:999px;background:${team.resolvedColor};"></span>
               ${escapeHtml(team.teamName)}
             </div>
-            <div style="font-family:'Chakra Petch',sans-serif;">DHL Points: <strong style="color:#fbbf24;">${team.dhlPoints}</strong></div>
+            <div style="font-family:'Chakra Petch',sans-serif;">{t("season.dhl.dhlPoints", locale)}: <strong style="color:#fbbf24;">${team.dhlPoints}</strong></div>
             <div style="font-family:'Chakra Petch',sans-serif;color:#a1a1aa;">Best: ${team.fastestSec.toFixed(2)}s · Median: ${team.medianSec.toFixed(2)}s</div>
           </div>`;
         },
@@ -427,7 +429,7 @@ export function DhlPitStopAnalytics({
       },
       series: [
         {
-          name: "DHL Points",
+          name: t("season.dhl.dhlPoints", locale),
           type: "bar",
           barWidth: 16,
           showBackground: true,
@@ -454,7 +456,7 @@ export function DhlPitStopAnalytics({
         },
       ],
     };
-  }, [teamsByPoints, isMobile]);
+  }, [teamsByPoints, isMobile, locale]);
 
   // Top 15 fastest individual pit stops (full-width clean DataTable)
   const top15Stops = useMemo<FastestStopTableRow[]>(() => {
@@ -476,7 +478,7 @@ export function DhlPitStopAnalytics({
           gpFullName,
         };
       });
-  }, [dhlPitStops, raceByRound]);
+  }, [dhlPitStops, raceByRound, locale]);
 
   const topStopsColumns = useMemo<ColumnDef<FastestStopTableRow, unknown>[]>(
     () => [
@@ -502,7 +504,7 @@ export function DhlPitStopAnalytics({
       },
       {
         accessorKey: "driverSurname",
-        header: "Driver",
+        header: t("season.table.driver", locale),
         cell: ({ row }) => {
           const color = getConstructorColor(row.original.constructorId, row.original.teamColor);
           const asset =
@@ -545,7 +547,7 @@ export function DhlPitStopAnalytics({
             <Link
               to={`/drivers/${resolvedDriverId}`}
               onClick={(e) => e.stopPropagation()}
-              title={`Open ${displayName} Career Dossier`}
+              title={t("season.dossier", locale, { name: displayName })}
               className="group/drv inline-flex items-center gap-2"
             >
               {inner}
@@ -557,7 +559,7 @@ export function DhlPitStopAnalytics({
       },
       {
         accessorKey: "teamName",
-        header: "Constructor",
+        header: t("season.table.constructor", locale),
         cell: ({ row }) => {
           const color = getConstructorColor(row.original.constructorId, row.original.teamColor);
           return (
@@ -596,7 +598,7 @@ export function DhlPitStopAnalytics({
       },
       {
         accessorKey: "durationSec",
-        header: () => <span className="block w-full text-right">Duration</span>,
+        header: () => <span className="block w-full text-right">{t("season.dhl.duration", locale)}</span>,
         cell: ({ row }) => (
           <div className="text-right">
             <span
@@ -616,7 +618,7 @@ export function DhlPitStopAnalytics({
       },
       {
         accessorKey: "dhlPoints",
-        header: () => <span className="block w-full text-right">DHL Pts</span>,
+        header: () => <span className="block w-full text-right">{t("season.dhl.dhlPts", locale)}</span>,
         cell: ({ row }) => (
           <div className="text-right font-mono text-xs tabular-nums">
             {row.original.dhlPoints > 0 ? (
@@ -630,7 +632,7 @@ export function DhlPitStopAnalytics({
         ),
       },
     ],
-    [driverAssets, year],
+    [driverAssets, year, locale],
   );
 
   return (
@@ -645,20 +647,20 @@ export function DhlPitStopAnalytics({
             </h2>
             <Badge variant="warning" className="font-mono text-xs">
               <Timer className="h-3 w-3" />
-              Stationary Crew Stop (~2.0s–3.5s)
+              {t("season.dhl.stationary", locale)}
             </Badge>
           </div>
           <p className="flex items-center gap-1.5 text-xs text-zinc-400">
             <Info className="h-3.5 w-3.5 shrink-0 text-zinc-500" />
             <span>
-              Measures stationary wheel-change execution by the pit crew — distinct from FIA total pit-lane transit (~20s–25s)
+              {t("season.dhl.measures", locale)}
             </span>
           </p>
         </div>
 
         {gridMedianSec != null && (
           <Badge variant="mono" className="text-xs tabular-nums">
-            Grid Median: {gridMedianSec.toFixed(2)}s
+            {t("season.dhl.gridMedian", locale, { v: gridMedianSec.toFixed(2) })}
           </Badge>
         )}
       </div>
@@ -670,13 +672,13 @@ export function DhlPitStopAnalytics({
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-xs font-semibold text-zinc-100">
-                Crew Stop Distribution by Constructor
+                {t("season.dhl.distribution", locale)}
               </h3>
               <p className="text-xs text-zinc-500">
-                Ordered fastest to slowest median · horizontal IQR range with Median diamond & Season Best dot
+                {t("season.dhl.orderNote", locale)}
               </p>
             </div>
-            <span className="font-mono text-xs text-zinc-500">← Faster</span>
+            <span className="font-mono text-xs text-zinc-500">{t("season.dhl.faster", locale)}</span>
           </div>
 
           {teamsByMedian.length > 0 ? (
@@ -697,13 +699,13 @@ export function DhlPitStopAnalytics({
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-xs font-semibold text-zinc-100">
-                DHL Fastest Pit Stop Standings
+                {t("season.dhl.standings", locale)}
               </h3>
               <p className="text-xs text-zinc-500">
-                25–18–15–12–10–8–6–4–2–1 points per Grand Prix top-10 stops
+                {t("season.dhl.pointsNote", locale)}
               </p>
             </div>
-            <span className="font-mono text-xs text-amber-300/90">PTS</span>
+            <span className="font-mono text-xs text-amber-300/90">{t("season.dhl.ptsTag", locale)}</span>
           </div>
 
           {teamsByPoints.length > 0 ? (
@@ -725,14 +727,14 @@ export function DhlPitStopAnalytics({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
           <div>
             <h3 className="font-display text-xs font-semibold text-zinc-100">
-              Top 15 Fastest Stationary Pit Stops
+              {t("season.dhl.top15", locale)}
             </h3>
             <p className="text-xs text-zinc-500">
-              Click any stop to open that Grand Prix weekend · sortable across all columns
+              {t("season.dhl.clickStop", locale)}
             </p>
           </div>
           <Badge variant="mono" className="text-xs">
-            Top {top15Stops.length} of {dhlPitStops.length} Stops
+            {t("season.dhl.topOf", locale, { top: top15Stops.length, total: dhlPitStops.length })}
           </Badge>
         </div>
 
@@ -749,7 +751,7 @@ export function DhlPitStopAnalytics({
             initialSorting={[{ id: "durationSec", desc: false }]}
             compact
             borderless
-            emptyMessage="No individual DHL pit stop records available."
+            emptyMessage={t("season.dhl.noRecords", locale)}
             onRowClick={(row) => {
               setRound(row.round);
               navigate(`/${year}/race/${row.round}`);

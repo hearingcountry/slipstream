@@ -8,6 +8,7 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { SimpleTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { t, type Locale, type MessageKey } from "@/lib/i18n";
 import {
   buildDriverAssetMaps,
   formatPoints,
@@ -23,17 +24,17 @@ interface SeasonResultsMatrixProps {
   entrants: EntrantInfo[];
 }
 
-const NOT_STARTED: Record<string, string> = {
-  DNS: "Did Not Start",
-  DNQ: "Did Not Qualify",
-  DNPQ: "Did Not Pre-Qualify",
-  DNP: "Did Not Practice",
-  WD: "Withdrawn",
+const NOT_STARTED: Record<string, MessageKey> = {
+  DNS: "matrix.dns",
+  DNQ: "matrix.dnq",
+  DNPQ: "matrix.dnpq",
+  DNP: "matrix.dnp",
+  WD: "matrix.wd",
 };
 
 type MatrixRoundCell = SeasonMatrixDriver["rounds"][number];
 
-function classifyMatteTile(cell: MatrixRoundCell): {
+function classifyMatteTile(cell: MatrixRoundCell, locale: Locale): {
   label: string;
   className: string;
   statusLabel: string;
@@ -44,7 +45,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     return {
       label: "DSQ",
       className: "bg-fuchsia-500/16 text-fuchsia-300 font-semibold text-xs",
-      statusLabel: "Disqualified (DSQ)",
+      statusLabel: t("matrix.dsq", locale),
     };
   }
 
@@ -53,7 +54,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     return {
       label: rawText === "DNPQ" ? "DNQ" : rawText,
       className: "bg-zinc-500/12 text-zinc-400 font-medium text-xs",
-      statusLabel: `${notStarted} (${rawText})`,
+      statusLabel: `${t(notStarted, locale)} (${rawText})`,
     };
   }
 
@@ -61,7 +62,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     return {
       label: "1",
       className: "bg-amber-400/24 text-amber-300 font-bold",
-      statusLabel: "P1 · Race Winner",
+      statusLabel: t("matrix.winner", locale),
     };
   }
 
@@ -69,7 +70,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     return {
       label: "2",
       className: "bg-slate-300/20 text-slate-100 font-bold",
-      statusLabel: "P2 · Podium",
+      statusLabel: t("matrix.podium", locale, { n: 2 }),
     };
   }
 
@@ -77,7 +78,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     return {
       label: "3",
       className: "bg-orange-400/22 text-orange-300 font-bold",
-      statusLabel: "P3 · Podium",
+      statusLabel: t("matrix.podium", locale, { n: 3 }),
     };
   }
 
@@ -87,7 +88,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     return {
       label: String(cell.positionNumber),
       className: "bg-emerald-500/22 text-emerald-200 font-semibold",
-      statusLabel: `P${cell.positionNumber} · High Points`,
+      statusLabel: t("matrix.highPoints", locale, { n: cell.positionNumber ?? "" }),
     };
   }
 
@@ -95,7 +96,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     return {
       label: String(cell.positionNumber),
       className: "bg-emerald-500/13 text-emerald-300/90 font-medium",
-      statusLabel: `P${cell.positionNumber} · Mid Points`,
+      statusLabel: t("matrix.midPoints", locale, { n: cell.positionNumber ?? "" }),
     };
   }
 
@@ -103,7 +104,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
     return {
       label: String(cell.positionNumber),
       className: "bg-emerald-500/7 text-emerald-400/80 font-medium",
-      statusLabel: `P${cell.positionNumber} · Points`,
+      statusLabel: t("matrix.points", locale, { n: cell.positionNumber ?? "" }),
     };
   }
 
@@ -120,7 +121,7 @@ function classifyMatteTile(cell: MatrixRoundCell): {
   return {
     label: dnfLabel.slice(0, 3),
     className: "bg-red-500/14 text-red-400/95 font-semibold text-xs",
-    statusLabel: dnfLabel === "NC" ? "Not Classified (NC)" : "Retired (DNF)",
+    statusLabel: dnfLabel === "NC" ? t("matrix.nc", locale) : t("matrix.retired", locale),
   };
 }
 
@@ -143,6 +144,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
   lastName,
   onCellClick,
 }: MatrixRowProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const teamColor = getConstructorColor(driver.constructorId, driver.teamColor);
 
   return (
@@ -155,7 +157,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
           </span>
           <Link
             to={`/drivers/${driver.driverId}`}
-            title={`Open ${driver.driverName} Career Dossier`}
+            title={t("season.dossier", locale, { name: driver.driverName })}
             className="group/drv flex min-w-0 items-center gap-1.5 sm:gap-2 transition hover:text-white"
           >
             <DriverAvatar
@@ -192,7 +194,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
           );
         }
 
-        const styled = classifyMatteTile(cell);
+        const styled = classifyMatteTile(cell, locale);
         const gridDelta =
           cell.gridPosition != null && cell.positionNumber != null
             ? cell.gridPosition - cell.positionNumber
@@ -212,14 +214,14 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-3 text-xs">
-                    <span className="text-zinc-400">Result</span>
+                    <span className="text-zinc-400">{t("matrix.result", locale)}</span>
                     <span className="font-mono font-semibold text-white">
                       {styled.statusLabel}
                     </span>
                   </div>
                   {cell.gridPosition != null && (
                     <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="text-zinc-400">Grid → Finish</span>
+                      <span className="text-zinc-400">{t("matrix.gridFinish", locale)}</span>
                       <span className="font-mono tabular-nums text-zinc-200">
                         P{cell.gridPosition} →{" "}
                         {cell.positionNumber != null ? `P${cell.positionNumber}` : styled.label}
@@ -241,24 +243,24 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-3 text-xs">
-                    <span className="text-zinc-400">Points</span>
+                    <span className="text-zinc-400">{t("matrix.pointsLabel", locale)}</span>
                     <span className="font-mono font-semibold tabular-nums text-emerald-300">
-                      +{formatPoints(cell.points)} pts
+                      +{formatPoints(cell.points)} {t("chart.pts", locale)}
                     </span>
                   </div>
                   {cell.fastestLap && (
                     <div className="flex items-center gap-1.5 pt-0.5 text-xs font-semibold text-purple-300">
                       <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
-                      Fastest Lap of the Race
+                      {t("matrix.fastestLapRace", locale)}
                     </div>
                   )}
                   {cell.reasonRetired && (
                     <div className="border-t border-white/10 pt-1 text-xs text-red-300">
-                      Reason: {cell.reasonRetired}
+                      {t("matrix.reason", locale)} {cell.reasonRetired}
                     </div>
                   )}
                   <div className="border-t border-white/10 pt-1 text-xs text-zinc-500">
-                    Click tile to open Race Weekend
+                    {t("matrix.clickTile", locale)}
                   </div>
                 </div>
               }
@@ -275,7 +277,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
                 {styled.label}
                 {cell.fastestLap && (
                   <span
-                    aria-label="Fastest Lap"
+                    aria-label={t("matrix.fastestLap", locale)}
                     className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-purple-400 shadow-[0_0_6px_#a855f7]"
                   />
                 )}
@@ -303,6 +305,7 @@ export function SeasonResultsMatrix({
 }: SeasonResultsMatrixProps) {
   const navigate = useNavigate();
   const setRound = useSlipstreamStore((s) => s.setRound);
+  const locale = useSlipstreamStore((s) => s.language);
   const [gridFilter, setGridFilter] = useState<"top12" | "all">("all");
 
   const driverAssets = useMemo(() => buildDriverAssetMaps(entrants), [entrants]);
@@ -378,7 +381,7 @@ export function SeasonResultsMatrix({
           )}
 
           {/* Legend: four ideas in words instead of nine position chips */}
-          <ul aria-label="Colour key" className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-300">
+          <ul aria-label={t("matrix.colourKey", locale)} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-300">
             <li className="inline-flex items-center gap-1.5">
               <span className="inline-flex gap-0.5" aria-hidden="true">
                 <span className="size-3 rounded-[3px] bg-amber-400/70" />
@@ -397,7 +400,7 @@ export function SeasonResultsMatrix({
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded-[3px] bg-red-500/45" aria-hidden="true" />
-              <GlossaryTerm term="DNF">Retired (DNF)</GlossaryTerm>
+              <GlossaryTerm term="DNF">{t("matrix.retired", locale)}</GlossaryTerm>
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-purple-400" aria-hidden="true" />
@@ -428,7 +431,7 @@ export function SeasonResultsMatrix({
                         <button
                           type="button"
                           onClick={() => handleNavigateRound(race.round)}
-                          title={`Open R${race.round} ${race.shortName}`}
+                          title={t("matrix.openRound", locale, { round: race.round, gp: race.shortName })}
                           className="group/hdr mx-auto flex w-9 cursor-pointer flex-col items-center justify-center rounded-md py-1 transition hover:bg-white/[0.08]"
                         >
                           <span className="inline-flex items-center gap-0.5 font-mono text-xs text-zinc-500 group-hover/hdr:text-red-400">

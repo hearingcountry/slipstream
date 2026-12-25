@@ -270,7 +270,7 @@ export function RaceExplorerPage() {
       setSessionLoading(false);
       // Older seasons get one plain sentence below instead of a warning.
       setLapsUnavailableMsg(
-        lapData ? "Session telemetry is not yet published for this Grand Prix." : null,
+        lapData ? t("race.noSessionTelemetry", locale) : null,
       );
       return;
     }
@@ -296,7 +296,7 @@ export function RaceExplorerPage() {
       } else {
         setSessionBundle(null);
         setLapsUnavailableMsg(
-          `Lap telemetry bundle unavailable for ${activeSession}. Official classifications & pit stop metrics remain available below.`,
+          t("race.lapBundleMissing", locale, { session: activeSession }),
         );
       }
 
@@ -457,7 +457,7 @@ export function RaceExplorerPage() {
               className={buttonVariants({ variant: "outline" })}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to {year} Season
+              {t("race.back", locale, { year })}
             </Link>
           </div>
         </CardContent>
@@ -516,7 +516,7 @@ export function RaceExplorerPage() {
       {!lapData && (
         <p className="text-sm text-zinc-400">
           {year < FIRST_PIT_STOP_SEASON
-            ? "Results and qualifying only. Pit stop times start in 1994; lap times, telemetry, tyres, weather and radio in 2018."
+            ? t("race.resultsOnly", locale)
             : "Results, qualifying and pit stops. Lap times, telemetry, tyres, weather and radio start in 2018."}
         </p>
       )}

@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Play } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 /** Reads the `lap` query param: integer, clamped to 1..max; anything else is ignored. */
 export function parseReplayLap(raw: string | null, max: number): number | null {
@@ -21,6 +23,7 @@ export function ReplayLapLink({
   children?: ReactNode;
   className?: string;
 }) {
+  const locale = useSlipstreamStore((s) => s.language);
   const [searchParams] = useSearchParams();
   const next = new URLSearchParams(searchParams);
   next.set("tab", "replay");
@@ -28,8 +31,8 @@ export function ReplayLapLink({
   return (
     <Link
       to={{ search: `?${next.toString()}` }}
-      aria-label={`Replay lap ${lap}`}
-      title={`Replay lap ${lap}`}
+      aria-label={t("race.replayLap", locale, { n: lap })}
+      title={t("race.replayLap", locale, { n: lap })}
       className={cn(
         "inline-flex min-h-6 shrink-0 items-center gap-1 rounded-md border border-rose-400/25 bg-rose-500/[0.07] px-1.5 font-mono text-xs font-semibold tabular-nums text-rose-300 transition-colors",
         "hover:border-rose-400/50 hover:bg-rose-500/20 hover:text-rose-100",

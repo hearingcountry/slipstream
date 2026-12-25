@@ -13,6 +13,7 @@ import { RaceDataCoverage } from "@/modules/race";
 import { getConstructorColor, hasLapData } from "@shared/f1-constants";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { t } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { cn, formatDateShort } from "@/lib/utils";
@@ -33,6 +34,7 @@ interface SeasonCalendarGridProps {
 type CalendarFilter = "all" | "sprint" | "completed";
 
 export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGridProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const setRound = useSlipstreamStore((s) => s.setRound);
   const [filter, setFilter] = useState<CalendarFilter>("all");
 
@@ -72,11 +74,11 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
           <div className="flex items-center gap-2">
             <Calendar className="h-4 w-4 text-red-400" />
             <h2 className="font-display text-base font-bold tracking-tight text-white">
-              Season Calendar & Circuit Blueprints
+              {t("season.cal.title", locale)}
             </h2>
           </div>
           <p className="text-xs text-zinc-400">
-            All {races.length} Championship Grands Prix with track layouts, {hasLapData(year) ? "winners, and direct race & telemetry deep-links" : "winners and links to each race"}
+            {t("season.cal.desc", locale, { n: races.length, rest: hasLapData(year) ? t("season.cal.descLap", locale) : t("season.cal.descNoLap", locale) })}
           </p>
         </div>
 
@@ -91,7 +93,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                 : "text-zinc-400 hover:text-zinc-200",
             )}
           >
-            All ({races.length})
+            {t("season.cal.all", locale, { n: races.length })}
           </button>
           {sprintCount > 0 && (
             <button
@@ -105,7 +107,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
               )}
             >
               <Zap className="h-3 w-3 text-amber-400" />
-              Sprint ({sprintCount})
+              {t("season.cal.sprintCount", locale, { n: sprintCount })}
             </button>
           )}
           {completedCount > 0 && completedCount < races.length && (
@@ -127,7 +129,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
 
       {visibleRaces.length === 0 ? (
         <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 py-10 text-center text-xs text-zinc-500">
-          No Grand Prix rounds match the current filter.
+          {t("season.cal.noMatch", locale)}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
@@ -150,7 +152,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
               [race.tiRaceData?.lapTiming, race.tiRaceData?.telemetry, race.tiRaceData?.teamRadio, race.hasPitStops].some(
                 (v) => v === false,
               );
-            const circuitTypeLabel = formatCircuitType(race.circuitType);
+            const circuitTypeLabel = formatCircuitType(race.circuitType, locale);
             const circuitMetaParts = [
               race.turns != null ? `${race.turns}T` : null,
               race.courseLengthKm != null ? `${race.courseLengthKm.toFixed(2)} km` : null,
@@ -214,7 +216,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                           R{String(race.round).padStart(2, "0")}
                         </span>
                         <span className="font-mono text-xs tabular-nums text-zinc-400">
-                          {formatDateShort(race.date)}
+                          {formatDateShort(race.date, locale)}
                         </span>
                       </div>
 
@@ -319,7 +321,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                         )
                       ) : (
                         <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-xs text-zinc-500">
-                          Scheduled
+                          {t("season.cal.scheduled", locale)}
                         </span>
                       )}
                       {hasWinner && hasLapData(year) && (
@@ -329,7 +331,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                           className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs text-zinc-400 transition hover:bg-white/[0.08] hover:text-white"
                         >
                           <Activity className="h-3 w-3 text-red-400" />
-                          Telemetry
+                          {t("season.cal.telemetry", locale)}
                         </Link>
                       )}
                     </div>

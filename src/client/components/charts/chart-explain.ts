@@ -1,6 +1,8 @@
 // Pure helpers for a chart's text summary and "Explain" panel. No React and no "@/" aliases,
 // so scripts/check-chart-explain.ts can import this file directly.
 
+import { DEFAULT_LOCALE, t, type Locale } from "../../lib/i18n";
+
 export interface StandingRow {
   code: string;
   points: number;
@@ -23,6 +25,7 @@ const fmtPts = (value: number) => (Number.isInteger(value) ? String(value) : val
 export function explainDriverStandings(
   rows: readonly StandingRow[],
   roundLabel: string | null,
+  locale: Locale = DEFAULT_LOCALE,
 ): ChartExplanation {
   const where = roundLabel ? `${roundLabel}: ` : "";
   const sorted = [...rows].sort((a, b) => b.points - a.points);
@@ -33,25 +36,23 @@ export function explainDriverStandings(
     .join(", ");
 
   let finding: string | null = null;
-  let emptyNote = "No standings for this view, so there is no finding.";
+  let emptyNote = t("explain.noStandingsNote", locale);
   if (first && first.points > 0 && second) {
     const gap = Math.round((first.points - second.points) * 10) / 10;
     finding =
       gap === 0
-        ? `${where}${first.code} and ${second.code} are level on ${fmtPts(first.points)} pts.`
-        : `${where}${first.code} leads ${second.code} by ${fmtPts(gap)} pts (${fmtPts(first.points)} to ${fmtPts(second.points)}).`;
+        ? t("explain.level", locale, { where, a: first.code, b: second.code, pts: fmtPts(first.points) })
+        : t("explain.lead", locale, { where, a: first.code, b: second.code, gap: fmtPts(gap), from: fmtPts(first.points), to: fmtPts(second.points) });
   } else if (first && first.points <= 0) {
-    emptyNote = "No points have been scored yet, so there is no finding.";
+    emptyNote = t("explain.noPoints", locale);
   } else if (first) {
-    emptyNote = "Only one driver is in this view, so there is no gap to report.";
+    emptyNote = t("explain.oneDriver", locale);
   }
 
   return {
-    summary: `Drivers' championship points${roundLabel ? `, ${roundLabel}` : ""}: ${top3 || "no standings"}.`,
-    measures:
-      "Championship points for each driver, added up round by round. A driver's line rises when they score.",
-    howToRead:
-      "Each line is one driver, and higher is better. Move the slider or press Play to step through rounds. The dashed red line marks the round shown, and the standings table beside the chart gives the same numbers.",
+    summary: t("explain.summary", locale, { round: roundLabel ? `, ${roundLabel}` : "", top: top3 || t("explain.noStandings", locale) }),
+    measures: t("explain.measures", locale),
+    howToRead: t("explain.howToRead", locale),
     finding,
     emptyNote,
   };

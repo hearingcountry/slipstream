@@ -6,8 +6,8 @@
 
 | Status | Jumlah |
 |---|---:|
-| Rencana | 8 |
-| Lanjutan | 7 |
+| Rencana | 7 |
+| Lanjutan | 8 |
 | Periksa | 3 |
 | Verifikasi | 10 |
 | Selesai | 8 |

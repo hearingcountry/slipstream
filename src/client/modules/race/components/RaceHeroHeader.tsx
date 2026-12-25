@@ -25,7 +25,7 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { Switch } from "@/components/ui/switch";
 import { getCircuitPhoto } from "@/lib/photos";
-import { formatNumber, t, type MessageKey } from "@/lib/i18n";
+import { formatNumber, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { isResultVisible } from "@/lib/spoiler-free";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { cn } from "@/lib/utils";
@@ -53,8 +53,10 @@ interface RaceHeroHeaderProps {
 }
 
 // DB values arrive as "anti_clockwise" / "united-arab-emirates".
-function formatDirection(raw: string): string {
+function formatDirection(raw: string, locale: Locale): string {
   const text = raw.trim().toLowerCase().replace(/[\s_]+/g, "-");
+  if (text === "anti-clockwise") return t("race.direction.anticlockwise", locale);
+  if (text === "clockwise") return t("race.direction.clockwise", locale);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -196,10 +198,10 @@ export function RaceHeroHeader({
                   <span key="turns"><b className="font-semibold tabular-nums text-zinc-100">{race.turns}</b> {t("race.turns", locale)}</span>
                 ),
                 race.circuitType && (
-                  <span key="type">{formatCircuitTypeLabel(race.circuitType)} circuit</span>
+                  <span key="type">{formatCircuitTypeLabel(race.circuitType, locale)} {t("race.circuitWord", locale)}</span>
                 ),
                 race.direction && (
-                  <span key="dir">{formatDirection(race.direction)}</span>
+                  <span key="dir">{formatDirection(race.direction, locale)}</span>
                 ),
                 overtakesDisplay != null && (
                   <span key="ot"><b className="font-semibold tabular-nums text-emerald-300">{overtakesDisplay.count}</b> {t(overtakesDisplay.label, locale).toLowerCase()}</span>
@@ -289,13 +291,13 @@ export function RaceHeroHeader({
               {pirelliAllocation && (
                 <span
                   className="inline-flex items-center gap-2"
-                  title={`Pirelli allocation: hard ${pirelliAllocation.hard}, medium ${pirelliAllocation.medium}, soft ${pirelliAllocation.soft}`}
+                  title={t("race.pirelli", locale, { h: pirelliAllocation.hard, m: pirelliAllocation.medium, s: pirelliAllocation.soft })}
                 >
                   <span>{t("race.tyres", locale)}</span>
                   {[
-                    { k: "H", v: pirelliAllocation.hard, c: "#F4F4F5" },
-                    { k: "M", v: pirelliAllocation.medium, c: "#EAB308" },
-                    { k: "S", v: pirelliAllocation.soft, c: pirelliAllocation.soft.toUpperCase() === "C6" ? "#EC4899" : "#EF4444" },
+                    { k: t("race.tyreH", locale), v: pirelliAllocation.hard, c: "#F4F4F5" },
+                    { k: t("race.tyreM", locale), v: pirelliAllocation.medium, c: "#EAB308" },
+                    { k: t("race.tyreS", locale), v: pirelliAllocation.soft, c: pirelliAllocation.soft.toUpperCase() === "C6" ? "#EC4899" : "#EF4444" },
                   ].map((tyre) => (
                     <span key={tyre.k} className="inline-flex items-center gap-1 font-medium text-zinc-100">
                       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tyre.c }} aria-hidden="true" />
@@ -413,7 +415,11 @@ export function RaceHeroHeader({
                       : sessionName === "Sprint Qualifying" ||
                           sessionName === "Sprint Shootout"
                         ? "SQ"
-                        : sessionName;
+                        : sessionName === "Qualifying"
+                          ? t("session.qualifying", locale)
+                          : sessionName === "Race"
+                            ? t("session.race", locale)
+                            : sessionName;
               return (
                 <button
                   key={sessionName}

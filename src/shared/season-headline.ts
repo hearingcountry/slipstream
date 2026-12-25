@@ -38,8 +38,29 @@ export const HERO = {
 export const heroBackground = (color: string) =>
   `linear-gradient(115deg, color-mix(in oklab, ${color} 25%, #101011), color-mix(in oklab, ${color} 80%, #101011))`;
 
+/** English banner text. The Worker's static first paint uses it; the React header passes a translator. */
+export const HEADLINE_EN = {
+  title: "{year} season",
+  finalAfter: "Final after {rounds} rounds",
+  noConstructorsTitle: " · No constructors’ title before {year}",
+  afterRounds: "After {done} of {total} rounds",
+  driversChampion: "Drivers’ champion",
+  driversLeader: "Drivers’ championship leader",
+  clearOf: "{gap} clear of {name}",
+  level: "Level with {name}",
+  win: "{n} win",
+  wins: "{n} wins",
+  constructorsChampion: "Constructors’ champion",
+  constructorsLeader: "Constructors’ championship leader",
+} as const;
+export type HeadlineKey = keyof typeof HEADLINE_EN;
+export type HeadlineText = (key: HeadlineKey, vars?: Record<string, string | number>) => string;
+
+export const englishHeadlineText: HeadlineText = (key, vars) =>
+  HEADLINE_EN[key].replace(/\{(\w+)\}/g, (match, name: string) => (vars && name in vars ? String(vars[name]) : match));
+
 /** Banner content shared by the React header and the Worker's static first paint, so both match. */
-export function seasonHeadline({ season, races, entrants, kpis, driverStandingsFinal }: SeasonOverviewResponse) {
+export function seasonHeadline({ season, races, entrants, kpis, driverStandingsFinal }: SeasonOverviewResponse, text: HeadlineText = englishHeadlineText) {
   const completed = races.filter((race) => race.winnerDriverId != null);
   const isComplete = season.totalRounds > 0 && completed.length >= season.totalRounds;
   const leader = kpis.wdcLeader;
@@ -52,14 +73,14 @@ export function seasonHeadline({ season, races, entrants, kpis, driverStandingsF
   return {
     completed,
     isComplete,
-    title: `${season.year} season`,
+    title: text("title", { year: season.year }),
     meta: isComplete
-      ? `Final after ${season.totalRounds} rounds${season.year < FIRST_CONSTRUCTORS_SEASON ? ` · No constructors’ title before ${FIRST_CONSTRUCTORS_SEASON}` : ""}`
-      : `After ${completed.length} of ${season.totalRounds} rounds`,
+      ? `${text("finalAfter", { rounds: season.totalRounds })}${season.year < FIRST_CONSTRUCTORS_SEASON ? text("noConstructorsTitle", { year: FIRST_CONSTRUCTORS_SEASON }) : ""}`
+      : text("afterRounds", { done: completed.length, total: season.totalRounds }),
     champion: leader && {
       driverId: leader.driverId,
       color: leader.teamColor,
-      label: isComplete ? "Drivers’ champion" : "Drivers’ championship leader",
+      label: text(isComplete ? "driversChampion" : "driversLeader"),
       firstName: entrant?.firstName || first,
       lastName: entrant?.lastName || rest.join(" ") || first,
       number: entrant?.driverNumber ?? null,
@@ -67,17 +88,17 @@ export function seasonHeadline({ season, races, entrants, kpis, driverStandingsF
         ? { src: tiAssetUrl(season.year, entrant.driverImagePath, 640), cutout: entrant.driverImagePath.endsWith(".webp") }
         : null,
       points: formatPoints.format(leader.points),
-      wins: `${leader.wins} ${leader.wins === 1 ? "win" : "wins"}`,
+      wins: text(leader.wins === 1 ? "win" : "wins", { n: leader.wins }),
       teamName: leader.teamName,
-      gap: gap == null ? null : gap > 0 ? `${formatPoints.format(gap)} clear of ${runnerUp!.driverName}` : `Level with ${runnerUp!.driverName}`,
+      gap: gap == null ? null : gap > 0 ? text("clearOf", { gap: formatPoints.format(gap), name: runnerUp!.driverName }) : text("level", { name: runnerUp!.driverName }),
     },
     constructor: team && {
       constructorId: team.constructorId,
       color: team.teamColor,
-      label: isComplete ? "Constructors’ champion" : "Constructors’ championship leader",
+      label: text(isComplete ? "constructorsChampion" : "constructorsLeader"),
       name: team.name,
       points: formatPoints.format(team.points),
-      wins: `${team.wins} ${team.wins === 1 ? "win" : "wins"}`,
+      wins: text(team.wins === 1 ? "win" : "wins", { n: team.wins }),
     },
   };
 }

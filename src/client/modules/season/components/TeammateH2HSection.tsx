@@ -1,3 +1,5 @@
+import { t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { useMemo } from "react";
 import { Link } from "react-router";
 import { ShieldCheck, Swords } from "@/components/ui/icons";
@@ -101,6 +103,7 @@ export function TeammateH2HSection({
   reliability,
   entrants,
 }: TeammateH2HSectionProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const driverAssets = useMemo(() => buildDriverAssetMaps(entrants), [entrants]);
   const constructorAssets = useMemo(() => buildConstructorAssetMap(entrants), [entrants]);
 
@@ -134,11 +137,11 @@ export function TeammateH2HSection({
             <div className="flex items-center gap-2">
               <Swords className="h-4 w-4 text-red-400" />
               <h2 className="font-display text-base font-bold tracking-tight text-white">
-                Teammate Head-to-Head Battles
+                {t("season.h2h.title", locale)}
               </h2>
             </div>
             <p className="text-xs text-zinc-400">
-              Intra-team Qualifying, Race Finish, Points, and Average Finish splits across all constructors
+              {t("season.h2h.desc", locale)}
             </p>
           </div>
           <Badge variant="mono" className="text-xs">
@@ -226,7 +229,7 @@ export function TeammateH2HSection({
                     <div className="mt-3.5 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                       <Link
                         to={`/drivers/${driverA.driverId}`}
-                        title={`Open ${driverA.driverName} Career Dossier`}
+                        title={t("season.dossier", locale, { name: driverA.driverName })}
                         className="group/drvA -m-1 flex min-w-0 items-center gap-2.5 rounded-lg p-1 transition hover:bg-white/[0.04]"
                       >
                         <DriverAvatar
@@ -256,7 +259,7 @@ export function TeammateH2HSection({
 
                       <Link
                         to={`/drivers/${driverB.driverId}`}
-                        title={`Open ${driverB.driverName} Career Dossier`}
+                        title={t("season.dossier", locale, { name: driverB.driverName })}
                         className="group/drvB -m-1 flex min-w-0 items-center justify-end gap-2.5 rounded-lg p-1 text-right transition hover:bg-white/[0.04]"
                       >
                         <div className="min-w-0">
@@ -284,13 +287,13 @@ export function TeammateH2HSection({
                     {/* Split Bars */}
                     <div className="mt-3.5 space-y-2.5">
                       <SplitBar
-                        label="Qualifying"
+                        label={t("season.h2h.qualifying", locale)}
                         leftVal={driverA.qualiWins}
                         rightVal={driverB.qualiWins}
                         teamColor={color}
                       />
                       <SplitBar
-                        label="Race Finish"
+                        label={t("season.h2h.raceFinish", locale)}
                         leftVal={driverA.raceWins}
                         rightVal={driverB.raceWins}
                         teamColor={color}
@@ -302,7 +305,7 @@ export function TeammateH2HSection({
                   <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-4 border-t border-white/[0.06] pt-3">
                     <div>
                       <div className="text-xs font-semibold text-zinc-500">
-                        Points Split
+                        {t("season.h2h.pointsSplit", locale)}
                       </div>
                       <div className="mt-0.5 flex items-baseline justify-between font-mono text-xs tabular-nums">
                         <span
@@ -331,7 +334,7 @@ export function TeammateH2HSection({
 
                     <div className="border-l border-white/[0.06] pl-2.5 sm:pl-4">
                       <div className="text-xs font-semibold text-zinc-500">
-                        Avg Finish
+                        {t("season.h2h.avgFinish", locale)}
                       </div>
                       <div className="mt-0.5 flex items-baseline justify-between font-mono text-xs tabular-nums">
                         <span
@@ -366,16 +369,16 @@ export function TeammateH2HSection({
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-400" />
               <h2 className="font-display text-base font-bold tracking-tight text-white">
-                Constructor reliability
+                {t("season.h2h.reliability", locale)}
               </h2>
             </div>
             <p className="text-xs text-zinc-400">
-              Share of starts that ended in a classified finish, with the non-finishes behind it, per team
+              {t("season.h2h.reliabilityDesc", locale)}
             </p>
           </div>
           {overallFinishRate != null && (
             <Badge variant="success" className="font-mono text-xs tabular-nums">
-              Grid Finish Rate: {overallFinishRate.toFixed(1)}%
+              {t("season.h2h.gridFinishRate", locale, { pct: overallFinishRate.toFixed(1) })}
             </Badge>
           )}
         </div>
@@ -389,11 +392,11 @@ export function TeammateH2HSection({
             <table className="w-full min-w-[30rem] text-left text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-white/[0.08] text-xs text-zinc-400">
-                  <th scope="col" className="px-3 py-2 font-medium">Team</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Completion</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Finished</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">DNF</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium" title="Disqualified / did not start">DSQ / DNS</th>
+                  <th scope="col" className="px-3 py-2 font-medium">{t("season.table.team", locale)}</th>
+                  <th scope="col" className="px-3 py-2 font-medium">{t("season.table.completion", locale)}</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">{t("season.table.finished", locale)}</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium">{t("season.table.dnf", locale)}</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium" title={t("season.table.dsqDnsTitle", locale)}>{t("season.table.dsqDns", locale)}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.05] tabular-nums">
@@ -418,7 +421,7 @@ export function TeammateH2HSection({
                         <span className="flex items-center gap-2">
                           <span
                             role="img"
-                            aria-label={`${row.completionRate.toFixed(0)}% of starts finished`}
+                            aria-label={t("season.kpi.finishedPct", locale, { pct: row.completionRate.toFixed(0) })}
                             className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-white/[0.08] sm:w-24"
                           >
                             <span className="block h-full rounded-full" style={{ width: `${Math.min(100, row.completionRate)}%`, backgroundColor: color }} />

@@ -6,6 +6,7 @@ import { PhotoCredit } from "@/components/ui/photo-credit";
 import { Switch } from "@/components/ui/switch";
 import { getCircuitPhoto } from "@/lib/photos";
 import { isResultVisible } from "@/lib/spoiler-free";
+import { t } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { buttonVariants } from "@/components/ui/button";
 import { getTextSafeConstructorColor, hasLapData } from "@shared/f1-constants";
@@ -32,6 +33,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
   const { season, races, resultsMatrix, driverStandingsFinal, kpis } = overview;
   const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const setSpoilerFree = useSlipstreamStore((s) => s.setSpoilerFree);
+  const locale = useSlipstreamStore((s) => s.language);
   const [revealedRound, setRevealedRound] = useState<number | null>(null);
   const completed = races.filter((race) => race.winnerDriverId != null);
   const race = completed.at(-1);
@@ -39,13 +41,13 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
   const resultVisible = isResultVisible({ spoilerFree, revealedRound, round: race.round });
   const reveal = (
     <span className="flex min-h-11 items-center gap-2 text-zinc-300 sm:min-h-0">
-      Result hidden ·
+      {t("race.resultHidden", locale)} ·
       <button
         type="button"
         onClick={() => setRevealedRound(race.round)}
         className="relative min-h-11 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none sm:min-h-0"
       >
-        Reveal
+        {t("race.reveal", locale)}
       </button>
     </span>
   );
@@ -65,30 +67,30 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
       grid: result.gridPosition,
     }));
 
-  const label = race.round >= season.totalRounds ? "Final race" : "Latest race";
+  const label = t(race.round >= season.totalRounds ? "lis.final" : "lis.latest", locale);
   const winner = podium[0];
   const winnerName = winner?.name ?? race.winnerDriverName;
   const gpName = formatShortGpName(race.shortName);
   if (compact) {
     // Grid 0 means pit-lane start, so it is hidden like a missing grid.
     const startPosition = winner?.grid != null && winner.grid > 0 ? winner.grid : null;
-    const winnerDetail = [winner?.teamName, startPosition != null ? `Start P${startPosition}` : null].filter(Boolean).join(" · ");
+    const winnerDetail = [winner?.teamName, startPosition != null ? t("lis.start", locale, { pos: startPosition }) : null].filter(Boolean).join(" · ");
     const championLeader = kpis.wdcLeader;
     return (
       <div className="grid gap-2 sm:hidden">
-        <Switch checked={spoilerFree} onCheckedChange={setSpoilerFree} label="Spoiler-free" className="min-h-11 justify-self-start" />
+        <Switch checked={spoilerFree} onCheckedChange={setSpoilerFree} label={t("race.spoilerFree", locale)} className="min-h-11 justify-self-start" />
         {/* The card is a stretched link, so the reveal button can sit inside it without nesting a link and a button. */}
         <div className="relative flex min-h-11 min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 text-sm">
           <Link
             to={`/${season.year}/race/${race.round}?session=Race`}
-            aria-label={`Read the race story: ${gpName}`}
+            aria-label={t("lis.readStoryAria", locale, { gp: gpName })}
             className="absolute inset-0 rounded-xl"
           />
           <span className="text-zinc-400">{label} · R{race.round}</span>
           <span className="truncate text-lg font-bold tracking-tight text-white">{gpName}</span>
           {winnerName && resultVisible && (
             <span className="grid min-w-0 gap-0.5">
-              <span className="text-xs text-zinc-400">Race winner</span>
+              <span className="text-xs text-zinc-400">{t("race.wonBy", locale)}</span>
               <span className="flex min-w-0 items-center gap-2 font-semibold text-white">
                 <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: winner?.color }} />
                 <span className="min-w-0 truncate">{winnerName}</span>
@@ -99,12 +101,12 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
           {winnerName && !resultVisible && reveal}
           {championLeader && (
             <span className="grid min-w-0 gap-0.5">
-              <span className="text-xs text-zinc-400">Championship leader</span>
+              <span className="text-xs text-zinc-400">{t("lis.leader", locale)}</span>
               <span className="truncate font-semibold text-white">{championLeader.name}</span>
             </span>
           )}
           <span className="inline-flex items-center gap-1.5 font-medium text-white">
-            Read the race story
+            {t("lis.readStory", locale)}
             <ArrowRight aria-hidden="true" className="size-4" />
           </span>
         </div>
@@ -121,20 +123,20 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
   const sentences: string[] = [];
   if (winnerName) {
     const grid = winner?.grid;
-    const team = winner?.teamName ? ` for ${winner.teamName}` : "";
+    const team = winner?.teamName ? t("lis.team", locale, { team: winner.teamName }) : "";
     sentences.push(
-      `${winnerName} won the ${gpName}${team}${grid != null && grid > 0 ? `, starting from P${grid}` : ""}.`,
+      t("lis.winner", locale, { name: winnerName, gp: gpName, team, grid: grid != null && grid > 0 ? t("lis.grid", locale, { grid }) : "" }),
     );
   }
-  if (poleName && poleName !== winnerName) sentences.push(`${poleName} took pole position.`);
-  else if (poleName && poleName === winnerName) sentences.push("They also took pole position.");
-  if (flName) sentences.push(`${flName} set the fastest lap${race.fastestLapTime ? ` (${race.fastestLapTime})` : ""}.`);
+  if (poleName && poleName !== winnerName) sentences.push(t("lis.pole", locale, { name: poleName }));
+  else if (poleName && poleName === winnerName) sentences.push(t("lis.alsoPole", locale));
+  if (flName) sentences.push(t("lis.fl", locale, { name: flName, time: race.fastestLapTime ? t("lis.time", locale, { time: race.fastestLapTime }) : "" }));
 
   const stats: Array<{ label: string; value: string }> = [];
-  if (race.overtakesCount != null) stats.push({ label: "Overtakes", value: String(race.overtakesCount) });
-  if (race.laps != null) stats.push({ label: "Laps", value: String(race.laps) });
+  if (race.overtakesCount != null) stats.push({ label: t("race.overtakes", locale), value: String(race.overtakesCount) });
+  if (race.laps != null) stats.push({ label: t("lis.laps", locale), value: String(race.laps) });
   if (kpis.fastestPitStop && kpis.fastestPitStop.round === race.round) {
-    stats.push({ label: "Fastest pit stop", value: `${kpis.fastestPitStop.durationSec.toFixed(2)}s` });
+    stats.push({ label: t("season.kpi.fastestPit", locale), value: `${kpis.fastestPitStop.durationSec.toFixed(2)}s` });
   }
 
   const photo = getCircuitPhoto(race.circuitId);
@@ -155,7 +157,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
             <span className="absolute inset-x-0 top-0 -bottom-px -z-10 bg-linear-to-t from-card from-5% via-card/50 to-transparent" />
           </>
         )}
-        <span className="text-sm font-medium text-zinc-200">{label} · Round {race.round}</span>
+        <span className="text-sm font-medium text-zinc-200">{t("lis.roundLine", locale, { label, round: race.round })}</span>
         <h2 id="latest-60-title" className="inline-flex items-center gap-2 text-3xl font-bold tracking-tight text-white sm:text-5xl">
           {gpName}
           <ArrowRight aria-hidden="true" className="size-6" />
@@ -163,12 +165,12 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
       </Link>
       <div className="p-4 pt-0 sm:p-6 sm:pt-0">
 
-      <Switch checked={spoilerFree} onCheckedChange={setSpoilerFree} label="Spoiler-free" className="mt-4" />
+      <Switch checked={spoilerFree} onCheckedChange={setSpoilerFree} label={t("race.spoilerFree", locale)} className="mt-4" />
 
       {winnerName && !resultVisible && <div className="mt-2">{reveal}</div>}
 
       {resultVisible && podium.length > 0 && (
-        <ol className="mt-2 grid gap-2 sm:grid-cols-3" aria-label="Podium">
+        <ol className="mt-2 grid gap-2 sm:grid-cols-3" aria-label={t("lis.podium", locale)}>
           {podium.map((entry) => (
             <li key={entry.driverId}>
               <Link
@@ -177,7 +179,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
               >
                 <span
                   className={cn("grid size-7 shrink-0 place-items-center rounded-full text-sm font-bold text-black", medal[entry.position - 1])}
-                  aria-label={`Position ${entry.position}`}
+                  aria-label={t("lis.position", locale, { n: entry.position })}
                 >
                   {entry.position}
                 </span>
@@ -214,7 +216,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
           className={cn(buttonVariants({ variant: "default" }), "min-h-11 gap-2")}
         >
           <Activity aria-hidden="true" className="size-4" />
-          Compare the fastest laps
+          {t("lis.compareLaps", locale)}
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>}

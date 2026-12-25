@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, formatMonthDay, type Locale } from "@/lib/i18n";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -24,9 +25,9 @@ export function formatDelta(seconds: number | null | undefined, digits = 3): str
   return `${sign}${Math.abs(seconds).toFixed(digits)}s`;
 }
 
-export function formatDateShort(isoDate: string | null | undefined): string {
+export function formatDateShort(isoDate: string | null | undefined, locale: Locale = DEFAULT_LOCALE): string {
   if (!isoDate) return "—";
   const d = new Date(`${isoDate}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return isoDate;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return formatMonthDay(d, locale, "UTC");
 }

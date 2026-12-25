@@ -207,7 +207,7 @@ export function SeasonOverviewPage() {
               {t("season.error.title", locale, { year: activeYear })}
             </h2>
             <p className="max-w-md text-xs text-zinc-400">
-              {error ?? "Season analytics payload was empty."}
+              {error ?? t("season.error.empty", locale)}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2">

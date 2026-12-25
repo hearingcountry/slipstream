@@ -17,6 +17,7 @@ import {
   crankRpm, findNextCorner, lapTimeAtProgress, runUpSec, sampleDriverAtTime, sampleFrameAtProgress, type SampledDriverState3D,
 } from "@/lib/nightflight-track";
 import { lapLabel } from "@/lib/nightflight-duel";
+import { DEFAULT_RENDER_QUALITY, RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 import {
   HELI_CAM, type BuiltCircuit3D, type MiniMapCarDot, type NightFlightAtmosphere, type NightFlightAudioMode, type NightFlightCameraMode,
   type NightFlightDriverLap, type NightFlightEngineHandle, type NightFlightFrameSnapshot, type NightFlightLayers,
@@ -45,8 +46,10 @@ export interface NightFlightCanvasProps {
   /** The GPU context was lost: the lap time at the moment of loss. A restore calls onContextRestored. */
   onContextLost?: (lapTimeSec: number) => void;
   onContextRestored?: () => void;
-  /** Where a remounted canvas picks the lap up again, after a context loss. */
+  /** Where a remounted canvas picks the lap up again, after a context loss or a quality change. */
   resumeAtSec?: number;
+  /** Set at mount: a change needs a remount (the key on the page), since the MSAA target and shadow map are made once. */
+  quality?: RenderQuality;
   onRecordingStateChange?: (recording: boolean) => void;
   engineRef: React.MutableRefObject<NightFlightEngineHandle | null>;
 }
@@ -110,7 +113,6 @@ interface EngineRuntime {
 }
 
 const HUD_INTERVAL_MS = 41.6;
-const SHADOW_MAP_PX = 2048;
 const EDGE_INSET = 48;
 const MIN_TAG_DIST_SQ = 42 * 42;
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
@@ -190,7 +192,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     }
 
     const w0 = Math.max(1, container.clientWidth), h0 = Math.max(1, container.clientHeight);
-    const maxDpr = 1.5; // MSAA already cleans the edges; a full 2x costs almost twice the pixels
+    const preset = RENDER_QUALITY[stateRef.current.quality ?? DEFAULT_RENDER_QUALITY];
+    const maxDpr = preset.maxDpr; // MSAA already cleans the edges; a full 2x costs almost twice the pixels
     const pr0 = Math.min(window.devicePixelRatio || 1, maxDpr);
     renderer.setPixelRatio(pr0);
     renderer.setSize(w0, h0, false);
@@ -209,14 +212,14 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     const hemiLight = new THREE.HemisphereLight();
     const keyLight = new THREE.DirectionalLight();
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(SHADOW_MAP_PX, SHADOW_MAP_PX);
+    keyLight.shadow.mapSize.set(preset.shadowPx, preset.shadowPx);
     const carsRoot = new THREE.Group();
     carsRoot.name = "SlipstreamCarsRoot";
     scene.add(hemiLight, keyLight, keyLight.target, carsRoot);
 
     // The composer renders off-screen, so canvas antialias does nothing: fences and trees need MSAA here
     const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w0 * pr0, h0 * pr0, {
-      type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(w0 * pr0, h0 * pr0, THREE.UnsignedIntType),
+      type: THREE.HalfFloatType, samples: preset.msaa, depthTexture: new THREE.DepthTexture(w0 * pr0, h0 * pr0, THREE.UnsignedIntType),
     }));
     composer.setPixelRatio(pr0);
     composer.setSize(w0, h0);
@@ -362,8 +365,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         cam.left = cam.bottom = -half; cam.right = cam.top = half;
         cam.near = half * 0.5; cam.far = half * 6;
         // Bias is a fraction of the depth range; one texel's worth keeps low cars grounded without acne
-        keyLight.shadow.bias = -(half * 2 / SHADOW_MAP_PX) / (cam.far - cam.near);
-        keyLight.shadow.normalBias = half * 2 / SHADOW_MAP_PX;
+        keyLight.shadow.bias = -(half * 2 / preset.shadowPx) / (cam.far - cam.near);
+        keyLight.shadow.normalBias = half * 2 / preset.shadowPx;
         cam.updateProjectionMatrix();
         renderer.shadowMap.needsUpdate = true;
       }

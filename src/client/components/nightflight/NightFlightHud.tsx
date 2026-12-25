@@ -38,6 +38,7 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { ReuiSelect } from "@/components/ui/select";
 import type { CircuitSeasonRaceOption } from "@shared/types";
 import { lapKey, lapLabel } from "@/lib/nightflight-duel";
+import { RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 import { battleDelta } from "@/lib/nightflight-track";
 import {
   SECTOR_NEON_HEX,
@@ -98,6 +99,8 @@ export interface NightFlightHudProps {
   onPlaybackSpeedChange: (speed: number) => void;
   isRecording: boolean;
   onToggleRecording: () => void;
+  renderQuality: RenderQuality;
+  onRenderQualityChange: (quality: RenderQuality) => void;
   snapshotStore: SnapshotStore;
   onPrevRound: () => void;
   canPrevRound: boolean;
@@ -846,7 +849,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
     year, yearOptions, onSelectYear, round, roundOptions, onSelectRound, sessionName, circuit, entries, activeLap, pendingKey, onSelectDriver,
     lineup, onLineupChange, rivals, isDuel, onSelectRival, cameraMode, onCameraModeChange, atmosphere,
     audioMode, onAudioModeChange, layers, onToggleLayer, isRecording, onToggleRecording, snapshotStore,
-    onPrevRound, canPrevRound, onToggleFullscreen, isFullscreen, onExit, rootRef,
+    renderQuality, onRenderQualityChange, onPrevRound, canPrevRound, onToggleFullscreen, isFullscreen, onExit, rootRef,
   } = props;
 
   const [listOpen, setListOpen] = useState(() => !isStacked());
@@ -1143,6 +1146,16 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
           </SettingsGroup>
           <SettingsGroup title="Engine sound">
             <Segmented label="Engine sound" options={AUDIO_OPTIONS} value={audioMode} onChange={onAudioModeChange} className="rounded-lg bg-white/[0.05] p-0.5" />
+          </SettingsGroup>
+          <SettingsGroup title="Kualitas">
+            <Segmented
+              label="Kualitas"
+              options={(Object.keys(RENDER_QUALITY) as RenderQuality[]).map((id) => ({ id, label: RENDER_QUALITY[id].label }))}
+              value={renderQuality}
+              onChange={onRenderQualityChange}
+              className="rounded-lg bg-white/[0.05] p-0.5"
+            />
+            <p className="mt-1.5 text-xs text-white/45">Hemat: piksel 1×, bayangan 512, MSAA 2×. Seimbang: 1,25×, bayangan 1024. Tinggi: 1,5×, bayangan 2048 (bawaan).</p>
           </SettingsGroup>
           <SettingsGroup title="Show">
             {LAYER_ITEMS.map((item) => (

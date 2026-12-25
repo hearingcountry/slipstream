@@ -32,6 +32,7 @@ import {
   LINEUP_WORD, cameraParam, fitLapToCircuit, lapKey, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam,
 } from "@/lib/nightflight-duel";
 import { lightFor } from "@/lib/nightflight-light";
+import type { RenderQuality } from "@/lib/nightflight-quality";
 import {
   DEFAULT_NIGHT_FLIGHT_LAYERS,
   SECTOR_NEON_HEX,
@@ -499,6 +500,15 @@ export function NightFlight3DPage() {
   const [resumeAtSec, setResumeAtSec] = useState<number | undefined>(undefined);
   const onContextLost = useCallback((lapTimeSec: number) => { setResumeAtSec(lapTimeSec); setGlLost(true); }, []);
   const recoverCanvas = useCallback(() => { setGlLost(false); setCanvasEpoch((n) => n + 1); }, []);
+  // Quality is fixed when the canvas is made, so a change remounts it at the lap on screen (the HUD snapshot has it)
+  const renderQuality = useSlipstreamStore((s) => s.renderQuality);
+  const setRenderQuality = useSlipstreamStore((s) => s.setRenderQuality);
+  const changeQuality = useCallback((quality: RenderQuality) => {
+    if (quality === renderQuality) return;
+    setResumeAtSec(snapshotStore.getState().lapTimeSec);
+    setRenderQuality(quality);
+    setCanvasEpoch((n) => n + 1);
+  }, [renderQuality, setRenderQuality, snapshotStore]);
   // Reported by the canvas once its track is built, once a picture is drawn, and when an asset fails
   const onTrackReady = useCallback(() => setLoadStage("frame"), []);
   const onFirstFrame = useCallback(() => setLoadStage("ready"), []);
@@ -1324,6 +1334,7 @@ export function NightFlight3DPage() {
           <NightFlightCanvas
             key={canvasEpoch}
             resumeAtSec={resumeAtSec}
+            quality={renderQuality}
             onContextLost={onContextLost}
             onContextRestored={recoverCanvas}
             circuitId={raceDetail?.race.circuitId ?? ""}
@@ -1402,6 +1413,8 @@ export function NightFlight3DPage() {
             atmosphere={atmosphere}
             audioMode={audioMode}
             onAudioModeChange={setAudioMode}
+            renderQuality={renderQuality}
+            onRenderQualityChange={changeQuality}
             layers={layers}
             onToggleLayer={handleToggleLayer}
             isPaused={isPaused}

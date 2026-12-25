@@ -181,3 +181,13 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Catatan: kanvas *dipasang ulang* (elemen baru) saat Retry, bukan dipakai ulang. Konteks yang hilang tidak bisa dipakai oleh renderer baru di elemen yang sama, dan objek GL renderer lama sudah tidak sah.
 - `pnpm typecheck` dan `pnpm check:3d` lulus.
 - Belum diverifikasi: kehilangan konteks sungguhan (GPU reset, bukan simulasi), HP, Safari, dan Firefox, yang menangani restore dengan cara lain.
+
+## Kualitas Hemat, Seimbang, Tinggi (25 Desember 2026, cabang `feat/3d-batch-3`, S01)
+
+- [x] Pilihan kualitas ada di "Scene settings" (grup Kualitas) dan disimpan di `slipstream-preferences-v2` (`renderQuality`). Bawaan **Tinggi** = nilai sebelum ada preset (DPR 1,5, bayangan 2048, MSAA 4x), jadi tampilan bawaan tidak berubah.
+- Nilai (`src/client/lib/nightflight-quality.ts`): Hemat DPR 1, bayangan 512, MSAA 2x. Seimbang DPR 1,25, bayangan 1024, MSAA 4x. Tinggi DPR 1,5, bayangan 2048, MSAA 4x. Target bingkai tetap HalfFloat di semua tingkat, karena R11F memberi layar hitam.
+- Mengganti kualitas memasang ulang kanvas di lap yang sama (diuji: 0:30.00 tetap setelah ganti ke Hemat).
+- Preferensi bertahan setelah muat ulang (diuji: Hemat tetap terpilih).
+- Kecepatan bingkai belum bisa dibandingkan dengan andal di sesi ini. Bingkai yang benar-benar digambar dalam 5 detik saat main: Tinggi 2,7 dan 3 fps, Hemat 3 dan 4,2 fps. Build F07 (sebelum S01) 3 fps dalam kondisi yang sama, jadi perubahan ini tidak memperlambat. Waktu GPU lewat EXT_disjoint_timer_query tidak pernah muncul di Chrome ini. GPU: AMD Radeon (ANGLE D3D11), DPR 1, sehingga batas DPR tidak aktif di sini.
+- Belum diverifikasi: S01.1 (FPS dan panas, perlu sesi tenang dan tampilan terlihat), S01.3 (penurunan otomatis dengan Hemat), DPR di atas 1, dan HP.
+- `pnpm typecheck` dan `pnpm check:3d` lulus.

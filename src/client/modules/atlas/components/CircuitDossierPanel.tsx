@@ -34,6 +34,9 @@ import { cn, formatDateShort, formatDelta, formatLapTime } from "@/lib/utils";
 import { GeoJsonCircuitPreview } from "./GeoJsonCircuitPreview";
 import { CircuitDnaCard } from "./CircuitDnaCard";
 import { buildCircuitDna } from "../lib/circuit-dna";
+import { ShareCardPanel } from "@/components/share/ShareCardPanel";
+import { formatNumber, t, type Locale } from "@/lib/i18n";
+import type { ShareCardRow } from "@/lib/share-card";
 import {
   escapeHtml,
   formatAltitude,
@@ -127,6 +130,15 @@ function CompoundPill({
   );
 }
 
+/** Facts for the circuit share card: only values the atlas already holds. */
+function circuitFacts(entry: CircuitAtlasEntry, locale: Locale): ShareCardRow[] {
+  const facts: ShareCardRow[] = [];
+  if (entry.lengthKm != null) facts.push({ label: t("share.circuit.length", locale), value: `${formatNumber(entry.lengthKm, 3, locale)} km` });
+  if (entry.turns != null) facts.push({ label: t("share.circuit.turns", locale), value: String(entry.turns) });
+  if (entry.openedYear != null) facts.push({ label: t("share.circuit.opened", locale), value: String(entry.openedYear) });
+  return facts;
+}
+
 export function CircuitDossierPanel({
   seasonYear,
   entry,
@@ -137,6 +149,7 @@ export function CircuitDossierPanel({
 }: CircuitDossierPanelProps) {
   const setRound = useSlipstreamStore((s) => s.setRound);
   const setSession = useSlipstreamStore((s) => s.setSession);
+  const locale = useSlipstreamStore((s) => s.language);
 
   const lapData = hasLapData(seasonYear);
   const contractMeta = getContractStatusMeta(entry.contract);
@@ -784,6 +797,16 @@ export function CircuitDossierPanel({
           </Link>}
 
         </div>
+        <ShareCardPanel
+          cards={[{
+            kind: "circuit",
+            title: entry.fullName || entry.name,
+            subtitle: [entry.placeName, formatCountryLabel(entry.countryId)].filter(Boolean).join(" · ") || entry.shortName,
+            facts: circuitFacts(entry, locale),
+          }]}
+          resultVisible
+          fileBase={`slipstream-circuit-${entry.circuitId}`}
+        />
       </CardContent>
     </Card>
   );

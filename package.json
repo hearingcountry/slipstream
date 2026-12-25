@@ -16,6 +16,7 @@
     "check:data": "tsx --tsconfig tsconfig.app.json scripts/check-weather.ts",
     "check:standings": "tsx --tsconfig tsconfig.app.json scripts/check-standings.ts",
     "check:story": "tsx --tsconfig tsconfig.app.json scripts/check-story.ts",
+    "check:share": "tsx --tsconfig tsconfig.app.json scripts/check-share-cards.ts",
     "check:race-time": "tsx --tsconfig tsconfig.app.json scripts/check-race-local-time.ts",
     "check:i18n": "tsx --tsconfig tsconfig.app.json scripts/check-i18n.ts",
     "check:tour": "tsx --tsconfig tsconfig.app.json scripts/check-tour.ts",

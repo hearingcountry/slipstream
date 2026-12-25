@@ -487,6 +487,7 @@ export function RaceExplorerPage() {
         sessionOvertakesCount={sessionOvertakesCount}
         driverMap={driverMap}
         pirelliAllocation={raceDetail.pirelliAllocation}
+        raceResults={raceDetail.raceResults}
       />
 
       {focusCodes.length > 0 && (

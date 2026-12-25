@@ -336,7 +336,7 @@ export function RaceHeroHeader({
           <div className="grid grid-cols-2 gap-2 sm:hidden">
             <Link
               to={{ pathname: `/${year}/race/${round}`, search: `?${new URLSearchParams({ tab: "replay", session: activeSession })}` }}
-              className={cn(buttonVariants({ variant: "default" }), "min-h-11 min-w-0 justify-between gap-2 whitespace-normal px-3 font-display text-xs font-semibold tracking-tight")}
+              className={cn(buttonVariants({ variant: "default" }), "h-auto min-h-11 min-w-0 justify-between gap-2 whitespace-normal px-3 font-display text-xs font-semibold tracking-tight")}
             >
               <span className="inline-flex min-w-0 items-center gap-1.5">
                 <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -347,7 +347,7 @@ export function RaceHeroHeader({
             {/* Plain link: the 3D engine loads only on the 3D page. The circuit SVG is already in this component. */}
             <Link
               to={`/${year}/race/${round}/3d`}
-              className={cn(buttonVariants({ variant: "secondary" }), "min-h-11 min-w-0 justify-between gap-2 whitespace-normal px-2.5 font-display text-xs font-semibold tracking-tight")}
+              className={cn(buttonVariants({ variant: "secondary" }), "h-auto min-h-11 min-w-0 justify-between gap-2 whitespace-normal px-2.5 font-display text-xs font-semibold tracking-tight")}
             >
               <span className="inline-flex min-w-0 items-center gap-2">
                 {normalizedCircuitSvg ? (

@@ -14,11 +14,11 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // in lap order) and the two long straights from its straight stretches. Nothing sits in fixed world coordinates.
 // Signature features:
 //  1. The double-fronted main grandstand between the two long straights. BUILT: one 220 m stand facing the pit straight
-//     under a white palm-leaf-style canopy with a tower, a second stand of the same size facing the back straight, a hall
-//     between them (the hall is ours), and a tiled concourse in front of both (recipe B). Sources: racingcircuits.info
+//     under a white palm-leaf-style canopy with a tower, a second stand of the same size back to back with it facing the
+//     back straight, and a tiled concourse in front of both (recipe B). Sources: racingcircuits.info
 //     (double-fronted main grandstand of 30,000 seats, two long straights flank it, canopies shaped like palm leaves),
 //     Wikipedia (the back straight is separated from the pit straight by a single very tight hairpin). The canopy's exact
-//     curve, the tower and the hall are ours.
+//     curve and the tower are ours.
 //  2. The back straight and the turn 15 hairpin. BUILT: palm avenues on both sides of the back straight (recipe G), a
 //     stand of people on the outside of the hairpin (recipe A) and boards (recipe E). Sources: Wikipedia (back straight
 //     0.927 km, ends at a very tight hairpin; turn 15 a left-handed second-gear hairpin), Autosport "A lap of Sepang"
@@ -132,7 +132,7 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   const turns: Array<{ p: number; side: Side; ang: number }> = [];
   for (let i = 0; i < n; i++) {
     let top = bend[i] > 0.4;
-    for (let j = 1; top && j <= 25; j++) if (bend[(i - j + n) % n] >= bend[i] || bend[(i + j) % n] > bend[i]) top = false;
+    for (let j = 1; top && j <= 12; j++) if (bend[(i - j + n) % n] >= bend[i] || bend[(i + j) % n] > bend[i]) top = false;
     if (top) turns.push({ p: fr[i].progress, side: toward[i] > 0 ? 1 : -1, ang: bend[i] });
   }
   /** Straight stretches of 300 m or more: start and end progress. */
@@ -221,24 +221,13 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   if (roomy) stand(centre, grand, 220, true);
   else sections.slice(Math.max(0, mid - 1), mid + 2).forEach((p, i, list) => stand(p, grand, 120, i === Math.floor(list.length / 2)));
 
-  // Double front: the real main grandstand looks both ways, so a second stand faces the back straight from the other side,
-  // with a hall (ours) in the space between the two backs
+  // Double front: the real main grandstand looks both ways, so a second stand faces the back straight from the other side
   if (roomy && Number.isFinite(back[0])) {
     const from = spot(centre, grand, 34);
     let pb = back[0], best = Infinity;
     for (const p of along(back[0], back[1], 6)) { const f = frame(p), d = (f.pos[0] - from.x) ** 2 + (f.pos[2] - from.z) ** 2; if (d < best) { best = d; pb = p; } }
-    const fb = frame(pb), len = Math.hypot(fb.right[0], fb.right[2]), face: Side = (from.x - fb.pos[0]) * fb.right[0] + (from.z - fb.pos[2]) * fb.right[2] > 0 ? 1 : -1;
-    if (Math.sqrt(best) < 260) {
-      stand(pb, face, 220, false);
-      const to = spot(pb, face, 34), w = Math.hypot(to.x - from.x, to.z - from.z), hx = (from.x + to.x) / 2, hz = (from.z + to.z) / 2;
-      if (len > 0 && w > 10 && w < 110 && clear(hx, hz, 20)) {
-        const at = facing(hx, from.y - 0.5, hz, (to.x - from.x) / w, (to.z - from.z) / w);
-        put(white, makeBox(150, 11, w - 2, 0, 5.5, 0), at);
-        put(glass, makeBox(150.2, 2.4, w - 1.6, 0, 7.8, 0), at);
-        put(dark, makeBox(152, 0.6, w + 1, 0, 11.3, 0), at);
-        claim(hx, hz, w / 2 + 6);
-      }
-    }
+    const fb = frame(pb), face: Side = (from.x - fb.pos[0]) * fb.right[0] + (from.z - fb.pos[2]) * fb.right[2] > 0 ? 1 : -1;
+    if (Math.sqrt(best) < 260) stand(pb, face, 220, false);
   }
 
   // --- Two-storey pit building: 14 m garage modules along the pit side, lower garages and offices above ---

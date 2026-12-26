@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import {
   Activity,
@@ -27,7 +27,7 @@ import { Switch } from "@/components/ui/switch";
 import { localizeCountry } from "@/lib/country-name";
 import { getCircuitPhoto } from "@/lib/photos";
 import { formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
-import { isResultVisible } from "@/lib/spoiler-free";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { cn } from "@/lib/utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
@@ -92,8 +92,7 @@ export function RaceHeroHeader({
   const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const setSpoilerFree = useSlipstreamStore((s) => s.setSpoilerFree);
   const locale = useSlipstreamStore((s) => s.language);
-  const [revealedRound, setRevealedRound] = useState<number | null>(null);
-  const resultVisible = isResultVisible({ spoilerFree, revealedRound, round });
+  const { visible: resultVisible, reveal } = useRoundReveal(year, round);
   const shareCards = useMemo(
     () => raceShareCards(race, raceResults ?? [], t("race.round", locale, { round, year })),
     [race, raceResults, round, year, locale],
@@ -231,7 +230,7 @@ export function RaceHeroHeader({
                   {t("race.resultHidden", locale)} ·
                   <button
                     type="button"
-                    onClick={() => setRevealedRound(round)}
+                    onClick={reveal}
                     className="relative min-h-11 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none sm:min-h-0"
                   >
                     {t("race.reveal", locale)}

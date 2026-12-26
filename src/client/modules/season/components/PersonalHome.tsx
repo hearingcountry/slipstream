@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { Link } from "react-router";
 import { ArrowDown, ArrowRight, ArrowUp, RotateCcw, SlidersHorizontal } from "@/components/ui/icons";
 import { DataOriginBadge, type DataOrigin } from "@/components/ui/data-origin-badge";
-import { isResultVisible } from "@/lib/spoiler-free";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { t, type MessageKey } from "@/lib/i18n";
 import {
   HOME_SHORTCUTS,
@@ -67,10 +67,9 @@ function FavoriteEmpty({ overview }: { overview: SeasonOverviewResponse }) {
 /** Latest finished race of the season. The winner follows spoiler-free mode (P06). */
 function LatestRace({ overview, year }: { overview: SeasonOverviewResponse; year: number }) {
   const locale = useSlipstreamStore((s) => s.language);
-  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
-  const [revealedRound, setRevealedRound] = useState<number | null>(null);
   const id = useId();
   const race = overview.races.filter((r) => r.winnerDriverId != null).at(-1);
+  const { visible, reveal } = useRoundReveal(year, race?.round ?? 0);
 
   if (!race) {
     return (
@@ -81,7 +80,6 @@ function LatestRace({ overview, year }: { overview: SeasonOverviewResponse; year
       </section>
     );
   }
-  const visible = isResultVisible({ spoilerFree, revealedRound, round: race.round });
   return (
     <section aria-labelledby={`${id}-title`} className={cardClass}>
       <div className="min-w-0">
@@ -95,7 +93,7 @@ function LatestRace({ overview, year }: { overview: SeasonOverviewResponse; year
           <span>{t("race.resultHidden", locale)} ·</span>
           <button
             type="button"
-            onClick={() => setRevealedRound(race.round)}
+            onClick={reveal}
             className="min-h-11 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
           >
             {t("race.reveal", locale)}

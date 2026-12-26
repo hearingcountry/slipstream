@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import { formatNumber, t, type MessageKey } from "@/lib/i18n";
-import { isResultVisible } from "@/lib/spoiler-free";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { ParsedLap } from "./race-utils";
 import type { CircuitPaceModel, StrategyStint } from "@/modules/race/lib/pit-strategy-sim";
@@ -18,7 +18,11 @@ export function StrategistCard({
   driverCode,
   actualStints,
   driverMaxLap,
+  year,
+  round,
 }: {
+  year: number;
+  round: number;
   model: CircuitPaceModel;
   laps: ParsedLap[];
   driverCode: string;
@@ -26,10 +30,9 @@ export function StrategistCard({
   driverMaxLap: number;
 }) {
   const locale = useSlipstreamStore((s) => s.language);
-  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const [momentIdx, setMomentIdx] = useState(0);
   const [choice, setChoice] = useState<StrategistChoice | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  const { visible: positionsVisible, reveal } = useRoundReveal(year, round);
 
   const moments = useMemo(
     () => findStrategistMoments(model.lapConditions, actualStints, driverMaxLap),
@@ -43,7 +46,6 @@ export function StrategistCard({
   const cName = (c: string) => t(`strategist.compound.${c}` as MessageKey, locale);
   const label = (m: NonNullable<typeof moment>) =>
     t("strategist.window", locale, { condition: t(`strategist.cond.${m.condition}` as MessageKey, locale), start: m.startLap, end: m.endLap });
-  const positionsVisible = isResultVisible({ spoilerFree, revealedRound: revealed ? 0 : null, round: 0 });
 
   return (
     <Card className="border-white/[0.08] bg-surface-raised/95">
@@ -138,7 +140,7 @@ export function StrategistCard({
                     ) : (
                       <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
                         {t("strategist.sim.positionHidden", locale)}
-                        <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={() => setRevealed(true)}>
+                        <Button type="button" size="sm" variant="outline" className="min-h-11 sm:min-h-0" onClick={reveal}>
                           {t("race.reveal", locale)}
                         </Button>
                       </div>

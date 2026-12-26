@@ -12,6 +12,8 @@ import { ShareCardPanel } from "@/components/share/ShareCardPanel";
 import type { ShareCardInput } from "@/lib/share-card";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { intlLocale, t } from "@/lib/i18n";
+import { lastRound } from "@/lib/spoiler-free";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import {
   formatDriverYearTag,
   getEraLabel,
@@ -249,6 +251,9 @@ export function HeadToHeadHeroCard({
   const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const locale = useSlipstreamStore((s) => s.language);
   const numberLocale = intlLocale(locale);
+  // The page already holds the card back until both seasons' last rounds are revealed; the share card follows the same reveal.
+  const visibleA = useRoundReveal(driverA.seasonYear, lastRound(driverA.progression) ?? 0).visible;
+  const visibleB = useRoundReveal(driverB.seasonYear, lastRound(driverB.progression) ?? 0).visible;
   // Points, wins and positions are results: they follow the spoiler-free switch.
   const shareDuel: ShareCardInput = {
     kind: "duel",
@@ -595,7 +600,7 @@ export function HeadToHeadHeroCard({
       <div className="px-4 pb-4 sm:px-6">
         <ShareCardPanel
           cards={[shareDuel]}
-          resultVisible={!spoilerFree}
+          resultVisible={visibleA && visibleB}
           fileBase={`slipstream-duel-${driverA.driverCode}-${driverA.seasonYear}-vs-${driverB.driverCode}-${driverB.seasonYear}`.toLowerCase()}
         />
       </div>

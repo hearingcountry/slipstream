@@ -14,6 +14,9 @@ import { getConstructorColor, hasLapData } from "@shared/f1-constants";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { t } from "@/lib/i18n";
+import { latestResultRound, withoutResult } from "@/lib/spoiler-free";
+import { RevealButton } from "@/components/ui/reveal-gate";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { Badge } from "@/components/ui/badge";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { cn, formatDateShort } from "@/lib/utils";
@@ -37,6 +40,10 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
   const locale = useSlipstreamStore((s) => s.language);
   const setRound = useSlipstreamStore((s) => s.setRound);
   const [filter, setFilter] = useState<CalendarFilter>("all");
+  // The latest round's winner, pole and fastest lap wait for a reveal (P06).
+  const latestRound = latestResultRound(races);
+  const { visible: latestVisible, reveal } = useRoundReveal(year, latestRound ?? 0);
+  const hiddenRound = latestRound != null && !latestVisible ? latestRound : null;
 
   const driverAssets = useMemo(() => buildDriverAssetMaps(entrants), [entrants]);
 
@@ -45,11 +52,11 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
       [...races]
         .sort((a, b) => a.round - b.round)
         .map((race) => ({
-          race,
+          race: hiddenRound === race.round ? withoutResult(race) : race,
           shortCode: getRoundShortCode(race),
           svgMarkup: prepareCircuitSvg(race.circuitSvg, 14),
         })),
-    [races],
+    [races, hiddenRound],
   );
 
   const sprintCount = useMemo(() => races.filter((r) => r.hasSprint).length, [races]);
@@ -126,6 +133,13 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
           )}
         </div>
       </div>
+
+      {hiddenRound != null && (
+        <p role="status" className="flex min-h-11 flex-wrap items-center gap-x-2 text-sm text-zinc-300">
+          {t("spoiler.gate", locale, { round: hiddenRound })}
+          <RevealButton onClick={reveal} />
+        </p>
+      )}
 
       {visibleRaces.length === 0 ? (
         <div className="rounded-xl border border-white/[0.08] bg-surface-raised/95 py-10 text-center text-xs text-zinc-500">

@@ -34,6 +34,8 @@ import { PowerUnitBattlePanel } from "@/modules/season/components/PowerUnitBattl
 import { DhlPitStopAnalytics } from "@/modules/season/components/DhlPitStopAnalytics";
 import { SeasonCalendarGrid } from "@/modules/season/components/SeasonCalendarGrid";
 import { t } from "@/lib/i18n";
+import { latestResultRound } from "@/lib/spoiler-free";
+import { RevealGate } from "@/components/ui/reveal-gate";
 
 type WorkspaceTab = "championship" | "teams" | "pitstops" | "calendar";
 
@@ -227,6 +229,8 @@ export function SeasonOverviewPage() {
   }
 
   const isSyncing = loading && Boolean(overview);
+  // The progression chart and the results matrix include the latest round, so they wait for its reveal (P06).
+  const latestRound = latestResultRound(overview.races);
 
   return (
     <div className="relative">
@@ -288,11 +292,14 @@ export function SeasonOverviewPage() {
         {/* Tab 1: Championship Progression + Results Heatmap Matrix */}
         <TabsContent value="championship" className="space-y-8">
           <LatestRaceInSixty overview={overview} compact />
+          <RevealGate year={activeYear} round={latestRound}>
           <Deferred minHeight={900}>
             <ChampionshipProgression overview={overview} />
           </Deferred>
+          </RevealGate>
           <LatestRaceInSixty overview={overview} />
           <TimeMachine overview={overview} year={activeYear} />
+          <RevealGate year={activeYear} round={latestRound}>
           <Deferred minHeight={700}>
             <MobileFold label={t("season.resultsFold", locale)}>
             <SeasonResultsMatrix
@@ -303,6 +310,7 @@ export function SeasonOverviewPage() {
             />
             </MobileFold>
           </Deferred>
+          </RevealGate>
         </TabsContent>
 
         {/* Tab 2: Teammate H2H + 100% Reliability + Power Unit Battle */}

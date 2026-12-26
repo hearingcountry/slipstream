@@ -29,6 +29,8 @@ import type {
   DriverSeasonProfile,
 } from "@shared/types";
 import { getConstructorColor, hasLapData } from "@shared/f1-constants";
+import { RevealGate } from "@/components/ui/reveal-gate";
+import { lastRound } from "@/lib/spoiler-free";
 import { api } from "@/lib/api";
 import type { EChartsOption } from "@/lib/echarts";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
@@ -980,6 +982,8 @@ export function DriverDossierPage() {
             </div>
           </div>
 
+          {/* Totals and season cards include the newest season's last round, so spoiler-free mode holds them back (P06). */}
+          <RevealGate year={latestSeason?.seasonYear ?? 0} round={latestSeason ? lastRound(latestSeason.progression) : null}>
           {/* Animated Career Totals Stat Strip */}
           <div className="space-y-2">
             <h2 className="text-xs font-semibold text-zinc-400">
@@ -1048,10 +1052,12 @@ export function DriverDossierPage() {
               <strong className="text-zinc-200">{careerTotals.dnfs}</strong>
             </span>
           </div>
+          </RevealGate>
         </CardContent>
       </Card>
 
       {/* Season cards */}
+      <RevealGate year={latestSeason?.seasonYear ?? 0} round={latestSeason ? lastRound(latestSeason.progression) : null}>
       <section className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -1224,6 +1230,7 @@ export function DriverDossierPage() {
           })}
         </div>
       </section>
+      </RevealGate>
 
       {/* Season-over-Season Trajectory Dual-Axis Chart */}
       <Card>

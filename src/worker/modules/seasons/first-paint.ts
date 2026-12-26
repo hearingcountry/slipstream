@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import { HERO, heroBackground, seasonHeadline } from "../../../shared/season-headline";
+import { HERO, seasonHeadline } from "../../../shared/season-headline";
 import type { SeasonOverviewResponse } from "../../../shared/types";
 import { buildCacheKey, getDefaultCache, safeCacheMatch } from "../../services/tracing-insights";
 import { overviewCachePath } from "./routes";
@@ -7,27 +7,16 @@ import { overviewCachePath } from "./routes";
 const ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (ch) => ENTITIES[ch]!);
 
-// Placeholders mirror AppShell's sidebar, header and <main> so React replaces this without a shift.
-function renderFirstPaint(year: number, overview: SeasonOverviewResponse): string {
+/**
+ * The first paint is static HTML: it cannot read the reader's spoiler-free preference (P06), so it carries no result.
+ * Title and meta stay; both banners are empty boxes of the same size, and React fills them once it has read the preference.
+ * Placeholders mirror AppShell's sidebar, header and <main> so React replaces this without a shift.
+ */
+export function renderFirstPaint(year: number, overview: SeasonOverviewResponse): string {
   const { title, meta, champion, constructor: team } = seasonHeadline(overview);
   if (!champion) return "";
-  const span = (cls: string, text: string) => `<span class="${cls}">${escapeHtml(text)}</span>`;
-  const { image } = champion;
-  const banner = [
-    champion.number != null ? span(HERO.number, String(champion.number)) : "",
-    image ? `<img src="${escapeHtml(image.src)}" alt="" fetchpriority="high" class="${image.cutout ? HERO.cutout : HERO.photo}">` : "",
-    span(HERO.shade, ""),
-    span(HERO.label, champion.label),
-    `<h2>${span(HERO.first, champion.firstName)} ${span(HERO.last, champion.lastName)}</h2>`,
-    `<p class="${HERO.stats}"><span><b class="${HERO.points}">${champion.points}</b> points</span>`,
-    ...[champion.wins, champion.teamName, champion.gap].map((text) => (text ? span("", text) : "")),
-    "</p>",
-  ].join("");
-  // Same box and text as the React constructors' banner; only the car image arrives later.
-  const teamBanner = team
-    ? `<div class="${HERO.teamBanner}" style="background:${escapeHtml(heroBackground(team.color))}">${span(HERO.label, team.label)}<h2 class="${HERO.teamName}">${escapeHtml(team.name)}</h2><div class="min-h-0 flex-1"></div><p class="${HERO.teamStats}"><span><b class="${HERO.points}">${team.points}</b> points</span>${span("", team.wins)}</p></div>`
-    : "";
-  return `<div class="lg:pl-[var(--sidebar-w,248px)]"><div class="h-14 border-b border-border"></div><div class="mx-auto w-full max-w-[1520px] px-3 py-4 sm:px-5 sm:py-5"><div id="first-paint" data-year="${year}" class="space-y-4"><div class="${HERO.header}"><h1 class="${HERO.title}">${escapeHtml(title)}</h1><p class="${HERO.meta}">${escapeHtml(meta)}</p></div><div class="${team ? HERO.grid : HERO.gridSingle}"><div class="${HERO.banner}" style="background:${escapeHtml(heroBackground(champion.color))}">${banner}</div>${teamBanner}</div></div></div></div>`;
+  const box = (cls: string) => `<div class="${cls} border border-border bg-card"></div>`;
+  return `<div class="lg:pl-[var(--sidebar-w,248px)]"><div class="h-14 border-b border-border"></div><div class="mx-auto w-full max-w-[1520px] px-3 py-4 sm:px-5 sm:py-5"><div id="first-paint" data-year="${year}" class="space-y-4"><div class="${HERO.header}"><h1 class="${HERO.title}">${escapeHtml(title)}</h1><p class="${HERO.meta}">${escapeHtml(meta)}</p></div><div class="${team ? HERO.grid : HERO.gridSingle}">${box(HERO.banner)}${team ? box(HERO.teamBanner) : ""}</div></div></div></div>`;
 }
 
 /**

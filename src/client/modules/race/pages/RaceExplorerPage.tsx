@@ -31,6 +31,7 @@ import { WeatherChart } from "@/modules/race/components/WeatherChart";
 import { OvertakesPanel } from "@/modules/race/components/OvertakesPanel";
 import { PitStopsPanel } from "@/modules/race/components/PitStopsPanel";
 import { ClassificationPanel } from "@/modules/race/components/ClassificationPanel";
+import { RevealGate } from "@/components/ui/reveal-gate";
 import { RaceStory } from "@/modules/race/components/RaceStory";
 import { RaceGuess } from "@/modules/race/components/RaceGuess";
 import { RaceControlPanel } from "@/modules/race/components/RaceControlPanel";
@@ -567,6 +568,8 @@ export function RaceExplorerPage() {
 
         {/* Result: classification, driver of the day, Race/Qualifying switch */}
         <TabsContent value="result">
+          {/* The story, table and fan poll name the winner and podium, so a hidden race result holds all three back (P06). */}
+          <RevealGate year={year} round={isRaceLike ? round : null}>
           <RaceStory activeSession={activeSession} raceDetail={raceDetail} parsedLaps={parsedLaps} trackStatusBands={trackStatusBands} weatherSummary={weatherSummary} />
           <ClassificationPanel
             year={year}
@@ -581,6 +584,7 @@ export function RaceExplorerPage() {
             driverOfTheDay={raceDetail.driverOfTheDay}
             activeSession={activeSession}
           />
+          </RevealGate>
         </TabsContent>
 
         {/* Tab 1: Strategy (Synced Position Trace + Tyre Strategy) */}
@@ -632,6 +636,7 @@ export function RaceExplorerPage() {
             totalLaps={totalLaps}
             activeSession={activeSession}
             year={year}
+            round={round}
             pirelliAllocation={raceDetail.pirelliAllocation}
             loading={sessionLoading}
             hasRaceSession={

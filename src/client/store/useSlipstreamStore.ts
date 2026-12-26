@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
 import { DEFAULT_HOME_LAYOUT, sanitizeHomeLayout, type HomeLayout } from "@/lib/personal-home";
+import { sanitizeRevealed, withRevealed } from "@/lib/spoiler-free";
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 
 export type TrackColorMode = "dominance" | "speed" | "gear" | "pedals";
@@ -17,6 +18,8 @@ interface SlipstreamState {
   selectedSession: string;
   /** Hides race winners and podiums until the user reveals a race. */
   spoilerFree: boolean;
+  /** Rounds the reader revealed ("year:round"), shared by every surface. Cleared when spoiler-free is switched on again. */
+  revealedRounds: readonly string[];
   /** Driver the reader follows (E01). Stored by driver id, on this device only. Null = nobody followed. */
   followedDriverId: string | null;
   /** Personal home (E06): order of summaries and chosen shortcuts. Device only. */
@@ -49,6 +52,7 @@ interface SlipstreamState {
   setRound: (round: number) => void;
   setSession: (session: string) => void;
   setSpoilerFree: (val: boolean) => void;
+  revealRound: (year: number, round: number) => void;
   setFollowedDriverId: (driverId: string | null) => void;
   setHomeLayout: (layout: HomeLayout) => void;
   /** Back to the default order and shortcuts. Does not touch the followed driver. */
@@ -79,6 +83,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       selectedRound: 0,
       selectedSession: "Race",
       spoilerFree: false,
+      revealedRounds: [],
       followedDriverId: null,
       homeLayout: DEFAULT_HOME_LAYOUT,
       raceGuesses: {},
@@ -138,7 +143,8 @@ export const useSlipstreamStore = create<SlipstreamState>()(
                 telemetryZoomRange: null,
               },
         ),
-      setSpoilerFree: (val) => set({ spoilerFree: val }),
+      setSpoilerFree: (val) => set((s) => (val && !s.spoilerFree ? { spoilerFree: true, revealedRounds: [] } : { spoilerFree: val })),
+      revealRound: (year, round) => set((s) => ({ revealedRounds: withRevealed(s.revealedRounds, year, round) })),
       setFollowedDriverId: (driverId) => set({ followedDriverId: driverId }),
       setHomeLayout: (layout) => set({ homeLayout: sanitizeHomeLayout(layout) }),
       resetHomeLayout: () => set({ homeLayout: DEFAULT_HOME_LAYOUT }),
@@ -182,11 +188,13 @@ export const useSlipstreamStore = create<SlipstreamState>()(
         ...current,
         ...(persisted as Partial<SlipstreamState>),
         homeLayout: sanitizeHomeLayout((persisted as Partial<SlipstreamState> | undefined)?.homeLayout),
+        revealedRounds: sanitizeRevealed((persisted as Partial<SlipstreamState> | undefined)?.revealedRounds),
       }),
       partialize: (state) => ({
         selectedSeason: state.selectedSeason,
         language: state.language,
         spoilerFree: state.spoilerFree,
+        revealedRounds: state.revealedRounds,
         followedDriverId: state.followedDriverId,
         homeLayout: state.homeLayout,
         raceGuesses: state.raceGuesses,

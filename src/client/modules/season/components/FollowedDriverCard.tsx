@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import { ArrowRight, Radio, Timer, X } from "@/components/ui/icons";
-import { isResultVisible } from "@/lib/spoiler-free";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { SeasonOverviewResponse } from "@shared/types";
@@ -35,12 +34,10 @@ function Fact({ label, value, detail }: { label: string; value: string; detail?:
 export function FollowedDriverCard({ overview, year }: { overview: SeasonOverviewResponse; year: number }) {
   const driverId = useSlipstreamStore((s) => s.followedDriverId);
   const setFollowedDriverId = useSlipstreamStore((s) => s.setFollowedDriverId);
-  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const locale = useSlipstreamStore((s) => s.language);
-  const [revealedRound, setRevealedRound] = useState<number | null>(null);
+  const card = driverId ? buildFollowedDriverCard(overview, driverId) : null;
+  const { visible: resultVisible, reveal: revealRound } = useRoundReveal(year, card?.round ?? 0);
   if (!driverId) return null;
-
-  const card = buildFollowedDriverCard(overview, driverId);
   const stop = (
     <button
       type="button"
@@ -62,7 +59,6 @@ export function FollowedDriverCard({ overview, year }: { overview: SeasonOvervie
     );
   }
 
-  const resultVisible = isResultVisible({ spoilerFree, revealedRound, round: card.round });
   const finishLabel = card.finishPosition != null ? `P${card.finishPosition}` : card.finishText;
   const race = `/${year}/race/${card.round}?session=Race`;
   const missing = card.missing.map((item) => t(MISSING_KEY[item], locale)).join(", ");
@@ -124,7 +120,7 @@ export function FollowedDriverCard({ overview, year }: { overview: SeasonOvervie
           <span>{t("race.resultHidden", locale)} ·</span>
           <button
             type="button"
-            onClick={() => setRevealedRound(card.round)}
+            onClick={revealRound}
             className="min-h-10 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"
           >
             {t("race.reveal", locale)}

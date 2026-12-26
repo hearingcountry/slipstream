@@ -1,21 +1,40 @@
 import * as THREE from "three";
-import { computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { computeTrackside, densifyCircuit, extrudeDualWallProfile, groundUniforms, makeBox, makeCanvasTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
+import { makeHoardingTex } from "./nightflight-barriers";
+import { createTowers, planBox } from "./nightflight-buildings";
+import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
 // Sepang International Circuit, Selangor, Malaysia. The race starts at 15:00, so this is a daylight build only.
-// What makes it Sepang: flat tropical ground, oil palm estate in regular rows with patches of secondary forest
-// between them, a long main straight with a tall tower grandstand on one side and a two-storey pit building on the
-// other. Concrete and white steel throughout, no hills.
-// Layout 2026: the longest straight is read from kit.circuit.straightZones. Everything else is placed from the
-// track itself or from that straight. Nothing sits in fixed world coordinates.
-// Layout research: no change to the lap between 2022 and 2026 turned up in public sources. The last revamp (2016)
-// reworked nine corners, and the lap in use comes from that. Sources: Autosport (nine corners, 2016), Motorsport.com,
-// the Sepang circuit site (plantation origin, two-storey pit building, grandstand canopy), Wikipedia.
-// Not verified: the grandstand is built on one side only (the real one is double-fronted), its exact height, and the
-// 2026 corner list, which was not checked outside the browser.
+// The 2026 telemetry has no corner list for this venue, so turns are found from the road itself (the tightest bends,
+// in lap order) and the two long straights from its straight stretches. Nothing sits in fixed world coordinates.
+// Signature features:
+//  1. The double-fronted main grandstand between the two long straights. BUILT: one 220 m stand facing the pit straight
+//     under a white palm-leaf-style canopy with a tower, a second stand of the same size back to back with it facing the
+//     back straight, and a tiled concourse in front of both (recipe B). Sources: racingcircuits.info
+//     (double-fronted main grandstand of 30,000 seats, two long straights flank it, canopies shaped like palm leaves),
+//     Wikipedia (the back straight is separated from the pit straight by a single very tight hairpin). The canopy's exact
+//     curve and the tower are ours.
+//  2. The back straight and the turn 15 hairpin. BUILT: palm avenues on both sides of the back straight (recipe G), a
+//     stand of people on the outside of the hairpin (recipe A) and boards (recipe E). Sources: Wikipedia (back straight
+//     0.927 km, ends at a very tight hairpin; turn 15 a left-handed second-gear hairpin), Autosport "A lap of Sepang"
+//     (down the back straight to turn 15). The 2026 telemetry zone is shorter than 0.927 km; we claim only the stretch the road shows.
+//  3. Turns 1 and 2: a very long slow first corner into a tight, downhill second. BUILT: stands of people on the outside of
+//     both (recipe A). Sources: Wikipedia (turn 1 very long and slow, turn 2 a tight hairpin that goes downhill), Autosport
+//     (turn 2 entered blind where the circuit drops). The stands are ours.
+//  4. The oil palm plantation the circuit was built on. BUILT: oil palms planted in straight rows between patches of
+//     secondary forest. Source: racingcircuits.info (built on a plantation). The planting grid and the forest are ours.
+//  5. Wide track: 16 m minimum, up to 20 m in places (racingcircuits.info; Wikipedia says the straights are 16-22 m).
+//     Nothing to build; the road is fixed and the open ground beside the straights keeps it looking wide.
+// Also ours, not sourced: boards every 250 m, small service buildings and stands at the other bends, flat ground.
+// Sources: https://en.wikipedia.org/wiki/Sepang_International_Circuit
+//          https://www.racingcircuits.info/asia/malaysia/sepang.html
+//          https://www.autosport.com/f1/news/a-lap-of-sepang-5022368/5022368/
+// Not verified: no source gave the grandstand's roof curve or the heights, and "tulip" and "lotus" shapes turned up in none.
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -84,7 +103,7 @@ function twinCanopy(len: number, depth: number, roofY: number): THREE.BufferGeom
 }
 
 function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, group, ground, clear, claim, facing, instance, keep, rand } = kit;
+  const { circuit, arch, group, ground, clear, claim, settle, facing, instance, keep, rand } = kit;
   const fine = densifyCircuit(circuit, 3), sides = computeTrackside(fine, false), n = fine.frames.length;
   const [A0, A1] = mainStraight(circuit), L = circuit.totalLengthM, pit = circuit.pitLanePoints;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
@@ -101,6 +120,36 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
     const rx = f.right[0] / len, rz = f.right[2] / len;
     return { x: f.pos[0] + rx * off, y: f.pos[1], z: f.pos[2] + rz * off, inX: -rx * side, inZ: -rz * side };
   };
+
+  // Bends and straights read from the road itself: the angle the road turns over 42 m, and which side it turns toward
+  const fr = fine.frames, bend: number[] = [], toward: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = fr[(i - 7 + n) % n].tangent, b = fr[(i + 7) % n].tangent, r = fr[i].right;
+    bend.push(Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[2] * b[2]) / (Math.hypot(a[0], a[2]) * Math.hypot(b[0], b[2]) || 1)))));
+    toward.push(b[0] * r[0] + b[2] * r[2]);
+  }
+  /** The sharpest point of each bend, in lap order. `side` is the side the road turns toward (the inside); the outside is `-side`. */
+  const turns: Array<{ p: number; side: Side; ang: number }> = [];
+  for (let i = 0; i < n; i++) {
+    let top = bend[i] > 0.4;
+    for (let j = 1; top && j <= 12; j++) if (bend[(i - j + n) % n] >= bend[i] || bend[(i + j) % n] > bend[i]) top = false;
+    if (top) turns.push({ p: fr[i].progress, side: toward[i] > 0 ? 1 : -1, ang: bend[i] });
+  }
+  /** Straight stretches of 300 m or more: start and end progress. */
+  const runs: Array<[number, number]> = [];
+  for (let i = 0, start = -1; i <= n; i++) {
+    const flat = i < n && bend[i] < 0.045;
+    if (flat && start < 0) start = i;
+    if (!flat && start >= 0) { if ((i - start) * 3 >= 300) runs.push([fr[start].progress, fr[i - 1].progress]); start = -1; }
+  }
+  const turnAfter = (p: number, skip = 0) => { const sorted = turns.slice().sort((a, b) => wrap(a.p - p) - wrap(b.p - p)); return sorted[skip]; };
+  /** The long straight that is not the main one: the other run, or the other telemetry zone. */
+  const back = (() => {
+    const far = runs.filter((r) => !onArc(wrap((A0 + A1) / 2), r[0], r[1])).sort((a, b) => wrap(b[1] - b[0]) - wrap(a[1] - a[0]))[0];
+    return far ?? [NaN, NaN] as [number, number];
+  })();
+  /** A spot as recipes A, E, G and J use it: side 0 = left, 1 = right, on the ground, with the way out from the road. */
+  const beside = (u: number, side: 0 | 1, off: number) => { const q = spot(u, side ? 1 : -1, off), y = ground(q.x, q.z).h; return { x: q.x, y, z: q.z, outX: -q.inX, outZ: -q.inZ }; };
 
   // Which side of the straight the pit lane is on; the grandstand goes on the other
   let pitSide: Side = 1;
@@ -172,6 +221,15 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   if (roomy) stand(centre, grand, 220, true);
   else sections.slice(Math.max(0, mid - 1), mid + 2).forEach((p, i, list) => stand(p, grand, 120, i === Math.floor(list.length / 2)));
 
+  // Double front: the real main grandstand looks both ways, so a second stand faces the back straight from the other side
+  if (roomy && Number.isFinite(back[0])) {
+    const from = spot(centre, grand, 34);
+    let pb = back[0], best = Infinity;
+    for (const p of along(back[0], back[1], 6)) { const f = frame(p), d = (f.pos[0] - from.x) ** 2 + (f.pos[2] - from.z) ** 2; if (d < best) { best = d; pb = p; } }
+    const fb = frame(pb), face: Side = (from.x - fb.pos[0]) * fb.right[0] + (from.z - fb.pos[2]) * fb.right[2] > 0 ? 1 : -1;
+    if (Math.sqrt(best) < 260) stand(pb, face, 220, false);
+  }
+
   // --- Two-storey pit building: 14 m garage modules along the pit side, lower garages and offices above ---
   const hall: THREE.Matrix4[] = [];
   if (pit.length > 2) for (const p of along(A0, A1, 14)) {
@@ -190,6 +248,98 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(13.6, 2.2, 0.2, 0, 6.6, 3.05), glass, hall, arch);
   instance(makeBox(15.4, 0.5, 11, 0, 9.3, 0.4), dark, hall, arch);
 
+  const T1 = Number.isFinite(A1) ? turnAfter(A1, 0) : undefined, T2 = Number.isFinite(A1) ? turnAfter(A1, 1) : undefined;
+  const last = Number.isFinite(A0) ? turns.slice().sort((a, b) => wrap(A0 - a.p) - wrap(A0 - b.p))[0] : undefined; // the bend just before the main straight: turn 15
+  const sideIdx = (side: Side): 0 | 1 => (side < 0 ? 0 : 1);
+
+  // --- Recipe B: tiled concourse between the barrier and the stands, on both fronts of the main grandstand ---
+  const soil: THREE.Texture[] = [];
+  const paving = surfaceMaterial("sepang-paving", groundUniforms(kit.sc, soil), [], /* glsl */ `
+    vec2 slab = fract(vWPos.xz / 0.6), w = fwidth(vWPos.xz / 0.6) + 0.02;
+    float line = max(1.0 - smoothstep(0.02, 0.02 + w.x, min(slab.x, 1.0 - slab.x)), 1.0 - smoothstep(0.02, 0.02 + w.y, min(slab.y, 1.0 - slab.y)));
+    float near = 1.0 - smoothstep(15.0, 45.0, dist);
+    col = vec3(0.56, 0.54, 0.5) * (0.8 + 0.4 * fbm2(vWPos.xz * 0.3)) * (1.0 - 0.35 * line * near);
+    rough = 0.9;
+  `);
+  for (const t of soil) keep(t);
+  const frontSide = (p: number): number => {
+    // the stand side of the road at progress p: the main stand side on the main straight, the side facing it on the back straight
+    if (onArc(p, A0, A1)) return sideIdx(grand);
+    if (Number.isFinite(back[0]) && onArc(p, back[0], back[1])) {
+      const f = frame(p), c = spot(centre, grand, 34);
+      return (c.x - f.pos[0]) * f.right[0] + (c.z - f.pos[2]) * f.right[2] > 0 ? 1 : 0;
+    }
+    return -1;
+  };
+  const walk = new THREE.Mesh(extrudeDualWallProfile(fine, { left: sides[0].wall, right: sides[1].wall },
+    [[0.7, -0.6, 0], [0.7, 0.14, 0.1], [12, 0.14, 0.9], [12, -2, 1]],
+    { mask: (i, side) => roomy && frontSide(fine.frames[i].progress) === side && !sides[side].gap[i] }), paving);
+  walk.receiveShadow = true;
+  arch.add(walk);
+
+  // --- Recipe A: open stands with people on the outside of the bends: turns 1, 2 and 15 and the other tight ones ---
+  const seatRows: StandRow[] = [];
+  const concourse = std(0xa9a9a6, 0.92);
+  const people = (u: number, side: 0 | 1, rows = 14, back = 6) => {
+    const TREAD = 0.8, RISE = 0.43, WIDE = 24, deep = rows * TREAD, p = beside(u, side, back);
+    const at = settle({ x: p.x, y: p.y, z: p.z, inX: -p.outX, inZ: -p.outZ }, WIDE / 2, deep + 1);
+    if (!at || !clear(at.x, at.z, 4)) return false;
+    const m = facing(at.x, at.y, at.z, at.inX, at.inZ), top = (r: number) => 2 + r * RISE;
+    for (let r = 0; r < rows; r++) put(concourse, makeBox(WIDE, top(r) + 4, TREAD, 0, (top(r) - 4) / 2, -(r + 0.5) * TREAD), m);
+    for (let r = 0; r < rows; r++) {
+      const pt = (x: number) => new THREE.Vector3(x, top(r) + 0.45, -(r + 0.6) * TREAD).applyMatrix4(m);
+      seatRows.push({ from: pt(-WIDE / 2 + 0.4), to: pt(WIDE / 2 - 0.4), look: Math.atan2(at.inX, at.inZ) });
+    }
+    claim(at.x - at.inX * (deep / 2), at.z - at.inZ * (deep / 2), WIDE / 2 + 2);
+    return true;
+  };
+  const standTurns = turns.filter((t) => t.ang > 0.75 || t === T1 || t === T2 || t === last);
+  for (const t of standTurns) for (const k of t === T1 || t === last ? [-1, 0, 1] : [0]) people(wrap(t.p + (k * 28) / L), sideIdx(-t.side as Side));
+  buildStandCrowd(kit, seatRows, arch);
+
+  // --- Recipe E: our own boards on posts, one every 250 m, alternating sides ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
+  const boardPlane = (w: number, h: number, count: number) => {
+    const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
+    for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (count / 8));
+    return g;
+  };
+  const signs: THREE.Matrix4[] = [];
+  for (let m = 60, k = 0; m < L; m += 250, k++) {
+    const p = beside(m / L, (k % 2) as 0 | 1, 4);
+    if (clear(p.x, p.z, 2, 6)) { signs.push(facing(p.x, p.y, p.z, -p.outX, -p.outZ)); claim(p.x, p.z, 4); }
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, signs, arch);
+  instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
+
+  // --- Recipe G: palm avenues on both sides of the back straight and the main straight behind the stands, and round the tight bends ---
+  const avenue: TreeSpot[] = [];
+  const palm = (u: number, side: 0 | 1, off: number) => {
+    const p = beside(u, side, off);
+    if (!clear(p.x, p.z, 4, 12)) return;
+    avenue.push({ kind: "palm", x: p.x, y: p.y - 0.15, z: p.z, height: 11 + rand() * 3, open: true });
+    claim(p.x, p.z, 4);
+  };
+  if (Number.isFinite(back[0])) for (const u of along(back[0], back[1], 14)) for (const side of [0, 1] as const) palm(u, side, 7 + side * 2);
+  for (const u of along(A0, A1, 16)) for (const side of [-1, 1] as const) palm(u, sideIdx(side), side === grand ? 52 : 40);
+  for (const t of turns) if (t.ang > 0.75) for (let d = -40; d <= 40; d += 10) palm(wrap(t.p + d / L), sideIdx(-t.side as Side), 9);
+  group.add(buildForest(avenue, rand, keep));
+
+  // --- Recipe J: ours, small service buildings behind the barrier on the outside of the other bends ---
+  const towers = createTowers();
+  const walls = ["#ece8de", "#d9d4c6", "#e4e0d2"], roofs = ["#6e7378", "#8a4f3a"];
+  turns.forEach((t, k) => {
+    if (standTurns.includes(t)) return;
+    const wide = 16 + (k % 3) * 3, deep = 9, high = 5 + (k % 2) * 2, p = beside(t.p, sideIdx(-t.side as Side), 12);
+    const at = settle({ x: p.x, y: p.y, z: p.z, inX: -p.outX, inZ: -p.outZ }, wide / 2, deep);
+    if (!at || !clear(at.x, at.z, 4)) return;
+    const x = at.x + p.outX * (deep / 2), z = at.z + p.outZ * (deep / 2), y = ground(x, z).h, rot = Math.atan2(-p.outX, -p.outZ);
+    towers.volume(planBox(x, z, wide, deep, rot), y - 4, y + high, "stone", { tint: walls[k % 3], lit: 0.4, base: y });
+    towers.volume(planBox(x, z, wide + 1, deep + 1, rot), y + high, y + high + 2, "plain", { tint: roofs[k % 2], top: planBox(x, z, wide - 4, 0.4, rot) });
+    claim(x, z, wide / 2 + 4);
+  });
+  towers.flush(arch);
+
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
   // --- Plantation and forest, placed last so they keep clear of everything built above ---
@@ -201,24 +351,21 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
     }
   };
 
-  // Oil palm: a grey-brown ringed trunk and a crown of seven drooping fronds, planted about 12 m apart
+  // Oil palm estate: a grey-brown ringed trunk and a crown of nine drooping fronds
   const palmTrunk: THREE.Matrix4[] = [], palmTop: THREE.Matrix4[] = [], palmTint: THREE.Color[] = [];
   const palmTints = ["#3f6b2a", "#4d7a31", "#56803a", "#355e25", "#6a8a3c"].map((c) => new THREE.Color(c));
   const frond = (k: number) => new THREE.BoxGeometry(1.5, 0.12, 5.2).translate(0, 0, 2.6).rotateX(0.5).rotateY((k * Math.PI * 2) / 9);
   const palmCrown = mergeGeometries([0, 1, 2, 3, 4, 5, 6, 7, 8].map(frond));
-  scatter(12, (x, z, d) => estate(x, z) && wooded(x, z, d, circuit) > 0.6 && rand() > 0.12, (x, z) => {
-    const h = 8 + rand() * 5, y = ground(x, z).h, a = rand() * Math.PI * 2, s = 0.9 + rand() * 0.3;
+  // Planted in straight rows 9 m apart and 11 m along each row, all on one slant, with a little jitter; thinned a little
+  const rowTurn = 0.42, rc = Math.cos(rowTurn), rs = Math.sin(rowTurn), midX = (minX + maxX) / 2, midZ = (minZ + maxZ) / 2, reach = circuit.bounds.radius + 300;
+  for (let v = -reach; v < reach; v += 9) for (let u = -reach; u < reach; u += 11) {
+    const x = midX + u * rc - v * rs + (rand() - 0.5) * 1.2, z = midZ + u * rs + v * rc + (rand() - 0.5) * 1.2;
+    if (x < minX - 300 || x > maxX + 300 || z < minZ - 300 || z > maxZ + 300) continue;
+    const { d } = nearest(circuit, x, z);
+    if (d <= 40 || !estate(x, z) || wooded(x, z, d, circuit) <= 0.6 || rand() < 0.1 || !clear(x, z, 6)) continue;
+    const h = 8 + rand() * 5, y = ground(x, z).h, a = rand() * Math.PI * 2, k = 0.9 + rand() * 0.3;
     palmTrunk.push(facing(x, y - 0.3, z, Math.cos(a), Math.sin(a), 1, h + 0.3, 1));
-    palmTop.push(facing(x, y + h, z, Math.cos(a), Math.sin(a), s, s, s));
-    palmTint.push(palmTints[Math.floor(rand() * palmTints.length)]);
-  });
-  // Ornamental palms in a row along the main straight, behind the stands and the pit building
-  for (const side of [-1, 1] as const) for (const p of along(A0, A1, 16)) {
-    const q = spot(p, side, side === grand ? 52 : 40);
-    if (!clear(q.x, q.z, 4)) continue;
-    const h = 11 + rand() * 3, y = ground(q.x, q.z).h, a = rand() * Math.PI * 2;
-    palmTrunk.push(facing(q.x, y - 0.3, q.z, Math.cos(a), Math.sin(a), 1.2, h + 0.3, 1.2));
-    palmTop.push(facing(q.x, y + h, q.z, Math.cos(a), Math.sin(a), 1.25, 1.25, 1.25));
+    palmTop.push(facing(x, y + h, z, Math.cos(a), Math.sin(a), k, k, k));
     palmTint.push(palmTints[Math.floor(rand() * palmTints.length)]);
   }
   instance(new THREE.CylinderGeometry(0.2, 0.3, 1, 6).translate(0, 0.5, 0), std(0x7a6a52, 0.9), palmTrunk, group);

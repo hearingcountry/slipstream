@@ -1,5 +1,5 @@
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
-import { t, type Locale, type MessageKey } from "@/lib/i18n";
+import { compoundName, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 
 const COMPOUND_LABEL: Record<string, MessageKey> = { hard: "race.compound.hard", medium: "race.compound.medium", soft: "race.compound.soft" };
 import { useMemo } from "react";
@@ -362,14 +362,14 @@ export function TyreStrategyChart({
           const palette = COMPOUND_COLORS[datum.compound] ?? COMPOUND_COLORS.UNKNOWN;
           const lifeText =
             startLife >= 0 && endLife >= 0
-              ? `${startLife} → ${endLife} laps`
+              ? t("tyre.life", locale, { a: startLife, b: endLife })
               : endLife >= 0
-                ? `${endLife} laps`
+                ? t("tyre.lifeEnd", locale, { b: endLife })
                 : "—";
 
           const boundaryText = isRaceLike
-            ? `PIT STOP ON LAP ${endLap}`
-            : `BOXED / RUN END ON LAP ${endLap}`;
+            ? t("tyre.pitStop", locale, { n: endLap })
+            : t("tyre.boxed", locale, { n: endLap });
 
           return `<div style="min-width:198px;line-height:1.55;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.1);">
@@ -382,10 +382,10 @@ export function TyreStrategyChart({
                 ${COMPOUND_LABEL[datum.compound.toLowerCase()] ? t(COMPOUND_LABEL[datum.compound.toLowerCase()], locale) : datum.compound}
               </span>
             </div>
-            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${isRaceLike ? "Stint #" : "Run #"}</span><span style="font-family:'Chakra Petch',sans-serif;">${isRaceLike ? "Stint" : "Run"} ${stintNum}</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${isRaceLike ? t("tyre.stintNo", locale) : t("tyre.runNo", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${isRaceLike ? t("tyre.stint", locale) : t("tyre.run", locale)} ${stintNum}</span></div>
             <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${t("race.lapSpan", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">L${startLap} → L${endLap} (${lapCount}L)</span></div>
             <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${t("race.tyreLife", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${lifeText}</span></div>
-            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${t("race.setCondition", locale)}</span><span>${freshFlag ? "Fresh Set" : "Scrubbed / Used"}</span></div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;"><span style="color:#8b92a5;">${t("race.setCondition", locale)}</span><span>${freshFlag ? t("tyre.fresh", locale) : t("tyre.used", locale)}</span></div>
             ${pitFlag ? `<div style="margin-top:4px;font-size:10px;color:${isRaceLike ? "#fbbf24" : "#94a3b8"};font-family:'Chakra Petch',sans-serif;">${boundaryText}</div>` : ""}
           </div>`;
         },
@@ -499,7 +499,7 @@ export function TyreStrategyChart({
                 >
                   {palette.short}
                 </span>
-                <span className="capitalize">{comp.toLowerCase()}</span>
+                <span className="capitalize">{compoundName(comp, locale).toLowerCase()}</span>
               </span>
             );
           })}
@@ -511,7 +511,7 @@ export function TyreStrategyChart({
           <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-surface-sunken px-6 py-12 text-center">
             <CircleDot className="h-6 w-6 text-zinc-500" />
             <p className="text-sm font-medium text-zinc-300">
-              No stint telemetry recorded for {activeSession}
+              {t("tyre.noStint", locale, { session: sessionTitle(activeSession, locale) })}
             </p>
             <p className="text-xs text-zinc-500">
               {t("race.noCompoundData", locale)}

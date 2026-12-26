@@ -7,6 +7,8 @@ import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import { cn } from "@/lib/utils";
+import { sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { DriverMeta, ParsedLap } from "./race-utils";
 
 interface SpeedTrapChartProps {
@@ -18,12 +20,9 @@ interface SpeedTrapChartProps {
 
 type SpeedMetric = "vst" | "vfl" | "vi1" | "vi2";
 
-const METRIC_META: Record<SpeedMetric, { label: string; short: string; desc: string }> = {
-  vst: { label: "Speed Trap", short: "Speed trap", desc: "Top speed on the main straight" },
-  vfl: { label: "Finish Line", short: "Finish line", desc: "Speed crossing the start/finish line" },
-  vi1: { label: "Sector 1 Trap", short: "Sector 1", desc: "Speed at the end of sector 1" },
-  vi2: { label: "Sector 2 Trap", short: "Sector 2", desc: "Speed at the end of sector 2" },
-};
+const METRICS = ["vst", "vfl", "vi1", "vi2"] as const;
+const metricText = (m: SpeedMetric, part: "label" | "short" | "desc" | "tip", locale: Locale) =>
+  t(`spd.${m}.${part}` as MessageKey, locale);
 
 interface DriverSpeedRow {
   code: string;
@@ -40,6 +39,8 @@ export function SpeedTrapChart({
   activeSession,
   loading = false,
 }: SpeedTrapChartProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  const session = sessionTitle(activeSession, locale);
   const isMobile = useIsMobile();
   const [selectedMetric, setSelectedMetric] = useState<SpeedMetric>("vst");
 
@@ -138,10 +139,10 @@ export function SpeedTrapChart({
               </span>
               <span style="font-family:'Chakra Petch',sans-serif;font-size:10px;color:${delta === 0 ? "#4ade80" : "#94a3b8"};">${delta === 0 ? "P1" : `${delta} km/h`}</span>
             </div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Speed Trap (VST)</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:${effectiveMetric === "vst" ? "700" : "400"};">${fmt(r.vst)}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Finish Line (VFL)</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:${effectiveMetric === "vfl" ? "700" : "400"};">${fmt(r.vfl)}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Sector 1 (VI1)</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:${effectiveMetric === "vi1" ? "700" : "400"};">${fmt(r.vi1)}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Sector 2 (VI2)</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:${effectiveMetric === "vi2" ? "700" : "400"};">${fmt(r.vi2)}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${metricText("vst", "tip", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:${effectiveMetric === "vst" ? "700" : "400"};">${fmt(r.vst)}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${metricText("vfl", "tip", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:${effectiveMetric === "vfl" ? "700" : "400"};">${fmt(r.vfl)}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${metricText("vi1", "tip", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:${effectiveMetric === "vi1" ? "700" : "400"};">${fmt(r.vi1)}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${metricText("vi2", "tip", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:${effectiveMetric === "vi2" ? "700" : "400"};">${fmt(r.vi2)}</span></div>
           </div>`;
         },
       },
@@ -195,7 +196,7 @@ export function SpeedTrapChart({
       series: [
         // Subtle lollipop stem from axisMin to dot
         {
-          name: `${METRIC_META[effectiveMetric].label} Stem`,
+          name: t("spd.stem", locale, { label: metricText(effectiveMetric, "label", locale) }),
           type: "bar",
           barWidth: 2.5,
           clip: true,
@@ -213,7 +214,7 @@ export function SpeedTrapChart({
         },
         // Crisp team-colored lollipop dot + right-aligned speed & delta from P1
         {
-          name: METRIC_META[effectiveMetric].label,
+          name: metricText(effectiveMetric, "label", locale),
           type: "scatter",
           symbol: "circle",
           symbolSize: 10,
@@ -278,7 +279,7 @@ export function SpeedTrapChart({
         },
       ],
     };
-  }, [sortedRows, effectiveMetric, isMobile]);
+  }, [sortedRows, effectiveMetric, isMobile, locale]);
 
   const height = Math.max(460, sortedRows.length * 21 + 48);
 
@@ -288,23 +289,23 @@ export function SpeedTrapChart({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Gauge className="h-4 w-4 text-red-400" />
-            <CardTitle>Top speed by driver</CardTitle>
+            <CardTitle>{t("spd.title", locale)}</CardTitle>
             {topSpeed != null && sortedRows[0] && (
               <Badge
                 variant="mono"
                 className="border-emerald-500/25 bg-emerald-500/10 text-xs text-emerald-300"
               >
-                Top: {sortedRows[0].code} · {topSpeed} km/h
+                {t("spd.top", locale, { code: sortedRows[0].code, v: topSpeed })}
               </Badge>
             )}
           </div>
           <CardDescription>
-            {METRIC_META[effectiveMetric].desc} — peak velocity (km/h) &amp; delta to <GlossaryTerm term="P1" /> in {activeSession}.
+            {t("spd.descA", locale, { desc: metricText(effectiveMetric, "desc", locale) })}<GlossaryTerm term="P1" />{t("spd.descB", locale, { session })}
           </CardDescription>
         </div>
 
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5">
-          {(["vst", "vfl", "vi1", "vi2"] as SpeedMetric[]).map((metric) => {
+          {METRICS.map((metric) => {
             const avail = availableMetrics.includes(metric);
             const active = effectiveMetric === metric;
             return (
@@ -320,7 +321,7 @@ export function SpeedTrapChart({
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
-                {METRIC_META[metric].short}
+                {metricText(metric, "short", locale)}
               </button>
             );
           })}
@@ -330,7 +331,7 @@ export function SpeedTrapChart({
       <CardContent className="flex flex-1 flex-col justify-center">
         {!loading && sortedRows.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
-            No speed trap telemetry recorded for {activeSession}.
+            {t("spd.none", locale, { session })}
           </div>
         ) : (
           <EChartBox

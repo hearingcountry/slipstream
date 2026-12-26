@@ -1,26 +1,47 @@
 import * as THREE from "three";
-import { makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { extrudeDualWallProfile, groundUniforms, surfaceMaterial, computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { makeHoardingTex } from "./nightflight-barriers";
+import { createTowers, planBox } from "./nightflight-buildings";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Red Bull Ring, Spielberg, Styria, Austria. The race starts at 15:00, so this is a daylight build only.
-// What makes it Spielberg: a short, steep lap in a natural bowl of green meadow. The track sits on the valley floor and
-// the banks rise around it; grandstands are cut into those banks, spruce climbs the slopes behind them, and a grey
-// ridge of mountains closes the view. Wooden alpine barns stand in the meadow.
-// Layout 2026: corners, the longest straight and the pit lane are read from kit.circuit, so nothing sits at fixed world
-// coordinates. Layout research: 10 turns, 4.318 km per the F1 circuit guide. A 2022 chicane at Turn 2 is MotoGP-only;
-// the 2024 track-limits work moved gravel at Turn 6. No 2025-2026 layout change turned up, so the telemetry decides.
+// Red Bull Ring, Spielberg, Styria, Austria. The 2026 race starts in the afternoon, so this is a daylight build only (our choice).
+// Signature features (corner numbers as in the 2026 telemetry, 10 turns):
+//  1. Niki Lauda Turn (T1), the uphill right-hander straight after the start line. The road climbs from the line (0 m) to its
+//     high point near T3 (telemetry: 63 m of height over the lap). BUILT: concrete stands with people opposite the pit lane
+//     along the pit straight (recipe A style, cut into the bank), a tiled concourse in front of them (recipe B), our own
+//     boards (recipe E) and a stand on the outside of T1. Sources: formula1.com 2026 guide ("a pair of uphill right-handers"),
+//     redbullring.com track guide (the incline of T1 "should not be underestimated"), Total Motorsport (renamed for Lauda in 2019).
+//  2. T3, the lap's high point and slowest corner, the best overtaking spot. BUILT: a stand on its outside, a big steel bull on a
+//     plinth on the slope above it, and a chalet (recipe J). Sources: Total Motorsport, redbullring.com (T3 is the best overtaking
+//     spot, 60 km/h). The bull itself is a real landmark standing on a hill above a grandstand (dpa photo caption; Red Bull
+//     interview calls it a giant metal sculpture); that it stands above T3 is OUR choice, no source places it.
+//  3. The Munzer kink (T2) and the downhill second half: from T4 the lap drops "into a run of quick corners" (formula1.com). BUILT:
+//     rows of spruce on both sides of the climb and along the descent (recipe G), stands on the outsides of T4 and T9, and
+//     chalets (recipe J, ours) at T5 and T10.
+//  4. Graz Turn (T7), "first drop into a dip and then climb again" (Total Motorsport). The telemetry shows the dip (12 m at
+//     T7, from 31 m at T6). BUILT: a chalet and a stand beside it (ours), boards on the way up to T8.
+//  5. The natural bowl in the Styrian mountains (formula1.com). BUILT: banks that rise round the track, a grey ridge, spruce on the
+//     slopes, a village church on the rim and alpine farmsteads, all ours in detail.
+// Also ours: the pit building, boards every few hundred metres and the farmsteads. Not claimed: where Rindt Turn is (sources
+// give T8 or T9). The lap is 4.326 km by formula1.com; the 2026 telemetry gives 4291 m and nothing is placed at fixed coordinates.
+// Sources: https://www.formula1.com/en/racing/2026/austria
+//          https://www.redbullring.com/en/news/track-guide-to-the-red-bull-ring-pedal-to-metal-for-the-perfect-lap/
+//          https://www.total-motorsport.com/red-bull-ring-corner-names-austrian-gp/
+//          https://en.wikipedia.org/wiki/Red_Bull_Ring (lap length, 10 turns)
 // ============================================================================
 
 type Side = -1 | 1; // left, right
 
 const wrap = (p: number) => ((p % 1) + 1) % 1;
 
-/** Progress span of the longest straight, [start, end]. NaN when the lap has none. */
+/** Progress span of the pit straight: the zone that holds the start line (progress 0); else the longest. NaN when the lap has none. */
 function longestStraight(circuit: BuiltCircuit3D): [number, number] {
-  const z = circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((b, s) => (!b || s.lengthM > b.lengthM ? s : b), null);
+  const holds0 = circuit.straightZones.find((s) => s.startProgress > s.endProgress);
+  const z = holds0 ?? circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((b, s) => (!b || s.lengthM > b.lengthM ? s : b), null);
   return z ? [z.startProgress, z.endProgress] : [NaN, NaN];
 }
 
@@ -54,7 +75,7 @@ export const spielberg: Venue = {
 };
 
 function buildSpielberg(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, sides, arch, ground, claim, clear, facing, instance, keep, rand, cx, cz, radius } = kit;
+  const { circuit, sides, group, arch, ground, claim, clear, settle, facing, instance, keep, rand, cx, cz, radius } = kit;
   const n = circuit.frames.length, L = circuit.totalLengthM;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
   const span = (a: number, b: number) => ((b - a) % 1 + 1) % 1;
@@ -223,6 +244,81 @@ function buildSpielberg(kit: VenueKit): ReturnType<Venue["build"]> {
       instance(horns.translate(0, 2.4, 0).rotateY(Math.PI / 2), horn, [at], arch);
     }
   }
+
+  // --- Recipe helpers (side 0 = left, 1 = right, as in the guide) ---
+  const beside = (u: number, side: 0 | 1, off: number) => { const q = spot(u, side ? 1 : -1, off); return { x: q.x, y: q.y, z: q.z, outX: -q.inX, outZ: -q.inZ }; };
+  const corner = (num: number) => circuit.corners.find((c) => c.number === num && !c.letter)?.progress;
+  const sideOf = (num: number): 0 | 1 | null => { const o = outside(num); return o === null ? null : o < 0 ? 0 : 1; };
+
+  // More banked stands, ours: outside T4 and T9, inside T7 (the Graz dip) and T10
+  for (const [num, mode, seats] of [[4, 1, seatsB], [9, 1, grey], [7, -1, seatsB], [10, 1, grey]] as const) {
+    const o = outside(num), u = corner(num);
+    if (o && u !== undefined) stand(u, (o * mode) as Side, 18, 44, 7, seats, false);
+  }
+
+  // --- Recipe B: tiled concourse between the barrier and the stands of the pit straight ---
+  const fine = densifyCircuit(circuit, 3), fsides = computeTrackside(fine, false);
+  const soil: THREE.Texture[] = [];
+  const paving = surfaceMaterial("spielberg-paving", groundUniforms(kit.sc, soil), [], /* glsl */ `
+    vec2 slab = fract(vWPos.xz / 0.6), w = fwidth(vWPos.xz / 0.6) + 0.02;
+    float line = max(1.0 - smoothstep(0.02, 0.02 + w.x, min(slab.x, 1.0 - slab.x)), 1.0 - smoothstep(0.02, 0.02 + w.y, min(slab.y, 1.0 - slab.y)));
+    float near = 1.0 - smoothstep(15.0, 45.0, dist);
+    col = vec3(0.58, 0.56, 0.52) * (0.8 + 0.4 * fbm2(vWPos.xz * 0.3)) * (1.0 - 0.35 * line * near);
+    rough = 0.9;
+  `);
+  for (const t of soil) keep(t);
+  const gi = grandSide < 0 ? 0 : 1, pitSpan = Number.isFinite(s0 + s1) ? span(s0, s1) : 0;
+  const onPitStraight = (q: number) => Number.isFinite(s0 + s1) && span(s0 - 0.002, q) < pitSpan + 0.004;
+  const walk = new THREE.Mesh(extrudeDualWallProfile(fine, { left: fsides[0].wall, right: fsides[1].wall },
+    [[0.7, -0.6, 0], [0.7, 0.14, 0.1], [12, 0.14, 0.9], [12, -2, 1]],
+    { mask: (i, side) => side === gi && onPitStraight(fine.frames[i].progress) && !fsides[side].gap[i] }), paving);
+  walk.receiveShadow = true;
+  arch.add(walk);
+
+  // --- Recipe E: our own boards on posts, one or two in every 500 m of the lap ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
+  const boardPlane = (w: number, h: number, count: number) => {
+    const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
+    for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (count / 8));
+    return g;
+  };
+  const signs: THREE.Matrix4[] = [];
+  for (const [m, side] of [[150, 0], [330, 1], [620, 0], [800, 1], [980, 0], [1180, 1], [1300, 0], [1580, 1], [1760, 0], [1960, 1], [2120, 0], [2300, 1], [2540, 0], [2700, 1], [2900, 0], [3120, 1], [3300, 0], [3480, 1], [3640, 0], [3880, 1], [4060, 0], [4220, 1]] as Array<[number, 0 | 1]>) {
+    const q = beside(m / L, side, 4);
+    if (clear(q.x, q.z, 2, 6)) { signs.push(facing(q.x, q.y, q.z, -q.outX, -q.outZ)); claim(q.x, q.z, 4); }
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, signs, arch);
+  instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
+
+  // --- Recipe G: spruce in rows beside the road: up the climb from T1 to T3, along the straight after it, and down the descent ---
+  const firs: TreeSpot[] = [];
+  for (const [from, to, side] of [[480, 1050, 0], [480, 1050, 1], [1100, 1380, 1], [1480, 2100, 0], [1520, 2100, 1], [2420, 2700, 0], [2440, 3000, 1], [3380, 3700, 0], [3380, 3700, 1]] as Array<[number, number, 0 | 1]>) {
+    for (let m = from; m < to; m += 11 + rand() * 6) {
+      const q = beside(m / L, side, 9 + rand() * 5);
+      if (!clear(q.x, q.z, 4, 12)) continue;
+      firs.push({ kind: "conifer", x: q.x, y: ground(q.x, q.z).h - 0.15, z: q.z, height: 13 + rand() * 7, open: true });
+      claim(q.x, q.z, 4);
+    }
+  }
+  group.add(buildForest(firs, rand, keep));
+
+  // --- Recipe J: ours, Styrian chalets close behind the barrier: whitewashed storey, timber gable with a deep roof ---
+  const towers = createTowers();
+  for (const [num, side, back, wide, deep, high, wall, ridge] of [
+    [3, "in", 16, 18, 10, 6.5, "#e6dfcf", 4.2], [5, "out", 14, 20, 10, 6, "#ddd3bd", 4], [7, "out", 14, 22, 11, 6.5, "#e6dfcf", 4.4], [10, "out", 14, 22, 10, 6, "#d8cdb4", 4],
+  ] as Array<[number, "in" | "out", number, number, number, number, string, number]>) {
+    const u = corner(num), o = sideOf(num);
+    if (u === undefined || o === null) continue;
+    const q = beside(u, (side === "out" ? o : 1 - o) as 0 | 1, back);
+    const at = settle({ x: q.x, y: q.y, z: q.z, inX: -q.outX, inZ: -q.outZ }, wide / 2, deep);
+    if (!at || !clear(at.x, at.z, wide / 2, 8)) continue;
+    const x = at.x + q.outX * (deep / 2), z = at.z + q.outZ * (deep / 2), y = ground(x, z).h, rot = Math.atan2(-q.outX, -q.outZ);
+    towers.volume(planBox(x, z, wide, deep, rot), y - 4, y + high, "stone", { tint: wall, lit: 0.3, base: y });
+    put(shingle, gable(deep + 2.6, ridge, wide + 1.6, high).rotateY(Math.PI / 2), facing(x, y, z, -q.outX, -q.outZ));
+    put(wood, makeBox(wide + 0.4, 0.4, 1.8, 0, high - 2.6, deep / 2 + 0.9), facing(x, y, z, -q.outX, -q.outZ)); // balcony on the track side
+    claim(x, z, wide / 2 + 4);
+  }
+  towers.flush(arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 

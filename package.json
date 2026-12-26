@@ -24,6 +24,7 @@
     "check:circuit-dna": "tsx --tsconfig tsconfig.app.json scripts/check-circuit-dna.ts",
     "check:historic": "tsx --tsconfig tsconfig.app.json scripts/check-historic.ts",
     "check:strategist": "tsx --tsconfig tsconfig.app.json scripts/check-strategist.ts",
+    "check:time-machine": "tsx --tsconfig tsconfig.app.json scripts/check-time-machine.ts",
     "check:follow": "tsx --tsconfig tsconfig.app.json scripts/check-followed-driver.ts",
     "check:home": "tsx --tsconfig tsconfig.app.json scripts/check-personal-home.ts",
     "check:radio": "tsx --tsconfig tsconfig.app.json scripts/check-radio.ts",

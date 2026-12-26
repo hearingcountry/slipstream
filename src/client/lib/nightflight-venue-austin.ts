@@ -8,21 +8,24 @@ import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 
 // ============================================================================
 // Circuit of the Americas (COTA), Austin, Texas. Daylight build (ours): no floodlights, no night light.
-// Signature features (card 3). Sizes and colours are ours (stylised), the corner and the source are as named.
-// 1. Steep climb into Turn 1, a left-hander at its top, with a bank that rises beside it: near corner 1, left.
-//    Bank about 9 m high at the apex (ours). Source for Turn 1: COTA Turn 1 page (circuitoftheamericas.com/?p=14277).
-// 2. Open stand on the outside of Turn 1, facing back down the climb: near corner 1, right of the car (the outside of a left),
-//    about 18 m behind the barrier, 56 x 6.3 x 4.9 m, concrete #b4b1a8, seats #4f6d86 (ours).
-// 3. Covered three-level main grandstand on the start/finish straight, which leads into Turn 1: near corner 1,
-//    about 14 m behind the barrier, 140 x 10.8 x 13.9 m with fabric roof, fabric #f2f1ec, steel #59616a (ours).
+// Signature features (card 3), each built with a recipe. Sizes and colours are ours (stylised); corner numbers are read from
+// kit.circuit (2026, round 18), metres are along the lap (5406 m).
+// 1. Steep climb into Turn 1, a left-hander at its top (about 630 m): a bank rises beside it (shape, about 9 m at the apex)
+//    and recipe A puts an open stand on its outside, right of the car, 18 m behind the barrier, 56 x 6.3 x 4.9 m.
+//    Source: NASCAR turn-by-turn analysis (nascar.com/news-media/2022/03/23/circuit-of-the-americas-turn-by-turn-analysis/).
+// 2. Covered main grandstand on the start straight, away from the pit lane, 14 m behind the barrier, 140 x 10.8 x 13.9 m.
 //    Source for the grandstand: Architizer (Miro Rivera Architects), search snippet.
-// 4. Observation tower by the carousel, between corners 16 and 18: about 40 m behind the barrier, 76 m tall,
-//    shaft #9c3a2e, deck #e4e6e5 (ours). Source: Archello and COTA's site for the placement (251 ft is per Archello).
-// Landscape (ours, not sourced): scrub oak and juniper on the Hill Country slopes, limestone outcrops. Layout 2026: corners
-// 1, 16 and 18 and the longest straight are read from kit.circuit. Nothing is in world coordinates.
-// Sources were taken from search snippets, not read in full. The 2022-2026 search found resurfacing in 2023-2024 and no
-// change to the corner sequence, so the 2026 data is taken as it is. Stand shapes, the tower's detailing and the shrub
-// mix are stylised, not surveyed.
+// 3. Esses, Turn 3 to Turn 6 (about 1130 to 1450 m): recipe G rows of broadleaf trees on both sides, 9 and 11 m behind the
+//    barrier. Source: the same NASCAR page (the esses start at Turn 3) and the F1 circuit guide (formula1.com, Turns 3-6).
+// 4. Back straight, Turn 11 to Turn 12 (about 2510 to 3694 m, 1184 m of road): a recipe G row of trees on the left.
+//    Source: the F1 circuit guide and Racefans track data place the longest straight there (search snippets).
+// 5. Carousel, Turns 16 to 18 (about 4390 to 4660 m): recipe A open stand on the outside of Turn 16 (F1 guide: stands near
+//    Turns 15/16), and the Observation Tower 40 m behind the barrier, 76 m tall, shaft #9c3a2e, deck #e4e6e5.
+//    Source for the tower: Archello and COTA's site (251 ft is per Archello).
+// Card 7: recipe E boards on posts every 250 m, alternating sides, so every 500 m of the lap has two (ours, not sourced).
+// Landscape (ours, not sourced): scrub oak and juniper on the Hill Country slopes, limestone outcrops. Nothing is in world
+// coordinates. Sources were taken from search snippets, not read in full. Stand shapes, the tower detailing and the shrub mix are
+// stylised, not surveyed.
 // ============================================================================
 
 type Side = -1 | 1; // left, right

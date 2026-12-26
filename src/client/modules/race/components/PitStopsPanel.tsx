@@ -11,6 +11,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { cn } from "@/lib/utils";
+import { formatNumber, t, type Locale } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { computeMedian, type DriverMeta } from "./race-utils";
 import { ReplayLapLink } from "./ReplayLapLink";
 
@@ -30,7 +32,9 @@ function ShowAllToggle({
   total,
   expanded,
   onToggle,
+  locale,
 }: {
+  locale: Locale;
   total: number;
   expanded: boolean;
   onToggle: () => void;
@@ -43,7 +47,7 @@ function ShowAllToggle({
       aria-expanded={expanded}
       className="mt-2 cursor-pointer text-xs font-medium text-zinc-300 underline-offset-2 hover:text-white hover:underline"
     >
-      {expanded ? "Show fewer stops" : `Show all ${total} stops`}
+      {expanded ? t("pit.fewer", locale) : t("pit.all", locale, { n: total })}
     </button>
   );
 }
@@ -54,6 +58,7 @@ export function PitStopsPanel({
   driverMap,
   year,
 }: PitStopsPanelProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const [selectedView, setSelectedView] = useState<PitMetricView>("dhl");
   const [showAll, setShowAll] = useState(false);
 
@@ -112,8 +117,8 @@ export function PitStopsPanel({
           if (!r) return "";
           return `<div style="font-family:'Chakra Petch',sans-serif;">
             <div style="font-weight:700;margin-bottom:3px;">${r.driverCode ?? r.driverSurname} · ${r.teamName}</div>
-            <div>Stationary: <b>${r.durationSec.toFixed(2)}s</b> (Lap ${r.lap})</div>
-            ${r.dhlPoints > 0 ? `<div style="color:#fbbf24;">DHL Points: +${r.dhlPoints}</div>` : ""}
+            <div>${t("pit.tipStationary", locale, { v: formatNumber(r.durationSec, 2, locale), lap: r.lap })}</div>
+            ${r.dhlPoints > 0 ? `<div style="color:#fbbf24;">${t("pit.tipDhl", locale, { n: r.dhlPoints })}</div>` : ""}
           </div>`;
         },
       },
@@ -128,7 +133,7 @@ export function PitStopsPanel({
           color: "#8b92a5",
           fontSize: 10,
           fontFamily: '"Chakra Petch", sans-serif',
-          formatter: (v: number) => `${v.toFixed(1)}s`,
+          formatter: (v: number) => `${formatNumber(v, 1, locale)}s`,
         },
       },
       yAxis: {
@@ -165,12 +170,12 @@ export function PitStopsPanel({
             fontSize: 10,
             fontWeight: 700,
             fontFamily: '"Chakra Petch", sans-serif',
-            formatter: (p: { value?: unknown }) => `${Number(p.value).toFixed(2)}s`,
+            formatter: (p: { value?: unknown }) => `${formatNumber(Number(p.value), 2, locale)}s`,
           },
         },
       ],
     };
-  }, [sortedDhl]);
+  }, [sortedDhl, locale]);
 
   const fiaBarOption = useMemo<EChartsOption>(() => {
     const top = sortedFia
@@ -196,7 +201,7 @@ export function PitStopsPanel({
           if (!r) return "";
           return `<div style="font-family:'Chakra Petch',sans-serif;">
             <div style="font-weight:700;margin-bottom:3px;">${r.driverCode} · ${r.teamName}</div>
-            <div>Pit-Lane Time: <b>${r.pitLaneTimeSec?.toFixed(3)}s</b> (Stop #${r.stopNumber}, Lap ${r.lap})</div>
+            <div>${t("pit.tipLane", locale, { v: formatNumber(r.pitLaneTimeSec ?? 0, 3, locale), stop: r.stopNumber, lap: r.lap })}</div>
           </div>`;
         },
       },
@@ -246,18 +251,18 @@ export function PitStopsPanel({
             fontSize: 10,
             fontWeight: 600,
             fontFamily: '"Chakra Petch", sans-serif',
-            formatter: (p: { value?: unknown }) => `${Number(p.value).toFixed(2)}s`,
+            formatter: (p: { value?: unknown }) => `${formatNumber(Number(p.value), 2, locale)}s`,
           },
         },
       ],
     };
-  }, [sortedFia]);
+  }, [sortedFia, locale]);
 
   const dhlColumns = useMemo<ColumnDef<DhlPitStopRow, unknown>[]>(
     () => [
       {
         accessorKey: "position",
-        header: "Rank",
+        header: t("pit.col.rank", locale),
         cell: ({ row }) => (
           <span className="font-mono font-semibold tabular-nums text-zinc-400">
             P{row.original.position}
@@ -266,7 +271,7 @@ export function PitStopsPanel({
       },
       {
         accessorKey: "driverSurname",
-        header: "Driver",
+        header: t("pit.col.driver", locale),
         cell: ({ row }) => {
           const r = row.original;
           const code = (r.driverCode ?? r.driverSurname.slice(0, 3)).toUpperCase();
@@ -296,7 +301,7 @@ export function PitStopsPanel({
           return resolvedDriverId ? (
             <Link
               to={`/drivers/${resolvedDriverId}`}
-              title={`Open ${meta?.fullName ?? r.driverSurname} Career Dossier`}
+              title={t("season.dossier", locale, { name: meta?.fullName ?? r.driverSurname })}
               className="group/drv inline-flex items-center gap-2"
             >
               {inner}
@@ -308,7 +313,7 @@ export function PitStopsPanel({
       },
       {
         accessorKey: "teamName",
-        header: "Team",
+        header: t("pit.col.team", locale),
         cell: ({ row }) => {
           const color = getConstructorColor(row.original.constructorId, row.original.teamColor);
           return (
@@ -321,7 +326,7 @@ export function PitStopsPanel({
       },
       {
         accessorKey: "lap",
-        header: "Lap",
+        header: t("pit.col.lap", locale),
         cell: ({ row }) =>
           row.original.lap >= 1 ? (
             <ReplayLapLink lap={row.original.lap}>L{row.original.lap}</ReplayLapLink>
@@ -331,16 +336,16 @@ export function PitStopsPanel({
       },
       {
         accessorKey: "durationSec",
-        header: "Stationary Time",
+        header: t("pit.col.stationary", locale),
         cell: ({ row }) => (
           <span className="font-mono font-bold tabular-nums text-amber-300">
-            {row.original.durationSec.toFixed(2)}s
+            {formatNumber(row.original.durationSec, 2, locale)}s
           </span>
         ),
       },
       {
         accessorKey: "dhlPoints",
-        header: "DHL Pts",
+        header: t("pit.col.dhlPts", locale),
         cell: ({ row }) =>
           row.original.dhlPoints > 0 ? (
             <Badge variant="warning" className="py-0 font-mono text-xs">
@@ -351,14 +356,14 @@ export function PitStopsPanel({
           ),
       },
     ],
-    [driverMap, year],
+    [driverMap, year, locale],
   );
 
   const fiaColumns = useMemo<ColumnDef<FiaPitStopRow, unknown>[]>(
     () => [
       {
         accessorKey: "driverCode",
-        header: "Driver",
+        header: t("pit.col.driver", locale),
         cell: ({ row }) => {
           const r = row.original;
           const code = r.driverCode.toUpperCase();
@@ -367,7 +372,7 @@ export function PitStopsPanel({
           return (
             <Link
               to={`/drivers/${r.driverId}`}
-              title={`Open ${r.driverName} Career Dossier`}
+              title={t("season.dossier", locale, { name: r.driverName })}
               className="group/drv inline-flex items-center gap-2"
             >
               <DriverAvatar
@@ -392,7 +397,7 @@ export function PitStopsPanel({
       },
       {
         accessorKey: "teamName",
-        header: "Team",
+        header: t("pit.col.team", locale),
         cell: ({ row }) => {
           const color = getConstructorColor(row.original.constructorId, row.original.teamColor);
           return (
@@ -405,14 +410,14 @@ export function PitStopsPanel({
       },
       {
         accessorKey: "stopNumber",
-        header: "Stop #",
+        header: t("pit.col.stop", locale),
         cell: ({ row }) => (
           <span className="font-mono text-zinc-400">#{row.original.stopNumber}</span>
         ),
       },
       {
         accessorKey: "lap",
-        header: "Lap",
+        header: t("pit.col.lap", locale),
         cell: ({ row }) =>
           hasLapData(year) && row.original.lap >= 1 ? (
             <ReplayLapLink lap={row.original.lap}>L{row.original.lap}</ReplayLapLink>
@@ -422,20 +427,20 @@ export function PitStopsPanel({
       },
       {
         accessorKey: "pitLaneTimeSec",
-        header: "Pit-Lane Time",
+        header: t("pit.col.laneTime", locale),
         cell: ({ row }) => {
           const r = row.original;
           return (
             <span className="font-mono font-semibold tabular-nums text-zinc-100">
               {r.pitLaneTimeSec != null
-                ? `${r.pitLaneTimeSec.toFixed(3)}s`
+                ? `${formatNumber(r.pitLaneTimeSec, 3, locale)}s`
                 : (r.pitLaneTimeText ?? "—")}
             </span>
           );
         },
       },
     ],
-    [driverMap, year],
+    [driverMap, year, locale],
   );
 
   const hasAny = pitStopsDhl.length > 0 || pitStopsFia.length > 0;
@@ -446,30 +451,30 @@ export function PitStopsPanel({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Wrench className="h-4 w-4 text-amber-400" />
-            <CardTitle>Pit Stop Execution</CardTitle>
+            <CardTitle>{t("pit.title", locale)}</CardTitle>
             {fastestDhl && (
               <Badge variant="warning" className="font-mono text-xs">
                 <Award className="h-3 w-3" />
                 DHL: {fastestDhl.driverCode ?? fastestDhl.driverSurname}{" "}
-                {fastestDhl.durationSec.toFixed(2)}s
+                {formatNumber(fastestDhl.durationSec, 2, locale)}s
               </Badge>
             )}
             {fastestFia?.pitLaneTimeSec != null && (
               <Badge variant="mono" className="text-xs">
                 <Clock className="h-3 w-3 text-emerald-400" />
-                FIA: {fastestFia.driverCode} {fastestFia.pitLaneTimeSec.toFixed(2)}s
+                FIA: {fastestFia.driverCode} {formatNumber(fastestFia.pitLaneTimeSec, 2, locale)}s
               </Badge>
             )}
             {medianFia != null && (
               <Badge variant="outline" className="font-mono text-xs text-zinc-400">
-                Median Lane: {medianFia.toFixed(2)}s
+                {t("pit.medianLane", locale, { v: formatNumber(medianFia, 2, locale) })}
               </Badge>
             )}
           </div>
           <CardDescription>
             {hasLapData(year)
-              ? "Compare stationary crew wheels-off execution (DHL) against full pit-entry to pit-exit lane timings (FIA)."
-              : "FIA time from pit entry to pit exit. Times of the stop itself start in 2018."}
+              ? t("pit.descLap", locale)
+              : t("pit.descOld", locale)}
           </CardDescription>
         </div>
 
@@ -487,7 +492,7 @@ export function PitStopsPanel({
                   : "text-zinc-400 hover:text-zinc-200",
               )}
             >
-              <span>DHL Stationary</span>
+              <span>{t("pit.tabDhl", locale)}</span>
               <span className="font-mono text-xs text-zinc-500">
                 {pitStopsDhl.length}
               </span>
@@ -503,7 +508,7 @@ export function PitStopsPanel({
                   : "text-zinc-400 hover:text-zinc-200",
               )}
             >
-              <span>FIA Pit-Lane</span>
+              <span>{t("pit.tabFia", locale)}</span>
               <span className="font-mono text-xs text-zinc-500">
                 {pitStopsFia.length}
               </span>
@@ -516,18 +521,18 @@ export function PitStopsPanel({
         {!hasAny ? (
           <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
             {hasLapData(year)
-              ? "No official DHL or FIA pit stop timings recorded for this Grand Prix yet."
-              : "No pit stop times on record for this race."}
+              ? t("pit.emptyLap", locale)
+              : t("pit.emptyOld", locale)}
           </div>
         ) : activeView === "dhl" ? (
           <div className="space-y-4">
             <div className="rounded-xl border border-white/[0.06] bg-surface-sunken p-3.5">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-amber-300">
-                  Top 10 Fastest Stationary Stops (DHL)
+                  {t("pit.topDhl", locale)}
                 </span>
                 <span className="font-mono text-xs text-zinc-500">
-                  Wheels-Off Execution
+                  {t("pit.wheelsOff", locale)}
                 </span>
               </div>
               <EChartBox option={dhlBarOption} height={245} exportName="pitstops-dhl" />
@@ -540,9 +545,9 @@ export function PitStopsPanel({
               compact
               maxHeight="420px"
               initialSorting={[{ id: "durationSec", desc: false }]}
-              emptyMessage="No DHL stationary pit stop timings available."
+              emptyMessage={t("pit.emptyDhl", locale)}
             />
-            <ShowAllToggle total={sortedDhl.length} expanded={showAll} onToggle={() => setShowAll((v) => !v)} />
+            <ShowAllToggle locale={locale} total={sortedDhl.length} expanded={showAll} onToggle={() => setShowAll((v) => !v)} />
             </div>
           </div>
         ) : (
@@ -550,10 +555,10 @@ export function PitStopsPanel({
             <div className="rounded-xl border border-white/[0.06] bg-surface-sunken p-3.5">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-semibold text-zinc-200">
-                  Top 10 Fastest Pit-Lane Transits (FIA)
+                  {t("pit.topFia", locale)}
                 </span>
                 <span className="font-mono text-xs text-zinc-500">
-                  Pit Entry → Pit Exit
+                  {t("pit.entryExit", locale)}
                 </span>
               </div>
               <EChartBox option={fiaBarOption} height={245} exportName="pitstops-fia" />
@@ -566,9 +571,9 @@ export function PitStopsPanel({
               compact
               maxHeight="420px"
               initialSorting={[{ id: "pitLaneTimeSec", desc: false }]}
-              emptyMessage="No FIA pit-lane stop logs available."
+              emptyMessage={t("pit.emptyFia", locale)}
             />
-            <ShowAllToggle total={sortedFia.length} expanded={showAll} onToggle={() => setShowAll((v) => !v)} />
+            <ShowAllToggle locale={locale} total={sortedFia.length} expanded={showAll} onToggle={() => setShowAll((v) => !v)} />
             </div>
           </div>
         )}

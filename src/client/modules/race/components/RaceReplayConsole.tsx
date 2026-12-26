@@ -27,7 +27,7 @@ import type {
   TiCornersRaw,
   TiRcmRaw,
 } from "@shared/types";
-import { COMPOUND_COLORS, TRACK_STATUS_MAP } from "@shared/f1-constants";
+import { COMPOUND_COLORS } from "@shared/f1-constants";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,8 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { drawCanvasWatermark } from "@/lib/watermark";
 import { cn } from "@/lib/utils";
+import { compoundName, rcmBadge, sessionTitle, t, type Locale } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   isRaceLikeSession,
   type DriverMeta,
@@ -736,11 +738,11 @@ function drawReplayFrame(
 // Helper UI Formatters
 // ============================================================
 
-function formatTrackStatusMeta(code: ReplayTrackStatusCode) {
+function formatTrackStatusMeta(code: ReplayTrackStatusCode, locale: Locale) {
   switch (code) {
     case "4":
       return {
-        label: "SAFETY CAR",
+        label: t("rp.status.sc", locale),
         short: "SC",
         pulse: true,
         dot: "bg-orange-400",
@@ -748,15 +750,15 @@ function formatTrackStatusMeta(code: ReplayTrackStatusCode) {
       };
     case "5":
       return {
-        label: "RED FLAG",
-        short: "RED",
+        label: t("rp.status.red", locale),
+        short: t("rp.status.redShort", locale),
         pulse: true,
         dot: "bg-red-500",
         pill: "border-red-500/50 bg-red-500/20 text-red-200",
       };
     case "6":
       return {
-        label: "VSC DEPLOYED",
+        label: t("rp.status.vsc", locale),
         short: "VSC",
         pulse: true,
         dot: "bg-amber-400",
@@ -764,7 +766,7 @@ function formatTrackStatusMeta(code: ReplayTrackStatusCode) {
       };
     case "7":
       return {
-        label: "VSC ENDING",
+        label: t("rp.status.vscEnd", locale),
         short: "VSC",
         pulse: true,
         dot: "bg-amber-300",
@@ -772,16 +774,16 @@ function formatTrackStatusMeta(code: ReplayTrackStatusCode) {
       };
     case "2":
       return {
-        label: "YELLOW FLAG",
-        short: "YEL",
+        label: t("rp.status.yellow", locale),
+        short: t("rp.status.yellowShort", locale),
         pulse: false,
         dot: "bg-yellow-400",
         pill: "border-yellow-500/40 bg-yellow-500/15 text-yellow-200",
       };
     default:
       return {
-        label: TRACK_STATUS_MAP["1"]?.label ?? "GREEN FLAG",
-        short: "GREEN",
+        label: t("rp.status.green", locale),
+        short: t("rp.status.greenShort", locale),
         pulse: false,
         dot: "bg-emerald-400",
         pill: "border-emerald-500/35 bg-emerald-500/12 text-emerald-300",
@@ -789,12 +791,12 @@ function formatTrackStatusMeta(code: ReplayTrackStatusCode) {
   }
 }
 
-function formatGapDisplay(car: SampledCarState): {
+function formatGapDisplay(car: SampledCarState, locale: Locale): {
   text: string;
   tone: "leader" | "attack" | "normal" | "lapped" | "out";
 } {
-  if (car.retired) return { text: "OUT", tone: "out" };
-  if (car.isLeader) return { text: "LEADER", tone: "leader" };
+  if (car.retired) return { text: t("rp.out", locale), tone: "out" };
+  if (car.isLeader) return { text: t("rp.leader", locale), tone: "leader" };
   if (car.lapsDown > 0) return { text: `+${car.lapsDown}L`, tone: "lapped" };
   if (car.gapToLeaderSec == null || !Number.isFinite(car.gapToLeaderSec)) {
     return { text: "—", tone: "normal" };
@@ -825,6 +827,7 @@ export function RaceReplayConsole({
   hasRaceSession = false,
   onJumpToRace,
 }: RaceReplayConsoleProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const isMobile = useIsMobile();
   const prefersReducedMotion = usePrefersReducedMotion();
   const isRaceLike = isRaceLikeSession(activeSession);
@@ -1372,20 +1375,16 @@ export function RaceReplayConsole({
           </div>
           <div className="space-y-1.5">
             <h3 className="font-display text-base font-semibold text-white">
-              2D Full-Race Replay Requires a Wheel-to-Wheel Session
+              {t("rp.needRace.title", locale)}
             </h3>
             <p className="max-w-md text-xs leading-relaxed text-zinc-400">
-              You are currently viewing <span className="font-medium text-zinc-200">{activeSession}</span>.
-              Switch to the <span className="font-medium text-zinc-200">Race</span> or{" "}
-              <span className="font-medium text-zinc-200">Sprint</span> session to animate all
-              20–22 cars around the circuit with live pit-lane routing, overtakes, and the GPU
-              broadcast timing tower.
+              {t("rp.needRace.body", locale, { session: sessionTitle(activeSession, locale) })}
             </p>
           </div>
           {hasRaceSession && onJumpToRace && (
             <Button size="sm" onClick={onJumpToRace}>
               <Play className="h-3.5 w-3.5" />
-              Switch to Race Session
+              {t("rp.needRace.button", locale)}
             </Button>
           )}
         </CardContent>
@@ -1400,11 +1399,10 @@ export function RaceReplayConsole({
           <AlertTriangle className="h-7 w-7 text-amber-400/80" />
           <div className="space-y-1">
             <h3 className="font-display text-base font-semibold text-white">
-              Replay Circuit Telemetry Unavailable
+              {t("rp.unavailable.title", locale)}
             </h3>
             <p className="max-w-md text-xs text-zinc-400">
-              High-resolution track centerline coordinates or lap-by-lap timing data are not
-              published for {raceDetail.race.shortName} ({activeSession}).
+              {t("rp.unavailable.body", locale, { race: raceDetail.race.shortName, session: sessionTitle(activeSession, locale) })}
             </p>
           </div>
         </CardContent>
@@ -1416,7 +1414,7 @@ export function RaceReplayConsole({
   // Active Console Render
   // ============================================================
 
-  const statusMeta = formatTrackStatusMeta(uiState.trackStatus);
+  const statusMeta = formatTrackStatusMeta(uiState.trackStatus, locale);
   const followedMeta = followedDriver ? driverMap.get(followedDriver) ?? null : null;
   const followedCar = followedDriver ? carMap.get(followedDriver) ?? null : null;
   const runningCount = uiState.cars.reduce((n, c) => n + (c.retired ? 0 : 1), 0);
@@ -1438,10 +1436,10 @@ export function RaceReplayConsole({
               variant={isPlaying ? "secondary" : "default"}
               onClick={handleTogglePlay}
               className="h-8 min-w-[84px] gap-1.5 font-semibold"
-              aria-label={isPlaying ? "Pause race replay" : "Play race replay"}
+              aria-label={isPlaying ? t("rp.pauseAria", locale) : t("rp.playAria", locale)}
             >
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-              <span>{isPlaying ? "Pause" : "Play"}</span>
+              <span>{isPlaying ? t("rp.pause", locale) : t("rp.play", locale)}</span>
             </Button>
 
             <Button
@@ -1449,18 +1447,18 @@ export function RaceReplayConsole({
               variant="secondary"
               onClick={handleReset}
               className="h-8 px-2.5"
-              title="Reset to lights out"
-              aria-label="Reset replay to start"
+              title={t("rp.resetTitle", locale)}
+              aria-label={t("rp.resetAria", locale)}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Reset</span>
+              <span className="hidden sm:inline">{t("rp.reset", locale)}</span>
             </Button>
 
             {/* Speed Selector Pills */}
             <div
               className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5"
               role="group"
-              aria-label="Playback speed"
+              aria-label={t("rp.speedAria", locale)}
             >
               {SPEED_OPTIONS.map((opt) => (
                 <button
@@ -1520,7 +1518,7 @@ export function RaceReplayConsole({
               <button
                 type="button"
                 onClick={() => setFollowedDriver(null)}
-                title="Clear followed driver spotlight"
+                title={t("rp.clearFollow", locale)}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/25 bg-white/[0.1] px-2 py-1 text-xs font-medium text-white transition hover:bg-white/[0.16]"
               >
                 <DriverAvatar
@@ -1534,7 +1532,7 @@ export function RaceReplayConsole({
                 />
                 <span className="font-mono font-bold">{followedDriver}</span>
                 <span className="font-mono text-xs tabular-nums text-zinc-300">
-                  {followedCar.retired ? "OUT" : `P${followedCar.rank + 1}`}
+                  {followedCar.retired ? t("rp.out", locale) : `P${followedCar.rank + 1}`}
                 </span>
                 <X className="h-3 w-3 text-zinc-400" />
               </button>
@@ -1552,7 +1550,7 @@ export function RaceReplayConsole({
               )}
             >
               <Tag className="h-3 w-3" />
-              Tags
+              {t("rp.tags", locale)}
             </button>
           </div>
         </div>
@@ -1563,11 +1561,11 @@ export function RaceReplayConsole({
             ref={scrubberTrackRef}
             role="slider"
             tabIndex={0}
-            aria-label="Race replay timeline scrubber"
+            aria-label={t("rp.scrubber", locale)}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(uiState.progressFrac * 100)}
-            aria-valuetext={`Lap ${uiState.leaderLap} of ${uiState.totalLaps}, ${formatReplayRaceClock(uiState.elapsedSec)}`}
+            aria-valuetext={t("rp.scrubberValue", locale, { lap: uiState.leaderLap, total: uiState.totalLaps, clock: formatReplayRaceClock(uiState.elapsedSec) })}
             onPointerDown={handleScrubPointerDown}
             onPointerMove={handleScrubPointerMove}
             onPointerUp={handleScrubPointerUp}
@@ -1600,7 +1598,7 @@ export function RaceReplayConsole({
                 return (
                   <div
                     key={`${band.status}-${idx}`}
-                    title={`${band.shortLabel} Period`}
+                    title={t("rp.periodTitle", locale, { label: band.shortLabel === "RED" ? t("rp.red", locale) : band.shortLabel })}
                     className="pointer-events-none absolute inset-y-0 z-10"
                     style={{
                       left: `${leftPct}%`,
@@ -1636,7 +1634,7 @@ export function RaceReplayConsole({
           {/* Scrubber Legend & SC Summary Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono text-zinc-500 tabular-nums">
             <div className="flex items-center gap-3">
-              <span>Lights out</span>
+              <span>{t("rp.lightsOut", locale)}</span>
               {model.scBandsFraction.length > 0 && (
                 <div className="flex items-center gap-2">
                   {model.scBandsFraction.some((b) => b.status === "4") && (
@@ -1654,7 +1652,7 @@ export function RaceReplayConsole({
                   {model.scBandsFraction.some((b) => b.status === "5") && (
                     <span className="inline-flex items-center gap-1 text-red-300/90">
                       <span className="h-1.5 w-2.5 rounded-xs bg-red-500" />
-                      RED
+                      {t("rp.red", locale)}
                     </span>
                   )}
                 </div>
@@ -1662,9 +1660,9 @@ export function RaceReplayConsole({
             </div>
             <div className="flex items-center gap-2">
               {!isMobile && (
-                <span className="text-zinc-600">← / → scrub · Space play</span>
+                <span className="text-zinc-600">{t("rp.keys", locale)}</span>
               )}
-              <span>FINISH {formatReplayRaceClock(model.raceDurationSec)}</span>
+              <span>{t("rp.finish", locale)} {formatReplayRaceClock(model.raceDurationSec)}</span>
             </div>
           </div>
         </div>
@@ -1682,13 +1680,13 @@ export function RaceReplayConsole({
                 {model.track.circuitName ?? raceDetail.race.circuitName}
               </span>
               <Badge variant="mono" className="hidden py-0 text-xs sm:inline-flex">
-                {model.track.usesTrackTime ? "Timed by the clock" : "Timed by track distance"}
+                {model.track.usesTrackTime ? t("rp.timedClock", locale) : t("rp.timedDistance", locale)}
               </Badge>
             </div>
             <span className="shrink-0 font-mono text-xs text-zinc-500">
               {followedDriver
-                ? `Following ${followedDriver}`
-                : "Click car or row to follow"}
+                ? t("rp.following", locale, { code: followedDriver })
+                : t("rp.clickFollow", locale)}
             </span>
           </div>
 
@@ -1701,7 +1699,7 @@ export function RaceReplayConsole({
               ref={canvasRef}
               onClick={handleCanvasClick}
               className="block h-full w-full cursor-pointer"
-              aria-label={`2D animated race replay map of ${raceDetail.race.circuitName}`}
+              aria-label={t("rp.mapAria", locale, { circuit: raceDetail.race.circuitName })}
             />
 
             {/* Subtle Corner Telemetry Legend Overlay */}
@@ -1714,7 +1712,7 @@ export function RaceReplayConsole({
               )}
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full border border-emerald-400 bg-emerald-500/30" />
-                PASS
+                {t("rp.pass", locale)}
               </span>
             </div>
           </div>
@@ -1731,7 +1729,7 @@ export function RaceReplayConsole({
                       RCM_BADGE_CLASS[uiState.latestRcm.badgeType],
                     )}
                   >
-                    {uiState.latestRcm.badgeType}
+                    {rcmBadge(uiState.latestRcm.badgeType, locale)}
                   </span>
                   {uiState.latestRcm.lap != null && uiState.latestRcm.lap > 0 && (
                     <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-500">
@@ -1744,7 +1742,7 @@ export function RaceReplayConsole({
                 </>
               ) : (
                 <span className="truncate text-xs text-zinc-500">
-                  Race Control channel active — awaiting telemetry events…
+                  {t("rp.rcIdle", locale)}
                 </span>
               )}
             </div>
@@ -1769,7 +1767,7 @@ export function RaceReplayConsole({
           <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-2 text-xs">
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs font-bold tracking-wider text-zinc-300">
-                Live order
+                {t("rp.liveOrder", locale)}
               </span>
               <span className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs tabular-nums text-zinc-400">
                 {runningCount}/{model.drivers.length}
@@ -1777,7 +1775,7 @@ export function RaceReplayConsole({
             </div>
             <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-500">
               <Crosshair className="h-3 w-3" />
-              Gap to Lead
+              {t("rp.gapToLead", locale)}
             </span>
           </div>
 
@@ -1787,7 +1785,7 @@ export function RaceReplayConsole({
               className="relative w-full"
               style={{ height: towerHeight }}
               role="list"
-              aria-label="Live race timing tower"
+              aria-label={t("rp.towerAria", locale)}
             >
               {model.stableDriverCodes.map((code) => {
                 const car = carMap.get(code);
@@ -1796,7 +1794,7 @@ export function RaceReplayConsole({
                 const meta = driverMap.get(code);
                 const compStyle =
                   COMPOUND_COLORS[car.compound] ?? COMPOUND_COLORS.UNKNOWN;
-                const gap = formatGapDisplay(car);
+                const gap = formatGapDisplay(car, locale);
                 const isFollowed = followedDriver === code;
                 const isOvertaking = activeOvertakerSet.has(code);
                 const posNum = car.rank + 1;
@@ -1819,7 +1817,7 @@ export function RaceReplayConsole({
                     onClick={() =>
                       setFollowedDriver((prev) => (prev === code ? null : code))
                     }
-                    title={`${meta?.fullName ?? code} (${meta?.teamName ?? ""}) — click to ${isFollowed ? "unfollow" : "follow"}`}
+                    title={t(isFollowed ? "rp.rowTitleOff" : "rp.rowTitle", locale, { name: meta?.fullName ?? code, team: meta?.teamName ?? "" })}
                     className={cn(
                       "absolute inset-x-0 top-0 flex w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left select-none",
                       "hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40",
@@ -1874,7 +1872,7 @@ export function RaceReplayConsole({
                           backgroundColor: compStyle.bg,
                           color: compStyle.text,
                         }}
-                        title={car.compound}
+                        title={compoundName(car.compound, locale)}
                       >
                         {compStyle.short}
                       </span>
@@ -1887,7 +1885,7 @@ export function RaceReplayConsole({
                     <span className="flex min-w-[30px] shrink-0 items-center">
                       {car.retired ? (
                         <span className="rounded border border-red-500/35 bg-red-500/15 px-1 py-0 font-mono text-xs font-bold text-red-300">
-                          OUT
+                          {t("rp.out", locale)}
                         </span>
                       ) : car.inPit ? (
                         <span className="rounded border border-sky-400/40 bg-sky-500/20 px-1 py-0 font-mono text-xs font-bold text-sky-200">

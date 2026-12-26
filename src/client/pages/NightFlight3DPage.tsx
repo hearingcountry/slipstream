@@ -62,6 +62,7 @@ import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 /** Text for code outside components (loaders, toasts), in the language chosen right now. */
 const tl = (key: MessageKey, vars?: Record<string, string | number>) => t(key, useSlipstreamStore.getState().language, vars);
+import { isResultVisible } from "@/lib/spoiler-free";
 import { NightFlightCanvas } from "@/components/nightflight/NightFlightCanvas";
 import { NightFlightHud, type SnapshotStore } from "@/components/nightflight/NightFlightHud";
 import { NightFlightTour } from "@/components/nightflight/NightFlightTour";
@@ -418,6 +419,8 @@ export function NightFlight3DPage() {
   const locale = useSlipstreamStore((s) => s.language);
   const selectedSeason = useSlipstreamStore((s) => s.selectedSeason);
   const selectedRound = useSlipstreamStore((s) => s.selectedRound);
+  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
+  const revealedRounds = useSlipstreamStore((s) => s.revealedRounds);
 
   // Route & param resolution:
   // - `/:year/race/:round/3d` ALWAYS respects exact `:year` and `:round`.
@@ -1123,9 +1126,9 @@ export function NightFlight3DPage() {
       label: `R${r.round} · ${r.shortName.replace(/ Grand Prix$/i, " GP")}`,
       sublabel: formatCircuitLocation(r),
       keywords: `${r.officialName ?? ""} ${r.countryId ?? ""}`,
-      dotColor: r.winnerTeamColor ?? undefined,
+      dotColor: isResultVisible({ spoilerFree, revealed: revealedRounds, year: r.seasonYear, round: r.round }) ? (r.winnerTeamColor ?? undefined) : undefined,
     })),
-    [seasonRaces],
+    [seasonRaces, spoilerFree, revealedRounds],
   );
   const yearOptions = useMemo(
     () => [...new Set([activeYear, ...seasonYears])].sort((a, b) => b - a).map((y) => ({ value: String(y), label: String(y) })),

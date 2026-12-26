@@ -75,5 +75,5 @@ Scripts under `scripts/` are tools, so they are not checked.
 
 - **3D circuit (NightFlight).** Its files stay in `components/nightflight/`, `lib/nightflight-*` and `pages/NightFlight3DPage.tsx`. That work is still in progress on its own branch, so this refactor did not move it. It imports shared code directly, which the rules allow. Move it into `modules/nightflight/` once that work settles.
 - **Shared worker layers.** `services/` and `schemas/` are shared by all API modules. `schemas/openapi.ts` is large, so split it per module when it grows.
-- **Large files.** Several files are over 1,000 lines, for example `ChampionshipProgression`, `TelemetryLabPage`, `RaceReplayConsole` and `telemetry-math.ts`. Split them when you next change them. Do not split them only for the sake of it.
+- **Large files.** Several files are over 1,000 lines, for example `telemetry-math.ts` (2,264 lines), `TelemetryLabPage` (2,233), `ChampionshipProgression` (2,076) and `RaceReplayConsole` (1,929). The first two were split once (V04 round 1, pure logic moved to `lib/`). Split them when you next change them. Do not split them only for the sake of it.
 - **Naming.** `pages.ts` files show up as `pages-<hash>.js` in the build output. The name is harmless, but a clearer name such as `screens.ts` would be easier to read.

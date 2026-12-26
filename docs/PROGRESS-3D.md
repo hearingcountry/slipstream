@@ -1,20 +1,20 @@
 # Kemajuan: halaman 3D circuit
 
-Terakhir diperbarui: 22 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
+Terakhir diperbarui: 26 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
 
 ## Status
 
 | | |
 |---|---|
-| Branch / PR | `feat/3d-realistic`, [PR #10](https://github.com/hearingcountry/slipstream/pull/10), belum di-merge |
-| Versi live | `bea5c4c8`, sama dengan commit `6dd3ce7` |
-| Kembali ke versi lama | `npx wrangler rollback 2169c12b-c0c3-44c5-ba7a-dcf16ed10e7d` |
+| Branch / PR | `feat/3d-realistic`, [PR #10](https://github.com/hearingcountry/slipstream/pull/10), digabung ke `main` di `e37feb2`. Entri terbaru ada di bagian bawah |
+| Versi live | Worker `aaa14590-8baf-4b6a-b1c5-141141b56f7d` (deploy 2026-12-26, memuat semuanya sampai PR #53) |
+| Kembali ke versi lama | `npx wrangler rollback 68fc1966-cbe0-4164-9abf-5f11351b9961` (deploy 2026-12-26 sebelumnya, memuat PR #37 sampai PR #49) |
 
 ## Belum selesai
 
 Urut dari yang paling penting.
 
-- [ ] **Merge PR #10.** Selama belum, deploy dari `main` akan mengembalikan versi lama.
+- [x] **Merge PR #10.** Digabung di `e37feb2`.
 - [ ] **Detail 20 sirkuit lain di musim 2026.** Sekarang memakai pemandangan umum. Satu berkas `nightflight-venue-<nama>.ts` per sirkuit, contohnya Spa, Monaco, dan Singapura. Kerjakan tiga sekaligus.
 - [x] **Raidillon di Spa**: tampilan Circuit kini mulai dari kamera rendah di belakang T2 menghadap tanjakan (`orbit` di tabel `nightflight-scenery.ts`, dicek 23 Desember, dev server). Biara La Source, perkemahan, halte Bus Stop, bendera di puncak, dan blok busa di Pouhon/Blanchimont ditambahkan tetapi belum dilihat dari dekat.
 - [x] **Penonton Monaco**: tribun dipadatkan (satu figur tiap 8 px), penonton di balkon Casino, payung dan tiang bendera di quay Rascasse, yacht diberi tenda, bendera buritan, dan tender (dicek 23 Desember; balkon Casino belum terlihat dari dekat).
@@ -242,3 +242,23 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - `pnpm typecheck`, `check:boundaries`, `check:i18n` (626 kunci) dan `check:3d` lulus. Tidak ada teks UI baru.
 - Belum diverifikasi: GPU nyata (waktu bingkai asli, apakah pemandangan datang lebih lambat), memori GPU fisik, HP, Safari, Cloudflare produksi, tab tersembunyi (lingkungan baru dibangun saat bingkai pertama digambar).
 
+## Sirkuit S06 batch pertama (26 Desember 2026, PR #39 sampai PR #44, S06)
+
+Enam sirkuit dipoles ke standar ketat kartu 3D: fitur khas dengan sumber dan sudut (header berkas venue), papan atau pohon di belakang pagar tiap 500 m (kartu 7), `check-3d-clearance`, `measure` dan foto kamera Circuit, Chase dan Heli (kartu 8). Jalan, kerb, pagar, kamera, `SCENERY` dan `RACE_LIGHT` tidak diubah; tiap PR hanya menyentuh satu atau dua berkas venue. Digabung ke `main` dan ikut deploy 2026-12-26 `aaa14590`.
+
+| Sirkuit (PR, merge) | Fitur yang dibangun | draw call (batas 450) / segitiga / mobil tertutup (batas 3 dari 60) | Belum terpenuhi |
+|---|---|---|---|
+| Lusail (#39, `88d34fd`), malam | Tiang lampu, menara kaca, stadion (sudah ada, kini tercatat dengan tikungan dan sumber); BARU 11 papan 500 m dan genangan cahaya jalan tiap 20 m | tidak selesai diukur (116 menit, dihentikan) | Rumput buatan di tepi pasir tidak dibangun; tribun utama dan paddock tanpa sumber; kamera Heli tampak seperti Chase; ukuran resmi tidak ada; clearance hanya sebelum papan dan lampu malam |
+| Jeddah (#39), malam | Air mancur King Fahd, masjid Al-Rahma, Corniche (sudah ada, kini tercatat); BARU 13 papan dan genangan cahaya jalan | tidak dijalankan sampai selesai (dua percobaan kena batas waktu) | Sisi darat 1500 sampai 3000 m hanya papan; menara darat dan spire tanpa sumber; ukuran resmi tidak ada. Jeddah tidak ada di kalender 2026, dipakai 2025 ronde 5 |
+| Austin (#40, `c57120d`) | Tanjakan T1 dan tribun, tribun utama, Esses T3-T6 (44 pohon), pohon back straight T11-T12, tribun T16 dan Observation Tower, papan tiap 250 m (2 per jendela 500 m, 11 dari 11) | ≤ 250 / 0,54 juta / 0 dari 60 | Tulisan papan tidak terbaca di foto, tampak sebagai panel gelap; 1500 sampai 2500 m hanya semak; bentuk tribun dan menara bergaya; 2025 ronde 19 tidak dilihat |
+| Melbourne (#41, `951921e`) | Danau Albert Park dengan dermaga, dua perahu dan rumah perahu, lima tribun, 36 menara kota sebagai latar, pohon dan papan per jendela 500 m (16 sampai 37 objek) | 355 / 0,59 juta / 1 dari 60 (45,1 detik, ditutup `CircuitArchitectureProps`, bukan benda sendiri) | Tepi danau ≥ 40 m dari jalan, bukan di pagar seperti aslinya; dermaga, rumah perahu dan menara tidak terlihat di foto Heli; strip kosong di keluar T3-T4; arah dan jarak latar kota asumsi |
+| Monza (#42, `3646b32`) | Tribun lurus utama dengan penonton resep A, tanggul oval lama di belakang keluar T11, hutan ek Lesmo (T6-T7), pohon Ascari dan tribun (T8-T10), sabuk pohon 475 batang antara semua pasangan tikungan | 361 / 0,89 juta / 2 dari 60 (8,9 dan 49,8 detik, props putih gedung) | Tanggul adalah geometri sendiri, bukan tempelan resep; penonton hanya 160 m di sekitar garis; tribun lama T3, T11 luar, T4-T5 tanpa sumber dan tidak diubah; kamera Circuit hanya memperlihatkan 1 dari 4 fitur; tanggul T3 dibuang karena tanpa sumber |
+| Zandvoort (#43, `d5a133a`) | Tribun Tarzan, tribun T14 (BARU), tribun lurus utama, lima sabuk pinus resep G, bukit pasir dan laut, papan di T12 | 245 / 0,47 juta / 0 dari 60 | Tribun Hugenholtz (T3) dibuang, tidak ada ruang; pasir terbuka luas di dalam T12 dan di sisi laut T14; orang di tribun baru terisi setelah sekitar 90 detik; garis dasar biaya cabang lama tidak diukur |
+
+Catatan umum:
+
+- Semua angka `measure` datang dari salinan skrip dengan `view.seek` (lihat di bawah), GPU perangkat lunak, jadi hanya draw call, segitiga dan uji sinar yang berarti, bukan waktu. Belum ada GPU nyata, HP atau Safari. Foto hanya satu saat per titik dan tidak masuk repo.
+- Sebagian sumber fakta hanya ringkasan hasil pencarian, bukan dibaca penuh (Austin, Lusail, Jeddah). Posisi tempat khas terhadap lokasi nyata tidak diverifikasi; yang tidak punya sumber ditandai milik sendiri di header venue.
+- Penemuan: `node scripts/circuit-3d.mjs measure` tidak selesai di main. Dua sebab. (1) Database D1 lokal kosong, jadi `/api` menjawab 500 dan `data` serta `measure` berhenti di "no 3D view" untuk semua sirkuit; diperbaiki dengan merutekan `/api/**` ke Worker live (`LIVE_API` menimpa), commit `6e43d1e`. (2) Sejak jeda 3D (F06) kanvas hanya menggambar saat ada perubahan, jadi pada halaman diam `onAfterRender` tidak pernah jalan: `while (!info) await frame()` berputar tanpa batas (agen menunggu 25 sampai 116 menit tanpa keluaran), dan sesudah `info.reset()` tidak ada render sehingga angka terbaca 0 draw call dan 0 segitiga. Perbaikan: `view.seek(...)` sebelum menunggu dan sebelum tiap `await frame()` dalam satu sampel, commit `dc985a4`. Keduanya masuk lewat PR #44 (`8a59918`); isi PR #44 hanya menyebut rute API. Cabang S06 dibuat sebelum perbaikan seek masuk, jadi angka di tabel memakai salinan yang setara dan belum diulang dengan skrip main.
+- Belum disentuh di batch ini: hungaroring, madring, interlagos, spielberg, shanghai, sepang, baku (hanya kota asli dari peta), yas-marina, catalunya, montreal, suzuka, silverstone, miami, mexico-city. Sirkuit dengan entri lama di log ini (misalnya Spa, Monaco, Singapura) belum dicocokkan ulang ke standar ketat ini.
+- Kriteria S06.1 sampai S06.3 tetap tidak tercentang: tidak ada klasifikasi Essential, Enhanced atau Signature, 14 sirkuit belum dikerjakan dan uji visual serta clearance per venue baru untuk enam sirkuit ini.

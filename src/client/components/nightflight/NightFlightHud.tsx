@@ -54,7 +54,9 @@ import {
   type NightFlightLayers,
   type NightFlightLineup,
 } from "@/lib/nightflight-types";
+import { formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { cn, formatLapTime } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { NightFlightMiniMap } from "./NightFlightMiniMap";
 
 /** Live frame data, kept out of React state so 24 updates a second only touch the few widgets that show it. */
@@ -130,53 +132,59 @@ const ICON_BUTTON =
 // 5 emerald -> 5 crimson -> 5 violet, like the lights on the steering wheel
 const RPM_LED_COLORS = Array.from({ length: 15 }, (_, i) => (i < 5 ? "#10b981" : i < 10 ? "#ef4444" : "#a855f7"));
 
-const LINEUP_OPTIONS: ReadonlyArray<{ id: NightFlightLineup; label: string; hint: string }> = [
-  { id: "solo", label: "Solo", hint: "One car" },
-  { id: "battle", label: "Battle", hint: "Against a rival from this session" },
-  { id: "teammates", label: "Teammates", hint: "The two cars of one team" },
-  { id: "seasons", label: "Seasons", hint: "Against a lap from another year" },
-  { id: "poles", label: "Poles", hint: "Pole laps of every season here" },
-  { id: "all", label: "Top 10", hint: "The front of the grid" },
+// Labels and hints are message keys; `labelled` turns them into text for the active language.
+const LINEUP_OPTIONS: ReadonlyArray<{ id: NightFlightLineup; label: MessageKey; hint: MessageKey }> = [
+  { id: "solo", label: "hud.lineup.solo", hint: "hud.lineup.solo.hint" },
+  { id: "battle", label: "hud.lineup.battle", hint: "hud.lineup.battle.hint" },
+  { id: "teammates", label: "hud.lineup.teammates", hint: "hud.lineup.teammates.hint" },
+  { id: "seasons", label: "hud.lineup.seasons", hint: "hud.lineup.seasons.hint" },
+  { id: "poles", label: "hud.lineup.poles", hint: "hud.lineup.poles.hint" },
+  { id: "all", label: "hud.lineup.all", hint: "hud.lineup.all.hint" },
 ];
 
-const ATMOSPHERE_OPTIONS: ReadonlyArray<{ id: NightFlightAtmosphere; label: string; Icon: typeof Moon }> = [
-  { id: "daylight", label: "Day", Icon: Sun },
-  { id: "dusk", label: "Dusk", Icon: Sunset },
-  { id: "midnight", label: "Night", Icon: Moon },
+const ATMOSPHERE_OPTIONS: ReadonlyArray<{ id: NightFlightAtmosphere; label: MessageKey; Icon: typeof Moon }> = [
+  { id: "daylight", label: "hud.atmo.daylight", Icon: Sun },
+  { id: "dusk", label: "hud.atmo.dusk", Icon: Sunset },
+  { id: "midnight", label: "hud.atmo.midnight", Icon: Moon },
 ];
 
-const AUDIO_OPTIONS: ReadonlyArray<{ id: NightFlightAudioMode; label: string }> = [
-  { id: "off", label: "Off" },
-  { id: "v6", label: "V6" },
-  { id: "v8", label: "V8" },
-  { id: "v10", label: "V10" },
-  { id: "surge", label: "Ambient" },
+const AUDIO_OPTIONS: ReadonlyArray<{ id: NightFlightAudioMode; label: MessageKey }> = [
+  { id: "off", label: "hud.audio.off" },
+  { id: "v6", label: "hud.audio.v6" },
+  { id: "v8", label: "hud.audio.v8" },
+  { id: "v10", label: "hud.audio.v10" },
+  { id: "surge", label: "hud.audio.surge" },
 ];
 
-const CAMERA_OPTIONS: ReadonlyArray<{ id: NightFlightCameraMode; label: string }> = [
-  { id: "orbit", label: "Circuit" },
-  { id: "chase", label: "Chase" },
-  { id: "tcam", label: "T-cam" },
-  { id: "cockpit", label: "Cockpit" },
-  { id: "heli", label: "Heli" },
+const CAMERA_OPTIONS: ReadonlyArray<{ id: NightFlightCameraMode; label: MessageKey }> = [
+  { id: "orbit", label: "hud.cam.orbit" },
+  { id: "chase", label: "hud.cam.chase" },
+  { id: "tcam", label: "hud.cam.tcam" },
+  { id: "cockpit", label: "hud.cam.cockpit" },
+  { id: "heli", label: "hud.cam.heli" },
 ];
+
+/** The options with their label (and hint) in the reader's language. */
+function labelled<O extends { label: MessageKey; hint?: MessageKey }>(options: ReadonlyArray<O>, locale: Locale) {
+  return options.map((o) => ({ ...o, label: t(o.label, locale), hint: o.hint ? t(o.hint, locale) : undefined }));
+}
 
 const PLAYBACK_SPEEDS = [0.5, 1, 1.5] as const;
 
-const LAYER_ITEMS: ReadonlyArray<{ key: keyof NightFlightLayers; label: string; hotkey?: string }> = [
-  { key: "turnNumbers", label: "Turn numbers" },
-  { key: "pitLane", label: "Pit lane", hotkey: "P" },
-  { key: "straightModeZones", label: "Aero zones" },
-  { key: "architecture", label: "Stands and buildings" },
-  { key: "racingLine", label: "Speed trail" },
+const LAYER_ITEMS: ReadonlyArray<{ key: keyof NightFlightLayers; label: MessageKey; hotkey?: string }> = [
+  { key: "turnNumbers", label: "hud.layer.turnNumbers" },
+  { key: "pitLane", label: "hud.layer.pitLane", hotkey: "P" },
+  { key: "straightModeZones", label: "hud.layer.aero" },
+  { key: "architecture", label: "hud.layer.architecture" },
+  { key: "racingLine", label: "hud.layer.speedTrail" },
 ];
 
-function formatLapHundredths(seconds: number): string {
-  if (!Number.isFinite(seconds)) return "0:00.00";
-  if (seconds < 0) return `-${(-seconds).toFixed(2)}`;
+function formatLapHundredths(seconds: number, locale: Locale): string {
+  if (!Number.isFinite(seconds)) return locale === "id" ? "0:00,00" : "0:00.00";
+  if (seconds < 0) return `-${formatNumber(-seconds, 2, locale)}`;
   const mins = Math.floor(seconds / 60);
   const rem = seconds - mins * 60;
-  const secs = rem.toFixed(2).padStart(5, "0");
+  const secs = formatNumber(rem, 2, locale).padStart(5, "0");
   return `${mins}:${secs}`;
 }
 
@@ -325,21 +333,22 @@ interface DriverListProps {
 const DriverList = memo(function DriverList({
   sessionName, entries, activeKey, rivalKey, pendingKey, onClose, onSelectDriver, onSelectRival,
 }: DriverListProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   return (
     <aside
-      aria-label="Drivers"
+      aria-label={t("hud.drivers", locale)}
       className={cn(PANEL, "pointer-events-auto flex max-h-full w-full flex-col overflow-hidden short:w-[300px] @5xl:w-[244px]")}
     >
       <div className="flex shrink-0 items-center justify-between border-b border-white/[0.08] pl-3">
-        <p className="truncate text-xs font-semibold text-zinc-300">{sessionName || "Qualifying"} order</p>
-        <button type="button" onClick={onClose} aria-label="Hide driver list" title="Hide driver list (D)" className={ICON_BUTTON}>
+        <p className="truncate text-xs font-semibold text-zinc-300">{t("hud.order", locale, { session: sessionTitle(sessionName || "Qualifying", locale) })}</p>
+        <button type="button" onClick={onClose} aria-label={t("hud.list.hide", locale)} title={`${t("hud.list.hide", locale)} (D)`} className={ICON_BUTTON}>
           <ChevronLeft className="hidden size-4 @5xl:block" />
           <X className="size-4 @5xl:hidden" />
         </button>
       </div>
 
       {entries.length === 0 ? (
-        <p className="px-3 py-4 text-xs text-zinc-400">No lap telemetry for this round yet.</p>
+        <p className="px-3 py-4 text-xs text-zinc-400">{t("hud.list.empty", locale)}</p>
       ) : (
         <ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
           {entries.map((drv) => {
@@ -359,8 +368,8 @@ const DriverList = memo(function DriverList({
                   <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white @5xl:text-[13px]">
                     {drv.surname || drv.driverCode}
                   </span>
-                  <span className="shrink-0 text-xs tabular-nums text-zinc-400" title={`Lap ${drv.lapNumber}: ${formatLapTime(drv.lapTimeSec)}`}>
-                    {drv.key === pendingKey ? "Loading…" : drv.gapToPoleSec > 0 ? `+${drv.gapToPoleSec.toFixed(3)}` : formatLapTime(drv.lapTimeSec)}
+                  <span className="shrink-0 text-xs tabular-nums text-zinc-400" title={t("hud.list.lapTitle", locale, { n: drv.lapNumber, time: formatLapTime(drv.lapTimeSec, locale) })}>
+                    {drv.key === pendingKey ? t("hud.loading", locale) : drv.gapToPoleSec > 0 ? `+${formatNumber(drv.gapToPoleSec, 3, locale)}` : formatLapTime(drv.lapTimeSec, locale)}
                   </span>
                 </button>
                 <button
@@ -368,8 +377,8 @@ const DriverList = memo(function DriverList({
                   disabled={isActive}
                   aria-pressed={isRival}
                   onClick={() => onSelectRival(drv.key)}
-                  aria-label={`Battle ${drv.driverName}`}
-                  title={isActive ? undefined : `Battle ${drv.driverCode}`}
+                  aria-label={t("hud.list.battle", locale, { name: drv.driverName })}
+                  title={isActive ? undefined : t("hud.list.battle", locale, { name: drv.driverCode })}
                   className={cn(
                     "mr-0.5 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors disabled:invisible @5xl:size-8",
                     isRival ? "bg-brand text-white" : "text-zinc-500 hover:bg-white/10 hover:text-white",
@@ -403,9 +412,11 @@ const duelLabels = (driver: NightFlightDriverLap, rival: NightFlightDriverLap) =
 const BattleLive = memo(function BattleLive({
   driver, rival, corners, snapshotStore,
 }: { driver: NightFlightDriverLap; rival: NightFlightDriverLap; corners: CircuitCorner3D[]; snapshotStore: SnapshotStore }) {
+  const locale = useSlipstreamStore((s) => s.language);
   const snapshot = useStore(snapshotStore);
   const live = snapshot.rival?.key === rival.key ? snapshot.rival : null;
   const [driverLabel, rivalLabel] = duelLabels(driver, rival);
+  const f2 = (v: number) => formatNumber(v, 2, locale);
 
   const chart = useMemo(() => {
     const delta = battleDelta(driver, rival);
@@ -419,27 +430,27 @@ const BattleLive = memo(function BattleLive({
   const ahead = (live?.gapSec ?? 0) >= 0;
   // Gaps read off GPS positions are estimates; the one at a corner exit is a mid-lap value, so it is one too
   const exit = snapshot.lapTimeSec >= 0 ? cornerExitGap(driver, rival, corners, snapshot.progress) : null;
-  const exitShown = exit ? Math.abs(exit.gapSec).toFixed(2) : "";
+  const exitShown = exit ? f2(Math.abs(exit.gapSec)) : "";
 
   return (
     <>
       <div className="mt-1.5 flex items-end justify-between gap-2">
         {snapshot.lapTimeSec < 0 ? (
           <div>
-            <p className="text-xs font-semibold text-zinc-300">Run-up to the line</p>
+            <p className="text-xs font-semibold text-zinc-300">{t("hud.runUpLine", locale)}</p>
             <p className="whitespace-nowrap leading-tight text-zinc-400">
-              <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{(-snapshot.lapTimeSec).toFixed(1)}</span>
-              <span className="ml-1 text-xs">s to go</span>
+              <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{formatNumber(-snapshot.lapTimeSec, 1, locale)}</span>
+              <span className="ml-1 text-xs">{t("hud.sToGo", locale)}</span>
             </p>
           </div>
         ) : (
           <div>
             <p className={cn("flex flex-wrap items-center gap-1.5 text-xs font-semibold", ahead ? "text-emerald-400" : "text-rose-400")}>
-              {ahead ? driverLabel : rivalLabel} ahead by
+              {t("hud.aheadBy", locale, { who: ahead ? driverLabel : rivalLabel })}
               {live && <DataOriginBadge origin="estimated" />}
             </p>
             <p className="whitespace-nowrap leading-tight text-zinc-400">
-              <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{live ? Math.abs(live.gapSec).toFixed(2) : "0.00"}</span>
+              <span className="text-2xl font-bold tabular-nums text-white @5xl:text-3xl">{live ? f2(Math.abs(live.gapSec)) : f2(0)}</span>
               <span className="ml-1 text-xs tabular-nums">s · {live ? Math.abs(Math.round(live.gapM)) : 0} m</span>
             </p>
           </div>
@@ -453,15 +464,15 @@ const BattleLive = memo(function BattleLive({
       {live && snapshot.lapTimeSec >= 0 && (
         <div className="mt-2 short:hidden">
           <div className="flex items-center gap-2 text-xs tabular-nums text-zinc-400">
-            <div className="relative h-3 flex-1" role="img" aria-label={`The cars are ${Math.round(Math.abs(live.gapM))} m apart on the lap`}>
+            <div className="relative h-3 flex-1" role="img" aria-label={t("hud.gapStrip", locale, { m: Math.round(Math.abs(live.gapM)) })}>
               <div className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-white/25" />
               <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ left: `${gapStripBehindPct(live.gapM)}%`, backgroundColor: ahead ? rival.teamColor : driver.teamColor }} />
               <span className="absolute right-0 top-1/2 size-2.5 translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: ahead ? driver.teamColor : rival.teamColor }} />
             </div>
-            <span className="whitespace-nowrap font-semibold text-zinc-200">{Math.abs(live.gapSec).toFixed(2)} s</span>
+            <span className="whitespace-nowrap font-semibold text-zinc-200">{f2(Math.abs(live.gapSec))} s</span>
           </div>
           <p className="mt-1 text-[11px] leading-snug text-zinc-400">
-            Metres are measured along the lap from the car positions. The strip is {GAP_STRIP_M} m long. Seconds are the time gap: how long the car behind takes to reach the same point.
+            {t("hud.gapNote", locale, { len: GAP_STRIP_M })}
           </p>
         </div>
       )}
@@ -469,9 +480,9 @@ const BattleLive = memo(function BattleLive({
       {exit && (
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs leading-snug text-zinc-300">
           <span>
-            {exitShown === "0.00"
-              ? `At ${exit.corner.label} exit, the two are level.`
-              : `At ${exit.corner.label} exit, ${exit.gapSec >= 0 ? driverLabel : rivalLabel} is ${exitShown} s ahead.`}
+            {exitShown === f2(0)
+              ? t("hud.exitLevel", locale, { corner: exit.corner.label })
+              : t("hud.exitAhead", locale, { corner: exit.corner.label, who: exit.gapSec >= 0 ? driverLabel : rivalLabel, gap: exitShown })}
           </span>
           <DataOriginBadge origin="estimated" />
         </p>
@@ -481,7 +492,7 @@ const BattleLive = memo(function BattleLive({
         viewBox={`0 0 ${DELTA_W} ${DELTA_H}`}
         preserveAspectRatio="none"
         role="img"
-        aria-label={`Gap around the lap. Above the middle line ${driverLabel} is ahead, below it ${rivalLabel} is.`}
+        aria-label={t("hud.deltaChart", locale, { a: driverLabel, b: rivalLabel })}
         className="mt-2 block h-9 w-full short:hidden @5xl:h-12"
       >
         <defs>
@@ -503,9 +514,9 @@ const BattleLive = memo(function BattleLive({
           const diff = mine != null && theirs != null ? theirs - mine : null;
           return (
             <div key={i} className="rounded-lg bg-white/[0.05] py-1">
-              <dt className="text-[11px] text-zinc-400">Sector {i + 1}</dt>
+              <dt className="text-[11px] text-zinc-400">{t("hud.sector", locale, { n: i + 1 })}</dt>
               <dd className={cn("text-xs font-semibold tabular-nums", diff == null ? "text-zinc-500" : diff >= 0 ? "text-emerald-400" : "text-rose-400")}>
-                {diff == null ? "–" : `${diff >= 0 ? driverLabel : rivalLabel} ${Math.abs(diff).toFixed(3)}`}
+                {diff == null ? "–" : `${diff >= 0 ? driverLabel : rivalLabel} ${formatNumber(Math.abs(diff), 3, locale)}`}
               </dd>
             </div>
           );
@@ -527,8 +538,8 @@ interface OpponentPanelProps extends Pick<
 }
 
 const PICKER = "border-white/12 bg-white/[0.05] text-sm font-semibold";
-const PANEL_TITLE: Partial<Record<NightFlightLineup, string>> = {
-  battle: "Battle", teammates: "Teammates", seasons: "Another season", poles: "Pole laps by season",
+const PANEL_TITLE: Partial<Record<NightFlightLineup, MessageKey>> = {
+  battle: "hud.lineup.battle", teammates: "hud.lineup.teammates", seasons: "hud.panel.seasons", poles: "hud.panel.poles",
 };
 
 /** Who the selected car is up against: a duel with its live gap, or the pole laps of every season. */
@@ -536,7 +547,9 @@ const OpponentPanel = memo(function OpponentPanel({
   driver, corners, lineup, entries, rivals, isDuel, opponentNote, isLoadingOpponents, circuitRaces, rivalSeason, rivalSeasonEntries,
   onSelectRival, onClose, snapshotStore, container,
 }: OpponentPanelProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const rival = isDuel ? rivals[0] ?? null : null;
+  const panelTitle = PANEL_TITLE[lineup] ? t(PANEL_TITLE[lineup], locale) : undefined;
   const isSeasons = lineup === "seasons";
   const options = useMemo<ComboboxOption[]>(
     () => (isSeasons ? rivalSeasonEntries : entries.filter((d) => d.key !== driver.key)).map((d) => ({
@@ -546,15 +559,15 @@ const OpponentPanel = memo(function OpponentPanel({
     [isSeasons, rivalSeasonEntries, entries, driver.key],
   );
   const seasonOptions = useMemo<ComboboxOption[]>(
-    () => circuitRaces.map((r) => ({ value: String(r.seasonYear), label: String(r.seasonYear), sublabel: r.poleDriverCode ? `Pole ${r.poleDriverCode}` : undefined }))
+    () => circuitRaces.map((r) => ({ value: String(r.seasonYear), label: String(r.seasonYear), sublabel: r.poleDriverCode ? t("hud.pole", locale, { code: r.poleDriverCode }) : undefined }))
       .sort((a, b) => Number(b.value) - Number(a.value)),
-    [circuitRaces],
+    [circuitRaces, locale],
   );
   const poles = useMemo(() => (lineup === "poles" ? [driver, ...rivals].sort((a, b) => a.lapTimeSec - b.lapTimeSec) : []), [lineup, driver, rivals]);
 
   return (
     <section
-      aria-label={PANEL_TITLE[lineup]}
+      aria-label={panelTitle}
       className={cn(PANEL, "pointer-events-auto w-full p-2.5 short:ml-auto short:w-[300px] @5xl:p-3", isSeasons ? "@5xl:w-[400px]" : "@5xl:w-[300px]")}
     >
       <div className="flex items-center gap-2">
@@ -564,15 +577,15 @@ const OpponentPanel = memo(function OpponentPanel({
               <span className="h-4 w-[3px] rounded-full" style={{ backgroundColor: driver.teamColor }} />
               {lapLabel(driver, isSeasons)}
             </span>
-            <span className="shrink-0 text-xs text-zinc-500">vs</span>
+            <span className="shrink-0 text-xs text-zinc-500">{t("hud.vs", locale)}</span>
             {isSeasons && (
               <Combobox
-                ariaLabel="Opponent's season"
+                ariaLabel={t("hud.opp.season", locale)}
                 value={rivalSeason == null ? "" : String(rivalSeason)}
                 onValueChange={(year) => onSelectRival(lapKey(Number(year), driver.driverCode))}
                 options={seasonOptions}
-                placeholder="Year"
-                searchPlaceholder="Search a season"
+                placeholder={t("hud.opp.year", locale)}
+                searchPlaceholder={t("hud.opp.searchSeason", locale)}
                 container={container}
                 className={cn(PICKER, "w-[5.5rem] shrink-0")}
               />
@@ -584,21 +597,21 @@ const OpponentPanel = memo(function OpponentPanel({
               </span>
             ) : (
               <Combobox
-                ariaLabel="Opponent"
+                ariaLabel={t("hud.opp.label", locale)}
                 value={rival?.key ?? ""}
                 onValueChange={onSelectRival}
                 options={options}
-                placeholder={isLoadingOpponents ? "Loading…" : "Pick a driver"}
-                searchPlaceholder="Search a driver"
+                placeholder={isLoadingOpponents ? t("hud.loading", locale) : t("hud.opp.pick", locale)}
+                searchPlaceholder={t("hud.opp.searchDriver", locale)}
                 container={container}
                 className={cn(PICKER, "flex-1")}
               />
             )}
           </>
         ) : (
-          <p className="flex-1 text-sm font-bold text-white">{PANEL_TITLE[lineup]}</p>
+          <p className="flex-1 text-sm font-bold text-white">{panelTitle}</p>
         )}
-        <button type="button" onClick={onClose} aria-label="Back to one car" title="Back to one car" className={cn(ICON_BUTTON, "-mr-1")}>
+        <button type="button" onClick={onClose} aria-label={t("hud.opp.back", locale)} title={t("hud.opp.back", locale)} className={cn(ICON_BUTTON, "-mr-1")}>
           <X className="size-4" />
         </button>
       </div>
@@ -611,13 +624,13 @@ const OpponentPanel = memo(function OpponentPanel({
             <li key={lap.key} className="flex items-center gap-2">
               <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: lap.teamColor }} />
               <span className={cn("flex-1 font-semibold", lap === driver ? "text-white" : "text-zinc-300")}>{lapLabel(lap, true)}</span>
-              <span className="text-zinc-400">{formatLapTime(lap.lapTimeSec)}</span>
+              <span className="text-zinc-400">{formatLapTime(lap.lapTimeSec, locale)}</span>
             </li>
           ))}
         </ol>
       )}
       {(opponentNote || isLoadingOpponents) && (
-        <p role="status" className="mt-1.5 text-xs leading-snug text-zinc-300">{isLoadingOpponents ? "Loading laps…" : opponentNote}</p>
+        <p role="status" className="mt-1.5 text-xs leading-snug text-zinc-300">{isLoadingOpponents ? t("hud.opp.loadingLaps", locale) : opponentNote}</p>
       )}
     </section>
   );
@@ -661,6 +674,7 @@ const TelemetryDock = memo(function TelemetryDock({
   year, circuit, activeLap, showSeason, snapshotStore, isPaused, onTogglePause, playbackSpeed, onPlaybackSpeedChange, onSeekProgress, onSeekTime,
   onJumpCorner,
 }: TelemetryDockProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const snapshot = useStore(snapshotStore);
   const scrubberRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
@@ -714,7 +728,7 @@ const TelemetryDock = memo(function TelemetryDock({
   const nextSpeed = PLAYBACK_SPEEDS[(PLAYBACK_SPEEDS.findIndex((s) => s === playbackSpeed) + 1) % PLAYBACK_SPEEDS.length];
 
   return (
-    <section aria-label="Live telemetry" className={cn(PANEL, "pointer-events-auto w-full max-w-[720px] overflow-hidden")}>
+    <section aria-label={t("hud.live", locale)} className={cn(PANEL, "pointer-events-auto w-full max-w-[720px] overflow-hidden")}>
       <div className="flex gap-1 px-2.5 pt-2 short:hidden" aria-hidden="true">
         {RPM_LED_COLORS.map((color, i) => (
           <span key={i} className="h-1 flex-1 rounded-full" style={{ backgroundColor: i < litLeds ? color : "rgba(255,255,255,0.09)" }} />
@@ -728,27 +742,27 @@ const TelemetryDock = memo(function TelemetryDock({
             <span className="text-[11px] text-zinc-400">km/h</span>
           </p>
           <p className="grid size-11 place-items-center rounded-lg border border-white/15 leading-none @2xl:size-13">
-            <span className="sr-only">Gear</span>
+            <span className="sr-only">{t("hud.gear", locale)}</span>
             <span className="text-xl font-bold tabular-nums text-white @2xl:text-2xl">{snapshot.gear > 0 ? snapshot.gear : "N"}</span>
           </p>
         </div>
 
         <div className="space-y-2">
-          <PedalBar label="Throttle" value={Math.round(snapshot.throttle)} color="#34d399" />
-          <PedalBar label="Brake" value={Math.round(snapshot.brake)} color="#ef4444" />
+          <PedalBar label={t("hud.throttle", locale)} value={Math.round(snapshot.throttle)} color="#34d399" />
+          <PedalBar label={t("hud.brake", locale)} value={Math.round(snapshot.brake)} color="#ef4444" />
           <p className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
             <span className="flex min-w-0 items-center gap-1">
               {snapshot.nextCorner && (
                 <>
                   <TurnDirectionGlyph direction={snapshot.nextCorner.direction} className="shrink-0 text-zinc-200" />
                   <span className="truncate tabular-nums">
-                    {snapshot.nextCorner.label} in {Math.round(snapshot.nextCorner.distanceM)} m
+                    {t("hud.cornerIn", locale, { corner: snapshot.nextCorner.label, m: Math.round(snapshot.nextCorner.distanceM) })}
                   </span>
                 </>
               )}
             </span>
             <span className={cn("hidden shrink-0 @2xl:inline", snapshot.drsActive ? "font-semibold text-cyan-300" : "text-zinc-500")}>
-              {year >= 2026 ? "Active aero" : "DRS"} {snapshot.drsActive ? "open" : "closed"}
+              {t(snapshot.drsActive ? "hud.aeroOpen" : "hud.aeroClosed", locale, { name: year >= 2026 ? t("hud.activeAero", locale) : "DRS" })}
             </span>
           </p>
         </div>
@@ -758,9 +772,9 @@ const TelemetryDock = memo(function TelemetryDock({
             <span className="size-2 rounded-full" style={{ backgroundColor: activeLap?.teamColor }} />
             {activeLap && lapLabel(activeLap, showSeason)}
           </p>
-          <p className="text-base font-bold tabular-nums text-white @2xl:text-lg">{formatLapHundredths(lapTimeSec)}</p>
+          <p className="text-base font-bold tabular-nums text-white @2xl:text-lg">{formatLapHundredths(lapTimeSec, locale)}</p>
           <p className="text-[11px] font-semibold" style={{ color: inRunUp ? "#a1a1aa" : SECTOR_NEON_HEX[snapshot.sector] }}>
-            {inRunUp ? "Run-up" : `Sector ${snapshot.sector}`}
+            {inRunUp ? t("hud.runUp", locale) : t("hud.sector", locale, { n: snapshot.sector })}
           </p>
         </div>
       </div>
@@ -768,11 +782,11 @@ const TelemetryDock = memo(function TelemetryDock({
       <div className="flex items-center gap-1 border-t border-white/[0.08] px-1.5 @2xl:gap-1.5 @2xl:px-2">
         <button
           type="button" onClick={onTogglePause} className={cn(ICON_BUTTON, isPaused && "bg-brand text-white hover:bg-brand/85")}
-          aria-label={isPaused ? "Play" : "Pause"} title={isPaused ? "Play (Space)" : "Pause (Space)"}
+          aria-label={isPaused ? t("hud.play", locale) : t("hud.pause", locale)} title={isPaused ? t("hud.playKey", locale) : t("hud.pauseKey", locale)}
         >
           {isPaused ? <Play className="size-4" /> : <Pause className="size-4" />}
         </button>
-        <button type="button" onClick={() => onJumpCorner(-1)} aria-label="Previous corner" title="Previous corner (←)" className={cn(ICON_BUTTON, "hidden @2xl:inline-flex")}>
+        <button type="button" onClick={() => onJumpCorner(-1)} aria-label={t("hud.prevCorner", locale)} title={`${t("hud.prevCorner", locale)} (←)`} className={cn(ICON_BUTTON, "hidden @2xl:inline-flex")}>
           <ChevronLeft className="size-4" />
         </button>
 
@@ -780,11 +794,11 @@ const TelemetryDock = memo(function TelemetryDock({
           ref={scrubberRef}
           role="slider"
           tabIndex={0}
-          aria-label="Position on the lap"
+          aria-label={t("hud.position", locale)}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progressPct)}
-          aria-valuetext={inRunUp ? "Run-up to the start line" : undefined}
+          aria-valuetext={inRunUp ? t("hud.runUpStart", locale) : undefined}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
@@ -805,12 +819,12 @@ const TelemetryDock = memo(function TelemetryDock({
           <span className="pointer-events-none absolute size-3.5 -translate-x-1/2 rounded-full bg-white shadow" style={{ left: `${progressPct}%` }} />
         </div>
 
-        <button type="button" onClick={() => onJumpCorner(1)} aria-label="Next corner" title="Next corner (→)" className={cn(ICON_BUTTON, "hidden @2xl:inline-flex")}>
+        <button type="button" onClick={() => onJumpCorner(1)} aria-label={t("hud.nextCorner", locale)} title={`${t("hud.nextCorner", locale)} (→)`} className={cn(ICON_BUTTON, "hidden @2xl:inline-flex")}>
           <ChevronRight className="size-4" />
         </button>
         <button
           type="button" onClick={() => onPlaybackSpeedChange(nextSpeed)} className={cn(ICON_BUTTON, "tabular-nums")}
-          aria-label={`Playback speed ${playbackSpeed}×, switch to ${nextSpeed}×`} title="Playback speed"
+          aria-label={t("hud.speedAria", locale, { a: playbackSpeed, b: nextSpeed })} title={t("hud.speed", locale)}
         >
           {playbackSpeed}×
         </button>
@@ -832,17 +846,19 @@ interface CircuitBarProps {
 }
 
 const CircuitBar = memo(function CircuitBar({ circuit, isPaused, onTopView, onResetView, onTogglePause }: CircuitBarProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  const straight = Math.round(circuit.longestStraight.lengthM);
   const stats: Array<[string, string]> = [
-    ["Length", `${(circuit.totalLengthM / 1000).toFixed(3)} km`],
-    ["Turns", String(circuit.corners.length)],
-    ["Longest straight", `${Math.round(circuit.longestStraight.lengthM).toLocaleString("en-US")} m`],
-    ["Top speed", `${Math.round(circuit.maxSpeedKph)} km/h`],
-    ["Elevation", `${Math.round(circuit.elevationSwingM)} m`],
+    [t("hud.fact.length", locale), `${formatNumber(circuit.totalLengthM / 1000, 3, locale)} km`],
+    [t("hud.fact.turns", locale), String(circuit.corners.length)],
+    [t("hud.fact.straight", locale), `${locale === "en" ? straight.toLocaleString("en-US") : formatNumber(straight, 0, locale)} m`],
+    [t("hud.fact.top", locale), `${Math.round(circuit.maxSpeedKph)} km/h`],
+    [t("hud.fact.elevation", locale), `${Math.round(circuit.elevationSwingM)} m`],
   ];
   const action = cn(ICON_BUTTON, "flex-1 bg-white/[0.06] px-3");
   return (
     <section
-      aria-label="Circuit facts and view"
+      aria-label={t("hud.facts", locale)}
       className={cn(PANEL, "pointer-events-auto flex w-full max-w-[860px] flex-col gap-2.5 p-3 @5xl:w-auto @5xl:flex-row @5xl:items-center @5xl:gap-5")}
     >
       <dl className="hidden justify-between gap-3 @5xl:flex @5xl:gap-5">
@@ -854,14 +870,14 @@ const CircuitBar = memo(function CircuitBar({ circuit, isPaused, onTopView, onRe
         ))}
       </dl>
       <div className="flex gap-1.5">
-        <button type="button" onClick={onTopView} title="View from above (T)" className={action}>
-          <Compass className="size-4" /> Top
+        <button type="button" onClick={onTopView} title={`${t("hud.viewTop", locale)} (T)`} className={action}>
+          <Compass className="size-4" /> {t("hud.top", locale)}
         </button>
-        <button type="button" onClick={onResetView} title="Reset the view (R)" className={action}>
-          <RotateCcw className="size-4" /> Reset
+        <button type="button" onClick={onResetView} title={`${t("hud.resetView", locale)} (R)`} className={action}>
+          <RotateCcw className="size-4" /> {t("hud.reset", locale)}
         </button>
-        <button type="button" onClick={onTogglePause} title={isPaused ? "Play (Space)" : "Pause (Space)"} className={action}>
-          {isPaused ? <Play className="size-4" /> : <Pause className="size-4" />} {isPaused ? "Play" : "Pause"}
+        <button type="button" onClick={onTogglePause} title={isPaused ? t("hud.playKey", locale) : t("hud.pauseKey", locale)} className={action}>
+          {isPaused ? <Play className="size-4" /> : <Pause className="size-4" />} {isPaused ? t("hud.play", locale) : t("hud.pause", locale)}
         </button>
       </div>
     </section>
@@ -888,6 +904,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
     renderQuality, onRenderQualityChange, onPrevRound, canPrevRound, onToggleFullscreen, isFullscreen, onExit, rootRef,
   } = props;
 
+  const locale = useSlipstreamStore((s) => s.language);
   const [listOpen, setListOpen] = useState(() => !isStacked());
   const [hudHidden, setHudHidden] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -953,26 +970,26 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
   if (hudHidden) {
     return (
       <div className="pointer-events-none absolute inset-0 z-20 flex items-start justify-end p-3">
-        <button type="button" onClick={() => setHudHidden(false)} title="Show controls (H)" className={cn(PANEL, ICON_BUTTON, "pointer-events-auto px-3")}>
-          <Eye className="size-4" /> Show controls
+        <button type="button" onClick={() => setHudHidden(false)} title={`${t("hud.showControls", locale)} (H)`} className={cn(PANEL, ICON_BUTTON, "pointer-events-auto px-3")}>
+          <Eye className="size-4" /> {t("hud.showControls", locale)}
         </button>
       </div>
     );
   }
 
   // Seasons and poles compare qualifying laps, which a round without qualifying data cannot do
-  const lineups = LINEUP_OPTIONS.filter((o) => sessionName === "Qualifying" || (o.id !== "seasons" && o.id !== "poles"));
+  const lineups = labelled(LINEUP_OPTIONS, locale).filter((o) => sessionName === "Qualifying" || (o.id !== "seasons" && o.id !== "poles"));
   const driverButton = (
     <button
       type="button"
       onClick={() => setListOpen((v) => !v)}
       aria-expanded={listOpen}
-      title="Drivers (D)"
+      title={`${t("hud.drivers", locale)} (D)`}
       className={cn(ICON_BUTTON, "px-3 text-white")}
     >
       <ListOrdered aria-hidden="true" className="hidden size-4 text-zinc-400 @5xl:block" />
       <span className="size-2 rounded-full" style={{ backgroundColor: activeLap?.teamColor }} />
-      {activeLap?.driverCode ?? "Drivers"}
+      {activeLap?.driverCode ?? t("hud.drivers", locale)}
       <ChevronDown aria-hidden="true" className="size-3.5 text-zinc-400" />
     </button>
   );
@@ -982,15 +999,15 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
       {/* Top bar */}
       <div className="flex shrink-0 flex-col gap-2 short:flex-row">
         <header className={cn(PANEL, "pointer-events-auto flex min-w-0 shrink-0 items-center gap-1 p-1 short:flex-1 @5xl:gap-1.5")}>
-          <button type="button" onClick={onExit} aria-label="Back to the race weekend" title="Back (Esc)" className={ICON_BUTTON}>
+          <button type="button" onClick={onExit} aria-label={t("hud.backWeekend", locale)} title={`${t("hud.back", locale)} (Esc)`} className={ICON_BUTTON}>
             <ArrowLeft className="size-4" />
-            <span className="hidden @5xl:inline">Back</span>
+            <span className="hidden @5xl:inline">{t("hud.back", locale)}</span>
           </button>
-          <button type="button" onClick={onPrevRound} disabled={!canPrevRound} aria-label="Previous round" className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
+          <button type="button" onClick={onPrevRound} disabled={!canPrevRound} aria-label={t("hud.prevRound", locale)} className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
             <ChevronLeft className="size-4" />
           </button>
           <Combobox
-            ariaLabel="Season"
+            ariaLabel={t("hud.season", locale)}
             value={String(year)}
             onValueChange={(v) => onSelectYear(Number(v))}
             options={yearOptions}
@@ -999,18 +1016,18 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
             className="h-8 w-20 shrink-0 border-white/12 bg-white/[0.05] text-[11px] font-semibold @5xl:w-24"
           />
           <Combobox
-            ariaLabel="Circuit"
+            ariaLabel={t("hud.circuit", locale)}
             value={String(round)}
             onValueChange={(v) => onSelectRound(Number(v))}
             options={roundOptions}
-            placeholder={`${year} round ${round}`}
-            searchPlaceholder="Search a race, circuit or city"
+            placeholder={t("hud.roundPlaceholder", locale, { year, round })}
+            searchPlaceholder={t("hud.searchRace", locale)}
             container={rootRef}
             className="h-8 flex-1 border-white/12 bg-white/[0.05] text-[11px] font-semibold @5xl:w-56 @5xl:flex-none"
           />
 
           <Segmented
-            label="Cars on track"
+            label={t("hud.cars", locale)}
             options={lineups}
             value={lineup}
             onChange={onLineupChange}
@@ -1020,21 +1037,21 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
           <div className="hidden flex-1 @5xl:block" />
 
           {isRecording && (
-            <button type="button" onClick={onToggleRecording} aria-label="Stop recording and save" className={cn(ICON_BUTTON, "bg-red-600 tabular-nums text-white hover:bg-red-500")}>
+            <button type="button" onClick={onToggleRecording} aria-label={t("hud.recStop", locale)} className={cn(ICON_BUTTON, "bg-red-600 tabular-nums text-white hover:bg-red-500")}>
               <span className="size-2 rounded-full bg-white" /> {formatRecordingTimer(recSeconds)}
             </button>
           )}
           <button
             type="button"
             onClick={() => onAudioModeChange(audioMode === "off" ? "v6" : "off")}
-            aria-label={audioMode === "off" ? "Turn engine sound on" : "Turn engine sound off"}
-            title="Engine sound (M)"
+            aria-label={audioMode === "off" ? t("hud.soundOn", locale) : t("hud.soundOff", locale)}
+            title={`${t("hud.engine", locale)} (M)`}
             className={cn(ICON_BUTTON, audioMode !== "off" && "text-white")}
           >
             {audioMode === "off" ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
-            <span className="hidden @5xl:inline">{AUDIO_OPTIONS.find((o) => o.id === audioMode)?.label}</span>
+            <span className="hidden @5xl:inline">{labelled(AUDIO_OPTIONS, locale).find((o) => o.id === audioMode)?.label}</span>
           </button>
-          <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"} title={isFullscreen ? "Exit fullscreen" : "Fullscreen"} className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
+          <button type="button" onClick={onToggleFullscreen} aria-label={isFullscreen ? t("hud.fullscreenExit", locale) : t("hud.fullscreen", locale)} title={isFullscreen ? t("hud.fullscreenExit", locale) : t("hud.fullscreen", locale)} className={cn(ICON_BUTTON, "hidden @5xl:inline-flex")}>
             {isFullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
           </button>
           <button
@@ -1043,12 +1060,12 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
             onClick={() => setSettingsOpen((v) => !v)}
             aria-expanded={settingsOpen}
             aria-haspopup="dialog"
-            aria-label="Scene settings"
-            title="Scene settings"
+            aria-label={t("hud.settings", locale)}
+            title={t("hud.settings", locale)}
             className={cn(ICON_BUTTON, settingsOpen && "bg-white/12 text-white")}
           >
             <SlidersHorizontal className="size-4" />
-            <span className="hidden @7xl:inline">Settings</span>
+            <span className="hidden @7xl:inline">{t("hud.settingsShort", locale)}</span>
           </button>
         </header>
 
@@ -1056,10 +1073,10 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
         <div className={cn(PANEL, "pointer-events-auto flex shrink-0 items-center gap-1 p-1 short:flex-1 @5xl:hidden")}>
           {driverButton}
           <ReuiSelect
-            ariaLabel="Cars on track"
+            ariaLabel={t("hud.cars", locale)}
             value={lineup}
             onValueChange={(id) => onLineupChange(id as NightFlightLineup)}
-            options={lineups.map((o) => ({ value: o.id, label: o.label, sublabel: o.hint }))}
+            options={lineups.map((o) => ({ value: o.id, label: o.label, sublabel: o.hint ?? "" }))}
             disabled={!activeLap}
             align="end"
             className="h-8 min-h-8 flex-1 border-white/12 bg-white/[0.05] text-[11px] font-semibold"
@@ -1112,7 +1129,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
           onClick={props.onTogglePause}
           className="pointer-events-auto inline-flex h-12 shrink-0 cursor-pointer items-center gap-2 self-center rounded-full bg-brand px-6 text-sm font-bold text-white shadow-[0_10px_28px_rgba(0,0,0,0.55)] transition-colors hover:bg-brand/85"
         >
-          <Play aria-hidden="true" className="size-5" /> Play lap
+          <Play aria-hidden="true" className="size-5" /> {t("hud.playLap", locale)}
         </button>
       )}
 
@@ -1126,8 +1143,8 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
           )}
           <div className={cn(PANEL, "pointer-events-auto w-full p-1 @5xl:w-auto")}>
             <Segmented
-              label="Camera"
-              options={CAMERA_OPTIONS}
+              label={t("hud.camera", locale)}
+              options={labelled(CAMERA_OPTIONS, locale)}
               value={cameraMode}
               onChange={onCameraModeChange}
               isDisabled={(id) => id !== "orbit" && !activeLap}
@@ -1167,34 +1184,34 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
         <div
           ref={settingsRef}
           role="dialog"
-          aria-label="Scene settings"
+          aria-label={t("hud.settings", locale)}
           className="pointer-events-auto absolute inset-x-0 bottom-0 z-30 max-h-[80%] overflow-y-auto overscroll-contain rounded-t-2xl border border-white/12 bg-surface-raised p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl shadow-black/70 @5xl:inset-x-auto @5xl:top-[68px] @5xl:right-3 @5xl:bottom-auto @5xl:w-80 @5xl:rounded-xl"
         >
           <div className="-mt-2 -mr-2 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Scene settings</h2>
-            <button type="button" onClick={() => setSettingsOpen(false)} aria-label="Close settings" className={ICON_BUTTON}>
+            <h2 className="text-sm font-semibold text-white">{t("hud.settings", locale)}</h2>
+            <button type="button" onClick={() => setSettingsOpen(false)} aria-label={t("hud.settingsClose", locale)} className={ICON_BUTTON}>
               <X className="size-4" />
             </button>
           </div>
 
-          <SettingsGroup title="Light">
-            <Segmented label="Light" options={ATMOSPHERE_OPTIONS.filter((o) => o.id === atmosphere)} value={atmosphere} onChange={() => undefined} className="rounded-lg bg-white/[0.05] p-0.5" />
-            <p className="mt-1.5 text-xs text-white/45">{atmosphere === "daylight" ? "Day" : atmosphere === "dusk" ? "Dusk" : "Night"} is the real light of this race, so it is the only one offered.</p>
+          <SettingsGroup title={t("hud.light", locale)}>
+            <Segmented label={t("hud.light", locale)} options={labelled(ATMOSPHERE_OPTIONS, locale).filter((o) => o.id === atmosphere)} value={atmosphere} onChange={() => undefined} className="rounded-lg bg-white/[0.05] p-0.5" />
+            <p className="mt-1.5 text-xs text-white/45">{t("hud.lightNote", locale, { name: t(`hud.atmo.${atmosphere}`, locale) })}</p>
           </SettingsGroup>
-          <SettingsGroup title="Engine sound">
-            <Segmented label="Engine sound" options={AUDIO_OPTIONS} value={audioMode} onChange={onAudioModeChange} className="rounded-lg bg-white/[0.05] p-0.5" />
+          <SettingsGroup title={t("hud.engine", locale)}>
+            <Segmented label={t("hud.engine", locale)} options={labelled(AUDIO_OPTIONS, locale)} value={audioMode} onChange={onAudioModeChange} className="rounded-lg bg-white/[0.05] p-0.5" />
           </SettingsGroup>
-          <SettingsGroup title="Kualitas">
+          <SettingsGroup title={t("hud.quality", locale)}>
             <Segmented
-              label="Kualitas"
-              options={(Object.keys(RENDER_QUALITY) as RenderQuality[]).map((id) => ({ id, label: RENDER_QUALITY[id].label }))}
+              label={t("hud.quality", locale)}
+              options={(Object.keys(RENDER_QUALITY) as RenderQuality[]).map((id) => ({ id, label: t(`hud.quality.${id}`, locale) }))}
               value={renderQuality}
               onChange={onRenderQualityChange}
               className="rounded-lg bg-white/[0.05] p-0.5"
             />
-            <p className="mt-1.5 text-xs text-white/45">Hemat: piksel 1×, bayangan 512, MSAA 2×. Seimbang: 1,25×, bayangan 1024. Tinggi: 1,5×, bayangan 2048 (bawaan).</p>
+            <p className="mt-1.5 text-xs text-white/45">{t("hud.qualityNote", locale)}</p>
           </SettingsGroup>
-          <SettingsGroup title="Show">
+          <SettingsGroup title={t("hud.show", locale)}>
             {LAYER_ITEMS.map((item) => (
               <button
                 key={item.key}
@@ -1205,7 +1222,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
                 className="flex min-h-11 w-full cursor-pointer items-center justify-between rounded-lg px-1 text-sm text-zinc-200 hover:text-white @5xl:min-h-9"
               >
                 <span className="flex items-center gap-2">
-                  {item.label}
+                  {t(item.label, locale)}
                   {item.hotkey && <KeyCap className="hidden @5xl:inline-flex">{item.hotkey}</KeyCap>}
                 </span>
                 <span className={cn("flex h-5 w-9 items-center rounded-full p-0.5 transition-colors", layers[item.key] ? "bg-brand" : "bg-white/15")}>
@@ -1217,15 +1234,15 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
 
           <div className="mt-4 flex gap-2">
             <button type="button" onClick={() => { setSettingsOpen(false); onToggleRecording(); }} className={cn(ICON_BUTTON, "flex-1 bg-white/[0.07]")}>
-              <span className="size-2 rounded-full bg-brand" /> {isRecording ? "Stop recording" : "Record a clip"}
+              <span className="size-2 rounded-full bg-brand" /> {isRecording ? t("hud.recStopShort", locale) : t("hud.rec", locale)}
             </button>
             <button type="button" onClick={() => { setSettingsOpen(false); setHudHidden(true); }} className={cn(ICON_BUTTON, "flex-1 bg-white/[0.07]")}>
-              <EyeOff className="size-4" /> Hide controls
+              <EyeOff className="size-4" /> {t("hud.hideControls", locale)}
             </button>
           </div>
 
           <p className="mt-4 text-[11px] leading-relaxed text-zinc-500">
-            Cars: CarlosCG31 (CC BY 4.0) via interactive-f1 (MIT). V6 motor samples from Vegas GP 2026 Replay by osadavc. Other engine voices modelled on recordings by wandererscapes (fallback V6, CC0), Ears68 (V8, CC0) and Edvvc (V10, CC BY-SA 3.0).
+            {t("hud.credits", locale)}
           </p>
         </div>
       )}

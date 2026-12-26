@@ -56,8 +56,12 @@ import {
   type DriverLapGroup,
   type ParsedDriverLap,
 } from "@/lib/telemetry-math";
+import { formatNumber, t, type MessageKey } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+
+/** Text for code outside components (loaders, toasts), in the language chosen right now. */
+const tl = (key: MessageKey, vars?: Record<string, string | number>) => t(key, useSlipstreamStore.getState().language, vars);
 import { NightFlightCanvas } from "@/components/nightflight/NightFlightCanvas";
 import { NightFlightHud, type SnapshotStore } from "@/components/nightflight/NightFlightHud";
 import { NightFlightTour } from "@/components/nightflight/NightFlightTour";
@@ -104,13 +108,13 @@ const CAMERA_CYCLE_ORDER: ReadonlyArray<Exclude<NightFlightCameraMode, "orbit">>
 // Order matters: the track is drawn from the pole lap, so the car and telemetry come before the track
 const LOADING_STEPS: ReadonlyArray<{
   id: Exclude<LoadStage, "ready">;
-  label: string;
+  label: MessageKey;
   sector: 1 | 2 | 3;
 }> = [
-  { id: "circuit", label: "Loading circuit", sector: 1 },
-  { id: "car", label: "Loading car and telemetry", sector: 2 },
-  { id: "track", label: "Preparing track", sector: 3 },
-  { id: "frame", label: "First frame", sector: 1 },
+  { id: "circuit", label: "hud.page.load.circuit", sector: 1 },
+  { id: "car", label: "hud.page.load.car", sector: 2 },
+  { id: "track", label: "hud.page.load.track", sector: 3 },
+  { id: "frame", label: "hud.page.load.frame", sector: 1 },
 ];
 
 const STAGE_ORDER: Record<LoadStage, number> = {
@@ -337,14 +341,14 @@ async function loadLap(scene: Scene, entry: NightFlightLapEntry, pageSeason: num
   const load = fetchLap(entry).then((input): LapResult => {
     if (!input) {
       scene.laps.delete(entry.key); // Worth another try later
-      return { lap: null, problem: `No lap telemetry for ${entry.driverName} in ${entry.season}.` };
+      return { lap: null, problem: tl("hud.page.noLapTel", { name: entry.driverName, year: entry.season }) };
     }
     if (entry.season === pageSeason) return { lap: buildLapOnCircuit(input, scene.circuit, scene.poleLap) };
     const fit = fitLapToCircuit(input.payload.tel, scene.circuit);
     if (fit.verdict === "layout") {
-      return { lap: null, problem: `The track had a different layout in ${entry.season}, so that lap cannot race one from ${pageSeason}.` };
+      return { lap: null, problem: tl("hud.page.layout", { year: entry.season, page: pageSeason }) };
     }
-    if (fit.verdict === "gaps") return { lap: null, problem: `The ${entry.season} lap has gaps in its position data, so it cannot be shown.` };
+    if (fit.verdict === "gaps") return { lap: null, problem: tl("hud.page.gaps", { year: entry.season }) };
     return { lap: buildLapOnCircuit(input, scene.circuit, scene.poleLap, fit) };
   });
   scene.laps.set(entry.key, load);
@@ -364,7 +368,7 @@ const isWet = (lap: NightFlightLapEntry) => lap.compound === "INTERMEDIATE" || l
 
 function wetNote(laps: NightFlightLapEntry[]): string | null {
   const wet = [...new Set(laps.filter(isWet).map((l) => l.season))].sort((a, b) => b - a);
-  return wet.length > 0 ? `Wet track in ${wet.join(" and ")}, so ${wet.length > 1 ? "those laps are" : "that lap is"} slower.` : null;
+  return wet.length > 0 ? tl(wet.length > 1 ? "hud.page.wetMany" : "hud.page.wetOne", { years: wet.join(` ${tl("hud.page.and")} `) }) : null;
 }
 
 const EMPTY_SNAPSHOT: NightFlightFrameSnapshot = {
@@ -411,6 +415,7 @@ export function NightFlight3DPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
+  const locale = useSlipstreamStore((s) => s.language);
   const selectedSeason = useSlipstreamStore((s) => s.selectedSeason);
   const selectedRound = useSlipstreamStore((s) => s.selectedRound);
 
@@ -572,10 +577,10 @@ export function NightFlight3DPage() {
     setAutoQuality(autoRef.current);
     setResumeAtSec(snapshotStore.getState().lapTimeSec);
     setCanvasEpoch((n) => n + 1);
-    const label = RENDER_QUALITY[QUALITY_LADDER[next]].label;
+    const label = tl(`hud.quality.${QUALITY_LADDER[next]}`);
     showToast(step === "down"
-      ? `Frames are slow: quality lowered to ${label}. Your choice stays ${RENDER_QUALITY[chosenRef.current].label}.`
-      : `Frames recovered: quality back to ${label}.`, "info");
+      ? tl("hud.page.qualityDown", { label, chosen: tl(`hud.quality.${chosenRef.current}`) })
+      : tl("hud.page.qualityUp", { label }), "info");
   }, [showToast, snapshotStore]);
 
   useEffect(() => {
@@ -632,7 +637,7 @@ export function NightFlight3DPage() {
     setIsRecording(false);
 
     if (!hasLapData(activeYear)) {
-      setError("The 3D laps are built from telemetry, which starts in 2018.");
+      setError(tl("hud.page.since2018"));
       return;
     }
 
@@ -657,7 +662,7 @@ export function NightFlight3DPage() {
         setError(
           reason instanceof Error
             ? reason.message
-            : `Unable to load ${activeYear} Round ${activeRound} telemetry metadata.`,
+            : tl("hud.page.metaFail", { year: activeYear, round: activeRound }),
         );
         return;
       }
@@ -720,7 +725,7 @@ export function NightFlight3DPage() {
     loadNightFlightRound().catch((err: unknown) => {
       if (cancelled) return;
       setError(
-        err instanceof Error ? err.message : "Unexpected error initializing Slipstream 3D Studio.",
+        err instanceof Error ? err.message : tl("hud.page.initFail"),
       );
     });
 
@@ -767,12 +772,12 @@ export function NightFlight3DPage() {
         const entry = lineup === "teammates"
           ? others.find((e) => e.teamName === activeLap.teamName)
           : others.find((e) => e.driverCode === vsCode) ?? neighbourOf(scene.entries, activeLap.key);
-        if (!entry) return show([], lineup === "teammates" ? `${activeLap.driverName}'s teammate set no lap here.` : "Nobody else set a lap here.");
+        if (!entry) return show([], lineup === "teammates" ? tl("hud.page.noTeammateLap", { name: activeLap.driverName }) : tl("hud.page.noOtherLap"));
         const { lap, problem } = await load(entry);
         return show(lap ? [lap] : [], problem);
       }
 
-      if (activeLap.session !== "Qualifying") return show([], "Laps of other seasons need qualifying data, and this round has none.");
+      if (activeLap.session !== "Qualifying") return show([], tl("hud.page.needQuali"));
       const { races } = await api.getCircuitRaces(scene.circuitId);
       const seasons = orderSeasons(races.filter((r) => r.tiSessions.includes("Qualifying")), activeYear);
       if (cancelled) return;
@@ -785,7 +790,7 @@ export function NightFlight3DPage() {
         }));
         const laps = results.flatMap((r) => r.lap ?? []).sort((a, b) => b.season - a.season);
         const missing = results.filter((r) => !r.lap).map((r) => r.season).sort((a, b) => b - a);
-        return show(laps, missing.length > 0 && `Left out: ${missing.join(", ")} (different layout or incomplete data).`, wetNote([activeLap, ...laps]));
+        return show(laps, missing.length > 0 && tl("hud.page.leftOut", { list: missing.join(", ") }), wetNote([activeLap, ...laps]));
       }
 
       if (vsSeason != null) {
@@ -794,7 +799,7 @@ export function NightFlight3DPage() {
         if (cancelled) return;
         setRivalSeasonEntries(entries);
         const entry = entries.find((e) => e.driverCode === vsCode);
-        if (!entry) return show([], race ? `${vsCode} set no lap here in ${vsSeason}.` : `There is no qualifying data here for ${vsSeason}.`);
+        if (!entry) return show([], race ? tl("hud.page.noVsLap", { code: vsCode ?? "", year: vsSeason }) : tl("hud.page.noQualiYear", { year: vsSeason }));
         const { lap, problem } = await load(entry);
         return show(lap ? [lap] : [], problem, lap && wetNote([activeLap, lap]));
       }
@@ -811,11 +816,11 @@ export function NightFlight3DPage() {
         if (found) nearestPole = found.key;
       }
       if (nearestPole) return updateParams({ vs: nearestPole, driver: activeLap.driverCode });
-      show([], "No other season has a lap that can be compared here.");
+      show([], tl("hud.page.noOtherSeason"));
     }
 
     setOpponents((prev) => ({ lineup, laps: prev.lineup === lineup ? prev.laps : [], note: null, isLoading: true }));
-    loadOpponents(scene, activeLap).catch(() => show([], "Could not load the other laps. Try again."));
+    loadOpponents(scene, activeLap).catch(() => show([], tl("hud.page.loadFail")));
     return () => { cancelled = true; };
   }, [scene, activeLap, activeYear, lineup, vsSeason, vsCode, updateParams]);
 
@@ -989,7 +994,7 @@ export function NightFlight3DPage() {
       if (started) {
         setIsRecording(true);
       } else {
-        showToast("Video capture is not supported in this browser.", "info");
+        showToast(tl("hud.page.noCapture"), "info");
       }
       return;
     }
@@ -1015,13 +1020,13 @@ export function NightFlight3DPage() {
         document.body.removeChild(anchor);
         window.setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
 
-        showToast("Saved 60fps 3D clip!", "success");
+        showToast(tl("hud.page.clipSaved"), "success");
       } else {
-        showToast("Recording stopped — no video frames captured.", "info");
+        showToast(tl("hud.page.clipEmpty"), "info");
       }
     } catch {
       setIsRecording(false);
-      showToast("Failed to finalize 3D video clip.", "info");
+      showToast(tl("hud.page.clipFail"), "info");
     } finally {
       stoppingRecordRef.current = false;
     }
@@ -1165,7 +1170,7 @@ export function NightFlight3DPage() {
               className="inline-flex items-center gap-1.5 rounded-lg border border-white/12 bg-surface-sunken/88 px-3.5 py-1.5 font-display text-[11px] font-bold text-zinc-200 backdrop-blur-xl transition hover:border-white/28 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-brand" />
-              <span>Race Weekend</span>
+              <span>{t("hud.page.weekend", locale)}</span>
             </Link>
           </div>
 
@@ -1227,13 +1232,13 @@ export function NightFlight3DPage() {
             <div className="mb-2 inline-flex items-center gap-2 rounded-md border border-white/12 bg-surface-sunken/85 px-3 py-1 text-[11px] font-bold text-zinc-300">
               <span className="h-1.5 w-1.5 rounded-full bg-brand animate-pulse shadow-[0_0_10px_#e10600]" />
               <span>
-                SLIPSTREAM 3D · {activeYear} ROUND {activeRound}
+                {t("hud.page.eyebrow", locale, { year: activeYear, round: activeRound })}
               </span>
             </div>
 
             {/* Grand Prix Heading */}
             <h1 className="font-display text-2xl sm:text-4xl font-bold tracking-tight text-white">
-              {raceDetail?.race.shortName || "INITIALIZING TELEMETRY"}
+              {raceDetail?.race.shortName || t("hud.page.init", locale)}
             </h1>
             {circuitLocation && (
               <p className="mt-1.5 font-display text-xs sm:text-sm text-zinc-400">
@@ -1299,7 +1304,7 @@ export function NightFlight3DPage() {
                                 : "text-zinc-500",
                           )}
                         >
-                          {step.label}
+                          {t(step.label, locale)}
                         </span>
                       </div>
 
@@ -1309,7 +1314,7 @@ export function NightFlight3DPage() {
                           color: isDone || isActive ? hex : "rgba(255,255,255,0.3)",
                         }}
                       >
-                        {isDone ? "SYNCED" : isActive ? `S${step.sector} LIVE` : `S${step.sector}`}
+                        {isDone ? t("hud.page.synced", locale) : isActive ? t("hud.page.sLive", locale, { n: step.sector }) : `S${step.sector}`}
                       </span>
                     </div>
                   );
@@ -1334,10 +1339,10 @@ export function NightFlight3DPage() {
             </div>
 
             <p className="text-[11px] font-bold text-red-400/90">
-              {hasLapData(activeYear) ? "TELEMETRY LINK INTERRUPTED" : "NO TELEMETRY"} · {activeYear} R{activeRound}
+              {hasLapData(activeYear) ? t("hud.page.errKicker", locale) : t("hud.page.noTel", locale)} · {activeYear} R{activeRound}
             </p>
             <h1 className="mt-1.5 font-display text-xl sm:text-2xl font-bold text-white">
-              {hasLapData(activeYear) ? "Unable to Load 3D Studio" : "3D starts in 2018"}
+              {hasLapData(activeYear) ? t("hud.page.errTitle", locale) : t("hud.page.errNo3d", locale)}
             </h1>
             <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-zinc-400">
               {error}
@@ -1350,7 +1355,7 @@ export function NightFlight3DPage() {
                 className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 font-display text-xs font-bold text-white transition hover:border-white/35 hover:bg-white/18 cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                <span>Retry Load</span>
+                <span>{t("hud.page.retryLoad", locale)}</span>
               </button>}
 
               {latestAvailableRound != null && latestAvailableRound !== activeRound && (
@@ -1360,7 +1365,7 @@ export function NightFlight3DPage() {
                   className="inline-flex items-center gap-2 rounded-lg border border-brand/55 bg-brand/20 px-4 py-2 font-display text-xs font-bold text-red-100 transition hover:border-brand hover:bg-brand/30 cursor-pointer"
                 >
                   <Flag className="h-3.5 w-3.5" />
-                  <span>Open Round {latestAvailableRound}</span>
+                  <span>{t("hud.page.openRound", locale, { n: latestAvailableRound })}</span>
                 </button>
               )}
 
@@ -1369,7 +1374,7 @@ export function NightFlight3DPage() {
                 className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] px-4 py-2 font-display text-xs font-bold text-zinc-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                <span>Back to Race</span>
+                <span>{t("hud.page.backRace", locale)}</span>
               </Link>
             </div>
           </div>
@@ -1409,10 +1414,10 @@ export function NightFlight3DPage() {
           {glLost && (
             <div className="absolute inset-0 z-40 flex items-center justify-center bg-surface-sunken/80 p-6 backdrop-blur-sm">
               <div role="alert" className="w-full max-w-md rounded-lg border border-red-500/25 border-t-2 border-t-[#e10600] bg-surface-sunken/95 p-6 text-center shadow-[0_24px_64px_rgba(0,0,0,0.85)]">
-                <p className="text-[11px] font-bold text-red-400/90">GRAPHICS CONTEXT LOST · {activeYear} R{activeRound}</p>
-                <h2 className="mt-1.5 font-display text-xl font-bold text-white">The 3D view stopped</h2>
+                <p className="text-[11px] font-bold text-red-400/90">{t("hud.page.glKicker", locale)} · {activeYear} R{activeRound}</p>
+                <h2 className="mt-1.5 font-display text-xl font-bold text-white">{t("hud.page.glTitle", locale)}</h2>
                 <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-zinc-400">
-                  The browser dropped the graphics card. Your lap position is kept.
+                  {t("hud.page.glBody", locale)}
                 </p>
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
                   <button
@@ -1421,14 +1426,14 @@ export function NightFlight3DPage() {
                     className="inline-flex items-center gap-2 rounded-lg border border-white/20 bg-white/10 px-4 py-2 font-display text-xs font-bold text-white transition hover:border-white/35 hover:bg-white/18 cursor-pointer"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Retry</span>
+                    <span>{t("hud.page.retry", locale)}</span>
                   </button>
                   <Link
                     to={`/${activeYear}/race/${activeRound}/telemetry`}
                     className="inline-flex items-center gap-2 rounded-lg border border-white/12 bg-white/[0.04] px-4 py-2 font-display text-xs font-bold text-zinc-200 transition hover:border-white/25 hover:bg-white/10 hover:text-white"
                   >
                     <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Back to 2D map</span>
+                    <span>{t("hud.page.back2d", locale)}</span>
                   </Link>
                 </div>
               </div>
@@ -1504,7 +1509,7 @@ export function NightFlight3DPage() {
           {!activeLap && (
             <div className="pointer-events-none absolute top-[124px] left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-lg border border-amber-400/30 bg-surface-sunken/92 px-3 py-1.5 text-xs font-medium text-amber-200 @5xl:top-[76px]">
               <span className="h-1.5 w-1.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]" />
-              <span>Circuit only: no lap telemetry for this round yet</span>
+              <span>{t("hud.page.circuitOnly", locale)}</span>
             </div>
           )}
         </>

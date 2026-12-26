@@ -1,5 +1,9 @@
 import * as THREE from "three";
-import { computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { extrudeDualWallProfile, groundUniforms, surfaceMaterial, computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { makeHoardingTex } from "./nightflight-barriers";
+import { createTowers, planBox } from "./nightflight-buildings";
+import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
@@ -23,6 +27,7 @@ interface Anchors {
   senna: [number, number]; // turns 1-2, the high ground
   straight: [number, number]; // longest straight, start and end progress
   lake: Lake; // beside the lowest point of the lap, on the side with more clear ground
+  lakeSide: Side; // which side of the road the lake lies on
 }
 
 const memo = new WeakMap<BuiltCircuit3D, Anchors>();
@@ -36,18 +41,18 @@ function anchors(circuit: BuiltCircuit3D): Anchors {
   let low = 0;
   for (let i = 1; i < m; i++) if (f[i].pos[1] < f[low].pos[1]) low = i;
   // The lake lies 110 m off the low point, on whichever side keeps the most room from the track
-  let lake: Lake = { x: f[low].pos[0], z: f[low].pos[2], r: 58, level: f[low].pos[1] - 3.5 }, bestGap = -Infinity;
+  let lake: Lake = { x: f[low].pos[0], z: f[low].pos[2], r: 58, level: f[low].pos[1] - 3.5 }, lakeSide: Side = 1, bestGap = -Infinity;
   for (const s of [-1, 1] as Side[]) {
     const len = Math.hypot(f[low].right[0], f[low].right[2]);
     const x = f[low].pos[0] + (f[low].right[0] / len) * s * 110, z = f[low].pos[2] + (f[low].right[2] / len) * s * 110;
     let gap = Infinity;
     for (let i = 0; i < m; i += 3) gap = Math.min(gap, Math.hypot(f[i].pos[0] - x, f[i].pos[2] - z));
-    if (gap > bestGap) { bestGap = gap; lake = { x, z, r: 58, level: f[low].pos[1] - 3.5 }; }
+    if (gap > bestGap) { bestGap = gap; lakeSide = s; lake = { x, z, r: 58, level: f[low].pos[1] - 3.5 }; }
   }
   const out: Anchors = {
     senna: [at(1), at(2)],
     straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN],
-    lake,
+    lake, lakeSide,
   };
   memo.set(circuit, out);
   return out;
@@ -187,8 +192,15 @@ function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
     }
   };
 
+  // --- Recipe helpers (side 0 = left, 1 = right, as in the guide) ---
+  const beside = (u: number, side: 0 | 1, off: number) => { const q = spot(u, side ? 1 : -1, off); return { x: q.x, y: q.y, z: q.z, outX: -q.inX, outZ: -q.inZ }; };
+  const corner = (num: number) => circuit.corners.find((c) => c.number === num && !c.letter)?.progress;
+  const sideOf = (num: number): 0 | 1 | null => { const o = outside(num); return o === null ? null : o < 0 ? 0 : 1; };
+  /** True when a stretch of road other than the one near progress `p` lies within `r` m (the infield runs close to the pit straight). */
+  const nearOtherRoad = (x: number, z: number, p: number, r: number) => fine.frames.some((f) => Math.abs(((f.progress - p + 1.5) % 1) - 0.5) > 0.04 && (f.pos[0] - x) ** 2 + (f.pos[2] - z) ** 2 < r * r);
+
   // --- Pit side and grandstand side of the main straight. The pit building sits on one side, the stands on the other ---
-  const straight = along(A.straight[0], A.straight[1], 150), pit = circuit.pitLanePoints;
+  const straight = along(A.straight[0], A.straight[1], 150), pit = circuit.pitLanePoints, u15 = corner(15);
   let pitSide: Side = 1;
   if (pit.length > 2) {
     const mid = frame(wrap(A.straight[0] + ((A.straight[1] - A.straight[0] + 1) % 1) / 2));
@@ -196,12 +208,14 @@ function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
     pitSide = (cx - mid.pos[0]) * mid.right[0] + (cz - mid.pos[2]) * mid.right[2] < 0 ? -1 : 1;
   }
   const grandSide: Side = pitSide < 0 ? 1 : -1;
-  for (const p of straight) grandstand(p, grandSide, 16, 120, 14, true, true);
+  // Turn 15 gets its own stands below, with people in them
+  for (const p of straight) if (u15 === undefined || Math.abs(wrap(p - u15 + 0.5) - 0.5) > 0.03) grandstand(p, grandSide, 16, 120, 14, true, true);
 
   // Pit building: one long low hall with a deep overhang and a glazed band facing the track, in 30 m lengths
   if (pit.length > 2) for (const p of along(A.straight[0], A.straight[1], 30)) {
     const s = spot(p, pitSide, 20), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
-    if (!pit.some((q) => (q[0] - s.x) ** 2 + (q[2] - s.z) ** 2 < 26 ** 2)) continue; // the straight is far longer than the lane, and passes the infield corners
+    if (!pit.some((q) => (q[0] - s.x) ** 2 + (q[2] - s.z) ** 2 < 26 ** 2)) continue; // the straight is far longer than the lane
+    if (nearOtherRoad(s.x, s.z, p, 42)) continue; // the infield (turns 7-9) runs 33 m from the hall: it would lie across that road
     claim(s.x, s.z, 14);
     put(white, makeBox(30, 8.5, 13, 0, 4.25, 0), at);
     put(dark, makeBox(30, 0.7, 15.5, 0, 8.9, 0.8), at);
@@ -210,7 +224,91 @@ function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // The new steel stand by the S do Senna, on the outside of turn 1
   const senna = outside(1);
-  if (Number.isFinite(A.senna[0]) && senna) grandstand(wrap((A.senna[0] + A.senna[1]) / 2), senna, 20, 60, 8, false, true);
+  if (Number.isFinite(A.senna[0]) && senna) grandstand(wrap((A.senna[0] + A.senna[1]) / 2), senna, 14, 60, 8, false, true);
+
+  // --- Recipe B: tiled concourse between the barrier and the stands of the main straight ---
+  const soil: THREE.Texture[] = [];
+  const paving = surfaceMaterial("interlagos-paving", groundUniforms(kit.sc, soil), [], /* glsl */ `
+    vec2 slab = fract(vWPos.xz / 0.6), w = fwidth(vWPos.xz / 0.6) + 0.02;
+    float line = max(1.0 - smoothstep(0.02, 0.02 + w.x, min(slab.x, 1.0 - slab.x)), 1.0 - smoothstep(0.02, 0.02 + w.y, min(slab.y, 1.0 - slab.y)));
+    float near = 1.0 - smoothstep(15.0, 45.0, dist);
+    col = vec3(0.52, 0.5, 0.46) * (0.8 + 0.4 * fbm2(vWPos.xz * 0.3)) * (1.0 - 0.35 * line * near);
+    rough = 0.9;
+  `);
+  for (const t of soil) keep(t);
+  const gi = grandSide < 0 ? 0 : 1;
+  const walk = new THREE.Mesh(extrudeDualWallProfile(fine, { left: sides[0].wall, right: sides[1].wall },
+    [[0.7, -0.6, 0], [0.7, 0.14, 0.1], [12, 0.14, 0.9], [12, -2, 1]],
+    { mask: (i, side) => side === gi && during(fine.frames[i].progress, A.straight[0], A.straight[1], 0.002) > 0.5 && !sides[side].gap[i] }), paving);
+  walk.receiveShadow = true;
+  arch.add(walk);
+
+  // --- Recipe A: open concrete stands with people. All their rows go into one crowd, drawn once ---
+  const seatRows: StandRow[] = [];
+  const stand = (u: number, side: 0 | 1, rows = 14, back = 3) => {
+    const TREAD = 0.8, RISE = 0.43, WIDE = 24, deep = rows * TREAD, p = beside(u, side, back);
+    const at = settle({ x: p.x, y: p.y, z: p.z, inX: -p.outX, inZ: -p.outZ }, WIDE / 2, deep + 1);
+    if (!at) return false;
+    const m = facing(at.x, at.y, at.z, at.inX, at.inZ), top = (r: number) => 2 + r * RISE;
+    for (let r = 0; r < rows; r++) put(concrete, makeBox(WIDE, top(r) + 4, TREAD, 0, (top(r) - 4) / 2, -(r + 0.5) * TREAD), m);
+    for (let r = 0; r < rows; r++) {
+      const pt = (x: number) => new THREE.Vector3(x, top(r) + 0.45, -(r + 0.6) * TREAD).applyMatrix4(m);
+      seatRows.push({ from: pt(-WIDE / 2 + 0.4), to: pt(WIDE / 2 - 0.4), look: Math.atan2(at.inX, at.inZ) });
+    }
+    claim(at.x - at.inX * (deep / 2), at.z - at.inZ * (deep / 2), WIDE / 2 + 2);
+    return true;
+  };
+  // Arquibancadas (turn 15): three stands side by side on the outside of the corner
+  const s15 = sideOf(15);
+  if (u15 !== undefined && s15 !== null) for (const k of [-1, 0, 1]) stand(wrap(u15 + (k * 26) / L), s15);
+  // Ours: a stand at the end of the Descida do Lago (turn 4), on the Ferradura (turn 7) and at the Junção (turn 12)
+  for (const num of [4, 7, 12]) { const u = corner(num), sd = sideOf(num); if (u !== undefined && sd !== null) stand(u, sd); }
+  buildStandCrowd(kit, seatRows, arch);
+
+  // --- Recipe E: our own boards on posts along the Reta Oposta, the Descida do Lago, the infield and the Subida dos Boxes ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
+  const boardPlane = (w: number, h: number, count: number) => {
+    const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
+    for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (count / 8));
+    return g;
+  };
+  const signs: THREE.Matrix4[] = [];
+  for (const [m, side] of [[760, 1], [900, 0], [1060, 1], [1200, 0], [1700, 0], [1850, 1], [2400, 0], [2560, 1], [2800, 0], [3100, 1], [3450, 0], [3560, 1]] as Array<[number, 0 | 1]>) {
+    const p = beside(m / L, side, 4);
+    if (clear(p.x, p.z, 2, 6)) { signs.push(facing(p.x, p.y, p.z, -p.outX, -p.outZ)); claim(p.x, p.z, 4); }
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, signs, arch);
+  instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
+
+  // --- Recipe G: palms along the Reta Oposta, and a ring of broadleaf trees round the lake ---
+  const avenue: TreeSpot[] = [];
+  for (let m = 700; m < 1330; m += 14) for (const side of [0, 1] as const) {
+    const p = beside(m / L, side, 7 + side * 2);
+    if (!clear(p.x, p.z, 4, 12)) continue;
+    avenue.push({ kind: "palm", x: p.x, y: ground(p.x, p.z).h - 0.15, z: p.z, height: 11 + rand() * 3, open: true });
+  }
+  for (let a = 0; a < Math.PI * 2; a += 0.28) {
+    const x = lake.x + Math.cos(a) * (lake.r + 4), z = lake.z + Math.sin(a) * (lake.r + 4);
+    if (clear(x, z, 4, 12)) avenue.push({ kind: "broadleaf", x, y: ground(x, z).h - 0.15, z, height: 9 + rand() * 4, open: true });
+  }
+  for (const t of avenue) claim(t.x, t.z, 4);
+  group.add(buildForest(avenue, rand, keep));
+
+  // --- Recipe J: ours, plain low buildings behind the barrier: by the lake (turn 5), the Bico de Pato (turn 10) and the Café (turn 13) ---
+  const towers = createTowers();
+  for (const [num, side, back, wide, deep, high, wall, roof] of [
+    [5, A.lakeSide < 0 ? 0 : 1, 14, 22, 10, 6, "#e2dcd0", "#a4553a"],
+    [10, 1, 12, 26, 11, 7, "#c9b79a", "#7d4b35"],
+    [13, 1, 12, 24, 11, 8, "#d7d2c4", "#7d4b35"],
+  ] as Array<[number, 0 | 1, number, number, number, number, string, string]>) {
+    const u = corner(num), p = u === undefined ? null : beside(u, side, back);
+    const at = p && settle({ x: p.x, y: p.y, z: p.z, inX: -p.outX, inZ: -p.outZ }, wide / 2, deep);
+    if (!p || !at) continue;
+    const x = at.x + p.outX * (deep / 2), z = at.z + p.outZ * (deep / 2), y = ground(x, z).h, rot = Math.atan2(-p.outX, -p.outZ);
+    towers.volume(planBox(x, z, wide, deep, rot), y - 4, y + high, "stone", { tint: wall, lit: 0.4, base: y });
+    towers.volume(planBox(x, z, wide + 1, deep + 1, rot), y + high, y + high + 3, "plain", { tint: roof, top: planBox(x, z, wide - 4, 0.4, rot) });
+    claim(x, z, wide / 2 + 4);
+  }
 
   // Housing on the rim of the valley: low blocks in brick and render, kept clear of the track and the wood's claims
   const houseColours = ["#9a5a3c", "#c9b79a", "#e2dcd0", "#7d4b35", "#b9a58a", "#d7d2c4"];
@@ -225,6 +323,8 @@ function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
   if (houses.length) instance(makeBox(9, 1, 7, 0, 0.5, 0), std(0xffffff, 0.9), houses, arch, houseCols);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
+
+  towers.flush(arch);
 
   return { skip: ["pit", "stands", "city"] };
 }

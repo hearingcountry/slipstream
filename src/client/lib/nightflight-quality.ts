@@ -11,14 +11,19 @@ export interface RenderQualityPreset {
   shadowPx: number;
   /** Samples of the off-screen MSAA target. Below 2 the fences and trees alias. */
   msaa: number;
+  /** Which copy of each aerial photo is downloaded: "" is the original, the others come from scripts/make-photo-tiers.mjs. */
+  photo: "" | "-mid" | "-low";
 }
 
 export const RENDER_QUALITY: Record<RenderQuality, RenderQualityPreset> = {
-  hemat: { label: "Hemat", maxDpr: 1, shadowPx: 512, msaa: 2 },
-  seimbang: { label: "Seimbang", maxDpr: 1.25, shadowPx: 1024, msaa: 4 },
+  hemat: { label: "Hemat", maxDpr: 1, shadowPx: 512, msaa: 2, photo: "-low" },
+  seimbang: { label: "Seimbang", maxDpr: 1.25, shadowPx: 1024, msaa: 4, photo: "-mid" },
   // Same values as before the presets existed, so the default looks the same as it did
-  tinggi: { label: "Tinggi", maxDpr: 1.5, shadowPx: 2048, msaa: 4 },
+  tinggi: { label: "Tinggi", maxDpr: 1.5, shadowPx: 2048, msaa: 4, photo: "" },
 };
+
+/** The file of an aerial photo for a preset: monaco-town.webp becomes monaco-town-low.webp on Hemat. */
+export const photoFile = (file: string, quality: RenderQuality) => file.replace(/\.webp$/, `${RENDER_QUALITY[quality].photo}.webp`);
 
 export const DEFAULT_RENDER_QUALITY: RenderQuality = "tinggi";
 

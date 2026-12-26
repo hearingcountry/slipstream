@@ -10,6 +10,7 @@ import { createTowers, facadeTextures } from "./nightflight-buildings";
 import { fbm, mulberry, smooth } from "./nightflight-noise";
 import { buildForest, type TreeKind, type TreeSpot } from "./nightflight-vegetation";
 import { planHelicopter, type HeliOffset } from "./nightflight-heli";
+import { DEFAULT_RENDER_QUALITY, type RenderQuality } from "./nightflight-quality";
 import { VENUES } from "./nightflight-venues";
 import { buildWater } from "./nightflight-water";
 
@@ -99,6 +100,8 @@ export interface VenueKit {
   facing: (x: number, y: number, z: number, dirX: number, dirZ: number, sx?: number, sy?: number, sz?: number) => THREE.Matrix4;
   instance: (geo: THREE.BufferGeometry, mat: THREE.Material, mats: THREE.Matrix4[], parent: THREE.Group, colors?: THREE.Color[]) => void;
   keep: <T extends THREE.Texture | null>(texture: T) => T;
+  /** The quality preset in force; it picks the size of downloaded photos. */
+  quality: RenderQuality;
 }
 export interface Venue {
   /** What has to be there before anything can be built, such as the map of a town. */
@@ -130,7 +133,7 @@ export interface BuiltNightEnvironment {
 /** Without its map a venue falls back to the generic scenery, so a failed download costs the town and not the race. */
 export const loadScenery = async (circuitId: string): Promise<void> => { await VENUES[circuitId]?.load?.().catch((error: unknown) => console.warn("3D scenery:", error)); };
 
-export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circuitId: string): BuiltNightEnvironment {
+export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circuitId: string, quality: RenderQuality = DEFAULT_RENDER_QUALITY): BuiltNightEnvironment {
   const venue = VENUES[circuitId];
   const group = new THREE.Group(), arch = new THREE.Group();
   group.name = "SlipstreamScenery";
@@ -352,7 +355,7 @@ export function buildNightEnvironment(circuit: BuiltCircuit3D, sc: Scenery, circ
     }
   };
 
-  const built = venue?.build({ circuit, sc, sides, cx, cz, radius, seaY, group, arch, rand, uTime, ground, surface: (x, z) => onMesh(x, z).h, clear, front, settle, claim, taken: isTaken, facing, instance, keep });
+  const built = venue?.build({ circuit, sc, sides, cx, cz, radius, seaY, group, arch, rand, uTime, ground, surface: (x, z) => onMesh(x, z).h, clear, front, settle, claim, taken: isTaken, facing, instance, keep, quality });
   const skip = new Set(built?.skip);
   terrain.visible = !skip.has("terrain");
 

@@ -110,8 +110,10 @@ export function AppShell({ children }: AppShellProps) {
   }));
 
   // Round for links: the route's own, else the one picked this visit, else the latest with a winner.
+  // The season page shows no round, so a round picked earlier this visit must not stick there (it would contradict its "latest result" card).
   const routeRound = Number(cleanPath.match(/^\/\d{4}\/race\/(\d+)/)?.[1]) || null;
-  const activeRound = routeRound ?? (selectedRound > 0 ? selectedRound : (latestPlayedRound(races) ?? 1));
+  const isSeasonRoute = /^\/\d{4}$/.test(cleanPath);
+  const activeRound = routeRound ?? (selectedRound > 0 && !isSeasonRoute ? selectedRound : (latestPlayedRound(races) ?? 1));
 
   // Bottom-nav links keep the session on screen (store default when the URL has none) and the driver focus.
   const pageQuery = new URLSearchParams(location.search);

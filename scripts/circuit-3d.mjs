@@ -10,6 +10,7 @@ import { downloadCityMap } from "./lib/city-map.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url)), CODE = `${root}docs/3d-guide/code/`, LIB = `${root}src/client/lib/`;
 const [command, target, ...recipes] = process.argv.slice(2);
+const LIVE_API = process.env.LIVE_API ?? "https://slipstream.dicky-suryananda.workers.dev";
 const stop = (message) => { console.error(`STOP: ${message}`); process.exit(1); };
 const read = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
 
@@ -20,6 +21,12 @@ async function withPage(work) {
   const browser = await chromium.launch({ channel: process.env.CHANNEL ?? "chrome", args: ["--ignore-gpu-blocklist", "--use-angle=default"] });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 810 } });
+    // The local D1 is empty, so /api answers 500 and the 3D view never starts. Read the live API instead.
+    const origin = new URL(url).origin;
+    await page.route(`${origin}/api/**`, async (route) => {
+      const response = await route.fetch({ url: route.request().url().replace(origin, LIVE_API) });
+      await route.fulfill({ response });
+    });
     await page.goto(url).catch(() => { throw new Error(`cannot open ${url}. Is "pnpm dev" running? Set BASE if it uses another port`); });
     await page.waitForFunction(() => window.__scene3d && document.querySelector("canvas"), null, { timeout: 60000 }).catch(() => { throw new Error(`no 3D view at ${url}. 3D needs telemetry, so 2018 or later, and a synced database`); });
     await page.waitForTimeout(4000);

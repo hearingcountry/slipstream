@@ -1,5 +1,5 @@
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
-import { sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { localizeReason } from "@/lib/retirement-reason";
 
 /** Lapped gaps arrive from the data as English text; translate the known shape. */
@@ -34,7 +34,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDriverFocus } from "@/hooks/useDriverFocus";
-import { cn, formatDelta, formatLapTime, formatMillisLap } from "@/lib/utils";
+import { cn, formatDelta, formatLapTime, formatMillisLap, localizeTimeText } from "@/lib/utils";
 import type { DriverMeta, ParsedLap } from "./race-utils";
 import { QualiSectorShootout } from "./QualiSectorShootout";
 
@@ -568,13 +568,13 @@ export function ClassificationPanel({
           if (r.positionNumber === 1) {
             return (
               <span className="font-mono font-semibold tabular-nums text-zinc-100">
-                {r.timeText ?? t("race.winnerFallback", locale)}
+                {r.timeText ? localizeTimeText(r.timeText, locale) : t("race.winnerFallback", locale)}
               </span>
             );
           }
           return (
             <span className="font-mono tabular-nums text-zinc-300">
-              {localizeGap(r.gapText, locale) ?? r.timeText ?? "—"}
+              {localizeTimeText(localizeGap(r.gapText, locale) ?? r.timeText ?? "—", locale)}
             </span>
           );
         },
@@ -592,7 +592,7 @@ export function ClassificationPanel({
                 r.fastestLap ? "font-bold text-purple-300" : "text-zinc-400",
               )}
             >
-              {r.fastestLapTime ?? "—"}
+              {r.fastestLapTime ? localizeTimeText(r.fastestLapTime, locale) : "—"}
             </span>
           );
         },
@@ -728,7 +728,7 @@ export function ClassificationPanel({
         header: t("race.time", locale),
         cell: ({ row }) => (
           <span className={cn("font-mono tabular-nums", row.original.positionNumber === 1 ? "font-bold text-purple-300" : "font-semibold text-zinc-100")}>
-            {formatMillisLap(row.original.bestMillis)}
+            {formatMillisLap(row.original.bestMillis, locale)}
           </span>
         ),
       } satisfies ColumnDef<QualifyingResultRow, unknown>] : [
@@ -744,7 +744,7 @@ export function ClassificationPanel({
                 : "text-zinc-300",
             )}
           >
-            {row.original.q1Text ?? formatMillisLap(row.original.q1Millis)}
+            {row.original.q1Text ? localizeTimeText(row.original.q1Text, locale) : formatMillisLap(row.original.q1Millis, locale)}
           </span>
         ),
       },
@@ -760,7 +760,7 @@ export function ClassificationPanel({
                 : "text-zinc-300",
             )}
           >
-            {row.original.q2Text ?? formatMillisLap(row.original.q2Millis)}
+            {row.original.q2Text ? localizeTimeText(row.original.q2Text, locale) : formatMillisLap(row.original.q2Millis, locale)}
           </span>
         ),
       },
@@ -776,7 +776,7 @@ export function ClassificationPanel({
                 : "font-semibold text-zinc-100",
             )}
           >
-            {row.original.q3Text ?? formatMillisLap(row.original.q3Millis)}
+            {row.original.q3Text ? localizeTimeText(row.original.q3Text, locale) : formatMillisLap(row.original.q3Millis, locale)}
           </span>
         ),
       },
@@ -792,7 +792,7 @@ export function ClassificationPanel({
           if (r.gapMillis == null) return <span className="text-zinc-600">—</span>;
           return (
             <span className="font-mono tabular-nums text-zinc-400">
-              {formatDelta(r.gapMillis / 1000, 3)}
+              {formatDelta(r.gapMillis / 1000, 3, locale)}
             </span>
           );
         },
@@ -827,13 +827,13 @@ export function ClassificationPanel({
 
           return (
             <div className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-              <span className="text-zinc-200">{formatLapTime(tel.idealSec)}</span>
+              <span className="text-zinc-200">{formatLapTime(tel.idealSec, locale)}</span>
               {left >= 0.001 ? (
                 <span
-                  title={t("race.theoretical", locale, { s: left.toFixed(3) })}
+                  title={t("race.theoretical", locale, { s: formatNumber(left, 3, locale) })}
                   className={cn("text-xs font-semibold", deltaColor)}
                 >
-                  −{left.toFixed(3)}s
+                  −{formatNumber(left, 3, locale)}s
                 </span>
               ) : (
                 <span
@@ -1205,7 +1205,7 @@ export function ClassificationPanel({
                 {winner && (
                   <Badge variant="warning" className="font-mono">
                     {t("race.winnerLabel", locale, { code: winner.driverCode })}
-                    {winner.percentage != null && ` (${winner.percentage.toFixed(1)}%)`}
+                    {winner.percentage != null && ` (${formatNumber(winner.percentage, 1, locale)}%)`}
                   </Badge>
                 )}
               </div>
@@ -1260,7 +1260,7 @@ export function ClassificationPanel({
                       </Link>
                     </div>
                     <span className="shrink-0 font-mono font-bold tabular-nums text-zinc-100">
-                      {row.percentage == null ? t("race.noVote", locale) : `${row.percentage.toFixed(1)}%`}
+                      {row.percentage == null ? t("race.noVote", locale) : `${formatNumber(row.percentage, 1, locale)}%`}
                     </span>
                   </div>
                   {row.percentage != null && (

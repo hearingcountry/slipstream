@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { TranscriptCredit } from "@/components/ui/transcript-credit";
 import { cn } from "@/lib/utils";
+import { compoundName, rcmBadge, sessionTitle, t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   formatUtcTimeShort,
   parseRadioClips,
@@ -55,6 +57,8 @@ export function TeamRadioPanel({
   driverMap,
   loading = false,
 }: TeamRadioPanelProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  const session = sessionTitle(activeSession, locale);
   const [selectedDriver, setSelectedDriver] = useState<string>("ALL");
   const [activeClipId, setActiveClipId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -264,16 +268,16 @@ export function TeamRadioPanel({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Headphones className="h-4 w-4 text-emerald-400" />
-            <CardTitle>Team Radio Console</CardTitle>
+            <CardTitle>{t("radio.title", locale)}</CardTitle>
             {clips.length > 0 && (
               <Badge variant="success" className="font-mono text-xs">
                 <Volume2 className="h-3 w-3" />
-                {clips.length} Broadcast Clips
+                {t("radio.clips", locale, { n: clips.length })}
               </Badge>
             )}
           </div>
           <CardDescription>
-            Context-enriched pit-to-car radio synchronized with lap, position, compound, and track flag state in {activeSession}.
+            {t("radio.desc", locale, { session })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -289,7 +293,7 @@ export function TeamRadioPanel({
           <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center">
             <Mic className="h-5 w-5 text-zinc-600" />
             <p className="text-xs text-zinc-400">
-              No Team Radio audio clips available for {activeSession}.
+              {t("radio.none", locale, { session })}
             </p>
           </div>
         ) : (
@@ -306,7 +310,7 @@ export function TeamRadioPanel({
                     : "border-white/[0.07] bg-surface-sunken text-zinc-400 hover:text-zinc-200",
                 )}
               >
-                All Drivers
+                {t("radio.all", locale)}
                 <span className="font-mono text-xs text-zinc-500">{clips.length}</span>
               </button>
 
@@ -395,13 +399,13 @@ export function TeamRadioPanel({
                         <div className="flex flex-wrap items-center gap-1">
                           {clip.phase === "pre" ? (
                             <span className="rounded border border-white/10 bg-white/[0.05] px-1.5 py-0 font-mono text-xs text-zinc-400">
-                              Pre-Session
+                              {t("radio.preSession", locale)}
                             </span>
                           ) : clip.lapNumber != null ? (
                             <span className="rounded border border-white/10 bg-surface-raised px-1.5 py-0 font-mono text-xs font-semibold tabular-nums text-zinc-200">
                               {clip.phase === "post"
-                                ? `Cool-Down (L${clip.lapNumber})`
-                                : `Lap ${clip.lapNumber}`}
+                                ? t("radio.coolDown", locale, { n: clip.lapNumber })
+                                : t("radio.lapN", locale, { n: clip.lapNumber })}
                             </span>
                           ) : null}
 
@@ -418,7 +422,7 @@ export function TeamRadioPanel({
                                 backgroundColor: compoundPalette.bg,
                                 color: compoundPalette.text,
                               }}
-                              title={`${clip.compound}${clip.tyreLife != null ? ` (${clip.tyreLife} laps old)` : ""}`}
+                              title={clip.tyreLife != null ? t("radio.tyreAge", locale, { compound: compoundName(clip.compound ?? "", locale), n: clip.tyreLife }) : compoundName(clip.compound ?? "", locale)}
                             >
                               <span>{compoundPalette.short}</span>
                               {clip.tyreLife != null && (
@@ -434,7 +438,7 @@ export function TeamRadioPanel({
                                 FLAG_BADGE_STYLE[clip.trackFlag],
                               )}
                             >
-                              {clip.trackFlag}
+                              {rcmBadge(clip.trackFlag, locale)}
                             </span>
                           )}
                         </div>
@@ -452,7 +456,7 @@ export function TeamRadioPanel({
                     {/* Audio player */}
                     {failed ? (
                       <div className="rounded-md border border-amber-500/25 bg-amber-500/10 px-2.5 py-1.5 text-xs text-amber-300">
-                        Audio stream unavailable for this clip ({clip.label}).
+                        {t("radio.failed", locale, { label: clip.label })}
                       </div>
                     ) : (
                       <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.06] bg-[#08090d] px-2.5 py-1.5">
@@ -461,8 +465,8 @@ export function TeamRadioPanel({
                           onClick={() => handleTogglePlay(clip)}
                           aria-label={
                             isActive && isPlaying
-                              ? `Pause ${clip.driverCode} radio`
-                              : `Play ${clip.driverCode} radio`
+                              ? t("radio.pauseAria", locale, { code: clip.driverCode })
+                              : t("radio.playAria", locale, { code: clip.driverCode })
                           }
                           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-surface-raised text-white transition hover:border-white/30 hover:bg-surface-elevated cursor-pointer"
                           style={
@@ -501,7 +505,7 @@ export function TeamRadioPanel({
                             onChange={(e) =>
                               handleSeek(clip, Number(e.currentTarget.value))
                             }
-                            aria-label="Seek radio playback"
+                            aria-label={t("radio.seek", locale)}
                             className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
                           />
                         </div>
@@ -519,7 +523,7 @@ export function TeamRadioPanel({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               <TranscriptCredit sources={radio?.transcriptSources ?? []} />
-              <Link to={`/radio?year=${year}`} className="text-sm text-zinc-300 underline underline-offset-2 hover:text-white">Search all radio</Link>
+              <Link to={`/radio?year=${year}`} className="text-sm text-zinc-300 underline underline-offset-2 hover:text-white">{t("radio.searchAll", locale)}</Link>
             </div>
           </>
         )}

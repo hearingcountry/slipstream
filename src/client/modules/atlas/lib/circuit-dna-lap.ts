@@ -22,8 +22,6 @@ const LAP_CANDIDATES = 5;
 /** Speed readings outside this are timing glitches, not cars. */
 const SPEED_MIN_KPH = 100;
 const SPEED_MAX_KPH = 450;
-/** The brake channel is often 0 or 100 only. */
-const BRAKE_ON = 50;
 /** A braking zone must shed this much speed to count as heavy braking. */
 const HEAVY_DROP_KPH = 50;
 /** Two brake presses closer than this along the lap are one zone. */
@@ -101,7 +99,8 @@ export function brakingZones(tel: TiTelemetryPayload["tel"] | null | undefined):
   const { brake, speed, distance } = tel;
   const n = speed?.length ?? 0;
   if (n < 20 || brake?.length !== n || distance?.length !== n) return null;
-  const on = brake.map((b) => Number(b) >= BRAKE_ON);
+  // The channel is on/off (0 and 1, or true and false) in the files we read, so any value above 0 is braking
+  const on = brake.map((b) => Number(b) > 0);
   if (!on.some(Boolean)) return null;
 
   // Runs of brake-on samples, then merge runs that are close along the lap

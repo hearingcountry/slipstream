@@ -1,5 +1,10 @@
 // Small typed dictionary for the Season and Race pages. English is the default and the fallback for any missing key.
 
+import { labEn, labId } from "./i18n-lab";
+import { atlasEn, atlasId } from "./i18n-atlas";
+import { compareEn, compareId } from "./i18n-compare";
+import { hudEn, hudId } from "./i18n-hud";
+
 export const LOCALES = ["en", "id"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
@@ -1139,6 +1144,10 @@ const en = {
   "cls.segIdeal": "{seg} Ideal",
   "cls.allSegments": "All",
   // @@en
+  ...labEn,
+  ...atlasEn,
+  ...compareEn,
+  ...hudEn,
 };
 
 export type MessageKey = keyof typeof en;
@@ -2277,6 +2286,10 @@ const id: Record<MessageKey, string> = {
   "cls.segIdeal": "Ideal {seg}",
   "cls.allSegments": "Semua",
   // @@id
+  ...labId,
+  ...atlasId,
+  ...compareId,
+  ...hudId,
 };
 
 export type MessageTable = Record<Locale, Partial<Record<MessageKey, string>>>;

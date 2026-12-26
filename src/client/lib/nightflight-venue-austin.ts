@@ -5,16 +5,22 @@ import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Circuit of the Americas (COTA), Austin, Texas. The race starts at 15:00 local, so this is a daylight build only.
-// What makes it COTA: dry Texas Hill Country land of rolling limestone, scrub oak and Ashe juniper (the local cedar)
-// on the slopes, the steep climb to Turn 1 (a left-hander at its top), a covered main grandstand on the straight, a
-// stand on the outside of Turn 1 looking back down the climb, and the 251 ft observation tower by the carousel.
-// Layout 2026: turns 1, 16 and 18 and the longest straight are read from kit.circuit. Nothing is in world coordinates.
-// Sources (taken from search snippets, not read in full): COTA's Turn 1 page (circuitoftheamericas.com/?p=14277),
-// formula1.com circuit guide, Architizer (main grandstand, Miro Rivera Architects), Archello (observation tower),
-// F1 Chronicle (Turn 1). The 2022-2026 search found resurfacing in 2023-2024 and no change to the corner sequence,
-// so the 2026 data is taken as it is. The tower sits between turns 16 and 18 per COTA's site. Stand shapes, the
-// tower's detailing and the shrub mix are stylised, not surveyed.
+// Circuit of the Americas (COTA), Austin, Texas. Daylight build (ours): no floodlights, no night light.
+// Signature features (card 3). Sizes and colours are ours (stylised), the corner and the source are as named.
+// 1. Steep climb into Turn 1, a left-hander at its top, with a bank that rises beside it: near corner 1, left.
+//    Bank about 9 m high at the apex (ours). Source for Turn 1: COTA Turn 1 page (circuitoftheamericas.com/?p=14277).
+// 2. Open stand on the outside of Turn 1, facing back down the climb: near corner 1, right of the car (the outside of a left),
+//    about 18 m behind the barrier, 56 x 6.3 x 4.9 m, concrete #b4b1a8, seats #4f6d86 (ours).
+// 3. Covered three-level main grandstand on the start/finish straight, which leads into Turn 1: near corner 1,
+//    about 14 m behind the barrier, 140 x 10.8 x 13.9 m with fabric roof, fabric #f2f1ec, steel #59616a (ours).
+//    Source for the grandstand: Architizer (Miro Rivera Architects), search snippet.
+// 4. Observation tower by the carousel, between corners 16 and 18: about 40 m behind the barrier, 76 m tall,
+//    shaft #9c3a2e, deck #e4e6e5 (ours). Source: Archello and COTA's site for the placement (251 ft is per Archello).
+// Landscape (ours, not sourced): scrub oak and juniper on the Hill Country slopes, limestone outcrops. Layout 2026: corners
+// 1, 16 and 18 and the longest straight are read from kit.circuit. Nothing is in world coordinates.
+// Sources were taken from search snippets, not read in full. The 2022-2026 search found resurfacing in 2023-2024 and no
+// change to the corner sequence, so the 2026 data is taken as it is. Stand shapes, the tower's detailing and the shrub
+// mix are stylised, not surveyed.
 // ============================================================================
 
 type Side = -1 | 1; // left, right

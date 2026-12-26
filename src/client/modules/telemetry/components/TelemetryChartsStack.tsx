@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatDelta, formatLapTime } from "@/lib/utils";
+import { formatNumber, t, type Locale } from "@/lib/i18n";
 
 export interface TelemetryChartsStackProps {
   aligned: AlignedTelemetryBundle | null;
@@ -59,11 +60,14 @@ const AXIS_FONT = '"Chakra Petch", sans-serif';
 const GRID_LEFT = 52;
 const GRID_RIGHT = 46;
 
-function formatDistAxis(val: number): string {
+function formatDistAxis(val: number, locale: Locale): string {
   if (val === 0) return "0m";
-  if (val >= 1000) return `${(val / 1000).toFixed(1)}k`;
+  if (val >= 1000) return `${formatNumber(val / 1000, 1, locale)}k`;
   return `${Math.round(val)}m`;
 }
+
+/** Whole meters: English keeps the grouped text, Indonesian has no thousands separator. */
+const formatMeters = (m: number, locale: Locale) => (locale === "en" ? m.toLocaleString() : String(m));
 
 export function TelemetryChartsStack({
   aligned,
@@ -76,6 +80,9 @@ export function TelemetryChartsStack({
   showElevationCheck,
   compact = false,
 }: TelemetryChartsStackProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   const [showRpmOverlay, setShowRpmOverlay] = useState(true);
   const [isZoomed, setIsZoomed] = useState(false);
   const isMobile = useIsMobile();
@@ -283,7 +290,7 @@ export function TelemetryChartsStack({
 
     const clamped = Math.max(0, Math.min(currentAligned.maxDistance, dist));
     if (liveDistRef.current) {
-      liveDistRef.current.textContent = `${Math.round(clamped).toLocaleString()}m`;
+      liveDistRef.current.textContent = `${formatMeters(Math.round(clamped), localeRef.current)}m`;
     }
 
     // Nearest corner within 85m
@@ -323,7 +330,7 @@ export function TelemetryChartsStack({
           refs.delta.textContent = "REF";
           refs.delta.style.color = "#71717a";
         } else {
-          refs.delta.textContent = formatDelta(sample.delta, 3);
+          refs.delta.textContent = formatDelta(sample.delta, 3, localeRef.current);
           refs.delta.style.color =
             sample.delta < -0.002 ? "#34d399" : sample.delta > 0.002 ? "#f87171" : "#d4d4d8";
         }
@@ -386,16 +393,18 @@ export function TelemetryChartsStack({
     const has2026Plus = drivers.some((d) => d.seasonYear != null && d.seasonYear >= 2026);
     const allActiveAeroZones =
       drivers.length > 0 && drivers.every((d) => d.aeroMode === "active-aero-zones");
-    const brakeGridTitle =
-      hasPre2026 && has2026Plus
-        ? "BRAKE · SM26 / DRS"
-        : has2026Plus
-          ? allActiveAeroZones
-            ? "BRAKE · SM ZONES"
-            : "BRAKE · SM / AA"
-          : hasPre2026
-            ? "BRAKE · DRS"
-            : "BRAKE · AA/DRS";
+    const brakeGridTitle = t("lab.charts.grid.brake", locale, {
+      tag:
+        hasPre2026 && has2026Plus
+          ? "SM26 / DRS"
+          : has2026Plus
+            ? allActiveAeroZones
+              ? t("lab.charts.grid.smZones", locale)
+              : "SM / AA"
+            : hasPre2026
+              ? "DRS"
+              : "AA/DRS",
+    });
     const aeroAxisTick =
       hasPre2026 && has2026Plus
         ? "SM/DRS"
@@ -405,16 +414,20 @@ export function TelemetryChartsStack({
             ? "DRS"
             : "AA";
 
-    pushGrid("speed", "SPEED km/h", 178);
-    pushGrid("delta", `DELTA vs ${refDriver?.displayCode ?? "REF"} (s)`, 88);
-    pushGrid("throttle", "THROTTLE %", 70);
+    pushGrid("speed", t("lab.charts.grid.speed", locale), 178);
+    pushGrid("delta", t("lab.charts.grid.delta", locale, { ref: refDriver?.displayCode ?? "REF" }), 88);
+    pushGrid("throttle", t("lab.charts.grid.throttle", locale), 70);
     pushGrid("brake", brakeGridTitle, 56);
-    pushGrid("gear", showRpmOverlay && hasRpmData ? "GEAR (1–8) · RPM" : "GEAR (1–8)", 88);
+    pushGrid(
+      "gear",
+      showRpmOverlay && hasRpmData ? t("lab.charts.grid.gearRpm", locale) : t("lab.charts.grid.gear", locale),
+      88,
+    );
     if (renderDirtyAirGrid) {
-      pushGrid("dirtyAir", "GAP AHEAD (m) · <80m DIRTY AIR", 76);
+      pushGrid("dirtyAir", t("lab.charts.grid.gap", locale), 76);
     }
     if (renderElevationGrid) {
-      pushGrid("elevation", "ELEVATION QA (m)", 76);
+      pushGrid("elevation", t("lab.charts.grid.elev", locale), 76);
     }
 
     // Compact keeps the first two lanes (speed, delta); later lanes are built then dropped below.
@@ -446,7 +459,7 @@ export function TelemetryChartsStack({
               fontSize: 10,
               fontFamily: AXIS_FONT,
               margin: 6,
-              formatter: formatDistAxis,
+              formatter: (val: number) => formatDistAxis(val, locale),
             }
           : { show: false },
     }));
@@ -569,7 +582,7 @@ export function TelemetryChartsStack({
         fontSize: isMobile ? 8.5 : 9.5,
         fontFamily: AXIS_FONT,
         margin: isMobile ? 4 : 8,
-        formatter: (val: number) => `${val > 0 ? "+" : ""}${val.toFixed(2)}`,
+        formatter: (val: number) => `${val > 0 ? "+" : ""}${formatNumber(val, 2, locale)}`,
       },
     });
 
@@ -705,7 +718,7 @@ export function TelemetryChartsStack({
         margin: isMobile ? 4 : 8,
         formatter: (val: number) => {
           if (Math.abs(val) < 0.05) return "0";
-          if (Math.abs(val - 1) < 0.05) return "BRK";
+          if (Math.abs(val - 1) < 0.05) return t("lab.charts.cockpit.brk", locale);
           if (Math.abs(val - 1.5) < 0.05) return aeroAxisTick;
           return "";
         },
@@ -1110,6 +1123,7 @@ export function TelemetryChartsStack({
     gridLeft,
     gridRight,
     compact,
+    locale,
   ]);
 
   const hasChartData = Boolean(aligned && drivers.length > 0);
@@ -1189,7 +1203,7 @@ export function TelemetryChartsStack({
     if (!chart || !hasChartData) return;
     if (loading) {
       chart.showLoading("default", {
-        text: "Syncing telemetry...",
+        text: t("lab.charts.cockpit.syncing", locale),
         color: "#e10600",
         textColor: "#a1a1aa",
         maskColor: "rgba(8, 9, 12, 0.65)",
@@ -1199,7 +1213,7 @@ export function TelemetryChartsStack({
       chart.resize();
       chart.setOption(cockpitOption, { notMerge: true, lazyUpdate: true });
     }
-  }, [cockpitOption, canvasHeight, loading, hasChartData]);
+  }, [cockpitOption, canvasHeight, loading, hasChartData, locale]);
 
   // Incrementally sync mobile inside-zoom lock & corner label thinning without disrupting active slider drag
   useEffect(() => {
@@ -1358,13 +1372,13 @@ export function TelemetryChartsStack({
     });
     const watermarked = await stampWatermarkOnDataUrl(
       url,
-      chartWatermarkContext(`Cockpit · ${driverCodes || "lap"} · ${suffix}`),
+      chartWatermarkContext(`${t("lab.charts.cockpit.watermark", locale)} · ${driverCodes || "lap"} · ${suffix}`),
     );
     const link = document.createElement("a");
     link.href = watermarked ?? url;
     link.download = `slipstream-cockpit-${driverCodes || "lap"}-${suffix}.png`;
     link.click();
-  }, [sessionName, drivers]);
+  }, [sessionName, drivers, locale]);
 
   if (loading && !aligned) {
     return (
@@ -1380,11 +1394,8 @@ export function TelemetryChartsStack({
     return (
       <Card className="flex min-h-[420px] flex-col items-center justify-center gap-2 p-8 text-center">
         <Activity className="h-7 w-7 text-zinc-600" />
-        <p className="text-sm font-medium text-zinc-300">No telemetry channels loaded</p>
-        <p className="max-w-sm text-xs text-zinc-500">
-          Pick one or more drivers with a timed lap to render synchronized speed, delta, throttle,
-          brake, active aero, and gear traces.
-        </p>
+        <p className="text-sm font-medium text-zinc-300">{t("lab.charts.cockpit.emptyTitle", locale)}</p>
+        <p className="max-w-sm text-xs text-zinc-500">{t("lab.charts.cockpit.emptyBody", locale)}</p>
       </Card>
     );
   }
@@ -1405,7 +1416,7 @@ export function TelemetryChartsStack({
         <div className="flex flex-wrap items-center gap-1.5">
           <Activity className="h-3.5 w-3.5 text-red-400 shrink-0" />
           <span className="font-display text-xs font-semibold tracking-tight text-zinc-100">
-            Telemetry Cockpit
+            {t("lab.charts.cockpit.title", locale)}
           </span>
 
           <div className="ml-1 flex flex-wrap items-center gap-1.5">
@@ -1441,9 +1452,9 @@ export function TelemetryChartsStack({
               variant={elevationQa.isAligned ? "success" : "warning"}
               className="px-1.5 py-0 font-mono text-xs"
             >
-              {elevationQa.isAligned
-                ? `Elev ✓ Δ${elevationQa.meanAbsDiff.toFixed(1)}m`
-                : `Elev Offset Δ${elevationQa.meanAbsDiff.toFixed(1)}m`}
+              {t(elevationQa.isAligned ? "lab.charts.cockpit.elevOk" : "lab.charts.cockpit.elevOffset", locale, {
+                v: formatNumber(elevationQa.meanAbsDiff, 1, locale),
+              })}
             </Badge>
           )}
         </div>
@@ -1459,7 +1470,7 @@ export function TelemetryChartsStack({
                   ? "border-amber-500/35 bg-amber-500/12 text-amber-300"
                   : "border-white/10 bg-white/[0.03] text-zinc-500 hover:text-zinc-300",
               )}
-              title="Toggle Engine RPM overlay on Gear axis"
+              title={t("lab.charts.cockpit.rpmToggle", locale)}
             >
               RPM
             </button>
@@ -1473,10 +1484,10 @@ export function TelemetryChartsStack({
               "h-6 px-2 font-mono text-xs",
               isZoomed ? "border-red-500/40 text-red-200" : "text-zinc-400 hover:text-zinc-100",
             )}
-            title="Reset distance zoom"
+            title={t("lab.charts.cockpit.resetZoomTitle", locale)}
           >
             <RotateCcw className="h-3 w-3" />
-            Reset Zoom
+            {t("lab.charts.cockpit.resetZoom", locale)}
           </Button>
 
           <Button
@@ -1484,7 +1495,7 @@ export function TelemetryChartsStack({
             size="sm"
             onClick={handleExportPng}
             className="h-6 px-2 font-mono text-xs text-zinc-400 hover:text-zinc-100"
-            title="Export full telemetry cockpit sheet as high-DPI PNG"
+            title={t("lab.charts.cockpit.pngTitle", locale)}
           >
             <Download className="h-3 w-3" />
             PNG
@@ -1501,7 +1512,7 @@ export function TelemetryChartsStack({
         >
           <div className="flex shrink-0 items-center justify-between gap-2 md:justify-start">
             <span className="shrink-0 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-xs font-semibold text-zinc-400">
-              LAP BASELINE
+              {t("lab.charts.cockpit.baseline", locale)}
             </span>
           </div>
 
@@ -1523,7 +1534,7 @@ export function TelemetryChartsStack({
                       style={{ backgroundColor: drv.traceColor }}
                     />
                     <strong className="text-zinc-100">{drv.displayCode}</strong>
-                    <span className="font-semibold text-white">{formatLapTime(lapT)}</span>
+                    <span className="font-semibold text-white">{formatLapTime(lapT, locale)}</span>
                     {lapDelta != null && (
                       <span
                         className={cn(
@@ -1535,7 +1546,7 @@ export function TelemetryChartsStack({
                               : "text-zinc-400",
                         )}
                       >
-                        {formatDelta(lapDelta, 3)}
+                        {formatDelta(lapDelta, 3, locale)}
                       </span>
                     )}
                   </div>
@@ -1560,7 +1571,7 @@ export function TelemetryChartsStack({
         >
           <div className="flex shrink-0 items-center gap-1.5">
             <span className="text-xs font-semibold text-zinc-500">
-              DIST
+              {t("lab.charts.cockpit.dist", locale)}
             </span>
             <span ref={liveDistRef} className="min-w-[50px] font-bold text-white">
               0m
@@ -1602,7 +1613,7 @@ export function TelemetryChartsStack({
                       ref={(el) => setDriverReadoutRef(drv.slotId, "delta", el)}
                       className="min-w-[44px] text-right font-semibold"
                     >
-                      {drv.isReference ? "REF" : "0.000s"}
+                      {drv.isReference ? "REF" : `${formatNumber(0, 3, locale)}s`}
                     </span>
                   </div>
 
@@ -1625,7 +1636,7 @@ export function TelemetryChartsStack({
                         ref={(el) => setDriverReadoutRef(drv.slotId, "brake", el)}
                         className="rounded px-1 py-0 text-xs font-bold"
                       >
-                        BRK
+                        {t("lab.charts.cockpit.brk", locale)}
                       </span>
                       <span
                         ref={(el) => setDriverReadoutRef(drv.slotId, "drs", el)}
@@ -1660,10 +1671,10 @@ export function TelemetryChartsStack({
       {((showDirtyAirChannel && !hasDirtyAirData) || (showElevationCheck && !hasElevationData)) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] bg-surface-sunken px-3 py-1.5 text-xs text-zinc-500">
           {showDirtyAirChannel && !hasDirtyAirData && (
-            <span>Dirty Air: No car within 250m (or channel omitted) on selected laps.</span>
+            <span>{t("lab.charts.cockpit.dirtyAirNone", locale)}</span>
           )}
           {showElevationCheck && !hasElevationData && (
-            <span>Elevation QA: Z-coordinate channel is flat or omitted for this session.</span>
+            <span>{t("lab.charts.cockpit.elevNone", locale)}</span>
           )}
         </div>
       )}

@@ -1,7 +1,9 @@
 import { Fragment, type ReactNode } from "react";
 import { SimpleTooltip } from "@/components/ui/tooltip";
-import { TELEMETRY_GLOSSARY } from "@/lib/telemetry-glossary";
+import { type Locale } from "@/lib/i18n";
+import { TELEMETRY_GLOSSARY, lookupGlossary } from "@/lib/telemetry-glossary";
 import { cn } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 /** Alternative spellings that should resolve to a glossary entry. */
 const ALIASES: Record<string, string> = {
@@ -17,11 +19,11 @@ const ALIASES: Record<string, string> = {
   "g-force": "G-force",
 };
 
-const BY_TERM = new Map(TELEMETRY_GLOSSARY.map((entry) => [entry.term, entry.meaning]));
+const LAB_TERMS = new Set(TELEMETRY_GLOSSARY.map((entry) => entry.term));
 
-export function glossaryMeaning(word: string): string | null {
+export function glossaryMeaning(word: string, locale: Locale = "en"): string | null {
   const key = ALIASES[word.trim().toLowerCase()] ?? word.trim();
-  return BY_TERM.get(key) ?? null;
+  return LAB_TERMS.has(key) ? lookupGlossary(key, locale) : null;
 }
 
 /**
@@ -29,8 +31,9 @@ export function glossaryMeaning(word: string): string | null {
  * words render unchanged so it is always safe to wrap.
  */
 export function Term({ children, word, className }: { children: ReactNode; word?: string; className?: string }) {
+  const locale = useSlipstreamStore((s) => s.language);
   const label = word ?? (typeof children === "string" ? children : "");
-  const meaning = glossaryMeaning(label);
+  const meaning = glossaryMeaning(label, locale);
   if (!meaning) return <>{children}</>;
   return (
     <SimpleTooltip

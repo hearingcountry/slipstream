@@ -17,6 +17,10 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Term } from "@/components/ui/term";
 import { cn, formatDelta, formatLapTime } from "@/lib/utils";
+import { compoundName, formatNumber, t, type Locale } from "@/lib/i18n";
+
+/** Meters as a whole number: English keeps the grouped text, Indonesian has no thousands separator. */
+const formatMeters = (m: number, locale: Locale) => (locale === "en" ? m.toLocaleString() : String(m));
 
 // ============================================================================
 // Side-by-Side Driver Telemetry Summary KPI Cards + Speed-Regime Pace DNA
@@ -45,6 +49,7 @@ export function DriverTelemetryKpiCards({
   straightModeZoneCount,
   loading = false,
 }: DriverTelemetryKpiCardsProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const entrantByCode = useMemo(
     () => new Map(entrants.map((e) => [e.driverCode.toUpperCase(), e])),
     [entrants],
@@ -118,15 +123,15 @@ export function DriverTelemetryKpiCards({
 
           const aeroTileTitle =
             drv.aeroMode === "active-aero-zones"
-              ? "Shifts / SM"
+              ? t("lab.charts.kpi.shiftsSm", locale)
               : drvYear < 2026
-                ? "Shifts / DRS"
-                : "Shifts / AA";
+                ? t("lab.charts.kpi.shiftsDrs", locale)
+                : t("lab.charts.kpi.shiftsAa", locale);
           const aeroSubText =
             drv.aeroMode === "active-aero-zones"
               ? straightModeZoneCount != null && straightModeZoneCount > 0
-                ? `SM Zones (${straightModeZoneCount})`
-                : "SM Zones"
+                ? t("lab.charts.kpi.smZonesN", locale, { n: straightModeZoneCount })
+                : t("lab.charts.kpi.smZones", locale)
               : drvYear < 2026
                 ? `DRS ${stats.drsActivePct.toFixed(0)}%`
                 : `AA/SM ${stats.drsActivePct.toFixed(0)}%`;
@@ -221,8 +226,8 @@ export function DriverTelemetryKpiCards({
                       </div>
                       <p className="mt-0.5 truncate text-xs text-zinc-500">
                         {isCrossYear ? `${drvYear} · ` : ""}
-                        {drv.team || "Constructor"} · Lap {drv.lapNumber}
-                        {drv.isTeammateSecondary ? " · Alt Trace" : ""}
+                        {drv.team || t("lab.charts.kpi.constructor", locale)} · {t("lab.charts.kpi.lapN", locale, { n: drv.lapNumber })}
+                        {drv.isTeammateSecondary ? ` · ${t("lab.charts.kpi.altTrace", locale)}` : ""}
                       </p>
                     </div>
                   </div>
@@ -235,13 +240,13 @@ export function DriverTelemetryKpiCards({
                         color: compoundStyle.text,
                         borderColor: compoundStyle.border,
                       }}
-                      title={compoundKey}
+                      title={compoundName(compoundKey, locale)}
                     >
                       {compoundStyle.short}
                     </span>
                     {tyreAge != null && (
                       <Badge variant="mono" className="px-1.5 py-0 text-xs">
-                        {tyreAge <= 1 ? "NEW" : `${Math.round(tyreAge)}L`}
+                        {tyreAge <= 1 ? t("lab.charts.kpi.tyreNew", locale) : `${Math.round(tyreAge)}L`}
                       </Badge>
                     )}
                   </div>
@@ -252,7 +257,7 @@ export function DriverTelemetryKpiCards({
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div className="flex items-baseline gap-2">
                       <span className="font-mono text-lg font-bold tracking-tight text-white tabular-nums">
-                        {formatLapTime(lapTime)}
+                        {formatLapTime(lapTime, locale)}
                       </span>
                       {lapDelta != null && (
                         <span
@@ -265,7 +270,7 @@ export function DriverTelemetryKpiCards({
                                 : "text-zinc-400",
                           )}
                         >
-                          {formatDelta(lapDelta, 3)}
+                          {formatDelta(lapDelta, 3, locale)}
                         </span>
                       )}
                     </div>
@@ -288,7 +293,7 @@ export function DriverTelemetryKpiCards({
                           )}
                         >
                           <span className="mr-0.5 text-zinc-500">{sec.label}</span>
-                          {sec.val != null ? sec.val.toFixed(3) : "—"}
+                          {sec.val != null ? formatNumber(sec.val, 3, locale) : "—"}
                         </span>
                       ))}
                     </div>
@@ -301,11 +306,11 @@ export function DriverTelemetryKpiCards({
                         <span className="inline-flex items-center gap-1 text-zinc-400">
                           <Sparkles className="h-3 w-3 text-purple-400" />
                           <span>
-                            Ideal <strong className="text-zinc-200">{formatLapTime(ideal.idealLapSec)}</strong>
+                            Ideal <strong className="text-zinc-200">{formatLapTime(ideal.idealLapSec, locale)}</strong>
                           </span>
                           {potentialVsSelected != null && potentialVsSelected < -0.002 && (
                             <span className="text-emerald-400">
-                              · {formatDelta(potentialVsSelected, 3)} potential
+                              {t("lab.charts.kpi.potential", locale, { delta: formatDelta(potentialVsSelected, 3, locale) })}
                             </span>
                           )}
                         </span>
@@ -319,19 +324,19 @@ export function DriverTelemetryKpiCards({
                             className="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/12 px-1.5 py-0 text-xs font-semibold text-amber-300"
                             title={
                               stats.primaryAheadDriver
-                                ? `Primarily behind ${stats.primaryAheadDriver}`
-                                : "Portion of lap within 80m of car ahead"
+                                ? t("lab.charts.kpi.behind", locale, { code: stats.primaryAheadDriver })
+                                : t("lab.charts.kpi.dirtyAirTip", locale)
                             }
                           >
                             <Wind className="h-2.5 w-2.5" />
-                            <Term word="dirty air">Dirty air</Term> {stats.dirtyAirPct.toFixed(0)}%
+                            <Term word="dirty air">{t("lab.charts.kpi.dirtyAir", locale)}</Term> {stats.dirtyAirPct.toFixed(0)}%
                             {stats.minGapAheadM != null
-                              ? ` · Min ${Math.round(stats.minGapAheadM)}m`
+                              ? t("lab.charts.kpi.minGap", locale, { m: Math.round(stats.minGapAheadM) })
                               : ""}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0 text-xs text-emerald-300">
-                            Clean Air
+                            {t("lab.charts.kpi.cleanAir", locale)}
                           </span>
                         )
                       )}
@@ -343,7 +348,7 @@ export function DriverTelemetryKpiCards({
                 <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   <div className="min-w-0 rounded-lg border border-white/[0.06] bg-surface-raised px-2 py-1.5 sm:px-2.5">
                     <div className="truncate text-xs text-zinc-500 sm:text-xs">
-                      Top Speed
+                      {t("lab.charts.kpi.topSpeed", locale)}
                     </div>
                     <div
                       className={cn(
@@ -357,22 +362,22 @@ export function DriverTelemetryKpiCards({
                       </span>
                     </div>
                     <div className="truncate font-mono text-xs text-zinc-500 tabular-nums sm:text-xs">
-                      Avg {Math.round(stats.avgSpeedKph)} · Min {Math.round(stats.minSpeedKph)}
+                      {t("lab.charts.kpi.avgMin", locale, { avg: Math.round(stats.avgSpeedKph), min: Math.round(stats.minSpeedKph) })}
                     </div>
                   </div>
 
                   <div className="min-w-0 rounded-lg border border-white/[0.06] bg-surface-raised px-2 py-1.5 sm:px-2.5">
                     <div className="truncate text-xs text-zinc-500 sm:text-xs">
-                      Peak G
+                      {t("lab.charts.kpi.peakG", locale)}
                     </div>
                     <div className="mt-0.5 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
-                      {stats.peakLatG != null ? `${stats.peakLatG.toFixed(1)}G` : "—"}
+                      {stats.peakLatG != null ? `${formatNumber(stats.peakLatG, 1, locale)}G` : "—"}
                       <span className="ml-1 text-xs font-normal text-zinc-500 sm:text-xs">
-                        lat
+                        {t("lab.charts.kpi.lat", locale)}
                       </span>
                     </div>
                     <div className="truncate font-mono text-xs text-zinc-500 tabular-nums sm:text-xs">
-                      Brk {stats.peakBrakeG != null ? `${stats.peakBrakeG.toFixed(1)}G` : "—"}
+                      {t("lab.charts.kpi.brk", locale, { v: stats.peakBrakeG != null ? `${formatNumber(stats.peakBrakeG, 1, locale)}G` : "—" })}
                     </div>
                   </div>
 
@@ -383,7 +388,7 @@ export function DriverTelemetryKpiCards({
                     <div className="mt-0.5 font-mono text-xs font-bold text-zinc-100 tabular-nums sm:text-sm">
                       {stats.gearChanges}
                       <span className="ml-1 text-xs font-normal text-zinc-500 sm:text-xs">
-                        shifts
+                        {t("lab.charts.kpi.shifts", locale)}
                       </span>
                     </div>
                     <div className="truncate font-mono text-xs text-cyan-400 tabular-nums sm:text-xs">
@@ -396,19 +401,19 @@ export function DriverTelemetryKpiCards({
                 <div className="space-y-1.5 pt-0.5">
                   {[
                     {
-                      label: "Full Throttle",
+                      label: t("lab.charts.kpi.fullThrottle", locale),
                       pct: stats.fullThrottlePct,
                       barClass: "bg-emerald-400",
                       textClass: "text-emerald-300",
                     },
                     {
-                      label: "Braking",
+                      label: t("lab.charts.kpi.braking", locale),
                       pct: stats.brakingPct,
                       barClass: "bg-red-500",
                       textClass: "text-red-300",
                     },
                     {
-                      label: "Coasting",
+                      label: t("lab.charts.kpi.coasting", locale),
                       pct: stats.coastingPct,
                       barClass: "bg-amber-400",
                       textClass: "text-amber-300",
@@ -418,7 +423,7 @@ export function DriverTelemetryKpiCards({
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-zinc-400">{bar.label}</span>
                         <span className={cn("font-mono font-semibold tabular-nums", bar.textClass)}>
-                          {bar.pct.toFixed(1)}%
+                          {formatNumber(bar.pct, 1, locale)}%
                         </span>
                       </div>
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
@@ -443,14 +448,14 @@ export function DriverTelemetryKpiCards({
             <div className="flex items-center gap-2">
               <Gauge className="h-3.5 w-3.5 text-red-400" />
               <span className="font-display text-xs font-semibold text-zinc-200">
-                Where the time is won or lost vs {refDriver.displayCode}
+                {t("lab.charts.kpi.dnaTitle", locale, { ref: refDriver.displayCode })}
               </span>
               <Badge variant="mono" className="px-1.5 py-0 text-xs text-zinc-400">
-                {compareDna[0].source === "sections" ? "By circuit section" : "By speed band"}
+                {compareDna[0].source === "sections" ? t("lab.charts.kpi.bySection", locale) : t("lab.charts.kpi.bySpeed", locale)}
               </Badge>
             </div>
             <span className="font-mono text-xs text-zinc-500">
-              Negative = faster than {refDriver.displayCode} · Positive = slower
+              {t("lab.charts.kpi.dnaHint", locale, { ref: refDriver.displayCode })}
             </span>
           </div>
 
@@ -475,7 +480,7 @@ export function DriverTelemetryKpiCards({
                           : "text-zinc-400",
                     )}
                   >
-                    Net {formatDelta(drvDna.totalDeltaSec, 3)}
+                    {t("lab.charts.kpi.net", locale, { delta: formatDelta(drvDna.totalDeltaSec, 3, locale) })}
                   </span>
                 </div>
 
@@ -494,7 +499,7 @@ export function DriverTelemetryKpiCards({
                       >
                         <div className="flex items-center justify-between gap-1 text-xs">
                           <span className="font-semibold text-zinc-300 truncate">
-                            {bucket.regime}
+                            {t(`lab.charts.regime.${bucket.regime}`, locale)}
                           </span>
                           <span className="font-mono text-xs text-zinc-500 tabular-nums">
                             {bucket.pctLap.toFixed(0)}%
@@ -511,7 +516,7 @@ export function DriverTelemetryKpiCards({
                                 : "text-zinc-400",
                           )}
                         >
-                          {formatDelta(bucket.deltaSec, 3)}
+                          {formatDelta(bucket.deltaSec, 3, locale)}
                         </div>
 
                         {/* Center-zero diverging bar */}
@@ -561,6 +566,7 @@ export function CornerAnalysisTable({
   onInspectCorner,
   loading = false,
 }: CornerAnalysisTableProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const setHoverDistance = useSlipstreamStore((s) => s.setHoverDistance);
   const setTelemetryZoomRange = useSlipstreamStore((s) => s.setTelemetryZoomRange);
 
@@ -580,7 +586,7 @@ export function CornerAnalysisTable({
     const cols: ColumnDef<CornerComparisonRow, unknown>[] = [
       {
         accessorKey: "cornerNumber",
-        header: "Corner",
+        header: t("lab.charts.corner.colCorner", locale),
         cell: ({ row }) => (
           <div className="inline-flex items-center gap-1.5">
             <Badge variant="mono" className="min-w-[36px] justify-center font-bold text-zinc-100">
@@ -591,10 +597,10 @@ export function CornerAnalysisTable({
       },
       {
         accessorKey: "distance",
-        header: "Distance",
+        header: t("lab.charts.corner.colDistance", locale),
         cell: ({ row }) => (
           <span className="font-mono text-zinc-400 tabular-nums">
-            {row.original.distance.toLocaleString()} m
+            {formatMeters(row.original.distance, locale)} m
           </span>
         ),
       },
@@ -687,7 +693,7 @@ export function CornerAnalysisTable({
               )}
             >
               {sign}
-              {delta.toFixed(1)} km/h
+              {formatNumber(delta, 1, locale)} km/h
             </span>
           );
         },
@@ -741,7 +747,7 @@ export function CornerAnalysisTable({
               )}
             >
               {sign}
-              {delta.toFixed(1)}
+              {formatNumber(delta, 1, locale)}
             </span>
           );
         },
@@ -752,7 +758,7 @@ export function CornerAnalysisTable({
       id: "braking",
       accessorFn: (row) =>
         d1 ? row.metrics[d1.slotId]?.brakingBeforeCornerM ?? -1 : -1,
-      header: "Braking Point",
+      header: t("lab.charts.corner.colBraking", locale),
       cell: ({ row }) => {
         const items = drivers.map((drv) => {
           const m = row.original.metrics[drv.slotId];
@@ -771,7 +777,7 @@ export function CornerAnalysisTable({
               className="font-mono text-xs text-emerald-400 border-emerald-500/25"
             >
               <Zap className="h-2.5 w-2.5" />
-              Flat Out
+              {t("lab.charts.corner.flatOut", locale)}
             </Badge>
           );
         }
@@ -787,7 +793,7 @@ export function CornerAnalysisTable({
                   className="h-1.5 w-1.5 rounded-full"
                   style={{ backgroundColor: item.color }}
                 />
-                {item.beforeM != null ? `${item.beforeM}m` : "Flat"}
+                {item.beforeM != null ? `${item.beforeM}m` : t("lab.charts.corner.flat", locale)}
               </span>
             ))}
           </div>
@@ -799,7 +805,7 @@ export function CornerAnalysisTable({
       cols.push({
         id: "fastest",
         accessorKey: "fastestDriverCode",
-        header: "Fastest Apex",
+        header: t("lab.charts.corner.colFastest", locale),
         cell: ({ row }) => {
           const code = row.original.fastestDriverCode;
           const slotId = row.original.fastestSlotId;
@@ -821,7 +827,7 @@ export function CornerAnalysisTable({
     }
 
     return cols;
-  }, [drivers, d1, d2, d3]);
+  }, [drivers, d1, d2, d3, locale]);
 
   return (
     <Card>
@@ -829,23 +835,33 @@ export function CornerAnalysisTable({
         <div>
           <div className="flex items-center gap-2">
             <CornerDownRight className="h-4 w-4 text-red-400" />
-            <CardTitle>Corner-by-corner <Term word="apex">apex</Term> &amp; braking analysis</CardTitle>
+            <CardTitle>
+              {(() => {
+                const [before, after] = t("lab.charts.corner.title", locale).split("{apex}");
+                return (
+                  <>
+                    {before}
+                    <Term word="apex">apex</Term>
+                    {after}
+                  </>
+                );
+              })()}
+            </CardTitle>
             {rows.length > 0 && (
               <Badge variant="mono" className="text-xs">
-                {rows.length} Corners
+                {t("lab.charts.corner.count", locale, { n: rows.length })}
               </Badge>
             )}
           </div>
           <CardDescription className="mt-0.5">
-            Speed at the middle of each corner, the speed going in and coming out, the gear used and
-            where each driver started braking. Click a row to zoom the chart onto that corner.
+            {t("lab.charts.corner.desc", locale)}
           </CardDescription>
         </div>
 
         <div className="flex items-center gap-2 text-xs text-zinc-400">
           <span className="inline-flex items-center gap-1">
             <Target className="h-3.5 w-3.5 text-emerald-400" />
-            Click row to zoom & inspect
+            {t("lab.charts.corner.hint", locale)}
           </span>
         </div>
       </CardHeader>
@@ -865,7 +881,7 @@ export function CornerAnalysisTable({
             initialSorting={[{ id: "cornerNumber", desc: false }]}
             compact
             onRowClick={handleRowClick}
-            emptyMessage="Corner geometry metadata (corners.json) is not available for this session."
+            emptyMessage={t("lab.charts.corner.empty", locale)}
           />
         )}
       </CardContent>

@@ -11,6 +11,7 @@ import {
   type AlignedTelemetryBundle,
 } from "@/lib/telemetry-math";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { formatNumber, t } from "@/lib/i18n";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -58,6 +59,7 @@ export function GgTractionCircle({
   loading = false,
   headerSwitcher,
 }: GgTractionCircleProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<ECharts | null>(null);
   const alignedRef = useRef(aligned);
@@ -144,20 +146,21 @@ export function GgTractionCircle({
           const lon = v[1];
           const comb = Math.hypot(lat, lon);
           const distStr = typeof v[2] === "number" ? ` · ${v[2]}m` : "";
+          const signed = (g: number) => `${g >= 0 ? "+" : ""}${formatNumber(g, 2, locale)}G`;
           return `<div>
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
               <span style="width:7px;height:7px;border-radius:999px;background:${item.color};display:inline-block;"></span>
               <strong style="color:#fff;">${item.seriesName ?? ""}</strong>
               <span style="color:#9ca3af;font-size:10px;">${distStr}</span>
             </div>
-            <div>Lat: <strong>${lat >= 0 ? "+" : ""}${lat.toFixed(2)}G</strong> · Lon: <strong>${lon >= 0 ? "+" : ""}${lon.toFixed(2)}G</strong></div>
-            <div style="color:#a1a1aa;font-size:10px;">Combined: ${comb.toFixed(2)}G</div>
+            <div>${t("lab.gg.tipLat", locale)}: <strong>${signed(lat)}</strong> · ${t("lab.gg.tipLon", locale)}: <strong>${signed(lon)}</strong></div>
+            <div style="color:#a1a1aa;font-size:10px;">${t("lab.gg.tipCombined", locale)}: ${formatNumber(comb, 2, locale)}G</div>
           </div>`;
         },
       },
       xAxis: {
         type: "value",
-        name: "Lat G",
+        name: t("lab.gg.axisLat", locale),
         nameLocation: "middle",
         nameGap: 18,
         nameTextStyle: { color: "#71717a", fontSize: 9.5, fontFamily: AXIS_FONT },
@@ -174,7 +177,7 @@ export function GgTractionCircle({
       },
       yAxis: {
         type: "value",
-        name: "Lon G",
+        name: t("lab.gg.axisLon", locale),
         nameLocation: "end",
         nameGap: 6,
         nameTextStyle: { color: "#71717a", fontSize: 9.5, fontFamily: AXIS_FONT },
@@ -212,7 +215,7 @@ export function GgTractionCircle({
         ...driverScatterSeries,
         {
           id: "gg-live-cursor",
-          name: "Live Position",
+          name: t("lab.gg.livePosition", locale),
           type: "scatter",
           animation: false,
           z: 20,
@@ -234,7 +237,7 @@ export function GgTractionCircle({
         },
       ],
     };
-  }, [driversWithAcc, axisBound]);
+  }, [driversWithAcc, axisBound, locale]);
 
   const hasAccData = driversWithAcc.length > 0;
 
@@ -332,12 +335,12 @@ export function GgTractionCircle({
           {headerSwitcher ?? (
             <span className="inline-flex items-center gap-1.5 font-display text-xs font-semibold text-zinc-100">
               <Disc className="h-3.5 w-3.5 text-red-400" />
-              G-G Friction Ellipse
+              {t("lab.gg.title", locale)}
             </span>
           )}
         </div>
         <Badge variant="mono" className="text-xs px-1.5 py-0">
-          1G–5G Rings
+          {t("lab.gg.rings", locale)}
         </Badge>
       </CardHeader>
 
@@ -350,21 +353,18 @@ export function GgTractionCircle({
           ) : !hasAccData ? (
             <div className="flex h-[310px] flex-col items-center justify-center gap-2 px-6 text-center text-xs text-zinc-500">
               <ShieldAlert className="h-6 w-6 opacity-45" />
-              <p className="font-medium text-zinc-300">G-Force channels unavailable</p>
-              <p className="text-xs text-zinc-500">
-                This session telemetry payload does not include longitudinal (acc_x) and lateral
-                (acc_y) acceleration channels.
-              </p>
+              <p className="font-medium text-zinc-300">{t("lab.gg.unavailable", locale)}</p>
+              <p className="text-xs text-zinc-500">{t("lab.gg.unavailableDesc", locale)}</p>
             </div>
           ) : (
             <div className="relative mx-auto aspect-square w-full max-w-[330px]">
               <div ref={chartContainerRef} className="h-full w-full" />
               {/* Subtle quadrant directional guides */}
               <span className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 text-xs text-emerald-400/70">
-                Accel (+G)
+                {t("lab.gg.accel", locale)}
               </span>
               <span className="pointer-events-none absolute left-1/2 bottom-1 -translate-x-1/2 text-xs text-red-400/70">
-                Braking (−G)
+                {t("lab.gg.braking", locale)}
               </span>
             </div>
           )}
@@ -374,8 +374,8 @@ export function GgTractionCircle({
         {driversWithAcc.length > 0 && (
           <div className="border-t border-white/[0.07] bg-surface-sunken px-3 py-2.5 space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-semibold text-zinc-500">
-              <span>Traction Envelope Peaks</span>
-              <span className="font-mono text-zinc-600">Hover cockpit to track live dot</span>
+              <span>{t("lab.gg.peaks", locale)}</span>
+              <span className="font-mono text-zinc-600">{t("lab.gg.hover", locale)}</span>
             </div>
             <div className="space-y-1">
               {driversWithAcc.map((drv) => (
@@ -392,21 +392,21 @@ export function GgTractionCircle({
                   </span>
                   <div className="flex items-center gap-2 text-xs sm:gap-3">
                     <span className="text-zinc-400">
-                      Lat{" "}
+                      {t("lab.gg.lat", locale)}{" "}
                       <strong className="text-zinc-100">
-                        {drv.stats.peakLatG != null ? `${drv.stats.peakLatG.toFixed(2)}G` : "—"}
+                        {drv.stats.peakLatG != null ? `${formatNumber(drv.stats.peakLatG, 2, locale)}G` : "—"}
                       </strong>
                     </span>
                     <span className="text-zinc-400">
-                      Brk{" "}
+                      {t("lab.gg.brk", locale)}{" "}
                       <strong className="text-red-300">
-                        {drv.stats.peakBrakeG != null ? `${drv.stats.peakBrakeG.toFixed(2)}G` : "—"}
+                        {drv.stats.peakBrakeG != null ? `${formatNumber(drv.stats.peakBrakeG, 2, locale)}G` : "—"}
                       </strong>
                     </span>
                     <span className="text-zinc-400">
-                      Acc{" "}
+                      {t("lab.gg.acc", locale)}{" "}
                       <strong className="text-emerald-300">
-                        {drv.stats.peakAccelG != null ? `${drv.stats.peakAccelG.toFixed(2)}G` : "—"}
+                        {drv.stats.peakAccelG != null ? `${formatNumber(drv.stats.peakAccelG, 2, locale)}G` : "—"}
                       </strong>
                     </span>
                   </div>

@@ -1,20 +1,36 @@
 import * as THREE from "three";
-import { bankRise, computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { bankRise, computeTrackside, densifyCircuit, makeBox, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
+import { makeHoardingTex } from "./nightflight-barriers";
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Circuit Zandvoort, Netherlands. Race at 15:00 local, so this is a daylight build only.
-// What makes it Zandvoort: the lap sits in a valley of dunes between the North Sea (west, see waterDeg 270 in the
-// scenery table) and a pine forest inland; the orange grandstands of the Dutch crowd; Tarzan (turn 1) with its
-// Tarzan-In stand on the outside of the hairpin; Hugenholtz (turn 3) with a smaller stand; the main grandstand on
-// the straight, opposite the pit lane.
-// Sources (public, checked 2026): Wikipedia "Zandvoort Circuit" (4.259 km, 14 turns); F1 fan guide on formula1.com
-// (dunes, orange crowd); Motorsport Magazine circuit archive (dunes as natural grandstands); Mercedes-AMG F1 article on
-// corner names (Tarzanbocht = turn 1, Hugenholtzbocht = turn 3).
-// Layout 2026: corners and straights are read from kit.circuit by number, so the scenery follows this season's
-// telemetry. Nothing is in fixed world coordinates.
+// Circuit Zandvoort, Netherlands. No RACE_LIGHT entry, so the scenery is a daylight build.
+// Signature features, with the corner each is near. Corner numbers and lap metres are from the 2026 telemetry (Dutch GP,
+// round 12, scripts/fixtures/track-lines.json). Turn names, banking and setting: Wikipedia "Circuit Zandvoort", read 2026-12-26.
+// The stand shapes, their colour, the board names and the pine belts are ours.
+//   1. Tarzan, turn 1 (a right-hander, 346 m). Wikipedia calls Tarzan and Hugenholtz "extreme banked corners" and gives no
+//      angle for Tarzan, so none is claimed. BUILT: 50 m stand, 7 rows, on the outside (left), 20 m behind the barrier.
+//   2. Arie Luyendyk bend, turn 14 (a right-hander, 3,714 m, the last corner), banked 18 degrees (Wikipedia; the road banking is
+//      in nightflight-track). BUILT: 36 m stand, 6 rows, on the outside (left), 18 m behind the barrier.
+//   3. Main straight: Wikipedia says a grandstand was added along it in the 1999-2001 rebuild. BUILT: roofed stand, 14 rows,
+//      one block every 150 m of the longest straight (623 m), on the side away from the pit lane, 16 m behind the barrier.
+//   4. Dunes and pines: the track lies "in the dunes north of Zandvoort" (Wikipedia). BUILT: dune ridges (`shape`), marram grass
+//      and scrub on them, a pine forest inland (`woods`; Wikipedia does not name the pines, they are ours) and five Recipe G
+//      pine belts behind the barrier on the sea-side stretches the forest does not reach.
+//   5. Sea side: the circuit is "near the North Sea coast line" (Wikipedia). BUILT: the sea to the west (waterDeg 270 in the
+//      scenery table) and a taller, closer wall of dune crests on that side (`duneLift`).
+// Hugenholtzbocht (turn 3, banked 19 degrees per Wikipedia) has no stand of its own: the main straight runs close outside it, so `settle` finds no room.
+// Also ours, not a signature feature: boards on posts on the outside of turn 12, 3,150 to 3,190 m (Recipe E).
+// Crowds use buildStandCrowd (the helper of Recipe A), called once for all stands; the stand body is our own, in-file.
+// Behind the barrier, per 500 m of the 4,206 m lap: 0-500 main stand to about 230 m, stand at Tarzan, pine belt from 420; 500-1000
+// pine belt to 780 and from 900; 1000-1500 belt to 1150, then the forest from about 1,200 m; 1500-2500
+// forest; 2500-3000 forest to 2,800 m, pine belt from 2,800; 3000-3500 belt to 3,040, boards at turn 12, belt 3,230-3,450; 3500-4000
+// pine belt 3,480-3,680, stand at turn 14, main stand from 3,815; 4000-4206 main stand. Layout 2026: corners and straights are read
+// from kit.circuit by number, so the scenery follows this season's telemetry. Nothing is in fixed world coordinates.
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -22,7 +38,7 @@ type Side = -1 | 1; // left, right
 interface Anchors {
   straight: [number, number]; // longest straight: start and end progress
   tarzan: number; // turn 1
-  hugenholtz: number; // turn 3
+  luyendyk: number; // turn 14, the last corner
 }
 
 const memo = new WeakMap<BuiltCircuit3D, Anchors>();
@@ -32,7 +48,7 @@ function anchors(circuit: BuiltCircuit3D): Anchors {
   if (hit) return hit;
   const at = (num: number) => (circuit.corners.find((c) => c.number === num && !c.letter) ?? circuit.corners.find((c) => c.number === num))?.progress ?? NaN;
   const longest = circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((best, z) => (!best || z.lengthM > best.lengthM ? z : best), null);
-  const out: Anchors = { straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN], tarzan: at(1), hugenholtz: at(3) };
+  const out: Anchors = { straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN], tarzan: at(1), luyendyk: at(14) };
   memo.set(circuit, out);
   return out;
 }
@@ -75,7 +91,7 @@ const duneLift = (x: number, z: number, d: number, circuit: BuiltCircuit3D) => {
 };
 /** Open ground by the track, as [from, to, metres]: the straight and the corners with stands. Forest beyond. */
 function openAreas(A: Anchors): Array<[number, number, number]> {
-  return [[A.straight[0], A.straight[1], 60], [A.tarzan - 0.012, A.tarzan + 0.012, 40], [A.hugenholtz - 0.01, A.hugenholtz + 0.01, 34]];
+  return [[A.straight[0], A.straight[1], 60], [A.tarzan - 0.012, A.tarzan + 0.012, 40], [A.luyendyk - 0.01, A.luyendyk + 0.01, 34]];
 }
 
 export const zandvoort: Venue = {
@@ -100,7 +116,7 @@ export const zandvoort: Venue = {
 };
 
 function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, ground, claim, facing, instance, keep, rand, clear, settle } = kit;
+  const { circuit, arch, ground, surface, claim, facing, instance, keep, rand, clear, settle } = kit;
   const fine = densifyCircuit(circuit, 3), sides = computeTrackside(fine, false), n = fine.frames.length;
   const A = anchors(circuit), L = circuit.totalLengthM;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
@@ -120,17 +136,7 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
   const std = (color: number | string, roughness = 0.8, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more });
   const concrete = std(0xa6a39c, 0.95), steel = std(0x59616a, 0.5, { metalness: 0.5 }), white = std(0xe6e4df, 0.6);
   const orange = std(0xe2701b, 0.6), fascia = std(0xf08a1c, 0.5), sand = std(0xffffff, 0.95);
-  const shirts = ["#e8730c", "#f08a1c", "#d35f0b", "#f6b93b", "#ffffff", "#1c1d20", "#c8742c", "#2f4c7c"], skin = ["#f0c9a4", "#d9a67c", "#a8744c", "#6e4629"];
-  const any = (list: string[]) => list[Math.floor(rand() * list.length)];
-  const crowd = std(0xffffff, 0.95, { alphaTest: 0.4, side: THREE.DoubleSide, map: keep(makeCanvasTex(512, 128, (ctx) => {
-    ctx.clearRect(0, 0, 512, 128);
-    for (let r = 0; r < 3; r++) for (let x = 4; x < 500; x += 18) {
-      if (rand() > 0.85) continue;
-      const py = r * 40 + 8;
-      ctx.fillStyle = any(shirts); ctx.fillRect(x, py + 14, 14, 40 - 14 + 8);
-      ctx.fillStyle = any(skin); ctx.beginPath(); ctx.arc(x + 7, py + 7, 6, 0, 7); ctx.fill();
-    }
-  }, true)) });
+  const seatRows: StandRow[] = []; // every seat row of every stand: buildStandCrowd fills them once, at the end
 
   // Every piece goes into one merged mesh per material, placed in its own frame first
   const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -142,18 +148,20 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
 
   /** A grandstand: rows step up and back from the barrier, orange seats, crowd on the rows. Local +z faces the track. */
   const stand = (p: number, side: Side, beyond: number, len: number, rows: number, seats: THREE.Material, roof: boolean) => {
-    const going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise, s = settle(spot(p, side, beyond), len / 2, depth + 2);
+    const going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise;
+    const s = settle(spot(p, side, beyond), len / 2, depth + 2);
     if (!s) return;
-    const at = facing(s.x, s.y, s.z, s.inX, s.inZ);
+    // The ground beside the road may stand above the road (dunes, a rise): seat the stand on the higher of the road and the ground at its front and middle
+    const base = Math.max(s.y, surface(s.x, s.z) + 0.3, surface(s.x - s.inX * depth / 2, s.z - s.inZ * depth / 2) + 0.3);
+    const at = facing(s.x, base, s.z, s.inX, s.inZ);
     for (let a = -len / 2; a <= len / 2; a += 9) for (let b = -2; b <= depth + 6; b += 8) claim(s.x - s.inX * b - s.inZ * a, s.z - s.inZ * b + s.inX * a, 8);
     put(concrete, makeBox(len, 6, depth + 1, 0, -3, -depth / 2), at); // base sunk into the ground, so it does not float on the dune slope
     put(fascia, makeBox(len, 1.1, 0.3, 0, 0.55, 0.25), at);
     for (let r = 0; r < rows; r++) {
-      const y = 1.4 + r * rise, z = -r * going, row = new THREE.PlaneGeometry(len - 2, 0.9).translate(0, y + 0.6, z - going / 2 - 0.1), uv = row.attributes.uv, shift = rand();
-      for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * (len / 18) + shift, (uv.getY(k) + (r % 3)) / 3);
+      const y = 1.4 + r * rise, z = -r * going, bench = (x: number) => new THREE.Vector3(x, y + 0.57, z - going * 0.4).applyMatrix4(at); // buildStandCrowd seats people 0.45 m below this
       put(concrete, makeBox(len, y, going, 0, y / 2, z - going / 2), at);
       put(seats, makeBox(len - 1, 0.12, going * 0.8, 0, y + 0.06, z - going / 2), at);
-      put(crowd, row, at);
+      seatRows.push({ from: bench(-len / 2 + 0.8), to: bench(len / 2 - 0.8), look: Math.atan2(s.inX, s.inZ) });
     }
     if (roof) {
       const high = top + 6.5;
@@ -178,11 +186,12 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
   const grandSide: Side = pitSide < 0 ? 1 : -1;
   for (const p of straight) stand(p, grandSide, 16, 120, 14, orange, true);
 
-  // --- Tarzan-In (turn 1) and the stand at Hugenholtz (turn 3), on the outside of each corner ---
+  // --- Tarzan (turn 1), on the outside. Hugenholtzbocht (turn 3) has no stand: its outside lies against the main straight and `settle` finds no room ---
   const tarzanSide = outside(1);
   if (Number.isFinite(A.tarzan) && tarzanSide) stand(A.tarzan, tarzanSide, 20, 50, 7, orange, false);
-  const hugSide = outside(3);
-  if (Number.isFinite(A.hugenholtz) && hugSide) stand(A.hugenholtz, hugSide, 18, 36, 5, orange, false);
+  // --- Arie Luyendyk (turn 14), the last corner, on its outside ---
+  const luyendykSide = outside(14);
+  if (Number.isFinite(A.luyendyk) && luyendykSide) stand(A.luyendyk, luyendykSide, 18, 36, 6, orange, false);
 
   // --- Marram grass tufts on the dunes (a few thousand, one draw call), and low dark scrub in the hollows; kept off the road and the stands ---
   const { minX, maxX, minZ, maxZ } = circuit.bounds, tufts: THREE.Matrix4[] = [], tuftCol: THREE.Color[] = [], scrub: THREE.Matrix4[] = [], scrubCol: THREE.Color[] = [];
@@ -204,6 +213,31 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(mergeGeometries([0, 1, 2, 3, 4, 5, 6].map((i) => blade(i * 0.9, 0.12 + 0.26 * ((i * 5) % 7) / 6, 0.6 + 0.12 * ((i * 3) % 5)))), sand, tufts, arch, tuftCol);
   instance(new THREE.IcosahedronGeometry(1, 0).translate(0, 0.5, 0), sand, scrub, arch, scrubCol);
 
+  // --- Recipe E (boards on posts), outside turn 12: 3150 to 3190 m, 4 m behind the barrier. Names are ours (makeHoardingTex) ---
+  const boardSide = outside(12), boardMat = std(0xffffff, 0.6, { map: keep(makeHoardingTex()) }), boards: THREE.Matrix4[] = [];
+  if (boardSide) for (const s of [3150, 3170, 3190]) {
+    const p = spot(s / L, boardSide, 4);
+    if (clear(p.x, p.z, 2, 6)) boards.push(facing(p.x, ground(p.x, p.z).h, p.z, p.inX, p.inZ));
+  }
+  const board = new THREE.PlaneGeometry(14.6, 1.2).translate(0, 2.6, 0), boardUv = board.attributes.uv;
+  for (let i = 0; i < boardUv.count; i++) boardUv.setX(i, boardUv.getX(i) * (3 / 8)); // three of the eight boards in the texture
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, boards, arch);
+  instance(board, boardMat, boards, arch);
+
+  // --- Recipe G: five pine belts on the sea side, where the forest of `woods` does not reach (it grows inland, from about 1,200 to 2,800 m), a row 14 to 22 m behind the barrier, 8 to 11 m tall; `clear` keeps them off stands and boards ---
+  const belts: TreeSpot[] = [];
+  const belt = (fromM: number, toM: number, side: Side) => {
+    for (let m = fromM; m < toM; m += 9) {
+      const p = spot(m / L, side, 14 + rand() * 8);
+      if (!clear(p.x, p.z, 4, 12)) continue;
+      belts.push({ kind: "conifer", x: p.x, y: ground(p.x, p.z).h - 0.15, z: p.z, height: 8 + rand() * 3 });
+    }
+  };
+  belt(420, 780, -1); belt(900, 1150, 1); belt(2800, 3040, 1); belt(3230, 3450, -1); belt(3480, 3680, 1);
+  for (const t of belts) claim(t.x, t.z, 3);
+  kit.group.add(buildForest(belts, rand, keep));
+
+  buildStandCrowd(kit, seatRows, arch, 0.85);
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
   return { skip: ["stands", "masts", "bridges", "city"] };

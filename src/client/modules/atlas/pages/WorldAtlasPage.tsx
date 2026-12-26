@@ -501,7 +501,7 @@ export function WorldAtlasPage() {
                   <button
                     type="button"
                     onClick={() => handleSelectRound(kpiStats.longestLeg!.toRound)}
-                    className="inline-flex items-center gap-0.5 rounded bg-purple-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-purple-300 transition hover:bg-purple-500/25 hover:text-white cursor-pointer"
+                    className="inline-flex min-h-6 items-center gap-0.5 rounded bg-purple-500/15 px-1.5 py-0.5 font-mono text-xs font-semibold text-purple-300 transition hover:bg-purple-500/25 hover:text-white cursor-pointer"
                   >
                     R{String(kpiStats.longestLeg.fromRound).padStart(2, "0")}→R
                     {String(kpiStats.longestLeg.toRound).padStart(2, "0")}

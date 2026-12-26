@@ -1,5 +1,7 @@
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Popover } from "@base-ui/react/popover";
+import { badgeVariants, type BadgeProps } from "@/components/ui/badge";
 import { t, type MessageKey } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 /** One set of labels for where a number or record comes from. The text is the accessible name; colour is only a hint. */
@@ -22,12 +24,29 @@ export function originOf(available: boolean | null | undefined): DataOrigin {
   return "unknown";
 }
 
+/** The label is a button: tap, Enter or Space opens what it means, Escape closes it. A `title` alone never shows on touch. */
 export function DataOriginBadge({ origin, className }: { origin: DataOrigin; className?: string }) {
   const locale = useSlipstreamStore((s) => s.language);
   const { variant } = DATA_ORIGIN_VARIANT[origin];
   return (
-    <Badge variant={variant} title={t(`origin.${origin}.desc` as MessageKey, locale)} className={className}>
-      {t(`origin.${origin}` as MessageKey, locale)}
-    </Badge>
+    <Popover.Root>
+      <Popover.Trigger
+        data-slot="badge"
+        className={cn(
+          badgeVariants({ variant }),
+          "data-touch-target min-h-6 cursor-help focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]",
+          className,
+        )}
+      >
+        {t(`origin.${origin}` as MessageKey, locale)}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner sideOffset={6} collisionPadding={8} className="z-50">
+          <Popover.Popup className="max-w-[min(280px,calc(100vw-16px))] rounded-md border border-white/12 bg-surface-raised px-2.5 py-2 text-xs leading-snug text-zinc-200 shadow-xl">
+            {t(`origin.${origin}.desc` as MessageKey, locale)}
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

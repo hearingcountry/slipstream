@@ -3,24 +3,36 @@ import type { BuiltCircuit3D, CircuitCorner3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { densifyCircuit, makeCanvasTex } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
+import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 
 // ============================================================================
 // Autodromo Nazionale Monza, inside the Parco di Monza. Daylight only.
 // Every zone is named by corner number and placed by lap progress and metres
 // from the centreline, because the layout is rebuilt from each season's telemetry.
-// Public sources (2021-2026 searches) name the corners: Prima Variante (1-2),
-// Biassono or Curva Grande (3), Roggia (4-5), Lesmo (6-7), Ascari (8-10),
-// Parabolica or Curva Alboreto (11). No 2022-2026 layout change was found.
-// Source checked for this file: Wikipedia, "Autodromo Nazionale Monza" (2026-12-26): Variante del Rettifilo,
-// Curva Grande, Variante della Roggia, Curve di Lesmo (first one "blind"), Variante Ascari, Curva Alboreto
-// (formerly Parabolica); the 1954 oval and its banking, last raced on in 1969, escaped demolition in the 1990s.
-// Signature features, metres from the start line on the 2025 telemetry (corner table of `data`):
-// 1. Main straight grandstand with roof, opposite the pit lane, corners 11 to 1 (5175 m to 886 m). Geometry: ours (STANDS).
-// 2. Old oval banking, behind the outside of corners 3 (1455 m) and 11 (5175 m). History: the Wikipedia page above.
-//    Placement and weathered look: ours (banking).
-// 3. Stand outside Variante Ascari, corners 8 to 9 (3897 m to 3988 m). Corner name: the Wikipedia page above. Stand: ours (STANDS).
-// 4. Lesmo woodland, corners 6 to 7 (2511 m to 2829 m), where the road runs close to trees. Woodland: ours (OPEN and woods).
-// Start time: day. The features 1 to 3 are built with this file's own code, not with recipe A or J.
+// Corner table of `data` 2026/race/13 (metres from the start line): 1-2 Prima Variante (884 m), 3 Curva Grande or
+// Biassono (1453), 4-5 Roggia (2098), 6-7 Lesmo (2509, 2827), 8-10 Ascari (3895 to 4087), 11 Alboreto or Parabolica (5173).
+// Sources (read 2026-12-26):
+// [W1] https://en.wikipedia.org/wiki/Autodromo_Nazionale_Monza : built in the Royal Villa of Monza park in a woodland
+//      setting; stands reworked in 1997; the old oval and its banking survive and the oval shared the front straight.
+// [F1] https://formula1.com/en/latest/article/explained-how-every-corner-at-monza-got-its-name.53lIthEwI2Ko9BC8YRnuZK :
+//      Lesmo was Curva della Querce, "curve of the oaks", for the forest around it; Ascari was Curva del Platano, "plane
+//      tree curve"; Alboreto is still often called Parabolica.
+// [AF] https://forums.autosport.com/topic/53337-the-monza-banking : a visitor walked through the woods and climbed the
+//      banking at the exit of the Parabolica, with a view down the pit straight. One 2003 anecdote, so the exact place is ours.
+// Signature features. Each is built below with the recipe named; geometry, heights and colours are ours, not surveyed.
+// 1. Main straight grandstand with roof and crowd, opposite the pit lane, corners 11 to 1 (5173 m to 884 m). [W1] says the
+//    stands exist; their place is ours. Recipe A crowd (buildStandCrowd) on our own terrace ribbon (STANDS).
+// 2. Old oval banking behind the exit of corner 11 (from 5173 m). [W1] and [AF]. Concrete ramp ribbon in the technique of
+//    recipe B (a profile pulled along the lap); no recipe draws a bank. The weathered, mossy look is ours. The banking is
+//    NOT built behind Curva Grande: no source puts it there.
+// 3. Lesmo oaks, corners 6 to 7 (2509 m to 2827 m): a belt of tall broadleaf trees close behind the barrier on both sides,
+//    after the old name in [F1]. Recipe G (buildForest) in BELTS, kind "oak".
+// 4. Variante Ascari, corners 8 to 10 (3895 m to 4087 m): a plane tree row ([F1]) and a stand outside corners 8-9. Recipe G
+//    in BELTS, kind "plane"; the stand is ours (STANDS). A thinner park belt (recipe G, kind "park") lines the rest of the
+//    lap, so every 500 m of the lap has trees, a stand or boards behind the barrier (guide card 7).
+// Not built, no source: gravel at the Parabolica (a 2016 plan to bring it back was not carried out, [W1]).
+// Start time: day.
 // ============================================================================
 
 type Side = -1 | 1; // -1 left, +1 right of the direction of travel
@@ -37,13 +49,30 @@ const OPEN: Array<{ from: number; to: number; where: Where; open: number; paved?
   { from: 8, to: 10, where: "both", open: 45 },
 ];
 
-/** Stands: corners from..to, side, depth and height in metres. The main grandstand faces the pit straight from across the track. */
-const STANDS: Array<{ from: number; to: number; where: "opp" | "out"; depth: number; height: number; roof?: boolean }> = [
-  { from: 11, to: 1, where: "opp", depth: 16, height: 13, roof: true },
+/** Stands: corners from..to, side, depth and height in metres; crowdM limits the crowd to that many metres either side of the line. The main grandstand faces the pit straight from across the track. */
+const STANDS: Array<{ from: number; to: number; where: "opp" | "out"; depth: number; height: number; roof?: boolean; crowdM?: number }> = [
+  { from: 11, to: 1, where: "opp", depth: 16, height: 13, roof: true, crowdM: 160 }, // crowd only within crowdM of the start line, to keep the people count down
   { from: 11, to: 11, where: "out", depth: 12, height: 9 },
   { from: 3, to: 3, where: "out", depth: 8, height: 6 },
   { from: 8, to: 9, where: "out", depth: 8, height: 6 },
   { from: 4, to: 5, where: "out", depth: 7, height: 5 },
+];
+
+/** The old banking: starts BANK.from of a lap after corner 11, runs BANK.length of a lap; profile is (metres outward, metres up). */
+const BANK = {
+  from: 0.008, length: 0.03, claims: [26, 38, 50],
+  profile: [[24, -1], [30, 0.8], [38, 4], [46, 8.8], [53, 14.5], [57, 19.5], [58.2, 19.5], [58.2, -1]] as Array<[number, number]>,
+};
+
+/** Tree belts between corners, both sides: metres behind the barrier, metres between trees, tree height range, share of conifers. */
+const BELTS: Array<{ from: number; to: number; off: number; step: number; h: [number, number]; conifer?: number }> = [
+  { from: 6, to: 7, off: 4, step: 8, h: [17, 23] }, // Lesmo oaks: Curva della Querce
+  { from: 8, to: 10, off: 4, step: 9, h: [15, 20] }, // Ascari plane trees: Curva del Platano
+  { from: 1, to: 3, off: 8, step: 14, h: [12, 18], conifer: 0.2 },
+  { from: 3, to: 4, off: 8, step: 14, h: [12, 18], conifer: 0.2 },
+  { from: 5, to: 6, off: 8, step: 14, h: [12, 18], conifer: 0.2 },
+  { from: 7, to: 8, off: 8, step: 14, h: [12, 18], conifer: 0.2 },
+  { from: 10, to: 11, off: 8, step: 14, h: [12, 18], conifer: 0.2 },
 ];
 
 let cached: { circuit: BuiltCircuit3D; pitSide: Side; corner: (k: number) => CircuitCorner3D | undefined } | null = null;
@@ -113,7 +142,7 @@ export const monza: Venue = {
 };
 
 function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, ground, claim, rand, keep, front } = kit;
+  const { circuit, arch, ground, claim, clear, rand, keep, front } = kit;
   const fine = densifyCircuit(circuit, 3), n = fine.frames.length, L = layout(circuit);
   /** From the centreline to the front of whatever stands behind the barrier. */
   const gapAt = (i: number, side: Side) => front[side < 0 ? 0 : 1][i] + 6;
@@ -171,9 +200,22 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
       const f = fine.frames[(a + r) % n], gap = gapAt((a + r) % n, side);
       for (let u = -4; u <= s.depth + 6; u += 8) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 4);
     }
+    // Recipe A: spectators, one row of seats per terrace, in 18 m runs so each run follows the bend
+    const seat = (i: number, k: number) => {
+      const f = fine.frames[i % n], gap = gapAt(i % n, side), u = (k - 0.5) * step, x = f.pos[0] + f.right[0] * side * (gap + u), z = f.pos[2] + f.right[2] * side * (gap + u);
+      return new THREE.Vector3(x, ground(x, z).h + k * rise + 0.45, z); // the bench is 45 cm above the tread
+    };
+    const rows: StandRow[] = [];
+    for (let r = 0; r < count; r += 6) {
+      const i = a + r, f = fine.frames[i % n], line = Math.abs(wrap(f.progress + 0.5) - 0.5) * circuit.totalLengthM;
+      if (s.crowdM !== undefined && line > s.crowdM) continue;
+      const look = Math.atan2(-f.right[0] * side, -f.right[2] * side);
+      for (let k = 1; k <= tiers; k++) rows.push({ from: seat(i, k), to: seat(Math.min(i + 6, a + count), k), look });
+    }
+    buildStandCrowd(kit, rows, arch);
   }
-// The old high-speed banking: the concrete wall of the 1955-69 oval still stands in the woods behind Curva Grande and
-  // the Parabolica, weathered and mossy. It follows the bend it lies behind, so it moves with the turn numbers.
+  // The old high-speed banking (feature 2): the weathered concrete ramp of the oval, in the woods behind the exit of the
+  // Parabolica (sources in the header). It follows the bend it lies behind, so it moves with the turn numbers.
   const banking = new THREE.MeshStandardMaterial({
     map: keep(makeCanvasTex(128, 128, (ctx) => {
       ctx.fillStyle = "#b3b1a8"; ctx.fillRect(0, 0, 128, 128);
@@ -186,17 +228,35 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
     }, true)),
     roughness: 0.95, side: THREE.DoubleSide,
   });
-  for (const k of [3, 11]) {
-    const at = L.corner(k)?.progress;
-    if (at === undefined) continue;
-    const side = sideOf(circuit, "out", k), start = wrap(at - 0.014), a = Math.round(start * n), count = Math.round(0.03 * n);
+  const at11 = L.corner(11)?.progress;
+  if (at11 !== undefined) {
+    const side = sideOf(circuit, "out", 11), a = Math.round(wrap(at11 + BANK.from) * n), count = Math.round(BANK.length * n);
     // Concave ramp, steeper towards the lip (about 30 degrees at the top), with a low back wall
-    ribbon(a, count, side, [[44, -1], [50, 0.8], [58, 4], [66, 8.8], [73, 14.5], [77, 19.5], [78.2, 19.5], [78.2, -1]], banking);
+    ribbon(a, count, side, BANK.profile, banking);
     for (let r = 0; r <= count; r += 5) {
       const f = fine.frames[(a + r) % n], gap = gapAt((a + r) % n, side);
-      for (const u of [46, 58, 70]) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 9);
+      for (const u of BANK.claims) claim(f.pos[0] + f.right[0] * side * (gap + u), f.pos[2] + f.right[2] * side * (gap + u), 9);
     }
   }
+
+  // Features 3 and 4, and the park belt: recipe G, one list of chosen trees behind the barrier, built once. Placed after the
+  // stands and the banking, which claim their ground, so no tree stands in them.
+  const trees: TreeSpot[] = [];
+  for (const belt of BELTS) {
+    const pa = L.corner(belt.from)?.progress, pb = L.corner(belt.to)?.progress;
+    if (pa === undefined || pb === undefined) continue;
+    const a = Math.round(wrap(pa - 0.004) * n), count = Math.round(wrap(pb + 0.004 - (pa - 0.004)) * n), skip = Math.max(1, Math.round(belt.step / 3));
+    for (let r = 0; r <= count; r += skip) {
+      const i = (a + r) % n, f = fine.frames[i];
+      for (const side of [-1, 1] as const) {
+        const u = gapAt(i, side) + belt.off + rand() * belt.off * 0.5, x = f.pos[0] + f.right[0] * side * u, z = f.pos[2] + f.right[2] * side * u;
+        if (!clear(x, z, 3, 12)) continue;
+        trees.push({ kind: belt.conifer && rand() < belt.conifer ? "conifer" : "broadleaf", x, y: ground(x, z).h - 0.15, z, height: belt.h[0] + rand() * (belt.h[1] - belt.h[0]), open: rand() < 0.3 });
+        claim(x, z, 3);
+      }
+    }
+  }
+  arch.add(buildForest(trees, rand, keep));
 
   return { skip: ["stands"] };
 }

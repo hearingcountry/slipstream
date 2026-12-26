@@ -14,6 +14,8 @@ export type TourReason = "first" | "slowest" | "braking";
 export interface TourStop {
   key: string;
   label: string;
+  /** Apex position as a fraction of the lap, for the brake challenge. */
+  progress: number;
   direction: CircuitCorner3D["direction"];
   apexSpeedKph: number | null;
   entrySpeedKph: number | null;
@@ -50,6 +52,7 @@ function stopFor(corner: CircuitCorner3D, reason: TourReason, circuit: BuiltCirc
   return {
     key: `${corner.number}${corner.letter}`,
     label: corner.label,
+    progress: corner.progress,
     direction: corner.direction,
     apexSpeedKph: corner.apexSpeedKph,
     entrySpeedKph: corner.entrySpeedKph,

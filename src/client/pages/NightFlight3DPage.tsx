@@ -32,7 +32,9 @@ import {
   LINEUP_WORD, cameraParam, fitLapToCircuit, lapKey, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam,
 } from "@/lib/nightflight-duel";
 import { lightFor } from "@/lib/nightflight-light";
+import { findBrakingPoint, type BrakingPoint } from "@/lib/nightflight-brake";
 import { buildCircuitTour } from "@/lib/nightflight-tour";
+import { prefersReducedMotion } from "@/lib/motion";
 import { QUALITY_LADDER, afterStep, newQualityBudget, pushFrameGap, RENDER_QUALITY, type QualityBudget, type RenderQuality } from "@/lib/nightflight-quality";
 import {
   DEFAULT_NIGHT_FLIGHT_LAYERS,
@@ -497,6 +499,11 @@ export function NightFlight3DPage() {
   const [tourIndex, setTourIndex] = useState<number | null>(null);
   useEffect(() => { setTourIndex(null); }, [circuit, cameraMode]);
   const tourStop = tourIndex != null ? tourStops[tourIndex] ?? null : null;
+  // Brake challenge: where the lap on screen first brakes for the stop's corner (null when its data cannot say)
+  const brakePoint = useMemo(
+    () => (tourStop && circuit && activeLap ? findBrakingPoint(activeLap.samples, tourStop.progress, circuit.totalLengthM) : null),
+    [tourStop, circuit, activeLap],
+  );
   const [snapshotStore] = useState<SnapshotStore>(() => createStore(() => EMPTY_SNAPSHOT));
 
   // Loading, error & toast state
@@ -931,6 +938,13 @@ export function NightFlight3DPage() {
 
   const handleSeekTime = useCallback((timeSec: number) => {
     engineRef.current?.seekToTime(timeSec);
+  }, []);
+
+  // Replay the braking: start 3 s before the brake goes on and play. With reduced motion, stop on the frame where it goes on.
+  const replayBraking = useCallback((point: BrakingPoint) => {
+    const still = prefersReducedMotion();
+    engineRef.current?.seekToTime(still ? point.timeSec : Math.max(0, point.timeSec - 3));
+    setIsPaused(still);
   }, []);
 
   const handleJumpCorner = useCallback((delta: -1 | 1) => {
@@ -1480,6 +1494,9 @@ export function NightFlight3DPage() {
               onStart={() => setTourIndex(0)}
               onGo={setTourIndex}
               onExit={() => setTourIndex(null)}
+              lap={activeLap}
+              brakePoint={brakePoint}
+              onReplay={replayBraking}
             />
           )}
 

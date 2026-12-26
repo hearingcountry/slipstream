@@ -215,3 +215,30 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Jarak berasal dari proyeksi GPS ke lintasan, karena itu diberi label Estimated. Titik rem sampai resolusi sampel (maks 30 m di titik awal).
 - Tes: `pnpm check:brake` (asersi, dan versi dengan early/late dibalik gagal), `typecheck`, `check:boundaries`, `check:i18n`, `check:tour` lulus. Browser (Chromium headless, GPU perangkat lunak, Monaco 2026 `/2026/race/6/3d?driver=VER&mode=track`, /api dari produksi): lap VER 25, T1 89 m / 253 km/jam, T6 200 m / 221 km/jam, T10 82 m / 272 km/jam; 1440 dan 390 px; keyboard diuji.
 - Belum: HP fisik, Safari, jalur lewati di browser, Replay dengan reduced motion terlihat memindahkan mobil, pembandingan titik rem dengan sumber lain. File venue tidak disentuh.
+
+## Pemuatan bertahap: jalan dan mobil dahulu (26 Desember 2026, cabang `feat/s07-staged-loading`, S07)
+
+- Sebelumnya efek kanvas menunggu `loadScenery` (unduhan peta kota), lalu membangun jalan dan lingkungan sekaligus. Bingkai pertama baru terlihat sesudah semuanya. Sekarang `NightFlightCanvas` membangun jalan dahulu, memasangnya, lalu halaman melapor "siap" pada bingkai pertama. Peta kota tetap mulai diunduh sejak awal. Lingkungan (`buildNightEnvironment`, termasuk tekstur kota yang dimuat saat itu) dibangun setelah tiga hal: peta selesai (atau gagal), bingkai pertama digambar, dan mobil selesai (berhasil atau gagal, paling lama 5 detik), lalu menunggu satu bingkai.
+- Gagal di tahap kedua tidak menghentikan halaman: peta HTTP 500 jatuh ke pemandangan umum (perilaku lama), peta yang salah bentuk membuat pembangunan gagal, dicatat `console.warn("3D scenery: ...")` dan jalan serta mobil tetap ada, tanpa panel galat. Kegagalan membangun jalan atau memuat mobil tetap menjadi panel galat.
+- Tanda waktu `performance.mark`: `s07-track`, `s07-first-frame`, `s07-car`, `s07-env-start`, `s07-env`.
+- Ukur: `node scripts/measure-switch.mjs 2026/race/6 2026/race/15 ...` (BASE, CHANNEL, NO_CACHE). Satu halaman, pindah sirkuit lewat riwayat peramban (seperti pemilih ronde), tiap kunjungan dicatat. Pindah ronde melepas kanvas dan renderer lalu membuat yang baru, jadi `renderer.info` tiap kunjungan mulai dari nol. Karena itu skrip juga menghitung kanvas WebGL yang masih ada di dokumen, konteks yatim (kanvas sudah dilepas, konteks belum hilang), isi adegan (mesh dan geometri unik lewat `traverse`) dan heap JS sesudah `gc()`. Kunjungan ulang sirkuit yang sama harus punya isi adegan yang sama (selisih 2 geometri) dan tekstur yang sama, kalau tidak skrip keluar 1.
+- Hasil, build produksi (`vite build` + `vite preview`, port 5182), Chromium dengan GPU perangkat lunak, 1280x720, `/api` dari produksi, mesin dengan beban lain. Waktu dalam ms sejak pindah, **relatif, bukan absolut**. Sebelum = `origin/main` ditambah tanda waktu saja, sesudah = cabang ini. Enam kunjungan:
+
+  | Kunjungan | Bingkai pertama sebelum → sesudah | Pemandangan selesai sebelum → sesudah |
+  |---|---|---|
+  | Monaco (dingin) | 20.015 → 2.538 | 16.699 → 18.601 |
+  | Baku | 11.320 → 1.615 | 10.441 → 12.305 |
+  | Silverstone | 3.881 → 1.437 | 3.343 → 7.929 |
+  | Monaco (ulang) | 13.708 → 787 | 12.656 → 17.162 |
+  | Baku (ulang) | 6.389 → 1.045 | 5.654 → 10.118 |
+  | Yas Marina | 2.846 → 1.549 | 2.165 → 7.279 |
+
+  Mobil: sesudah, mobil tiba bersama bingkai pertama pada kunjungan berikutnya (cache), dan 7.004 ms pada kunjungan dingin Monaco (model 518 KB, bingkai pertama 2.538). Sebelumnya mobil pertama Monaco tiba 30 detik.
+- Pemandangan selesai lebih lambat di GPU perangkat lunak karena satu bingkai di mesin ini makan 1 sampai 4 detik, dan pembangunan menunggu bingkai itu. Penyebab itu belum diverifikasi di GPU nyata. Pembangunan lingkungan Monaco sendiri sekitar 11 detik di mesin ini.
+- Transfer (byte jaringan Chrome, termasuk header), tiap baris satu kunjungan. Total sebelum/sesudah dalam KB: Monaco 8.407/8.604, Baku 1.048/1.245, Silverstone 1.053/1.340, Monaco ulang 3.230/3.427, Baku ulang 429/626, Yas 1.181/1.378. Selisih sekitar 197 KB per kunjungan ada di kelompok tekstur dan belum dijelaskan. Rincian Monaco dingin (sesudah): kota 4.461 (`monaco-town.webp` 2.311, `monaco.bin` 1.660, `monaco-hills.webp` 490), kode 2.477, mobil 518, API 490, tekstur 626. Baku: kota 92 (jadi 0,09 MB, bukan dua kali seperti di dev server yang memakai StrictMode), API 527. Kunjungan ulang Monaco mengunduh lagi 2.801 KB foto udara karena `vite preview` mengirim `max-age=0` tanpa 304. Perilaku di Cloudflare produksi belum dicek.
+- Memori (sesudah): `renderer.info.memory` Monaco 229 geometri dan 42 tekstur, kunjungan ulang 228 dan 42. Baku 208 dan 32 pada kedua kunjungan. Isi adegan: Monaco 533 mesh, 471 geometri dan Baku 350 mesh, 330 geometri, sama sebelum dan sesudah serta pada kunjungan ulang. Selisih "geometri `renderer.info`" antara sebelum dan sesudah (Monaco 243 vs 229, Baku 185 vs 208) adalah hitungan benda yang sudah digambar, bukan isi adegan. Kanvas hidup selalu 1, konteks yatim 0 (enam kanvas dibuat). Heap JS Monaco 353 → 357 MB pada kunjungan ulang dan Baku 163,5 → 165,6 MB (kenaikan 2 sampai 4 MB belum dijelaskan). Tidak ada tanda kebocoran, tetapi enam kunjungan pendek tidak membuktikan tidak ada.
+- Uji gagal (build produksi, Baku): peta HTTP 500 → halaman sampai bingkai pertama, lingkungan umum tetap dibangun, `3D scenery: Error: map of baku: HTTP 500` di konsol, tanpa panel galat. Peta `{credit: []}` (salah bentuk) → bingkai pertama, mobil, jalan ada, lingkungan tidak ada (`s07-env` tidak muncul), peringatan di konsol, tanpa panel galat. Uji dengan skrip sementara yang tidak di-commit.
+- Tidak dilakukan: tekstur bertingkat menurut kualitas (Hemat tetap mengunduh foto udara 2,8 MB), `renderer.dispose()` tetap tidak memaksa `loseContext`, file venue tidak disentuh.
+- `pnpm typecheck`, `check:boundaries`, `check:i18n` (626 kunci) dan `check:3d` lulus. Tidak ada teks UI baru.
+- Belum diverifikasi: GPU nyata (waktu bingkai asli, apakah pemandangan datang lebih lambat), memori GPU fisik, HP, Safari, Cloudflare produksi, tab tersembunyi (lingkungan baru dibangun saat bingkai pertama digambar).
+

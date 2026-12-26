@@ -55,7 +55,7 @@ function turnProgress(circuit: BuiltCircuit3D, num: number, fallback: number): n
 /** Barrel-shaped canopy whose axis runs across the track, from one wing to the other: nine thin ribs, so the helicopter sees the road through it. */
 function canopy(base: THREE.Vector3, tan: XZ, right: XZ, lat0: number, lat1: number): THREE.BufferGeometry {
   const ribs = 9, cols = 12, pos: number[] = [], idx: number[] = [];
-  for (let r = 0; r < ribs; r++) for (const w of [-0.7, 0.7]) {
+  for (let r = 0; r < ribs; r++) for (const w of [-0.45, 0.45]) {
     const lat = lat0 + ((lat1 - lat0) * r) / (ribs - 1) + w;
     for (let j = 0; j < cols; j++) {
       const a = (Math.PI * j) / (cols - 1), along = CANOPY_R * Math.cos(a), up = CANOPY_R * Math.sin(a);
@@ -117,7 +117,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   });
   onNight.push((k) => { skin.emissiveIntensity = k * 2; });
   const steel = new THREE.MeshStandardMaterial({ color: 0x9aa1a6, roughness: 0.45, metalness: 0.6 });
-  const white = new THREE.MeshStandardMaterial({ color: 0xe8e9e6, roughness: 0.6 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xe8e9e6, roughness: 0.6, side: THREE.DoubleSide });
   // Lamp panels: dull by day, warm white at dusk
   const lampDay = new THREE.Color(0xc4c8cc), lampNight = new THREE.Color(0xfff1d0).multiplyScalar(3.5);
 
@@ -142,11 +142,11 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   };
   const skinParts = [
     ...wing(landLat, TOWER_LAND), ...wing(waterLat, TOWER_WATER),
-    canopy(new THREE.Vector3(f.pos[0], f.pos[1], f.pos[2]), tan, right, landLat, waterLat),
   ];
   put(skinParts, skin);
+  put([canopy(new THREE.Vector3(f.pos[0], f.pos[1], f.pos[2]), tan, right, landLat, waterLat)], white);
   const [mx, mz] = point((landLat + waterLat) / 2);
-  put([makeBox(1, 1, 1).applyMatrix4(facing(mx, f.pos[1] + DECK_Y, mz, tan[0], tan[1], Math.abs(waterLat - landLat), 1.4, 8))], steel);
+  put([makeBox(1, 1, 1).applyMatrix4(facing(mx, f.pos[1] + DECK_Y, mz, tan[0], tan[1], Math.abs(waterLat - landLat), 1.4, 3))], steel);
 
   // --- Floodlight masts: a row on each side, every ~110 m, lamp panels turned to the track (the permanent lighting) ---
   const lampMast = new THREE.MeshStandardMaterial({ color: 0x8f969b, roughness: 0.5, metalness: 0.55 });

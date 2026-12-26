@@ -977,8 +977,9 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     void (async () => {
       // shortcut: a car that never answers delays the scenery by 5 s at most, then it comes anyway
       await Promise.all([loaded, rt.firstFrame, Promise.race([rt.carSettled, new Promise((r) => setTimeout(r, 5000))])]);
-      await new Promise((r) => setTimeout(r, 0)); // let the first picture reach the screen before the heavy build
+      await new Promise(requestAnimationFrame); // the first picture is on screen by the next frame; a timer starves behind slow frames
       if (cancelled || !track) return;
+      performance.mark("s07-env-start");
       try {
         env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
         rt.scene.add(env.group);
@@ -1014,6 +1015,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       // Without a lap yet, the next frame paints and places it
       rt.car = { visual: v, lap: null, lastProgress: -1, lastSpeedKph: null, smoothLongG: 0, showTrail };
       rt.requestFrame();
+      performance.mark("s07-car");
     }).catch((err: unknown) => { if (!cancelled) stateRef.current.onLoadError?.(assetError(err)); }).finally(rt.settleCar);
     return () => {
       cancelled = true;

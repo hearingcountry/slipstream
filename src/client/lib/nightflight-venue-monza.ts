@@ -11,6 +11,16 @@ import { fbm, smooth } from "./nightflight-noise";
 // Public sources (2021-2026 searches) name the corners: Prima Variante (1-2),
 // Biassono or Curva Grande (3), Roggia (4-5), Lesmo (6-7), Ascari (8-10),
 // Parabolica or Curva Alboreto (11). No 2022-2026 layout change was found.
+// Source checked for this file: Wikipedia, "Autodromo Nazionale Monza" (2026-12-26): Variante del Rettifilo,
+// Curva Grande, Variante della Roggia, Curve di Lesmo (first one "blind"), Variante Ascari, Curva Alboreto
+// (formerly Parabolica); the 1954 oval and its banking, last raced on in 1969, escaped demolition in the 1990s.
+// Signature features, metres from the start line on the 2025 telemetry (corner table of `data`):
+// 1. Main straight grandstand with roof, opposite the pit lane, corners 11 to 1 (5175 m to 886 m). Geometry: ours (STANDS).
+// 2. Old oval banking, behind the outside of corners 3 (1455 m) and 11 (5175 m). History: the Wikipedia page above.
+//    Placement and weathered look: ours (banking).
+// 3. Stand outside Variante Ascari, corners 8 to 9 (3897 m to 3988 m). Corner name: the Wikipedia page above. Stand: ours (STANDS).
+// 4. Lesmo woodland, corners 6 to 7 (2511 m to 2829 m), where the road runs close to trees. Woodland: ours (OPEN and woods).
+// Start time: day. The features 1 to 3 are built with this file's own code, not with recipe A or J.
 // ============================================================================
 
 type Side = -1 | 1; // -1 left, +1 right of the direction of travel

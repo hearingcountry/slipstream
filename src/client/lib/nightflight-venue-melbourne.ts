@@ -27,7 +27,7 @@ import { makeHoardingTex } from "./nightflight-barriers";
 // best-places-to-watch-the-action-australian-grand-prix (stand opposite the pit complex, stand at T1 infield, stand at T3 outfield);
 // formula1.com circuit guide for 2026 (the city's skyscrapers as the backdrop).
 //
-// Ours, not sourced or surveyed: the exact lake outline (the water is whatever lies 28-108 m (plus a bank) from the road, so the shore is
+// Ours, not sourced or surveyed: the exact lake outline (the water is whatever lies 26-86 m (plus a bank) from the road, so the shore is
 // further from Lakeside Drive than the real one, which has barriers at the water), where the jetty and boathouse stand, the
 // compass direction and distance of the skyline (we assume -z is north in the telemetry frame), the stand sizes, the avenue and boards.
 // Not recipe-built: the shore path (it follows the carved lake contour, no recipe fits) and the terrain carving in shape().
@@ -36,7 +36,7 @@ import { makeHoardingTex } from "./nightflight-barriers";
 
 /**
  * The lake is not a traced outline: it is whatever part of the loop interior lies more than a setback away from the road,
- * the setback wobbling between 28 and 108 m so there are lawns and peninsulas. That keeps the water inside the lap whatever
+ * the setback wobbling between 26 and 86 m so there are lawns and peninsulas. That keeps the water inside the lap whatever
  * the season's geometry, and puts it close to the track where the real road runs along Lakeside Drive.
  */
 interface Loop { xs: Float32Array; zs: Float32Array }
@@ -56,7 +56,7 @@ function insideLoop({ xs, zs }: Loop, x: number, z: number): boolean {
 /** Metres into the lake (negative: on land or outside the loop). d is the distance to the track. */
 function lakeDepth(circuit: BuiltCircuit3D, x: number, z: number, d: number): number {
   if (d < 30 || !insideLoop(loopOf(circuit), x, z)) return -999; // land, far from any water
-  return d - (28 + 80 * smooth(0.28, 0.62, fbm(x / 330 + 4, z / 330 - 2)));
+  return d - (26 + 60 * smooth(0.5, 0.75, fbm(x / 330 + 4, z / 330 - 2)));
 }
 
 /** Lake surface, a little under the lowest point of the track so the track never sits in water. */
@@ -91,8 +91,6 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   const corner = (number: number) => circuit.corners.find((c) => c.number === number && !c.letter)?.progress;
   const towers = createTowers();
   const steel = new THREE.MeshStandardMaterial({ color: 0x8b9299, roughness: 0.5, metalness: 0.5 });
-  /** Where each recipe put something, in metres along the lap: the behind-the-barrier check at the end reads it. */
-  const covered: number[] = [];
 
   // --- Lake (water recipe): the toolbox water shader on a sheet that only shows where the terrain is carved below it ---
   const lake = buildWater(kit.cx, kit.cz, y, kit.uTime), R = radius + 80;
@@ -181,7 +179,6 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     });
     buildStandCrowd(kit, seats, arch);
     claim(spot.x - spot.inX * (deep / 2), spot.z - spot.inZ * (deep / 2), WIDE / 2 + 2);
-    covered.push(u * len);
   };
   for (const s of [5120, 5150, 5180]) stand(s / len, 1); // the pit building is on the left, so the main-straight stands are on the right
   const u1 = corner(1), u3 = corner(3);
@@ -202,7 +199,6 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const first = k % 2 ? 1 : 0, p = [beside(s / len, first, 6), beside(s / len, first ? 0 : 1, 6)].find((q) => clear(q.x, q.z, 4, 12));
     if (!p) continue;
     avenue.push({ kind: "broadleaf", x: p.x, y: ground(p.x, p.z).h - 0.15, z: p.z, height: 9 + rand() * 2, open: true });
-    covered.push(s);
   }
   for (const t of avenue) claim(t.x, t.z, 4);
   group.add(buildForest(avenue, rand, kit.keep));
@@ -217,13 +213,10 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   const signs: THREE.Matrix4[] = [];
   for (let k = 0; k * 500 < len; k++) for (const s of [k * 500 + 250, k * 500 + 270, k * 500 + 290]) {
     const p = beside(s / len, 1, 4);
-    if (clear(p.x, p.z, 2, 6)) { signs.push(facing(p.x, ground(p.x, p.z).h, p.z, -p.outX, -p.outZ)); covered.push(s); }
+    if (clear(p.x, p.z, 2, 6)) signs.push(facing(p.x, ground(p.x, p.z).h, p.z, -p.outX, -p.outZ));
   }
   instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, signs, arch);
   instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
-
-  // DEBUG-COVERAGE
-  console.log("melbourne coverage", JSON.stringify(Array.from({ length: Math.ceil(len / 500) }, (_, k) => covered.filter((s) => s >= k * 500 && s < (k + 1) * 500).length)));
 
   towers.flush(arch);
   nightJobs.push(towers.setNight);

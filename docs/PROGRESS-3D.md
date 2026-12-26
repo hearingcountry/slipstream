@@ -273,3 +273,8 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Tampilan (tangkapan layar di luar repo, 1280x720, kamera Circuit): bangunan, jalan, air dan kapal sama. Hemat jelas lebih lembut pada tanah antara bangunan dan lereng bukit di kanan depan dan atas (foto udara seperempat sisi). Di kamera dekat (Heli di garis start) beda hampir tak terlihat karena tanah di bawah mobil tertutup jalan dan bangunan. Penilaian mata saya, bukan ukuran.
 - Belum: GPU nyata dan memori GPU (foto 1024 px lebih kecil di GPU, belum diukur), HP, Safari, Cloudflare produksi. Tekstur kecil lain tidak dibuat bertingkat (sekitar 0,6 MB, penghematannya kecil). Venue baru dengan `photos` perlu menjalankan skrip salinan.
 - `pnpm typecheck`, `check:boundaries`, `check:i18n`, `check:3d` dan `check-quality-step` (dengan assert `photoFile`) lulus. Tidak ada teks UI baru. File venue, jalan, kerb, pagar dan kamera tidak disentuh. Deploy: —.
+
+## Verifikasi ulang F06, F07, F08 di build produksi (26 Desember 2026, cabang `docs/qa-sweep-2026-12-26`)
+
+- Tanpa perubahan kode 3D. Angka dan langkah ada di [bukti/qa-sweep-2026-12-26.md](roadmap/bukti/qa-sweep-2026-12-26.md): F06 0 bingkai diam (15 dtk), seek, main, seret dan `document.hidden` ditiru 0 bingkai; F07 `loseContext`, Retry, `restoreContext` dan Back to 2D map; F08 cache dingin dengan jaringan diperlambat dan Retry Load.
+- Belum diverifikasi: tab tersembunyi sungguhan, kehilangan konteks GPU sungguhan, HP, Safari.

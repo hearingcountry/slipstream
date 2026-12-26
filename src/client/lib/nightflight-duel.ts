@@ -1,6 +1,6 @@
 // Racing laps of different seasons on one circuit: which laps meet, and whether they drove the same track.
 import type { TiTelemetryPayload } from "@shared/types";
-import { lapTimeAtProgress, projectPointOntoSplineXZ, sampleFrameAtProgress } from "./nightflight-track";
+import { lapTimeAtProgress, lookupLapProgressAtTime, projectPointOntoSplineXZ, sampleFrameAtProgress } from "./nightflight-track";
 import type {
   BuiltCircuit3D, CircuitCorner3D, NightFlightCameraMode, NightFlightDriverLap, NightFlightLapEntry, NightFlightLineup,
 } from "./nightflight-types";
@@ -68,6 +68,32 @@ export function cornerExitGap(
     }
   }
   return null;
+}
+
+/** A gap that comes straight from official timing: the end of a sector or the finish line. Every other gap is read off the GPS trace. */
+export interface TimedGap { point: "s1" | "s2" | "line"; progress: number; gapSec: number }
+
+/** How far the trace may stray from the timing before the point is no longer "the same number". */
+const TIMED_TOLERANCE_SEC = 0.05;
+
+/**
+ * Where the duel gap is a difference of official times, positive while the driver is ahead.
+ * A sector end counts only if both laps have the sector times and the trace agrees with them there (laps are pinned to the sector lines);
+ * otherwise the trace and the timing would show two numbers, and the point stays an estimate.
+ */
+export function timedGaps(driver: NightFlightDriverLap, rival: NightFlightDriverLap): TimedGap[] {
+  const cumulative = (lap: NightFlightDriverLap, n: 1 | 2) =>
+    lap.s1Sec == null ? null : n === 1 ? lap.s1Sec : lap.s2Sec == null ? null : lap.s1Sec + lap.s2Sec;
+  const out: TimedGap[] = [];
+  for (const [point, n] of [["s1", 1], ["s2", 2]] as const) {
+    const mine = cumulative(driver, n), theirs = cumulative(rival, n);
+    if (mine == null || theirs == null || !(mine > 0 && mine < driver.lapTimeSec) || driver.samples.length < 2) continue;
+    const progress = lookupLapProgressAtTime(driver.samples, mine);
+    const traced = lapTimeAtProgress(rival, progress) - lapTimeAtProgress(driver, progress);
+    if (Math.abs(traced - (theirs - mine)) <= TIMED_TOLERANCE_SEC) out.push({ point, progress, gapSec: theirs - mine });
+  }
+  if (Number.isFinite(driver.lapTimeSec) && Number.isFinite(rival.lapTimeSec)) out.push({ point: "line", progress: 1, gapSec: rival.lapTimeSec - driver.lapTimeSec });
+  return out;
 }
 
 // ---------------------------------------------------------------------------

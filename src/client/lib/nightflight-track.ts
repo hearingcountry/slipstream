@@ -1405,7 +1405,7 @@ function resolveSectorBoundaries(
   return [0.33, 0.67];
 }
 
-function lookupLapProgressAtTime(samples: TelemetrySample3D[], timeSec: number): number {
+export function lookupLapProgressAtTime(samples: TelemetrySample3D[], timeSec: number): number {
   const n = samples.length;
   if (n === 0) return 0;
   if (timeSec <= samples[0].timeSec) return samples[0].progress;

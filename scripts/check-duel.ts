@@ -1,8 +1,8 @@
 // Self-check: laps of other seasons must land on this track, rebuilt layouts must be refused, and every car must cross the line at 0.
 import assert from "node:assert/strict";
 import type { TiTelemetryPayload } from "../src/shared/types";
-import { cornerExitGap, fitLapToCircuit, lapLabel, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam } from "../src/client/lib/nightflight-duel";
-import { buildLapOnCircuit, runUpSec, sampleDriverAtTime } from "../src/client/lib/nightflight-track";
+import { cornerExitGap, fitLapToCircuit, lapLabel, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam, timedGaps } from "../src/client/lib/nightflight-duel";
+import { buildLapOnCircuit, lapTimeAtProgress, runUpSec, sampleDriverAtTime } from "../src/client/lib/nightflight-track";
 import type { BuiltCircuit3D, CircuitCorner3D, NightFlightLapEntry, SplineFrame3D } from "../src/client/lib/nightflight-types";
 
 // An oval of about 5 km: unlike a circle it has a long and a short side, so a wrong shift cannot hide
@@ -109,4 +109,23 @@ assert.equal(cornerExitGap(a, b, turns, 0.7)?.corner.label, "T2");
 assert.equal(cornerExitGap(a, b, turns, 0.05), null, "after the line nothing from the lap before");
 assert.equal(cornerExitGap(a, b, [turn(1, 0.9, 1.02)], 0.03), null, "an exit over the line belongs to the lap before");
 assert.equal(cornerExitGap(a, b, [turn(1, 0.9, 0.93)], 0.95)?.corner.label, "T1", "last corner: shown to the end of the lap");
+
+// Origin of a gap: only the sector ends and the line are differences of official times, everything between is read off the trace
+const timed = (s1: number, s2: number, sectors: [number, number], pin: boolean) => {
+  const pa = buildLapOnCircuit({ ...entry(2025, lapSec), s1Sec: s1, s2Sec: s2, payload: telemetry(0, LEN) }, circuit, null);
+  const pb = buildLapOnCircuit({ ...entry(2024, lapSec + 1), s1Sec: sectors[0], s2Sec: sectors[1], payload: telemetry(0, LEN) }, circuit, pin ? pa : null);
+  return { pa, pb, gaps: timedGaps(pa, pb) };
+};
+const pinned = timed(25, 30, [25.4, 30.3], true);
+assert.deepEqual(pinned.gaps.map((g) => g.point), ["s1", "s2", "line"], "pinned laps: both sector ends and the line are timing");
+assert.ok(Math.abs(pinned.gaps[0].gapSec - 0.4) < 1e-9 && Math.abs(pinned.gaps[1].gapSec - 0.7) < 1e-9, "sector gaps are the cumulative official differences");
+assert.ok(Math.abs(pinned.gaps[2].gapSec - 1) < 1e-9 && pinned.gaps[2].progress === 1, "the line is the lap-time difference");
+for (const g of pinned.gaps) {
+  const traced = lapTimeAtProgress(pinned.pb, g.progress % 1) - lapTimeAtProgress(pinned.pa, g.progress % 1);
+  assert.ok(g.point === "line" || Math.abs(traced - g.gapSec) < 0.05, `${g.point}: the trace shows the same number as the timing`);
+}
+assert.deepEqual(timed(25, 30, [25.4, 30.3], false).gaps.map((g) => g.point), ["line"], "laps not pinned to the sector lines: only the line is timing");
+assert.deepEqual(timedGaps({ ...pinned.pa, s2Sec: null }, pinned.pb).map((g) => g.point), ["s1", "line"], "no sector 2 time: that end stays an estimate");
+assert.deepEqual(timedGaps({ ...pinned.pa, s1Sec: null, s2Sec: null }, pinned.pb).map((g) => g.point), ["line"], "no sector times: only the line");
+assert.ok(timedGaps(pinned.pb, pinned.pa).every((g) => Math.abs(g.gapSec + timedGaps(pinned.pa, pinned.pb).find((h) => h.point === g.point)!.gapSec) < 1e-9), "swapping the laps flips the sign");
 console.log("duel ok");

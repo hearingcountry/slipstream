@@ -38,11 +38,9 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { ReuiSelect } from "@/components/ui/select";
 import type { CircuitSeasonRaceOption } from "@shared/types";
 import { cornerExitGap, lapKey, lapLabel, timedGaps } from "@/lib/nightflight-duel";
-import { formatNumber, t, type MessageKey } from "@/lib/i18n";
 import { RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 import { battleDelta, GAP_STRIP_M, gapStripBehindPct } from "@/lib/nightflight-track";
 import { DataOriginBadge } from "@/components/ui/data-origin-badge";
-import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   SECTOR_NEON_HEX,
   type BuiltCircuit3D,

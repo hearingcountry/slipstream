@@ -202,8 +202,8 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
   const signs: THREE.Matrix4[] = [];
   for (let m = 120, k = 0; m < circuit.totalLengthM; m += 250, k++) {
     for (const side of (k % 2 ? [1, -1] : [-1, 1]) as Side[]) {
-      const s = spot(m / circuit.totalLengthM, side, 6);
-      if (!clear(s.x, s.z, 8, 12)) continue;
+      const s = spot(m / circuit.totalLengthM, side, 8);
+      if (!clear(s.x, s.z, 5, 9)) continue;
       signs.push(facing(s.x, s.y, s.z, s.inX, s.inZ)); claim(s.x, s.z, 8);
       break;
     }

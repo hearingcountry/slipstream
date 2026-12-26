@@ -1,6 +1,6 @@
 // Self-check: every message exists in both locales, English fills gaps, Indonesian numbers use a comma, and long text still fits its slot.
 import assert from "node:assert/strict";
-import { DEFAULT_LOCALE, MESSAGES, count, formatMonthDay, formatNumber, t, type MessageKey } from "../src/client/lib/i18n";
+import { DEFAULT_LOCALE, MESSAGES, count, formatMonthDay, formatNumber, sessionTitle, t, type MessageKey } from "../src/client/lib/i18n";
 import { readFileSync } from "node:fs";
 import { hasReasonTranslation, localizeReason } from "../src/client/lib/retirement-reason";
 import { RACE_VIEWS } from "../src/client/lib/race-views";
@@ -67,6 +67,12 @@ const input = {
 const idWinner = buildRaceStory(input, "id")[0].text;
 assert.ok(idWinner.includes("von Trips-Hohenstaufen memenangi balapan"), `long name kept whole: ${idWinner}`);
 assert.ok(idWinner.endsWith("dengan selisih 61,234s, naik 11 posisi dari P12."), `id winner line: ${idWinner}`);
+
+// Session names: known ones are translated, an unknown one keeps the data's name.
+assert.equal(sessionTitle("Practice 1", "id"), "Latihan bebas 1");
+assert.equal(sessionTitle("Practice 1", "en"), "Practice 1");
+assert.equal(sessionTitle("Race", "en"), "Race");
+assert.equal(sessionTitle("Mystery Session", "id"), "Mystery Session");
 
 // Retirement reasons: every value seen in the F1DB data (fixture, read from the live API on 2026-12-26) has an Indonesian text.
 // A value outside the table (new in a later sync) is shown as written, never guessed.

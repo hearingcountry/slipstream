@@ -113,7 +113,7 @@ export function PowerUnitBattlePanel({ overview }: PowerUnitBattlePanelProps) {
                       {formatPoints(pu.points)}
                     </div>
                     <div className="mt-0.5 text-xs text-zinc-500">
-                      pts
+                      {t("season.pu.pts", locale)}
                     </div>
                   </div>
                 </div>

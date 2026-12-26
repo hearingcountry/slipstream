@@ -25,7 +25,7 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { Switch } from "@/components/ui/switch";
 import { getCircuitPhoto } from "@/lib/photos";
-import { formatNumber, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { isResultVisible } from "@/lib/spoiler-free";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { cn } from "@/lib/utils";
@@ -57,18 +57,6 @@ interface RaceHeroHeaderProps {
 }
 
 // DB values arrive as "anti_clockwise" / "united-arab-emirates".
-/** Hover title for each session button: the full name, in the reader's language. */
-const SESSION_TITLES: Record<string, MessageKey> = {
-  "Practice 1": "session.title.Practice 1",
-  "Practice 2": "session.title.Practice 2",
-  "Practice 3": "session.title.Practice 3",
-  Qualifying: "session.title.Qualifying",
-  Race: "session.title.Race",
-  Sprint: "session.title.Sprint",
-  "Sprint Qualifying": "session.title.Sprint Qualifying",
-  "Sprint Shootout": "session.title.Sprint Shootout",
-};
-
 function formatDirection(raw: string, locale: Locale): string {
   const text = raw.trim().toLowerCase().replace(/[\s_]+/g, "-");
   if (text === "anti-clockwise") return t("race.direction.anticlockwise", locale);
@@ -446,7 +434,7 @@ export function RaceHeroHeader({
                   key={sessionName}
                   type="button"
                   onClick={() => onSessionChange(sessionName)}
-                  title={sessionName in SESSION_TITLES ? t(SESSION_TITLES[sessionName], locale) : sessionName}
+                  title={sessionTitle(sessionName, locale)}
                   className={cn(
                     "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition-all cursor-pointer sm:min-h-0 sm:px-2.5",
                     isActive

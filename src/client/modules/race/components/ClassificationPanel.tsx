@@ -1,5 +1,5 @@
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
-import { t, type Locale, type MessageKey } from "@/lib/i18n";
+import { sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { localizeReason } from "@/lib/retirement-reason";
 
 /** Lapped gaps arrive from the data as English text; translate the known shape. */
@@ -1116,7 +1116,7 @@ export function ClassificationPanel({
                 <div className="flex items-center gap-2">
                   <AlertOctagon className="h-3.5 w-3.5 text-sky-400" />
                   <span className="font-display text-xs font-semibold text-zinc-100">
-                    {t("race.trackLimits", locale, { session: activeSession })}
+                    {t("race.trackLimits", locale, { session: sessionTitle(activeSession, locale) })}
                   </span>
                   <Badge
                     variant="outline"

@@ -716,6 +716,10 @@ const en = {
   "session.title.Sprint": "Sprint",
   "session.title.Sprint Qualifying": "Sprint Qualifying",
   "session.title.Sprint Shootout": "Sprint Shootout",
+  "race.focus.label": "Focus:",
+  "race.focus.clear": "✕ Clear",
+  "race.noLapDataYear": "Results, qualifying and pit stops. Lap times, telemetry, tyres, weather and radio start in 2018.",
+  "season.pu.pts": "pts",
   // @@en
 };
 
@@ -1432,6 +1436,10 @@ const id: Record<MessageKey, string> = {
   "session.title.Sprint": "Sprint",
   "session.title.Sprint Qualifying": "Kualifikasi sprint",
   "session.title.Sprint Shootout": "Shootout sprint",
+  "race.focus.label": "Fokus:",
+  "race.focus.clear": "✕ Hapus",
+  "race.noLapDataYear": "Hasil, kualifikasi, dan pit stop. Waktu lap, telemetri, ban, cuaca, dan radio mulai 2018.",
+  "season.pu.pts": "poin",
   // @@id
 };
 
@@ -1452,6 +1460,12 @@ export function t(
   const raw = table[locale][key] ?? en[key];
   if (!vars) return raw;
   return raw.replace(/\{(\w+)\}/g, (match, name: string) => (name in vars ? String(vars[name]) : match));
+}
+
+/** The full name of a session ("Practice 1" becomes "Latihan bebas 1"). A session the table does not know keeps the name from the data. */
+export function sessionTitle(name: string, locale: Locale = DEFAULT_LOCALE): string {
+  const key = `session.title.${name}`;
+  return key in en ? t(key as MessageKey, locale) : name;
 }
 
 export type CountUnit = "lap" | "place" | "safetyCar" | "vsc" | "redFlag";

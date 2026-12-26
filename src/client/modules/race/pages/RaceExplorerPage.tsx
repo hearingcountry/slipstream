@@ -493,7 +493,7 @@ export function RaceExplorerPage() {
 
       {focusCodes.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
-          <span className="font-medium text-zinc-400">Focus:</span>
+          <span className="font-medium text-zinc-400">{t("race.focus.label", locale)}</span>
           {focusCodes.map((code, i) => (
             <span key={code} className="inline-flex items-center gap-1.5">
               {i > 0 && <span aria-hidden="true" className="text-zinc-600">·</span>}
@@ -510,7 +510,7 @@ export function RaceExplorerPage() {
             onClick={clearFocus}
             className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-md border border-white/[0.1] px-2 text-zinc-300 transition hover:border-white/25 hover:text-white"
           >
-            ✕ Clear
+            {t("race.focus.clear", locale)}
           </button>
         </div>
       )}
@@ -519,7 +519,7 @@ export function RaceExplorerPage() {
         <p className="text-sm text-zinc-400">
           {year < FIRST_PIT_STOP_SEASON
             ? t("race.resultsOnly", locale)
-            : "Results, qualifying and pit stops. Lap times, telemetry, tyres, weather and radio start in 2018."}
+            : t("race.noLapDataYear", locale)}
         </p>
       )}
 

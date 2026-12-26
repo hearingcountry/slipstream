@@ -116,6 +116,8 @@ interface EngineRuntime {
   applyAtmosphere: (a: NightFlightAtmosphere) => void; turnSky: (degrees: number) => void;
   resetOrbitView: () => void; resetAllTrails: () => void; requestFrame: () => void;
   tour: TourFlight | null; flyTour: (stop: TourStop | null) => void;
+  /** S07: the scenery is built only after the first picture of road and car; each gate opens once. */
+  firstFrame: Promise<void>; carSettled: Promise<void>; settleCar: () => void;
 }
 /** One camera flight of the guided tour, from where the camera was to the stop. */
 interface TourFlight {
@@ -375,7 +377,10 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       if (rt.car) { rt.car.visual.resetTrail(); rt.car.lastProgress = -1; rt.car.lastSpeedKph = null; }
     };
 
+    let settleFirstFrame = () => { /* Set below */ }, settleCar = () => { /* Set below */ };
+    const firstFrame = new Promise<void>((r) => { settleFirstFrame = r; }), carSettled = new Promise<void>((r) => { settleCar = r; });
     const rt: EngineRuntime = {
+      firstFrame, carSettled, settleCar,
       scene, carsRoot, audio, track: null, env: null, car: null, ghosts: new Map(),
       playbackTimeSec: stateRef.current.resumeAtSec ?? Number.NEGATIVE_INFINITY, snapCamera: true, // The first frame clamps it to the start of the run-up
       cameraOverride: null,
@@ -775,7 +780,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
         composer.readBuffer.resolveDepthBuffer = lens.expose(camera, cut ? 0 : dt, cut ? [] : carsRoot.children.filter((o) => o instanceof THREE.Group && o.visible));
         composer.render();
         drawOverlay(view, activeCar, tags, showSeason ? tags.length : 4);
-        if (!firstFrameShown && rt.track) { firstFrameShown = true; s.onFirstFrame?.(); }
+        if (!firstFrameShown && rt.track) { firstFrameShown = true; performance.mark("s07-first-frame"); settleFirstFrame(); s.onFirstFrame?.(); }
       }
       if (snapshot) { lastSnapshotMs = nowMs; s.onSnapshot(snapshot); }
     };
@@ -952,40 +957,52 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     };
   }, []);
 
-  // 2. Build & Dispose Circuit Track + Environment Once Per Circuit
+  // 2. Road first, scenery after the first picture. The map downloads meanwhile, but only its build waits.
   useEffect(() => {
     const rt = runtimeRef.current;
     if (!rt) return;
     const scenery = sceneryFor(props.circuitId);
-    let cancelled = false, tearDown = () => { /* Nothing built yet */ };
-    void loadScenery(props.circuitId).then(() => {
-      if (cancelled) return;
-      setCredit(mapOf(props.circuitId)?.credit ?? null);
+    let cancelled = false, track: BuiltTrackMeshes | null = null, env: BuiltNightEnvironment | null = null;
+    const loaded = loadScenery(props.circuitId);
+    try {
+      track = buildTrackMeshes(props.circuit, scenery);
       rt.turnSky(scenery.sunTurn ?? 0);
-      const track = buildTrackMeshes(props.circuit, scenery);
-      const env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
-      rt.scene.add(env.group, track.group);
-      rt.track = track; rt.env = env; rt.playbackTimeSec = stateRef.current.resumeAtSec ?? Number.NEGATIVE_INFINITY; rt.snapCamera = true; rt.requestFrame();
+      rt.scene.add(track.group);
+      rt.track = track; rt.playbackTimeSec = stateRef.current.resumeAtSec ?? Number.NEGATIVE_INFINITY; rt.snapCamera = true; rt.requestFrame();
       track.setLayers(stateRef.current.layers);
-      env.architectureGroup.visible = stateRef.current.layers.architecture;
-      rt.applyAtmosphere(stateRef.current.atmosphere);
       rt.resetOrbitView();
-      tearDown = () => {
-        rt.scene.remove(track.group, env.group);
-        track.dispose(); env.dispose();
-        if (rt.track === track) rt.track = null;
-        if (rt.env === env) rt.env = null;
-      };
+      performance.mark("s07-track"); // the s07 marks are read by scripts/measure-switch.mjs
       stateRef.current.onTrackReady?.();
-    }).catch((err: unknown) => { if (!cancelled) stateRef.current.onLoadError?.(assetError(err)); });
-    return () => { cancelled = true; tearDown(); };
+    } catch (err) { stateRef.current.onLoadError?.(assetError(err)); }
+    void (async () => {
+      // shortcut: a car that never answers delays the scenery by 5 s at most, then it comes anyway
+      await Promise.all([loaded, rt.firstFrame, Promise.race([rt.carSettled, new Promise((r) => setTimeout(r, 5000))])]);
+      await new Promise((r) => setTimeout(r, 0)); // let the first picture reach the screen before the heavy build
+      if (cancelled || !track) return;
+      try {
+        env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
+        rt.scene.add(env.group);
+        rt.env = env;
+        setCredit(mapOf(props.circuitId)?.credit ?? null);
+        env.architectureGroup.visible = stateRef.current.layers.architecture;
+        rt.applyAtmosphere(stateRef.current.atmosphere);
+        rt.requestFrame();
+        performance.mark("s07-env");
+      } catch (err) { console.warn("3D scenery:", err); } // The road and the car stay: scenery is not worth the page
+    })();
+    return () => {
+      cancelled = true;
+      if (env) { rt.scene.remove(env.group); env.dispose(); if (rt.env === env) rt.env = null; }
+      if (track) { rt.scene.remove(track.group); track.dispose(); if (rt.track === track) rt.track = null; }
+    };
   }, [props.circuit, props.circuitId]);
 
   // 3. One detailed car for the selected driver; switching driver only repaints it
   const activeSeason = props.activeLap?.season ?? null;
   useEffect(() => {
     const rt = runtimeRef.current;
-    if (!rt || activeSeason == null) return;
+    if (!rt) return;
+    if (activeSeason == null) { rt.settleCar(); return; }
     preloadF1CarModels(activeSeason);
     let cancelled = false, visual: F1CarVisual | null = null;
     void createRealF1CarVisual({ seasonYear: activeSeason, teamColorHex: "#ffffff" }).then((v) => {
@@ -997,7 +1014,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       // Without a lap yet, the next frame paints and places it
       rt.car = { visual: v, lap: null, lastProgress: -1, lastSpeedKph: null, smoothLongG: 0, showTrail };
       rt.requestFrame();
-    }).catch((err: unknown) => { if (!cancelled) stateRef.current.onLoadError?.(assetError(err)); });
+    }).catch((err: unknown) => { if (!cancelled) stateRef.current.onLoadError?.(assetError(err)); }).finally(rt.settleCar);
     return () => {
       cancelled = true;
       rt.car = null;

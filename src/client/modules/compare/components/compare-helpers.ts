@@ -1,5 +1,7 @@
 import type { DriverSeasonProfile, SharedCircuitDuel } from "@shared/types";
 import { getConstructorColor } from "@shared/f1-constants";
+import { DEFAULT_LOCALE, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { localizeTimeText } from "@/lib/utils";
 
 export interface CompareSelection {
   driverA: string;
@@ -18,7 +20,7 @@ export const DEFAULT_COMPARE_SELECTION: CompareSelection = {
 export interface FeaturedEraDuel {
   id: string;
   label: string;
-  subtitle: string;
+  subtitleKey: MessageKey;
   driverA: string;
   codeA: string;
   yearA: number;
@@ -31,7 +33,7 @@ export const FEATURED_ERA_DUELS: readonly FeaturedEraDuel[] = [
   {
     id: "ver-25-26",
     label: "VER '25 vs VER '26",
-    subtitle: "Ground-Effect vs Active-Aero",
+    subtitleKey: "cmp.preset.ver-25-26",
     driverA: "max-verstappen",
     codeA: "VER",
     yearA: 2025,
@@ -42,7 +44,7 @@ export const FEATURED_ERA_DUELS: readonly FeaturedEraDuel[] = [
   {
     id: "nor-25-ant-26",
     label: "NOR '25 vs ANT '26",
-    subtitle: "Back-to-Back Champions",
+    subtitleKey: "cmp.preset.nor-25-ant-26",
     driverA: "lando-norris",
     codeA: "NOR",
     yearA: 2025,
@@ -53,7 +55,7 @@ export const FEATURED_ERA_DUELS: readonly FeaturedEraDuel[] = [
   {
     id: "ver-21-26",
     label: "VER '21 vs VER '26",
-    subtitle: "Hybrid vs 2026 Regs",
+    subtitleKey: "cmp.preset.ver-21-26",
     driverA: "max-verstappen",
     codeA: "VER",
     yearA: 2021,
@@ -64,7 +66,7 @@ export const FEATURED_ERA_DUELS: readonly FeaturedEraDuel[] = [
   {
     id: "ham-21-26",
     label: "HAM '21 vs HAM '26",
-    subtitle: "Mercedes vs Ferrari",
+    subtitleKey: "cmp.preset.ham-21-26",
     driverA: "lewis-hamilton",
     codeA: "HAM",
     yearA: 2021,
@@ -75,7 +77,7 @@ export const FEATURED_ERA_DUELS: readonly FeaturedEraDuel[] = [
   {
     id: "lec-24-26",
     label: "LEC '24 vs LEC '26",
-    subtitle: "Ferrari Era Comparison",
+    subtitleKey: "cmp.preset.lec-24-26",
     driverA: "charles-leclerc",
     codeA: "LEC",
     yearA: 2024,
@@ -172,11 +174,11 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export function getEraLabel(year: number): string {
+export function getEraLabel(year: number, locale: Locale = DEFAULT_LOCALE): string {
   if (year >= 2026) return "Active-Aero '26";
   if (year >= 2022) return "Ground-Effect";
   if (year >= 2014) return "Turbo-Hybrid";
-  return `${Math.floor(year / 10) * 10}s`;
+  return t("cmp.era.decade", locale, { decade: Math.floor(year / 10) * 10 });
 }
 
 /** "1950–1958", or one year. Tells two drivers with the same surname apart. */
@@ -194,12 +196,12 @@ export function formatDriverYearTag(driverCode: string, year: number): string {
   return `${driverCode} ${formatShortYear(year)}`;
 }
 
-export function formatDeltaMs(deltaMs: number | null | undefined, digits = 3): string {
+export function formatDeltaMs(deltaMs: number | null | undefined, digits = 3, locale: Locale = DEFAULT_LOCALE): string {
   if (deltaMs == null || !Number.isFinite(deltaMs)) return "—";
   const sec = deltaMs / 1000;
-  if (Math.abs(sec) < 0.0005) return `0.${"0".repeat(digits)}s`;
+  if (Math.abs(sec) < 0.0005) return localizeTimeText(`0.${"0".repeat(digits)}s`, locale);
   const sign = sec > 0 ? "+" : "-";
-  return `${sign}${Math.abs(sec).toFixed(digits)}s`;
+  return localizeTimeText(`${sign}${Math.abs(sec).toFixed(digits)}s`, locale);
 }
 
 /** A quali gap beyond this between two seasons points to a different layout or conditions, not pace. */
@@ -225,9 +227,10 @@ export function summarizeQualiDeltas(circuits: SharedCircuitDuel[]) {
   };
 }
 
-export function formatPointsValue(points: number | null | undefined): string {
+/** Points with at most two decimals ("12.5" in English, "12,5" in Indonesian). */
+export function formatPointsValue(points: number | null | undefined, locale: Locale = DEFAULT_LOCALE): string {
   if (points == null || !Number.isFinite(points)) return "0";
-  return String(Math.round(points * 100) / 100);
+  return localizeTimeText(String(Math.round(points * 100) / 100), locale);
 }
 
 export function formatShortGpLabel(shortName: string): string {

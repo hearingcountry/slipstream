@@ -8,7 +8,8 @@ import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DataTable } from "@/components/ui/data-table";
-import { cn, formatMillisLap } from "@/lib/utils";
+import { cn, formatMillisLap, localizeTimeText } from "@/lib/utils";
+import { t, type Locale } from "@/lib/i18n";
 import {
   buildTelemetryOverlayUrl,
   formatDeltaMs,
@@ -28,9 +29,9 @@ interface SharedCircuitsDuelTableProps {
   colorB: string;
 }
 
-function formatQualiCell(text: string | null, millis: number | null): string {
-  if (text && text.trim().length > 0 && text.trim() !== "—") return text.trim();
-  return formatMillisLap(millis);
+function formatQualiCell(text: string | null, millis: number | null, locale: Locale): string {
+  if (text && text.trim().length > 0 && text.trim() !== "—") return localizeTimeText(text.trim(), locale);
+  return formatMillisLap(millis, locale);
 }
 
 function GridToFinishLine({
@@ -93,6 +94,7 @@ export function SharedCircuitsDuelTable({
   colorA,
   colorB,
 }: SharedCircuitsDuelTableProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const setSeason = useSlipstreamStore((s) => s.setSeason);
   const setRound = useSlipstreamStore((s) => s.setRound);
 
@@ -154,7 +156,7 @@ export function SharedCircuitsDuelTable({
       {
         id: "circuit",
         accessorFn: (row) => row.circuitName,
-        header: "Circuit",
+        header: t("cmp.table.circuit", locale),
         cell: ({ row }) => {
           const d = row.original;
           const gpLabel = formatShortGpLabel(d.raceShortNameB || d.raceShortNameA);
@@ -181,12 +183,12 @@ export function SharedCircuitsDuelTable({
         header: () => (
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorA }} />
-            Quali {tagA}
+            {t("cmp.table.quali", locale, { tag: tagA })}
           </span>
         ),
         cell: ({ row }) => {
           const d = row.original;
-          const timeStr = formatQualiCell(d.qualiBestTextA, d.qualiBestMillisA);
+          const timeStr = formatQualiCell(d.qualiBestTextA, d.qualiBestMillisA, locale);
           const aFaster =
             d.qualiDeltaMs != null && Number.isFinite(d.qualiDeltaMs) && d.qualiDeltaMs > 0;
           return (
@@ -216,12 +218,12 @@ export function SharedCircuitsDuelTable({
         header: () => (
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: colorB }} />
-            Quali {tagB}
+            {t("cmp.table.quali", locale, { tag: tagB })}
           </span>
         ),
         cell: ({ row }) => {
           const d = row.original;
-          const timeStr = formatQualiCell(d.qualiBestTextB, d.qualiBestMillisB);
+          const timeStr = formatQualiCell(d.qualiBestTextB, d.qualiBestMillisB, locale);
           const bFaster =
             d.qualiDeltaMs != null && Number.isFinite(d.qualiDeltaMs) && d.qualiDeltaMs < 0;
           return (
@@ -248,7 +250,7 @@ export function SharedCircuitsDuelTable({
       {
         id: "qualiDeltaMs",
         accessorFn: (row) => row.qualiDeltaMs ?? Number.POSITIVE_INFINITY,
-        header: "Era Pace Δ",
+        header: t("cmp.table.eraPace", locale),
         cell: ({ row }) => {
           const delta = row.original.qualiDeltaMs;
           if (delta == null || !Number.isFinite(delta)) {
@@ -268,12 +270,12 @@ export function SharedCircuitsDuelTable({
                       ? "border-amber-500/30 bg-amber-500/12 text-amber-300"
                       : "border-white/10 bg-white/[0.05] text-zinc-300",
                 )}
-                title={`${driverB.seasonYear} ${driverB.driverCode} minus ${driverA.seasonYear} ${driverA.driverCode} (negative = ${tagB} faster)${outlier ? ". Gap over 10 s: likely a different layout or conditions, left out of Best and Biggest gap." : ""}`}
+                title={`${t("cmp.table.deltaTitle", locale, { yearB: driverB.seasonYear, codeB: driverB.driverCode, yearA: driverA.seasonYear, codeA: driverA.driverCode, tagB })}${outlier ? t("cmp.table.outlierTitle", locale) : ""}`}
               >
-                {formatDeltaMs(delta, 3)}
+                {formatDeltaMs(delta, 3, locale)}
               </span>
               {outlier && (
-                <span className="text-xs text-zinc-500">different layout or conditions</span>
+                <span className="text-xs text-zinc-500">{t("cmp.table.outlier", locale)}</span>
               )}
             </span>
           );
@@ -282,7 +284,7 @@ export function SharedCircuitsDuelTable({
       {
         id: "gridFinish",
         enableSorting: false,
-        header: "Grid → Finish",
+        header: t("cmp.table.gridFinish", locale),
         cell: ({ row }) => {
           const d = row.original;
           return (
@@ -308,7 +310,7 @@ export function SharedCircuitsDuelTable({
       {
         id: "points",
         accessorFn: (row) => (row.pointsB ?? 0) - (row.pointsA ?? 0),
-        header: "Points (A / B)",
+        header: t("cmp.table.points", locale),
         cell: ({ row }) => {
           const d = row.original;
           const aMore = d.pointsA > d.pointsB;
@@ -319,14 +321,14 @@ export function SharedCircuitsDuelTable({
                 className={cn(aMore ? "font-bold" : "text-zinc-400")}
                 style={aMore ? { color: textColorA } : undefined}
               >
-                {formatPointsValue(d.pointsA)}
+                {formatPointsValue(d.pointsA, locale)}
               </span>
               <span className="text-zinc-600">/</span>
               <span
                 className={cn(bMore ? "font-bold" : "text-zinc-400")}
                 style={bMore ? { color: textColorB } : undefined}
               >
-                {formatPointsValue(d.pointsB)}
+                {formatPointsValue(d.pointsB, locale)}
               </span>
             </div>
           );
@@ -335,11 +337,11 @@ export function SharedCircuitsDuelTable({
       {
         id: "telemetry",
         enableSorting: false,
-        header: "Lap overlay",
+        header: t("cmp.table.lapOverlay", locale),
         cell: ({ row }) => {
           const d = row.original;
           if (!hasLapData(driverA.seasonYear) || !hasLapData(driverB.seasonYear)) {
-            return <span className="text-zinc-500">From 2018</span>;
+            return <span className="text-zinc-500">{t("cmp.table.from2018", locale)}</span>;
           }
           const url = buildTelemetryOverlayUrl(d, driverA, driverB);
           return (
@@ -352,14 +354,14 @@ export function SharedCircuitsDuelTable({
               className="inline-flex items-center gap-1.5 rounded-lg border border-red-500/35 bg-red-500/12 px-2.5 py-1.5 font-mono text-xs font-semibold text-red-200 transition-all hover:border-red-500/70 hover:bg-brand hover:text-white hover:shadow-[0_0_16px_rgba(225,6,0,0.35)]"
             >
               <Activity className="h-3.5 w-3.5 shrink-0" />
-              <span>Overlay laps</span>
+              <span>{t("cmp.table.overlayLaps", locale)}</span>
               <ArrowRight className="h-3 w-3 shrink-0" />
             </Link>
           );
         },
       },
     ],
-    [colorA, colorB, driverA, driverB, setRound, setSeason, tagA, tagB],
+    [colorA, colorB, driverA, driverB, locale, setRound, setSeason, tagA, tagB],
   );
 
   const avgDelta = paceSummary.avgDeltaMs;
@@ -378,18 +380,17 @@ export function SharedCircuitsDuelTable({
         <div className="space-y-0.5">
           <CardTitle className="flex items-center gap-2">
             <MapPin className="h-4 w-4 text-red-400" />
-            Circuits they both raced
+            {t("cmp.table.title", locale)}
           </CardTitle>
           <CardDescription>
-            Circuits raced in both {driverA.seasonYear} &amp; {driverB.seasonYear}.{" "}
+            {t("cmp.table.desc", locale, { a: driverA.seasonYear, b: driverB.seasonYear })}{" "}
             {hasLapData(driverA.seasonYear) && hasLapData(driverB.seasonYear)
-              ? "Pick a circuit to overlay their fastest laps and see who was quicker where."
-              : "Lap overlays need two seasons from 2018 or later."}
+              ? t("cmp.table.descOverlay", locale)
+              : t("cmp.table.descNoOverlay", locale)}
           </CardDescription>
         </div>
         <Badge variant="mono" className="text-xs">
-          {sharedCircuits.length}{" "}
-          {sharedCircuits.length === 1 ? "shared circuit" : "shared circuits"}
+          {t(sharedCircuits.length === 1 ? "cmp.shared.one" : "cmp.shared.many", locale, { n: sharedCircuits.length })}
         </Badge>
       </CardHeader>
 
@@ -402,19 +403,25 @@ export function SharedCircuitsDuelTable({
               <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
                 <Timer className="h-3.5 w-3.5 text-red-400" />
                 <span>
-                  {driverB.seasonYear} vs {driverA.seasonYear} Median quali Δ
+                  {t("cmp.table.medianDelta", locale, { yearB: driverB.seasonYear, yearA: driverA.seasonYear })}
                 </span>
               </div>
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                 <span className={cn("font-mono text-xl font-bold tabular-nums", avgDeltaColor)}>
-                  {avgDelta != null ? formatDeltaMs(avgDelta, 2) : "—"}
+                  {avgDelta != null ? formatDeltaMs(avgDelta, 2, locale) : "—"}
                 </span>
                 <span className="font-mono text-xs text-zinc-400">
                   {paceSummary.validQualiCount > 0
-                    ? `across ${paceSummary.validQualiCount} shared ${
-                        paceSummary.validQualiCount === 1 ? "circuit" : "circuits"
-                      } (${avgDelta != null && avgDelta < 0 ? `${tagB} faster` : avgDelta != null && avgDelta > 0 ? `${tagA} faster` : "level"})`
-                    : `across ${paceSummary.totalShared} shared circuits (no paired quali times)`}
+                    ? t(paceSummary.validQualiCount === 1 ? "cmp.table.acrossOne" : "cmp.table.acrossMany", locale, {
+                        n: paceSummary.validQualiCount,
+                        who:
+                          avgDelta != null && avgDelta < 0
+                            ? t("cmp.table.faster", locale, { tag: tagB })
+                            : avgDelta != null && avgDelta > 0
+                              ? t("cmp.table.faster", locale, { tag: tagA })
+                              : t("cmp.table.level", locale),
+                      })
+                    : t("cmp.table.acrossNone", locale, { n: paceSummary.totalShared })}
                 </span>
               </div>
               {paceSummary.fastestBSwing &&
@@ -422,17 +429,17 @@ export function SharedCircuitsDuelTable({
                 paceSummary.plausibleCount >= 2 && (
                   <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-zinc-500">
                     <span>
-                      Best {tagB}:{" "}
+                      {t("cmp.table.best", locale, { tag: tagB })}{" "}
                       <span className="text-emerald-300">
                         {paceSummary.fastestBSwing.circuitName} (
-                        {formatDeltaMs(paceSummary.fastestBSwing.qualiDeltaMs, 2)})
+                        {formatDeltaMs(paceSummary.fastestBSwing.qualiDeltaMs, 2, locale)})
                       </span>
                     </span>
                     <span>
-                      Biggest gap:{" "}
+                      {t("cmp.table.biggest", locale)}{" "}
                       <span className="text-amber-300">
                         {paceSummary.slowestBSwing.circuitName} (
-                        {formatDeltaMs(paceSummary.slowestBSwing.qualiDeltaMs, 2)})
+                        {formatDeltaMs(paceSummary.slowestBSwing.qualiDeltaMs, 2, locale)})
                       </span>
                     </span>
                   </div>
@@ -443,11 +450,11 @@ export function SharedCircuitsDuelTable({
             <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-surface-raised/90 px-3 py-2.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
                 <Gauge className="h-3.5 w-3.5 text-purple-400" />
-                <span>Shared H2H Record</span>
+                <span>{t("cmp.table.h2h", locale)}</span>
               </div>
               <div className="space-y-1 font-mono text-xs tabular-nums">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-zinc-400">Quali Pos</span>
+                  <span className="text-xs text-zinc-400">{t("cmp.table.qualiPos", locale)}</span>
                   <span>
                     <span className="font-bold" style={{ color: textColorA }}>
                       {paceSummary.qualiWinsA}
@@ -459,7 +466,7 @@ export function SharedCircuitsDuelTable({
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-xs text-zinc-400">Race Finish</span>
+                  <span className="text-xs text-zinc-400">{t("cmp.table.raceFinish", locale)}</span>
                   <span>
                     <span className="font-bold" style={{ color: textColorA }}>
                       {paceSummary.raceWinsA}
@@ -475,18 +482,18 @@ export function SharedCircuitsDuelTable({
 
             {/* Shared Circuits Points Split */}
             <div className="flex flex-col justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-surface-raised/90 px-3 py-2.5">
-              <span className="text-xs font-semibold text-zinc-400">Shared Venues Points</span>
+              <span className="text-xs font-semibold text-zinc-400">{t("cmp.table.sharedPoints", locale)}</span>
               <div className="flex items-baseline justify-between gap-2 font-mono tabular-nums">
                 <div>
                   <div className="text-xs text-zinc-500">{tagA}</div>
                   <div className="text-base font-bold" style={{ color: textColorA }}>
-                    {formatPointsValue(paceSummary.sharedPtsA)}
+                    {formatPointsValue(paceSummary.sharedPtsA, locale)}
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="text-xs text-zinc-500">{tagB}</div>
                   <div className="text-base font-bold" style={{ color: textColorB }}>
-                    {formatPointsValue(paceSummary.sharedPtsB)}
+                    {formatPointsValue(paceSummary.sharedPtsB, locale)}
                   </div>
                 </div>
               </div>
@@ -524,7 +531,7 @@ export function SharedCircuitsDuelTable({
           data={sharedCircuits}
           columns={columns}
           compact
-          emptyMessage={`No shared circuits raced by both ${tagA} and ${tagB}.`}
+          emptyMessage={t("cmp.table.empty", locale, { a: tagA, b: tagB })}
         />
       </CardContent>
     </Card>

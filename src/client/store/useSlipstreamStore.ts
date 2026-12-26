@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n";
+import { DEFAULT_HOME_LAYOUT, sanitizeHomeLayout, type HomeLayout } from "@/lib/personal-home";
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 
 export type TrackColorMode = "dominance" | "speed" | "gear" | "pedals";
@@ -18,6 +19,8 @@ interface SlipstreamState {
   spoilerFree: boolean;
   /** Driver the reader follows (E01). Stored by driver id, on this device only. Null = nobody followed. */
   followedDriverId: string | null;
+  /** Personal home (E06): order of summaries and chosen shortcuts. Device only. */
+  homeLayout: HomeLayout;
 
   // Race Explorer filters
   fuelCorrected: boolean;
@@ -45,6 +48,9 @@ interface SlipstreamState {
   setSession: (session: string) => void;
   setSpoilerFree: (val: boolean) => void;
   setFollowedDriverId: (driverId: string | null) => void;
+  setHomeLayout: (layout: HomeLayout) => void;
+  /** Back to the default order and shortcuts. Does not touch the followed driver. */
+  resetHomeLayout: () => void;
   setFuelCorrected: (val: boolean) => void;
   setCleanLapsOnly: (val: boolean) => void;
   setSelectedRaceDrivers: (drivers: string[]) => void;
@@ -71,6 +77,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       selectedSession: "Race",
       spoilerFree: false,
       followedDriverId: null,
+      homeLayout: DEFAULT_HOME_LAYOUT,
 
       fuelCorrected: false,
       cleanLapsOnly: true,
@@ -129,6 +136,8 @@ export const useSlipstreamStore = create<SlipstreamState>()(
         ),
       setSpoilerFree: (val) => set({ spoilerFree: val }),
       setFollowedDriverId: (driverId) => set({ followedDriverId: driverId }),
+      setHomeLayout: (layout) => set({ homeLayout: sanitizeHomeLayout(layout) }),
+      resetHomeLayout: () => set({ homeLayout: DEFAULT_HOME_LAYOUT }),
       setFuelCorrected: (val) => set({ fuelCorrected: val }),
       setCleanLapsOnly: (val) => set({ cleanLapsOnly: val }),
       setSelectedRaceDrivers: (drivers) => set({ selectedRaceDrivers: drivers }),
@@ -159,11 +168,18 @@ export const useSlipstreamStore = create<SlipstreamState>()(
     }),
     {
       name: "slipstream-preferences-v2",
+      // Stored text can be old or hand-edited, so the layout is always rebuilt into a valid one.
+      merge: (persisted, current) => ({
+        ...current,
+        ...(persisted as Partial<SlipstreamState>),
+        homeLayout: sanitizeHomeLayout((persisted as Partial<SlipstreamState> | undefined)?.homeLayout),
+      }),
       partialize: (state) => ({
         selectedSeason: state.selectedSeason,
         language: state.language,
         spoilerFree: state.spoilerFree,
         followedDriverId: state.followedDriverId,
+        homeLayout: state.homeLayout,
         fuelCorrected: state.fuelCorrected,
         cleanLapsOnly: state.cleanLapsOnly,
         showStraightModeZones: state.showStraightModeZones,

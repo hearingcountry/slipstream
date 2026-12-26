@@ -25,6 +25,7 @@
     "check:historic": "tsx --tsconfig tsconfig.app.json scripts/check-historic.ts",
     "check:strategist": "tsx --tsconfig tsconfig.app.json scripts/check-strategist.ts",
     "check:follow": "tsx --tsconfig tsconfig.app.json scripts/check-followed-driver.ts",
+    "check:home": "tsx --tsconfig tsconfig.app.json scripts/check-personal-home.ts",
     "check:radio": "tsx --tsconfig tsconfig.app.json scripts/check-radio.ts",
     "check:explain": "tsx --tsconfig tsconfig.app.json scripts/check-chart-explain.ts",
     "check:boundaries": "node scripts/check-boundaries.mjs",

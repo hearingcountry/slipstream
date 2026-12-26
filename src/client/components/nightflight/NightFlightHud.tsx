@@ -37,10 +37,12 @@ import {
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { ReuiSelect } from "@/components/ui/select";
 import type { CircuitSeasonRaceOption } from "@shared/types";
-import { cornerExitGap, lapKey, lapLabel } from "@/lib/nightflight-duel";
+import { cornerExitGap, lapKey, lapLabel, timedGaps } from "@/lib/nightflight-duel";
+import { formatNumber, t, type MessageKey } from "@/lib/i18n";
 import { RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 import { battleDelta, GAP_STRIP_M, gapStripBehindPct } from "@/lib/nightflight-track";
 import { DataOriginBadge } from "@/components/ui/data-origin-badge";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   SECTOR_NEON_HEX,
   type BuiltCircuit3D,
@@ -406,13 +408,18 @@ const BattleLive = memo(function BattleLive({
   const snapshot = useStore(snapshotStore);
   const live = snapshot.rival?.key === rival.key ? snapshot.rival : null;
   const [driverLabel, rivalLabel] = duelLabels(driver, rival);
+  const locale = useSlipstreamStore((s) => s.language);
 
   const chart = useMemo(() => {
     const delta = battleDelta(driver, rival);
     const peak = Math.max(0.05, ...delta.map(Math.abs));
     const points = delta.map((d, i) =>
       `${((i / (delta.length - 1)) * DELTA_W).toFixed(1)} ${(DELTA_H / 2 - (d / peak) * (DELTA_H / 2 - 3)).toFixed(1)}`);
-    return { line: `M${points.join("L")}`, area: `M0 ${DELTA_H / 2}L${points.join("L")}L${DELTA_W} ${DELTA_H / 2}Z` };
+    // Dots sit where the gap is a difference of official times; the same y as the curve, so html dots avoid the svg's stretched circles
+    const marks = timedGaps(driver, rival).map((g) => ({
+      ...g, left: g.progress * 100, top: ((DELTA_H / 2 - (g.gapSec / peak) * (DELTA_H / 2 - 3)) / DELTA_H) * 100,
+    }));
+    return { line: `M${points.join("L")}`, area: `M0 ${DELTA_H / 2}L${points.join("L")}L${DELTA_W} ${DELTA_H / 2}Z`, marks };
   }, [driver, rival]);
 
   const sectors = [[driver.s1Sec, rival.s1Sec], [driver.s2Sec, rival.s2Sec], [driver.s3Sec, rival.s3Sec]] as const;
@@ -477,26 +484,53 @@ const BattleLive = memo(function BattleLive({
         </p>
       )}
 
-      <svg
-        viewBox={`0 0 ${DELTA_W} ${DELTA_H}`}
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={`Gap around the lap. Above the middle line ${driverLabel} is ahead, below it ${rivalLabel} is.`}
-        className="mt-2 block h-9 w-full short:hidden @5xl:h-12"
-      >
-        <defs>
-          <clipPath id="battle-ahead"><rect width={DELTA_W} height={DELTA_H / 2} /></clipPath>
-          <clipPath id="battle-behind"><rect y={DELTA_H / 2} width={DELTA_W} height={DELTA_H / 2} /></clipPath>
-        </defs>
-        <path d={chart.area} clipPath="url(#battle-ahead)" fill="#34d399" fillOpacity={0.3} />
-        <path d={chart.area} clipPath="url(#battle-behind)" fill="#fb7185" fillOpacity={0.3} />
-        <line x1={0} x2={DELTA_W} y1={DELTA_H / 2} y2={DELTA_H / 2} stroke="#fff" strokeOpacity={0.25} vectorEffect="non-scaling-stroke" />
-        <path d={chart.line} fill="none" stroke="#e4e4e7" strokeWidth={1.5} vectorEffect="non-scaling-stroke" />
-        <line
-          x1={snapshot.progress * DELTA_W} x2={snapshot.progress * DELTA_W} y1={0} y2={DELTA_H}
-          stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke"
-        />
-      </svg>
+      <div className="relative mt-2 short:hidden">
+        <svg
+          viewBox={`0 0 ${DELTA_W} ${DELTA_H}`}
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={t("duel.chart.aria", locale, { ahead: driverLabel, behind: rivalLabel, n: chart.marks.length })}
+          className="block h-9 w-full @5xl:h-12"
+        >
+          <defs>
+            <clipPath id="battle-ahead"><rect width={DELTA_W} height={DELTA_H / 2} /></clipPath>
+            <clipPath id="battle-behind"><rect y={DELTA_H / 2} width={DELTA_W} height={DELTA_H / 2} /></clipPath>
+          </defs>
+          <path d={chart.area} clipPath="url(#battle-ahead)" fill="#34d399" fillOpacity={0.3} />
+          <path d={chart.area} clipPath="url(#battle-behind)" fill="#fb7185" fillOpacity={0.3} />
+          <line x1={0} x2={DELTA_W} y1={DELTA_H / 2} y2={DELTA_H / 2} stroke="#fff" strokeOpacity={0.25} vectorEffect="non-scaling-stroke" />
+          <path d={chart.line} fill="none" stroke="#e4e4e7" strokeWidth={1.5} strokeDasharray="3 2" vectorEffect="non-scaling-stroke" />
+          <line
+            x1={snapshot.progress * DELTA_W} x2={snapshot.progress * DELTA_W} y1={0} y2={DELTA_H}
+            stroke="#fff" strokeWidth={2} vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        {chart.marks.map((m) => (
+          <span
+            key={m.point} aria-hidden="true"
+            className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-zinc-900 bg-white"
+            style={{ left: `${m.left}%`, top: `${m.top}%` }}
+          />
+        ))}
+      </div>
+
+      <div className="mt-1.5 short:hidden">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-snug text-zinc-400">
+          <DataOriginBadge origin="calculated" />
+          <span>{t("duel.timed.legend", locale)}</span>
+        </p>
+        <ul className="mt-1 space-y-0.5 text-xs tabular-nums text-zinc-300">
+          {chart.marks.map((m) => {
+            const sec = formatNumber(Math.abs(m.gapSec), 2, locale);
+            return (
+              <li key={m.point} className="flex flex-wrap justify-between gap-x-2">
+                <span className="text-zinc-400">{t(`duel.timed.${m.point}` as MessageKey, locale)}</span>
+                <span>{sec === formatNumber(0, 2, locale) ? t("duel.timed.level", locale) : t("duel.timed.ahead", locale, { who: m.gapSec >= 0 ? driverLabel : rivalLabel, sec })}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
       <dl className="mt-2 hidden grid-cols-3 gap-1.5 text-center @5xl:grid">
         {sectors.map(([mine, theirs], i) => {

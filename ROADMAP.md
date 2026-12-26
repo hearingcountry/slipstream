@@ -7,12 +7,12 @@
 | Status | Jumlah |
 |---|---:|
 | Rencana | 5 |
-| Lanjutan | 7 |
+| Lanjutan | 6 |
 | Periksa | 3 |
-| Verifikasi | 11 |
+| Verifikasi | 12 |
 | Selesai | 10 |
 
-Kriteria selesai: **48/79** (61%).
+Kriteria selesai: **50/79** (63%).
 
 ## Fase
 
@@ -21,7 +21,7 @@ Kriteria selesai: **48/79** (61%).
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 22/23 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 13/19 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 4/15 |
-| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 7/15 |
+| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 9/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 2/7 |
 
 ## 1 · Fondasi
@@ -70,7 +70,7 @@ Kriteria selesai: **48/79** (61%).
 |---|---|---|---:|
 | [E01](docs/roadmap/04-eksplorasi.md) | Verifikasi | Follow My Driver | 3/3 |
 | [E02](docs/roadmap/04-eksplorasi.md) | Rencana | Time Machine | 0/2 |
-| [E03](docs/roadmap/04-eksplorasi.md) | Lanjutan | Be the Strategist | 0/2 |
+| [E03](docs/roadmap/04-eksplorasi.md) | Verifikasi | Be the Strategist | 2/2 |
 | [E04](docs/roadmap/04-eksplorasi.md) | Selesai | How Close Was It? | 2/2 |
 | [E05](docs/roadmap/04-eksplorasi.md) | Verifikasi | Kartu berbagi | 2/2 |
 | [E06](docs/roadmap/04-eksplorasi.md) | Rencana | Beranda personal | 0/2 |

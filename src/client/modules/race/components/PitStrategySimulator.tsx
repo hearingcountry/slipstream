@@ -64,6 +64,7 @@ import {
   type StrategyStint,
   type TrackCondition,
 } from "@/modules/race/lib/pit-strategy-sim";
+import { StrategistCard } from "./StrategistCard";
 
 // ============================================================
 // Props & Small Formatting Helpers
@@ -904,6 +905,14 @@ export function PitStrategySimulator({
 
   return (
     <div className="space-y-4">
+      <StrategistCard
+        key={`${year}-${activeSession}-${effectiveDriver}`}
+        model={paceModel}
+        laps={laps}
+        driverCode={effectiveDriver}
+        actualStints={actualStints}
+        driverMaxLap={driverMaxLap}
+      />
       {/* ============================================================
           1. TOP CONTROL DECK
          ============================================================ */}

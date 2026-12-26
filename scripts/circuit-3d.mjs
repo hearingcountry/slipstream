@@ -10,6 +10,7 @@ import { downloadCityMap } from "./lib/city-map.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url)), CODE = `${root}docs/3d-guide/code/`, LIB = `${root}src/client/lib/`;
 const [command, target, ...recipes] = process.argv.slice(2);
+const LIVE_API = process.env.LIVE_API ?? "https://slipstream.dicky-suryananda.workers.dev";
 const stop = (message) => { console.error(`STOP: ${message}`); process.exit(1); };
 const read = (path) => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
 
@@ -20,6 +21,12 @@ async function withPage(work) {
   const browser = await chromium.launch({ channel: process.env.CHANNEL ?? "chrome", args: ["--ignore-gpu-blocklist", "--use-angle=default"] });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 810 } });
+    // The local D1 is empty, so /api answers 500 and the 3D view never starts. Read the live API instead.
+    const origin = new URL(url).origin;
+    await page.route(`${origin}/api/**`, async (route) => {
+      const response = await route.fetch({ url: route.request().url().replace(origin, LIVE_API) });
+      await route.fulfill({ response });
+    });
     await page.goto(url).catch(() => { throw new Error(`cannot open ${url}. Is "pnpm dev" running? Set BASE if it uses another port`); });
     await page.waitForFunction(() => window.__scene3d && document.querySelector("canvas"), null, { timeout: 60000 }).catch(() => { throw new Error(`no 3D view at ${url}. 3D needs telemetry, so 2018 or later, and a synced database`); });
     await page.waitForTimeout(4000);
@@ -95,6 +102,8 @@ async function measure(page) {
     for (; fiber && !scene; fiber = fiber.return) for (let h = fiber.memoizedState; h && "next" in h; h = h.next) scene ??= h.memoizedState?.current?.scene;
     const before = scene.onAfterRender;
     scene.onAfterRender = function (renderer, s, c, ...rest) { if (c.isPerspectiveCamera) { camera = c; info = renderer.info; } before.call(this, renderer, s, c, ...rest); };
+    // The page draws only on change, so nudge it; else info never arrives and measure waits forever.
+    view.seek(0.1);
     while (!info) await frame();
     const solid = [], hidden = [], most = { calls: 0, triangles: 0 }, duration = view.getDuration(), shown = (o) => !o || (o.visible && shown(o.parent)), car = scene.getObjectByName("RealF1Car");
     scene.traverse((o) => { let p = o; while (p && !/CarsRoot|LensCarMask|SkyDome|RealF1Car/.test(p.name)) p = p.parent; if (!p && o.isMesh && o.geometry.attributes.position && !(Array.isArray(o.material) ? o.material[0] : o.material).transparent) solid.push(o); });
@@ -102,7 +111,7 @@ async function measure(page) {
     for (const name of ["heli", "chase"]) {
       view.setCamera(name);
       for (let i = 0; i < 60; i++) {
-        const t = (duration * (i + 0.5)) / 60; view.seek(t); await frame(); await frame(); info.reset(); await frame(); await frame();
+        const t = (duration * (i + 0.5)) / 60; view.seek(t); await frame(); await frame(); info.reset(); view.seek(t + 0.001); await frame(); await frame();
         most.calls = Math.max(most.calls, info.render.calls / 2); most.triangles = Math.max(most.triangles, info.render.triangles / 2);
         if (name !== "heli") continue;
         const to = car.position.clone(); to.y += 0.8; to.sub(camera.position); const far = to.length();

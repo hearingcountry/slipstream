@@ -16,7 +16,7 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 //  1. La Monumental, turn 12: a right-hand 270-degree loop, 547 to 550 m long, banked 13.5 degrees (24 %), with a blind
 //     crest on the exit and about 45,000 spectators. Sources: Motorsport Magazine (turn 12, right-hand, 270 degrees,
 //     547 m, 13.5 degrees), formula1.com circuit guide (24 %, 550 m, 45,000), Wikipedia. The telemetry agrees: one
-//     right-hand turn of 241 degrees over about 570 m (2.4 to 3.0 km). BUILT (look and size ours): a ring of covered-free
+//     right-hand turn of 241 degrees over about 570 m (2.4 to 3.0 km). BUILT (look and size ours): a ring of roofless
 //     steel stands on the outside, and on the inside a lawn with white pavilions, hospitality blocks and people. The
 //     banking itself is the road's, we do not touch it. That a fan zone sits inside is NOT confirmed, so it is ours.
 //  2. The start-finish straight, 589 m, 15 m wide, with the pit lane and the first covered paddock in Formula 1 inside

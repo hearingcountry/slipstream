@@ -12,7 +12,7 @@
 | Verifikasi | 21 |
 | Selesai | 10 |
 
-Kriteria selesai: **64/82** (78%).
+Kriteria selesai: **65/82** (79%).
 
 ## Fase
 
@@ -20,7 +20,7 @@ Kriteria selesai: **64/82** (78%).
 |---|---:|---:|
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 22/23 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 16/22 |
-| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 7/15 |
+| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 8/15 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 15/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 4/7 |
 
@@ -62,7 +62,7 @@ Kriteria selesai: **64/82** (78%).
 | [S04](docs/roadmap/03-sirkuit.md) | Verifikasi | Brake Challenge | 1/2 |
 | [S05](docs/roadmap/03-sirkuit.md) | Verifikasi | Circuit DNA | 1/1 |
 | [S06](docs/roadmap/03-sirkuit.md) | Periksa | Tingkat detail dan landmark | 0/3 |
-| [S07](docs/roadmap/03-sirkuit.md) | Verifikasi | Pemuatan aset bertahap | 1/2 |
+| [S07](docs/roadmap/03-sirkuit.md) | Verifikasi | Pemuatan aset bertahap | 2/2 |
 
 ## 4 · Eksplorasi
 

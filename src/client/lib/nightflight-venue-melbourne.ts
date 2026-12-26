@@ -27,13 +27,18 @@ import { makeHoardingTex } from "./nightflight-barriers";
 // best-places-to-watch-the-action-australian-grand-prix (stand opposite the pit complex, stand at T1 infield, stand at T3 outfield);
 // formula1.com circuit guide for 2026 (the city's skyscrapers as the backdrop).
 //
-// Ours, not sourced or surveyed: the exact lake outline (the water is whatever lies 60-170 m or more from the road, so the shore is
+// Ours, not sourced or surveyed: the exact lake outline (the water is whatever lies 28-108 m (plus a bank) from the road, so the shore is
 // further from Lakeside Drive than the real one, which has barriers at the water), where the jetty and boathouse stand, the
 // compass direction and distance of the skyline (we assume -z is north in the telemetry frame), the stand sizes, the avenue and boards.
 // Not recipe-built: the shore path (it follows the carved lake contour, no recipe fits) and the terrain carving in shape().
 // Recipe I (lamp light) does not apply: day circuit. Recipe D is not needed: the nearest tower is over 1 km out.
 // ============================================================================
 
+/**
+ * The lake is not a traced outline: it is whatever part of the loop interior lies more than a setback away from the road,
+ * the setback wobbling between 28 and 108 m so there are lawns and peninsulas. That keeps the water inside the lap whatever
+ * the season's geometry, and puts it close to the track where the real road runs along Lakeside Drive.
+ */
 interface Loop { xs: Float32Array; zs: Float32Array }
 let loopCache: { circuit: BuiltCircuit3D; loop: Loop } | null = null;
 function loopOf(circuit: BuiltCircuit3D): Loop {
@@ -50,8 +55,8 @@ function insideLoop({ xs, zs }: Loop, x: number, z: number): boolean {
 }
 /** Metres into the lake (negative: on land or outside the loop). d is the distance to the track. */
 function lakeDepth(circuit: BuiltCircuit3D, x: number, z: number, d: number): number {
-  if (d < 40 || !insideLoop(loopOf(circuit), x, z)) return -999; // land, far from any water
-  return d - (60 + 110 * smooth(0.28, 0.62, fbm(x / 330 + 4, z / 330 - 2)));
+  if (d < 30 || !insideLoop(loopOf(circuit), x, z)) return -999; // land, far from any water
+  return d - (28 + 80 * smooth(0.28, 0.62, fbm(x / 330 + 4, z / 330 - 2)));
 }
 
 /** Lake surface, a little under the lowest point of the track so the track never sits in water. */
@@ -119,7 +124,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const [[ax, az], [bx, bz]] = hit, len2 = Math.hypot(bx - ax, bz - az);
     if (len2 < 0.5) continue;
     const ga = ground(ax, az), gb = ground(bx, bz);
-    if (ga.d < 42 || gb.d < 42) continue; // the path stops short of the road
+    if (ga.d < 36 || gb.d < 36) continue; // the path stops short of the road
     const nx = (-(bz - az) / len2) * 1.6, nz = ((bx - ax) / len2) * 1.6, ux = ((bx - ax) / len2) * 0.9, uz = ((bz - az) / len2) * 0.9, k = pv.length / 3;
     pv.push(ax - ux - nx, ga.h + 0.2, az - uz - nz, ax - ux + nx, ga.h + 0.2, az - uz + nz, bx + ux - nx, gb.h + 0.2, bz + uz - nz, bx + ux + nx, gb.h + 0.2, bz + uz + nz);
     pi.push(k, k + 1, k + 2, k + 1, k + 3, k + 2, k, k + 2, k + 1, k + 1, k + 2, k + 3);
@@ -134,23 +139,32 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   path.receiveShadow = true;
   group.add(path);
 
-  // --- Jetty and boats (recipe H) with a boathouse (recipe J pattern) at the shore furthest from the road ---
-  let pick = shoreSeg[0];
-  for (const sg of shoreSeg) if (ground(sg[0], sg[1]).d > ground(pick[0], pick[1]).d) pick = sg;
+  // --- Jetty and boats (recipe H) with a boathouse (recipe J pattern), on the shore nearest the road along the back straight ---
+  const lap = (x: number, z: number) => fine.frames.reduce((best, f, i) => ((f.pos[0] - x) ** 2 + (f.pos[2] - z) ** 2 < best[0] ? [(f.pos[0] - x) ** 2 + (f.pos[2] - z) ** 2, i / n] : best), [Infinity, 0])[1];
+  const onBack = shoreSeg.filter((sg) => { const u = lap(sg[0], sg[1]); return u > 0.45 && u < 0.6 && ground(sg[0], sg[1]).d > 40; });
+  let pick = onBack[0] ?? shoreSeg[0];
+  for (const sg of onBack) if (ground(sg[0], sg[1]).d < ground(pick[0], pick[1]).d) pick = sg;
   if (pick) {
-    const [sx, sz] = pick, e = 6;
+    const [sx, sz, tx, tz] = pick, e = 6, tl = Math.hypot(tx, tz) || 1;
     // Direction towards the water: downhill
     let wx = ground(sx - e, sz).h - ground(sx + e, sz).h, wz = ground(sx, sz - e).h - ground(sx, sz + e).h;
     const wl = Math.hypot(wx, wz) || 1;
     wx /= wl; wz /= wl; // unit vector pointing into the lake
-    const wet = (x: number, z: number) => ground(x, z).h < y - 0.8, piers: Pier[] = [{ x: sx - wx * 6, z: sz - wz * 6, dx: wx, dz: wz, len: 46 }];
+    const wet = (x: number, z: number) => ground(x, z).h < y - 0.8;
+    let plen = 46;
+    while (plen > 18 && !wet(sx + wx * (plen - 6), sz + wz * (plen - 6))) plen -= 4; // the pier must end in water
     // The marina recipe moors yachts up to 52 m; squeezing the dice keeps only its two smallest craft on a park lake
     const small = { ...kit, rand: () => 0.45 * rand() };
-    nightJobs.push(buildMarina(small, y, piers, wet));
-    const hx = sx - wx * 16, hz = sz - wz * 16, hy = ground(hx, hz).h, rot = Math.atan2(wx, wz);
-    towers.volume(planBox(hx, hz, 20, 9, rot), hy - 2, hy + 4.2, "plain", { tint: "#e6e1d3", lit: 0.2, base: hy });
-    towers.volume(planBox(hx, hz, 21.5, 10.5, rot), hy + 4.2, hy + 6.4, "plain", { tint: "#7a4a40", top: planBox(hx, hz, 17, 0.5, rot) });
-    claim(hx, hz, 16);
+    nightJobs.push(buildMarina(small, y, [{ x: sx - wx * 6, z: sz - wz * 6, dx: wx, dz: wz, len: plen }], wet));
+    const rot = Math.atan2(wx, wz);
+    for (const [back, along] of [[12, 22], [12, -22], [18, 22], [18, -22], [26, 0]]) {
+      const hx = sx - wx * back + (tx / tl) * along, hz = sz - wz * back + (tz / tl) * along, hy = ground(hx, hz).h;
+      if (!clear(hx, hz, 12, 20)) continue;
+      towers.volume(planBox(hx, hz, 20, 9, rot), hy - 2, hy + 4.2, "plain", { tint: "#e6e1d3", lit: 0.2, base: hy });
+      towers.volume(planBox(hx, hz, 21.5, 10.5, rot), hy + 4.2, hy + 6.4, "plain", { tint: "#7a4a40", top: planBox(hx, hz, 17, 0.5, rot) });
+      claim(hx, hz, 16);
+      break;
+    }
   }
 
   // --- Grandstands (recipe A): main straight opposite the pits, T1 inside, T3 outside ---
@@ -185,8 +199,8 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   // --- Behind the barrier (card 7): an avenue of park trees in every 500 m of the lap (recipe G), boards on the straights (recipe E) ---
   const avenue: TreeSpot[] = [];
   for (let k = 0; k * 500 < len; k++) for (let s = k * 500 + 80; s < Math.min(len, k * 500 + 420); s += 10) {
-    const p = beside(s / len, k % 2 ? 1 : 0, 6);
-    if (!clear(p.x, p.z, 4, 12)) continue;
+    const first = k % 2 ? 1 : 0, p = [beside(s / len, first, 6), beside(s / len, first ? 0 : 1, 6)].find((q) => clear(q.x, q.z, 4, 12));
+    if (!p) continue;
     avenue.push({ kind: "broadleaf", x: p.x, y: ground(p.x, p.z).h - 0.15, z: p.z, height: 9 + rand() * 2, open: true });
     covered.push(s);
   }

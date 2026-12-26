@@ -49,10 +49,10 @@ function ClipRow({ clip, phrase, playback, onToggle }: {
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
           {clip.driverId
-            ? <Link to={`/drivers/${encodeURIComponent(clip.driverId)}`} className="font-semibold text-white hover:underline">{who}</Link>
+            ? <Link to={`/drivers/${encodeURIComponent(clip.driverId)}`} className="inline-flex min-h-6 items-center font-semibold text-white hover:underline">{who}</Link>
             : <span className="font-semibold text-white">{who}</span>}
           {clip.round != null && (
-            <Link to={`/${clip.seasonYear}/race/${clip.round}?session=${encodeURIComponent(clip.session)}&tab=radio-control`} className="text-zinc-300 underline decoration-white/25 underline-offset-2 hover:text-white">
+            <Link to={`/${clip.seasonYear}/race/${clip.round}?session=${encodeURIComponent(clip.session)}&tab=radio-control`} className="inline-flex min-h-6 items-center text-zinc-300 underline decoration-white/25 underline-offset-2 hover:text-white">
               {clip.raceName} {clip.seasonYear}
             </Link>
           )}

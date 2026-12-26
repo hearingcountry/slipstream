@@ -9,15 +9,29 @@ import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Autódromo José Carlos Pace (Interlagos), São Paulo, Brasil. The race starts at 14:00, so this is a daylight build only.
-// What makes it Interlagos: an anticlockwise lap that runs down from the S do Senna (turns 1-2, the high ground) into the
-// valley of the Descida do Lago (turns 4-5) and climbs back out through Ferradura and Subida dos Boxes; the lowest point,
-// Curva do Lago, sits beside a small lake; forested slopes close the valley; old concrete grandstands line the main
-// straight, the pit building stands across the track from them, and a newer steel stand has gone up by the S do Senna.
-// Houses crowd the rim of the valley beyond the wood, and the ground rises all round the circuit like an amphitheatre.
+// Autódromo José Carlos Pace (Interlagos), São Paulo, Brasil. Daylight build only (our choice).
+// Signature features (corner numbers as in the 2026 telemetry; the layout runs anti-clockwise):
+//  1. Arquibancadas, turn 15: named for the huge fan stands. BUILT: three open concrete stands with people on the outside
+//     of the corner (recipe A), beside the Tribunas stands. Source: Mercedes-AMG F1 "How the Interlagos corners got their names".
+//  2. The uphill Tribunas main straight, turn 15 to turn 1: the lap starts and finishes on a straight that climbs the hill.
+//     BUILT: poured-concrete stands in 120 m lengths on one side, a tiled concourse in front of them (recipe B) and a long
+//     low pit hall on the pit-lane side. The climb is the telemetry's own height. Sources: Wikipedia (Tribunas straight, uphill;
+//     pit lane runs along it) and formula1.com circuit guide ("straight back up the hill"). The pit hall's look is ours.
+//  3. S do Senna, turns 1-2: alternating turns taken downhill. The road drops from its high point at turn 1 (telemetry).
+//     BUILT (ours): a steel stand with people on the outside of turn 1. Source for the corner: Wikipedia, Mercedes-AMG F1.
+//  4. Descida do Lago, turns 4-5: two downhill left-handers to one of the lowest points, near a lake behind the circuit.
+//     BUILT: a lake at the lap's lowest point (turn 5), a ring of trees round it (recipe G) and a lake house (recipe J, ours).
+//     Source: Mercedes-AMG F1 (names), Wikipedia (Descida do Lago).
+//  5. Reta Oposta, turns 3-4: the straight opposite the pits. BUILT (ours): palms on both sides (recipe G) and boards (recipe E).
+//     Wikipedia calls it the longest straight; the 2026 telemetry zone here is 529 m against 864 m on the pit straight, so we claim nothing about length.
+// Also ours, not sourced: stands inside turns 4 and 7 and outside turn 12, low buildings at turns 10 and 13, boards round the lap,
+// houses on the rim of the valley, and the bowl of forested hills (the circuit sits at 765 m, formula1.com, in hilly ground, Wikipedia).
 // Layout 2026: the corners are read from kit.circuit by number, and the valley floor by its lowest height. Nothing is in
 // fixed world coordinates, so each season's telemetry moves the scenery with the track. Sources disagree on the descent's
 // numbers (4-5 or 5-6); the 2026 corner data decides.
+// Sources: https://en.wikipedia.org/wiki/Aut%C3%B3dromo_Jos%C3%A9_Carlos_Pace
+//          https://www.formula1.com/en/latest/article/circuit-guide-everything-you-need-to-know-about-the-autodromo-jose-carlos-pace.409YTahcP9tBxfYEkjAeoD
+//          https://www.mercedesamgf1.com/news/how-the-interlagos-corners-got-their-names
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -261,8 +275,8 @@ function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
   // Arquibancadas (turn 15): three stands side by side on the outside of the corner
   const s15 = sideOf(15);
   if (u15 !== undefined && s15 !== null) for (const k of [-1, 0, 1]) stand(wrap(u15 + (k * 26) / L), s15);
-  // Ours: a stand at the end of the Descida do Lago (turn 4), on the Ferradura (turn 7) and at the Junção (turn 12)
-  for (const num of [4, 7, 12]) { const u = corner(num), sd = sideOf(num); if (u !== undefined && sd !== null) stand(u, sd); }
+  // Ours: stands on the inside of the Descida do Lago (turn 4, lake side) and of the Ferradura (turn 7), and outside the Junção (turn 12)
+  for (const [num, sd] of [[4, 0], [7, 1], [12, sideOf(12)]] as Array<[number, 0 | 1 | null]>) { const u = corner(num); if (u !== undefined && sd !== null) stand(u, sd); }
   buildStandCrowd(kit, seatRows, arch);
 
   // --- Recipe E: our own boards on posts along the Reta Oposta, the Descida do Lago, the infield and the Subida dos Boxes ---

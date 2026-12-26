@@ -242,3 +242,24 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - `pnpm typecheck`, `check:boundaries`, `check:i18n` (626 kunci) dan `check:3d` lulus. Tidak ada teks UI baru.
 - Belum diverifikasi: GPU nyata (waktu bingkai asli, apakah pemandangan datang lebih lambat), memori GPU fisik, HP, Safari, Cloudflare produksi, tab tersembunyi (lingkungan baru dibangun saat bingkai pertama digambar).
 
+
+## Tekstur bertingkat: foto udara menurut kualitas (26 Desember 2026, cabang `feat/s07-1-texture-tiers`, S07.1)
+
+- Sebelumnya Hemat mengunduh foto udara Monaco 2,8 MB (`monaco-town.webp` 4096 px 2,3 MB dan `monaco-hills.webp` 2048 px 0,5 MB) sama seperti Tinggi. Ini satu-satunya sirkuit dengan foto (`photos` di `monaco.bin`); Baku dan lainnya tidak punya.
+- Sekarang tiap preset punya `photo` di `nightflight-quality.ts`: Hemat `-low` (seperempat sisi: 1024 dan 512 px), Seimbang `-mid` (setengah sisi: 2048 dan 1024 px), Tinggi file asli. `photoFile(file, quality)` memberi nama file; `buildMapTown` memakainya lewat `kit.quality`, yang diisi `NightFlightCanvas` dari `props.quality` (preset efektif). Penurunan otomatis (S01.3) memasang ulang kanvas, jadi tingkatnya ikut berganti tanpa kode tambahan.
+- Salinan kecil dibuat oleh `scripts/make-photo-tiers.mjs` dari foto asli di repo (ImageMagick `convert` dengan WebP, Lanczos, kualitas 80, tanpa paket npm baru, tanpa unduhan). Ukuran: town 2.310 → 834 (mid) → 225 KB (low), hills 490 → 125 → 33 KB. NOTICE.md menyebut salinan itu.
+- Gagal: jika salinan kecil tidak ada (404), tekstur memuat file asli. Jika keduanya gagal, tanah Monaco gelap tanpa foto, tanpa galat dan tanpa panel galat (diuji dengan memblokir permintaan).
+- Byte jaringan, build produksi (`vite build` + `vite preview`, port 5182), Chromium dengan GPU perangkat lunak, `NO_CACHE=1`, `scripts/measure-switch.mjs` dengan env baru `QUALITY=hemat|seimbang|tinggi`, Monaco `2026/race/6` lalu Baku `2026/race/15` dalam satu halaman. KB, termasuk header. "Sebelum" = Tinggi (memuat file asli, sama dengan `origin/main`):
+
+  | | Monaco kota | Monaco total | Baku kota | Baku total |
+  |---|---|---|---|---|
+  | Sebelum (semua preset) | 4.461 | 8.612 | 92 | 1.245 |
+  | Hemat | 1.918 | 6.069 | 92 | 1.245 |
+  | Seimbang | 2.620 | 6.771 | 92 | 1.245 |
+  | Tinggi | 4.461 | 8.612 | 92 | 1.245 |
+
+  "Kota" = `monaco.bin` (1.660) + foto. Foto udara saja: 2.801 (Tinggi) → 960 (Seimbang) → 258 KB (Hemat). Kelompok tekstur (`/textures/`, 626 KB) tidak berubah: sky, aspal, kerikil, rumput, batu, pantulan. Isi adegan sama di semua preset (533 mesh, 471 geometri, 42 tekstur Monaco).
+- Browser: Monaco `/2026/race/6/3d`, tiap preset memuat tepat dua foto yang benar (Hemat `-low`, Seimbang `-mid`, Tinggi asli), tanpa galat halaman. Penurunan otomatis dari Tinggi (tombol Play, sekitar 150 dan 240 detik di mesin ini): permintaan baru `monaco-*-mid.webp` setelah turun ke Seimbang, lalu `monaco-*-low.webp` di Hemat; pilihan tersimpan tetap `tinggi`. Pemblokiran `-low`/`-mid`: file asli diunduh, tampilan penuh. Pemblokiran semua foto: halaman tetap jalan.
+- Tampilan (tangkapan layar di luar repo, 1280x720, kamera Circuit): bangunan, jalan, air dan kapal sama. Hemat jelas lebih lembut pada tanah antara bangunan dan lereng bukit di kanan depan dan atas (foto udara seperempat sisi). Di kamera dekat (Heli di garis start) beda hampir tak terlihat karena tanah di bawah mobil tertutup jalan dan bangunan. Penilaian mata saya, bukan ukuran.
+- Belum: GPU nyata dan memori GPU (foto 1024 px lebih kecil di GPU, belum diukur), HP, Safari, Cloudflare produksi. Tekstur kecil lain tidak dibuat bertingkat (sekitar 0,6 MB, penghematannya kecil). Venue baru dengan `photos` perlu menjalankan skrip salinan.
+- `pnpm typecheck`, `check:boundaries`, `check:i18n`, `check:3d` dan `check-quality-step` (dengan assert `photoFile`) lulus. Tidak ada teks UI baru. File venue, jalan, kerb, pagar dan kamera tidak disentuh. Deploy: —.

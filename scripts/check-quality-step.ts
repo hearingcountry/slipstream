@@ -1,6 +1,6 @@
 // Self-check: slow frames step the 3D quality down one preset, calm frames step it back up, and a step-up that fails is not retried.
 import assert from "node:assert/strict";
-import { afterStep, newQualityBudget, pushFrameGap, type QualityBudget } from "../src/client/lib/nightflight-quality";
+import { afterStep, newQualityBudget, photoFile, pushFrameGap, type QualityBudget } from "../src/client/lib/nightflight-quality";
 
 /** Feeds frames of gapMs for durationMs and returns the first step (or null) and how many frames it took. */
 function run(b: QualityBudget, gapMs: number, durationMs: number) {
@@ -77,5 +77,10 @@ function run(b: QualityBudget, gapMs: number, durationMs: number) {
   assert.equal(run(b, 40, 4000).step, "down");
   assert.equal(afterStep(b, "down").noRecover, false);
 }
+
+// S07.1: each preset names its own copy of an aerial photo; Tinggi keeps the original file
+assert.equal(photoFile("monaco-town.webp", "hemat"), "monaco-town-low.webp");
+assert.equal(photoFile("monaco-town.webp", "seimbang"), "monaco-town-mid.webp");
+assert.equal(photoFile("monaco-town.webp", "tinggi"), "monaco-town.webp");
 
 console.log("check-quality-step: all assertions passed");

@@ -1,7 +1,8 @@
 // S07.2: opens several 3D circuits one after the other in ONE page (client-side navigation, like the round picker) and
 // writes down, after each switch, the bytes that came over the network and what the renderer still holds.
 //   node scripts/measure-switch.mjs 2026/race/6 2026/race/15 2026/race/9 2026/race/6
-// Env: BASE (default http://localhost:5173), CHANNEL (browser, default chrome), LIVE_API, NO_CACHE=1 (every switch pays its full transfer)
+// Env: BASE (default http://localhost:5173), CHANNEL (browser, default chrome), LIVE_API, NO_CACHE=1 (every switch pays its full transfer),
+//      QUALITY=hemat|seimbang|tinggi (the stored quality choice; default is what the app defaults to, Tinggi)
 // What it is: bytes from the Chrome network layer (encoded body + headers) and renderer.info counts (geometries, textures,
 // programs). What it is not: GPU memory. Software GL and a loaded machine make the times relative, not absolute.
 // A circuit that is visited twice must end with the same scene geometries (2 of slack for late arrivals) and textures; more means something stayed behind (it exits 1).
@@ -25,6 +26,10 @@ try {
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) { if (/webgl/.test(type) && !window.__canvases.some((r) => r.deref() === this)) window.__canvases.push(new WeakRef(this)); return get.call(this, type, ...rest); };
   });
+  if (process.env.QUALITY) {
+    if (!["hemat", "seimbang", "tinggi"].includes(process.env.QUALITY)) stop("QUALITY is hemat, seimbang or tinggi");
+    await page.addInitScript((q) => localStorage.setItem("slipstream-preferences-v2", JSON.stringify({ state: { renderQuality: q }, version: 0 })), process.env.QUALITY);
+  }
   await page.route(`${base}/api/**`, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(base, LIVE_API) }) }));
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Network.enable");

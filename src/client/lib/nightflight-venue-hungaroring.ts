@@ -56,7 +56,9 @@ const BANKS = [2, 5, 10, 11, 13] as const;
 function anchors(circuit: BuiltCircuit3D) {
   const at = (num: number) => (circuit.corners.find((c) => c.number === num && !c.letter) ?? circuit.corners.find((c) => c.number === num))?.progress ?? NaN;
   const longest = circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((best, z) => (!best || z.lengthM > best.lengthM ? z : best), null);
-  return { s0: longest?.startProgress ?? NaN, s1: longest?.endProgress ?? NaN, t1: at(1), t14: at(14) };
+  // The longest straight is the start straight and runs over the line: its end is past 1, so the middle is the middle
+  const s0 = longest?.startProgress ?? NaN, s1 = (longest?.endProgress ?? NaN) + (longest && longest.endProgress < longest.startProgress ? 1 : 0);
+  return { s0, s1, t1: at(1), t14: at(14) };
 }
 
 /** 1 inside from..to (may run over the line), easing at both edges. NaN bounds give 0. */
@@ -153,7 +155,7 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
     }
   };
 
-  // Covered main grandstand mid-straight, a smaller open stand on the outside of turn 1
+  // Covered main grandstand along the start straight, a smaller open stand on the outside of turn 1
   const Lm = circuit.totalLengthM;
   if (Number.isFinite(A.s0)) for (const k of [-1, 0, 1]) stand(wrap((A.s0 + A.s1) / 2 + (k * 108) / Lm), grandSide, 14, 108, 12, true); // one long covered stand, 320 m end to end
   // Banked stands on the outside of the slow infield corners, each facing the apex

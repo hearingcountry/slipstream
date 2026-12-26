@@ -27,6 +27,7 @@ import { SeasonKpiStrip } from "@/modules/season/components/SeasonKpiStrip";
 import { LatestRaceInSixty } from "@/modules/season/components/LatestRaceInSixty";
 import { PersonalHome } from "@/modules/season/components/PersonalHome";
 import { ChampionshipProgression } from "@/modules/season/components/ChampionshipProgression";
+import { TimeMachine } from "@/modules/season/components/TimeMachine";
 import { SeasonResultsMatrix } from "@/modules/season/components/SeasonResultsMatrix";
 import { TeammateH2HSection } from "@/modules/season/components/TeammateH2HSection";
 import { PowerUnitBattlePanel } from "@/modules/season/components/PowerUnitBattlePanel";
@@ -291,6 +292,7 @@ export function SeasonOverviewPage() {
             <ChampionshipProgression overview={overview} />
           </Deferred>
           <LatestRaceInSixty overview={overview} />
+          <TimeMachine overview={overview} year={activeYear} />
           <Deferred minHeight={700}>
             <MobileFold label={t("season.resultsFold", locale)}>
             <SeasonResultsMatrix

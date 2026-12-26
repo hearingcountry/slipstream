@@ -150,6 +150,7 @@ export function Sidebar({
 }: SidebarProps) {
   const location = useLocation();
   const selectedSession = useSlipstreamStore((s) => s.selectedSession);
+  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const locale = useSlipstreamStore((s) => s.language);
   const path = location.pathname.replace(/\/+$/, "") || "/";
 
@@ -279,14 +280,17 @@ export function Sidebar({
         >
           <p className="text-xs text-zinc-400">{t("nav.latestResult", locale, { round: latest.round })}</p>
           <p className="mt-1 truncate text-sm font-semibold text-white">{latest.shortName}</p>
-          <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-300">
-            <span
-              className="size-2 rounded-full"
-              style={{ backgroundColor: latest.winnerTeamColor ?? "#8b8b96" }}
-              aria-hidden="true"
-            />
-            {t("nav.won", locale, { name: latest.winnerDriverName ?? latest.winnerDriverCode ?? "" })}
-          </p>
+          {/* The winner is a result: spoiler-free mode (P06) hides it, which also keeps the E07 guess honest. */}
+          {!spoilerFree && (
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-300">
+              <span
+                className="size-2 rounded-full"
+                style={{ backgroundColor: latest.winnerTeamColor ?? "#8b8b96" }}
+                aria-hidden="true"
+              />
+              {t("nav.won", locale, { name: latest.winnerDriverName ?? latest.winnerDriverCode ?? "" })}
+            </p>
+          )}
         </Link>
       )}
     </aside>

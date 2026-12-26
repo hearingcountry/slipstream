@@ -131,7 +131,7 @@ export const madring: Venue = {
 };
 
 function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, group, arch, claim, clear, settle, facing, instance, keep, rand, cx, cz, radius, ground } = kit;
+  const { circuit, group, arch, claim, clear, settle, facing, instance, keep, rand, ground } = kit;
   const I = info(circuit), fine = densifyCircuit(circuit, 3), sides = computeTrackside(fine, false), n = fine.frames.length;
   const L = circuit.totalLengthM;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
@@ -234,7 +234,7 @@ function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
       vec2 slab = fract(vWPos.xz / 0.6), w = fwidth(vWPos.xz / 0.6) + 0.02;
       float line = max(1.0 - smoothstep(0.02, 0.02 + w.x, min(slab.x, 1.0 - slab.x)), 1.0 - smoothstep(0.02, 0.02 + w.y, min(slab.y, 1.0 - slab.y)));
       float near = 1.0 - smoothstep(15.0, 45.0, dist);
-      col = vec3(0.62, 0.59, 0.54) * (0.8 + 0.4 * fbm2(vWPos.xz * 0.3)) * (1.0 - 0.35 * line * near);
+      col = vec3(0.48, 0.47, 0.45) * (0.8 + 0.4 * fbm2(vWPos.xz * 0.3)) * (1.0 - 0.35 * line * near);
       rough = 0.9;
     `);
     for (const t of soil) keep(t);
@@ -252,11 +252,11 @@ function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
     for (const p of along(B.from, B.to, 30)) stand(p, B.side, 16, 30, 11, seatGrey, false);
     const inside = flip(B.side);
     for (const p of along(B.from + 0.006, B.to - 0.006, 26)) {
-      const h = spot(p, inside, 12);
-      if (!clear(h.x, h.z, 12) || nearOtherRoad(h.x, h.z, p, 26)) continue;
-      const at = facing(h.x, h.y, h.z, h.inX, h.inZ);
-      put(hall, makeBox(12, 5.5, 18, 0, 2.75, -9), at);
-      put(dark, makeBox(12.6, 0.5, 18.6, 0, 5.7, -9), at);
+      const h = spot(p, inside, 8);
+      if (!clear(h.x, h.z, 8) || nearOtherRoad(h.x, h.z, p, 26)) continue;
+      const bx = h.x - h.inX * 9, bz = h.z - h.inZ * 9, rot = Math.atan2(h.inX, h.inZ);
+      towers.volume(planBox(bx, bz, 12, 18, rot), h.y - 3, h.y + 5.5, "plain", { tint: "#d9d0bd" });
+      towers.volume(planBox(bx, bz, 12.6, 18.6, rot), h.y + 5.5, h.y + 6, "plain", { tint: "#2a2d31" });
       claim(h.x, h.z, 14);
       placed.push(wrap(p) * L);
       // The lawn between the hospitality blocks and the middle of the bend: a white pavilion with people round it
@@ -294,7 +294,7 @@ function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
   }
 
   // --- Also ours: a stand at the lap's high point ---
-  stand(I.top, flip(grandSide), 14, 60, 10, seatGrey, true);
+  stand(I.top, -1, 14, 60, 10, seatGrey, false);
 
   // --- Pale exhibition-hall blocks behind the barrier, every 450 m where there is room, and pine clumps for cover round the lap ---
   const trees: TreeSpot[] = [];
@@ -302,7 +302,8 @@ function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
     const p = wrap(m / L), side: Side = Math.round(m / 450) % 2 ? 1 : -1, s = spot(p, side, 16), q = settle(s, 20, 22);
     if (!q || !clear(q.x, q.z, 24) || nearOtherRoad(q.x, q.z, p, 40)) continue;
     const x = q.x - q.inX * 11, z = q.z - q.inZ * 11, y = ground(x, z).h, rot = Math.atan2(q.inX, q.inZ);
-    towers.volume(planBox(x, z, 40, 22, rot), y - 4, y + 12, "grid", { tint: "#d9d0bd", lit: 0.4, base: y });
+    towers.volume(planBox(x, z, 40, 22, rot), y - 4, y + 12, "plain", { tint: "#d9d0bd" });
+    towers.volume(planBox(x, z, 40.6, 22.6, rot), y + 6, y + 9, "glass", { tint: "#33505e", lit: 0.2 });
     towers.volume(planBox(x, z, 41, 23, rot), y + 12, y + 13.2, "plain", { tint: "#8d9296" });
     claim(x, z, 24);
     placed.push(m);
@@ -336,15 +337,16 @@ function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
 
   // --- 5. Madrid skyline on the far horizon: the four-tower business area and the leaning twin pair, off the lap's centre and radius ---
-  const dist = radius + 900, ax = cx - radius * 0.5, az = cz + dist;
+  // Placed out along the start straight's extension (ours), where the start-line cameras look
+  const f0 = frame(0), len0 = Math.hypot(f0.right[0], f0.right[2]), rx = f0.right[0] / len0, rz = f0.right[2] / len0;
+  const ax = f0.pos[0] + f0.tangent[0] * 1500 + rx * 150, az = f0.pos[2] + f0.tangent[2] * 1500 + rz * 150;
   [[249, "#6f93a8", 0], [248, "#4c6577", 1], [236, "#a9bcc6", 2], [230, "#5d7f8f", 3]].forEach(([h, tint, k]) => {
-    const x = ax + (k as number) * 125, z = az + ((k as number) % 2) * 60, y = ground(x, z).h, w = 46 - (k as number) * 2;
+    const x = ax + rx * (k as number) * 125 + f0.tangent[0] * ((k as number) % 2) * 60, z = az + rz * (k as number) * 125 + f0.tangent[2] * ((k as number) % 2) * 60, y = ground(x, z).h, w = 46 - (k as number) * 2;
     towers.volume(planBox(x, z, w, w + 6, 0.2), y - 3, y + 14, "grid", { tint: "#cfcac0" });
     towers.volume(planBox(x, z, w, w + 6, 0.2), y + 12, y + (h as number), "glass", { tint: tint as string, crown: 1, top: planBox(x, z, w * 0.82, w * 0.86, 0.2), lit: 0.4 });
   });
-  const tx = cx + radius * 0.7, tz = cz + dist - 320, ty = ground(tx, tz).h;
+  const tx = ax - rx * 330, tz = az - rz * 330, ty = ground(tx, tz).h;
   for (const d of [-1, 1]) towers.volume(planBox(tx + d * 24, tz, 30, 30), ty - 3, ty + 118, "glass", { tint: "#7d8f9a", crown: 1, top: planBox(tx + d * 24 - d * 14, tz, 30, 30) });
-  claim(ax + 190, az, 300); claim(tx, tz, 60);
   towers.flush(arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);

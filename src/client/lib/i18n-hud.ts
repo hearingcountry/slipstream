@@ -166,6 +166,7 @@ export const hudEn = {
   "hud.page.retry": "Retry",
   "hud.page.back2d": "Back to 2D map",
   "hud.page.circuitOnly": "Circuit only: no lap telemetry for this round yet",
+  "hud.assetFail": "An asset did not load.",
   // @@en
 };
 
@@ -334,5 +335,6 @@ export const hudId: Record<keyof typeof hudEn, string> = {
   "hud.page.retry": "Coba lagi",
   "hud.page.back2d": "Kembali ke peta 2D",
   "hud.page.circuitOnly": "Hanya sirkuit: belum ada telemetri lap untuk putaran ini",
+  "hud.assetFail": "Satu aset gagal dimuat.",
   // @@id
 };

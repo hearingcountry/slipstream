@@ -7,7 +7,7 @@ const REGION: Record<string, string> = {
   finland: "FI", france: "FR", germany: "DE", "great britain": "GB", hungary: "HU", india: "IN", indonesia: "ID",
   ireland: "IE", italy: "IT", japan: "JP", korea: "KR", "south korea": "KR", liechtenstein: "LI", malaysia: "MY",
   mexico: "MX", monaco: "MC", morocco: "MA", netherlands: "NL", "the netherlands": "NL", holland: "NL",
-  "new zealand": "NZ", poland: "PL", portugal: "PT", qatar: "QA", rhodesia: "ZW", romania: "RO", russia: "RU",
+  "new zealand": "NZ", poland: "PL", portugal: "PT", qatar: "QA", romania: "RO", russia: "RU",
   "saudi arabia": "SA", singapore: "SG", "south africa": "ZA", spain: "ES", sweden: "SE", switzerland: "CH",
   thailand: "TH", turkey: "TR", "türkiye": "TR", turkiye: "TR", uae: "AE", "united arab emirates": "AE",
   uk: "GB", "united kingdom": "GB", usa: "US", "united states": "US", "united states of america": "US",
@@ -15,7 +15,7 @@ const REGION: Record<string, string> = {
   "hong kong, china": "HK", estonia: "EE", greece: "GR", norway: "NO", israel: "IL", egypt: "EG", peru: "PE",
   luxembourg: "LU", lithuania: "LT", latvia: "LV", slovakia: "SK", slovenia: "SI", croatia: "HR", serbia: "RS",
   bulgaria: "BG", belarus: "BY", kazakhstan: "KZ", iran: "IR", pakistan: "PK", philippines: "PH", taiwan: "TW",
-  "san marino": "SM", "east germany": "DE", "west germany": "DE", cuba: "CU", bolivia: "BO", ecuador: "EC", jamaica: "JM",
+  "san marino": "SM", cuba: "CU", bolivia: "BO", ecuador: "EC", jamaica: "JM",
 };
 
 const names = new Map<string, Intl.DisplayNames | null>();

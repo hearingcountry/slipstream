@@ -24,6 +24,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { Switch } from "@/components/ui/switch";
+import { localizeCountry } from "@/lib/country-name";
 import { getCircuitPhoto } from "@/lib/photos";
 import { formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { isResultVisible } from "@/lib/spoiler-free";
@@ -64,12 +65,15 @@ function formatDirection(raw: string, locale: Locale): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function formatCountry(raw: string): string {
+function formatCountry(raw: string, locale: Locale): string {
   const words = raw.trim().toLowerCase().split(/[\s_-]+/).filter(Boolean);
-  if (words.length === 1 && words[0].length <= 3) return words[0].toUpperCase();
-  return words
-    .map((w, i) => (i > 0 && ["of", "and", "the"].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
-    .join(" ");
+  if (words.length === 1 && words[0].length <= 3) return localizeCountry(words[0].toUpperCase(), locale);
+  return localizeCountry(
+    words
+      .map((w, i) => (i > 0 && ["of", "and", "the"].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+      .join(" "),
+    locale,
+  );
 }
 
 export function RaceHeroHeader({
@@ -128,7 +132,7 @@ export function RaceHeroHeader({
     : undefined;
 
   const displayLaps = race.laps ?? race.scheduledLaps;
-  const locationText = [race.circuitName, race.placeName, race.countryId ? formatCountry(race.countryId) : null]
+  const locationText = [race.circuitName, race.placeName, race.countryId ? formatCountry(race.countryId, locale) : null]
     .filter(Boolean)
     .join(" · ");
 

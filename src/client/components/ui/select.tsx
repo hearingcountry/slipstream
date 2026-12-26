@@ -1,7 +1,9 @@
 import * as React from "react";
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { Check, ChevronDown } from "@/components/ui/icons";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 export interface SelectOption {
   value: string;
@@ -25,12 +27,14 @@ export function ReuiSelect({
   value,
   onValueChange,
   options,
-  placeholder = "Select...",
+  placeholder,
   className,
   disabled,
   ariaLabel,
   align = "start",
 }: ReuiSelectProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  placeholder ??= t("ui.select", locale);
   const selected = options.find((o) => o.value === value);
 
   return (

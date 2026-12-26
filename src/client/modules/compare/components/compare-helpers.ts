@@ -1,6 +1,7 @@
 import type { DriverSeasonProfile, SharedCircuitDuel } from "@shared/types";
 import { getConstructorColor } from "@shared/f1-constants";
 import { DEFAULT_LOCALE, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { localizeCountry } from "@/lib/country-name";
 import { localizeTimeText } from "@/lib/utils";
 
 export interface CompareSelection {
@@ -247,16 +248,19 @@ const COUNTRY_OVERRIDES: Record<string, string> = {
   "united-arab-emirates": "UAE",
 };
 
-export function formatCountryName(countryId: string | null | undefined): string | null {
+export function formatCountryName(countryId: string | null | undefined, locale: Locale = DEFAULT_LOCALE): string | null {
   if (!countryId) return null;
   const key = countryId.trim().toLowerCase();
   if (!key) return null;
-  if (COUNTRY_OVERRIDES[key]) return COUNTRY_OVERRIDES[key];
-  return key
-    .split("-")
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  if (COUNTRY_OVERRIDES[key]) return localizeCountry(COUNTRY_OVERRIDES[key], locale);
+  return localizeCountry(
+    key
+      .split("-")
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" "),
+    locale,
+  );
 }
 
 export function formatDateOfBirth(iso: string | null | undefined): {

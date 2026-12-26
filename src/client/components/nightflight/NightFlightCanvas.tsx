@@ -4,6 +4,8 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { NightFlightAudioEngine } from "@/lib/nightflight-audio";
 import {
   createGhostCarVisual, createRealF1CarVisual, preloadF1CarModels, type F1CarVisual, type GhostCarVisual,
@@ -167,7 +169,7 @@ function buildCarParams(
   };
 }
 
-const assetError = (err: unknown) => (err instanceof Error ? err.message : "An asset did not load.");
+const assetError = (err: unknown) => (err instanceof Error ? err.message : t("hud.assetFail", useSlipstreamStore.getState().language));
 
 function chamferRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, cut: number) {
   const c = Math.min(cut, w * 0.35, h * 0.35);

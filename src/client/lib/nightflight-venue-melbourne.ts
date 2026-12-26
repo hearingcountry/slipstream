@@ -9,6 +9,11 @@ import { fbm, smooth } from "./nightflight-noise";
 // Albert Park, Melbourne. Laid out on a telemetry map (metres, x east, z north is -z) and moved onto each season's
 // track by its corner numbers, the same way as Marina Bay. Open parkland with scattered trees, a Y-shaped lake inside
 // the loop, and the CBD skyline across the land to the east and north of the track.
+//
+// Signature features (ours: placed from our telemetry map and the 2025 round 1 corner table, not from a survey):
+//   1. Albert Park Lake inside the loop, its shore closest to the track near T4, T8 and T9 (about 85-90 m away).
+//   2. Lakeside promenade with a rowing jetty and boathouse on the shore near T8-T9.
+//   3. CBD skyline of 20 towers across the land east and north-east of the track, beyond T11.
 // ============================================================================
 
 type XZ = [x: number, z: number];

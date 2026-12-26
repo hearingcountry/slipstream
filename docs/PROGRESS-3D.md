@@ -206,3 +206,12 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 - Mesin uji sedang dibebani (load rata-rata sekitar 15 di 16 inti, dengan sesi lain yang juga merender). Angka di atas bukan pengukuran FPS yang bersih dan tidak mewakili HP.
 - Belum terlihat di browser: pemulihan (naik satu preset). Belum diukur: FPS dan suhu di perangkat nyata (S01.1), serta DPR di atas 1.
 - `pnpm typecheck`, `check-boundaries`, `check-lap-motion`, `check-duel`, `check-engine-sound` dan `check-quality-step` lulus. Deploy: — (tidak digabung, tidak dideploy). Workflow CI tidak diubah.
+
+## Brake Challenge (26 Desember 2026, cabang `feat/s04-brake-challenge`, S04)
+
+- Di panel Corner tour (S02) ada tombol **Brake challenge**. Ketuk garis (apex di kanan, 300 m sebelum apex di kiri) untuk menebak titik rem. Hasil: selisih meter, "Too early/late" atau "On target" (dalam 20 m), titik rem lap, kecepatan di titik itu, label **Estimated**, lalu **Replay** dan **Try again**. Tombol panah dan Enter bekerja di garis.
+- Data: lap pembalap yang sedang dipilih (`activeLap`). `findBrakingPoint` di `nightflight-brake.ts` mengambil sampel pertama berkanal rem menyala pada zona pengereman utama (kehilangan kecepatan terbesar, minimal 20 km/jam) dalam 300 m sebelum apex. Hasil null, bukan 0, bila: lap tanpa kanal rem (loader mengisi 0 untuk kanal hilang), tanpa zona rem yang cukup, zona mulai di luar jendela, atau sampel di titik awal berjarak lebih dari 30 m. Pesan lewati tampil di UI. Tebakan di dalam 20 m dihitung tepat sasaran.
+- Replay mencari 3 detik sebelum titik rem dan memutar; dengan reduced motion berhenti di bingkai titik rem. Mencari waktu mengakhiri kamera tur (perilaku snap yang sudah ada), jadi kamera kembali ke ikhtisar agar mobil terlihat.
+- Jarak berasal dari proyeksi GPS ke lintasan, karena itu diberi label Estimated. Titik rem sampai resolusi sampel (maks 30 m di titik awal).
+- Tes: `pnpm check:brake` (asersi, dan versi dengan early/late dibalik gagal), `typecheck`, `check:boundaries`, `check:i18n`, `check:tour` lulus. Browser (Chromium headless, GPU perangkat lunak, Monaco 2026 `/2026/race/6/3d?driver=VER&mode=track`, /api dari produksi): lap VER 25, T1 89 m / 253 km/jam, T6 200 m / 221 km/jam, T10 82 m / 272 km/jam; 1440 dan 390 px; keyboard diuji.
+- Belum: HP fisik, Safari, jalur lewati di browser, Replay dengan reduced motion terlihat memindahkan mobil, pembandingan titik rem dengan sumber lain. File venue tidak disentuh.

@@ -20,6 +20,7 @@
     "check:race-time": "tsx --tsconfig tsconfig.app.json scripts/check-race-local-time.ts",
     "check:i18n": "tsx --tsconfig tsconfig.app.json scripts/check-i18n.ts",
     "check:tour": "tsx --tsconfig tsconfig.app.json scripts/check-tour.ts",
+    "check:brake": "tsx --tsconfig tsconfig.app.json scripts/check-brake.ts",
     "check:constructors": "tsx --tsconfig tsconfig.app.json scripts/check-constructor-history.ts",
     "check:circuit-dna": "tsx --tsconfig tsconfig.app.json scripts/check-circuit-dna.ts",
     "check:historic": "tsx --tsconfig tsconfig.app.json scripts/check-historic.ts",

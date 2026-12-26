@@ -6,13 +6,13 @@
 
 | Status | Jumlah |
 |---|---:|
-| Rencana | 3 |
+| Rencana | 2 |
 | Lanjutan | 6 |
 | Periksa | 3 |
-| Verifikasi | 14 |
+| Verifikasi | 15 |
 | Selesai | 10 |
 
-Kriteria selesai: **54/79** (68%).
+Kriteria selesai: **55/79** (70%).
 
 ## Fase
 
@@ -20,7 +20,7 @@ Kriteria selesai: **54/79** (68%).
 |---|---:|---:|
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 22/23 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 13/19 |
-| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 4/15 |
+| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 5/15 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 13/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 2/7 |
 
@@ -59,7 +59,7 @@ Kriteria selesai: **54/79** (68%).
 | [S01](docs/roadmap/03-sirkuit.md) | Lanjutan | Kualitas Hemat, Seimbang, Tinggi | 1/3 |
 | [S02](docs/roadmap/03-sirkuit.md) | Lanjutan | Guided Circuit Tour | 1/2 |
 | [S03](docs/roadmap/03-sirkuit.md) | Lanjutan | Ghost Battle | 2/2 |
-| [S04](docs/roadmap/03-sirkuit.md) | Rencana | Brake Challenge | 0/2 |
+| [S04](docs/roadmap/03-sirkuit.md) | Verifikasi | Brake Challenge | 1/2 |
 | [S05](docs/roadmap/03-sirkuit.md) | Lanjutan | Circuit DNA | 0/1 |
 | [S06](docs/roadmap/03-sirkuit.md) | Periksa | Tingkat detail dan landmark | 0/3 |
 | [S07](docs/roadmap/03-sirkuit.md) | Periksa | Pemuatan aset bertahap | 0/2 |

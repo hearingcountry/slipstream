@@ -7,7 +7,7 @@
 | V01 | Verifikasi | **Performa dan aksesibilitas halaman** · kriteria V01.1–V01.2 | Lab 60 sel (10 rute × 6 perangkat), 2026-12-25 · [bukti](bukti/v01-2026-12-25.md) · overflow horizontal di 320/360 px, CLS tinggi di constructors dan telemetry, LCP race tidak stabil antar jalan · ukur ulang 2026-12-25 · [bukti ulang](bukti/v01-ulang-2026-12-25.md): 16 sel overflow dan 13 sel melewati ambang, sama seperti awal karena PR #26 (b5e584b) belum ada di produksi · belum: deploy PR #26, median LCP, data lapangan, INP, CLS constructors/telemetry, HP fisik. |
 | V02 | Periksa | **Profil 3D di HP fisik** · kriteria V02.1 | Angka desktop di [log teknis](../PROGRESS-3D.md) tidak mewakili HP. |
 | V03 | Rencana | **Uji tugas pemula** · kriteria V03.1–V03.2 | Status target: **Usulan**, perlu validasi dengan uji pengguna. Angka di bawah disetujui pemilik tanpa perubahan (25 Desember 2026) dan belum diuji dengan pengguna. |
-| V04 | Lanjutan | **Pemisahan modul besar** · kriteria V04.1–V04.2 | Ikuti [arsitektur](../ARCHITECTURE.md). Hindari refactor massal. |
+| V04 | Verifikasi | **Pemisahan modul besar** · kriteria V04.1–V04.2 | Ikuti [arsitektur](../ARCHITECTURE.md). Hindari refactor massal. 2026-12-26 · cabang `refactor/v04-split` · putaran 1: ChampionshipProgression 2.511 → 2.076 baris (+ lib 176, komponen 292), TelemetryLabPage 2.334 → 2.233 (+ lib 117) · `check:progression`, `check:telemetry-session`, typecheck, boundaries, i18n, build lulus · cek browser sebelum/sesudah, teks identik · [bukti](bukti/v04-2026-12-26.md) · belum: RaceReplayConsole, NightFlightCanvas, openapi, empat pembangun opsi ECharts, Safari/HP, belum di-merge. |
 
 ## Kriteria selesai
 
@@ -22,8 +22,8 @@ Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit,
   - [ ] V03.1 Uji tugas pemula dengan 5–8 peserta.
   - [ ] V03.2 Catat waktu, keberhasilan tanpa bantuan dan istilah yang membingungkan.
 - **V04** · Pemisahan modul besar
-  - [ ] V04.1 Saat menyentuh modul besar, pisahkan tanggung jawab yang menghambat perubahan.
-  - [ ] V04.2 Pertahankan perilaku dengan tes.
+  - [x] V04.1 Saat menyentuh modul besar, pisahkan tanggung jawab yang menghambat perubahan. Bukti: putaran 1 memisahkan ChampionshipProgression dan TelemetryLabPage ([bukti](bukti/v04-2026-12-26.md)); modul besar lain menunggu giliran saat disentuh.
+  - [x] V04.2 Pertahankan perilaku dengan tes. Bukti: `check:progression` dan `check:telemetry-session`, plus cek browser sebelum/sesudah, untuk dua modul putaran 1.
 
 ## Pemeriksaan per tugas
 

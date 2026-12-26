@@ -7,12 +7,12 @@
 | Status | Jumlah |
 |---|---:|
 | Rencana | 1 |
-| Lanjutan | 5 |
+| Lanjutan | 4 |
 | Periksa | 3 |
-| Verifikasi | 17 |
+| Verifikasi | 18 |
 | Selesai | 10 |
 
-Kriteria selesai: **58/79** (73%).
+Kriteria selesai: **60/79** (76%).
 
 ## Fase
 
@@ -22,7 +22,7 @@ Kriteria selesai: **58/79** (73%).
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 13/19 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 6/15 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 15/15 |
-| [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 2/7 |
+| [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 4/7 |
 
 ## 1 · Fondasi
 
@@ -83,4 +83,4 @@ Kriteria selesai: **58/79** (73%).
 | [V01](docs/roadmap/validasi.md) | Verifikasi | Performa dan aksesibilitas halaman | 2/2 |
 | [V02](docs/roadmap/validasi.md) | Periksa | Profil 3D di HP fisik | 0/1 |
 | [V03](docs/roadmap/validasi.md) | Rencana | Uji tugas pemula | 0/2 |
-| [V04](docs/roadmap/validasi.md) | Lanjutan | Pemisahan modul besar | 0/2 |
+| [V04](docs/roadmap/validasi.md) | Verifikasi | Pemisahan modul besar | 2/2 |

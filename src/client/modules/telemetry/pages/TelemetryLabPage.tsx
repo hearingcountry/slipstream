@@ -29,12 +29,23 @@ import type {
 import {
   COMPOUND_COLORS,
   getTextSafeConstructorColor,
-  SESSION_ORDER,
   SESSION_SHORT_LABELS,
   hasLapData,
 } from "@shared/f1-constants";
 import { api } from "@/lib/api";
 import { buildLapStory } from "@/modules/telemetry/lib/lap-story";
+import {
+  buildCrossEraBannerLabel,
+  buildEraContextKey,
+  buildTelemetryKey,
+  chooseLapNumber,
+  fallbackSession,
+  getRegulationEraShort,
+  parseCompareParam,
+  pickDefaultSession,
+  resolveCompatibleSession,
+  sortSessions,
+} from "@/modules/telemetry/lib/telemetry-session";
 import {
   exportStoryPng,
   TelemetryModeToggle,
@@ -106,13 +117,6 @@ interface EraContextEntry {
   error?: string;
 }
 
-interface ParsedCompareEntry {
-  year: number;
-  round: number;
-  driverCode: string;
-  lapNumber: number | null;
-}
-
 interface ResolvedSlot {
   uid: string;
   slotId: string;
@@ -138,101 +142,6 @@ interface ResolvedSlot {
 }
 
 type RailViewMode = "track" | "gg";
-
-function sortSessions(sessions: string[]): string[] {
-  const rank = new Map<string, number>(SESSION_ORDER.map((s, i) => [s, i]));
-  return [...sessions].sort((a, b) => {
-    const rA = rank.get(a) ?? 99;
-    const rB = rank.get(b) ?? 99;
-    if (rA !== rB) return rA - rB;
-    return a.localeCompare(b);
-  });
-}
-
-function pickDefaultSession(sessions: string[]): string {
-  if (sessions.includes("Qualifying")) return "Qualifying";
-  if (sessions.includes("Race")) return "Race";
-  if (sessions.includes("Sprint Qualifying")) return "Sprint Qualifying";
-  if (sessions.includes("Sprint Shootout")) return "Sprint Shootout";
-  if (sessions.includes("Sprint")) return "Sprint";
-  return sessions[sessions.length - 1] ?? "Qualifying";
-}
-
-/** The session to show when the one asked for is not on this weekend: Race if it ran, else the usual default. */
-function fallbackSession(sessions: string[]): string {
-  return sessions.includes("Race") ? "Race" : pickDefaultSession(sessions);
-}
-
-function resolveCompatibleSession(available: string[], targetSession: string): string {
-  if (available.length === 0) return targetSession;
-  if (available.includes(targetSession)) return targetSession;
-  if (targetSession === "Sprint Qualifying" && available.includes("Sprint Shootout")) {
-    return "Sprint Shootout";
-  }
-  if (targetSession === "Sprint Shootout" && available.includes("Sprint Qualifying")) {
-    return "Sprint Qualifying";
-  }
-  return pickDefaultSession(available);
-}
-
-function getRegulationEraShort(seasonYear: number): string {
-  if (seasonYear >= 2026) return "Active-Aero";
-  if (seasonYear >= 2022) return "Ground-Effect";
-  return "Turbo-Hybrid";
-}
-
-function buildCrossEraBannerLabel(years: number[]): string | null {
-  const sorted = Array.from(new Set(years)).sort((a, b) => b - a);
-  if (sorted.length < 2) return null;
-  if (sorted.length === 2) {
-    const [yA, yB] = sorted;
-    const eraA = getRegulationEraShort(yA);
-    const eraB = getRegulationEraShort(yB);
-    if (eraA !== eraB) {
-      return `Cross-Era Mode: ${yA} ${eraA} vs ${yB} ${eraB}`;
-    }
-    return `Cross-Era Mode: ${yA} vs ${yB} ${eraA}`;
-  }
-  const [first, ...rest] = sorted;
-  return `Cross-Era Mode: ${first} ${getRegulationEraShort(first)} vs ${rest.join(" · ")}`;
-}
-
-function buildEraContextKey(year: number, round: number, session: string): string {
-  return `${year}:${round}:${session}`;
-}
-
-function buildTelemetryKey(
-  year: number,
-  round: number,
-  session: string,
-  driverCode: string,
-  lapNumber: number,
-): string {
-  return `${year}:${round}:${session}:${driverCode}:${lapNumber}`;
-}
-
-function parseCompareParam(raw: string | null): ParsedCompareEntry[] {
-  if (!raw) return [];
-  const out: ParsedCompareEntry[] = [];
-  for (const token of raw.split(",")) {
-    const parts = token.trim().split(":");
-    if (parts.length < 3) continue;
-    const y = Number(parts[0]);
-    const r = Number(parts[1]);
-    const code = parts[2].trim().toUpperCase();
-    const lapRaw = parts.length >= 4 && parts[3].trim() !== "" ? Number(parts[3]) : null;
-    if (!Number.isInteger(y) || !hasLapData(y) || y > 2035) continue;
-    if (!Number.isInteger(r) || r < 1 || r > 30) continue;
-    if (!code) continue;
-    out.push({
-      year: y,
-      round: r,
-      driverCode: code,
-      lapNumber: lapRaw != null && Number.isInteger(lapRaw) && lapRaw > 0 ? lapRaw : null,
-    });
-  }
-  return out.slice(0, 2);
-}
 
 export function TelemetryLabPage() {
   const { year: yearParam, round: roundParam } = useParams();
@@ -577,13 +486,7 @@ export function TelemetryLabPage() {
     const buildPrimarySpec = (code: string, requestedLap?: number): SlotSpec | null => {
       const grp = driverGroupByCode.get(code);
       if (!grp || grp.laps.length === 0) return null;
-      const validReqLap =
-        requestedLap != null &&
-        Number.isFinite(requestedLap) &&
-        grp.laps.some((l) => l.lapNumber === requestedLap);
-      const chosenLap = validReqLap
-        ? requestedLap
-        : grp.fastestLap?.lapNumber ?? grp.laps[0].lapNumber;
+      const chosenLap = chooseLapNumber(grp, requestedLap);
       return {
         uid: nextSlotUid(),
         year,
@@ -1014,11 +917,7 @@ export function TelemetryLabPage() {
       const grp = ctx.driverGroupByCode.get(targetCode);
       if (!grp || grp.laps.length === 0) return spec;
 
-      const hasValidLap =
-        spec.lapNumber != null && grp.laps.some((l) => l.lapNumber === spec.lapNumber);
-      const targetLap = hasValidLap
-        ? spec.lapNumber!
-        : grp.fastestLap?.lapNumber ?? grp.laps[0].lapNumber;
+      const targetLap = chooseLapNumber(grp, spec.lapNumber);
 
       if (targetCode !== spec.driverCode || targetLap !== spec.lapNumber) {
         changed = true;

@@ -3,11 +3,7 @@ import { Link } from "react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   ArrowUpRight,
-  BarChart3,
   Building2,
-  Pause,
-  Play,
-  RotateCcw,
   TrendingUp,
   Users,
   X,
@@ -30,12 +26,30 @@ import { cn } from "@/lib/utils";
 import { count, DEFAULT_LOCALE, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
-  describeDelta,
-  rankSnapshot,
-  standingsDelta,
-  type RankedRow,
-  type StandingDelta,
-} from "@/modules/season/lib/standings-delta";
+  carriedSnapshots,
+  clampPlaybackIdx,
+  droppedScoreFlags,
+  nextPlaybackIdx,
+  pointsAxisMax,
+  pointsByEntrantRound,
+  progressionRounds,
+  readTooltipRows,
+  roundDelta,
+  standingsTableSource,
+  teammateLineStyles,
+  toXY,
+  withGapToLeader,
+  type LineDashKind,
+  type TooltipSeriesDatum,
+} from "@/modules/season/lib/championship-progression";
+import {
+  ChartControlHeader,
+  LineStyleBadge,
+  PlaceChange,
+  PointsGained,
+  type PlaybackSpeed,
+  type ViewMode,
+} from "./ChampionshipChartParts";
 import {
   buildConstructorAssetMap,
   buildDriverAssetMaps,
@@ -52,24 +66,12 @@ interface ChampionshipProgressionProps {
   overview: SeasonOverviewResponse;
 }
 
-type ViewMode = "trajectory" | "bar-race";
-type PlaybackSpeed = "1x" | "2x";
-
-interface TooltipSeriesDatum {
-  seriesName?: string;
-  value?: number | null;
-  color?: string;
-  dataIndex?: number;
-}
-
 interface BarTooltipDatum {
   dataIndex?: number;
   name?: string;
   value?: number;
   color?: string;
 }
-
-type LineDashKind = "solid" | "dashed" | "dotted";
 
 interface DriverStandingTableRow extends DriverStandingRound {
   gapToLeader: number;
@@ -78,321 +80,6 @@ interface DriverStandingTableRow extends DriverStandingRound {
 
 interface ConstructorStandingTableRow extends ConstructorStandingRound {
   gapToLeader: number;
-}
-
-/** Places moved versus the previous round. Arrow + number + hidden sentence, so colour is never the only cue. */
-function PlaceChange({ delta }: { delta: StandingDelta | undefined }) {
-  const locale = useSlipstreamStore((s) => s.language);
-  if (!delta) return null;
-  const { places } = delta;
-  const tone =
-    places === null ? "text-sky-300" : places > 0 ? "text-emerald-400" : places < 0 ? "text-red-400" : "text-zinc-500";
-  return (
-    <span className={cn("font-mono text-xs font-semibold tabular-nums", tone)} title={describeDelta(delta, locale)}>
-      <span aria-hidden="true">
-        {places === null ? t("season.delta.new", locale) : places > 0 ? `▲${places}` : places < 0 ? `▼${-places}` : "–"}
-      </span>
-      <span className="sr-only">{describeDelta(delta, locale)}</span>
-    </span>
-  );
-}
-
-function PointsGained({ delta }: { delta: StandingDelta | undefined }) {
-  const locale = useSlipstreamStore((s) => s.language);
-  if (!delta) return null;
-  const { pointsGained } = delta;
-  return (
-    <span
-      className={cn(
-        "font-mono text-xs tabular-nums",
-        pointsGained > 0 ? "font-semibold text-zinc-200" : "text-zinc-600",
-      )}
-    >
-      {pointsGained > 0 ? `+${formatPoints(pointsGained)}` : "0"}
-      <span className="sr-only">{t("season.delta.pointsLast", locale)}</span>
-    </span>
-  );
-}
-
-/** Movement versus the round before `rounds[idx]`; empty when there is none (round 1). */
-function roundDelta<T extends RankedRow>(
-  snapshots: ReadonlyMap<number, Map<string, T>>,
-  rounds: readonly number[],
-  idx: number,
-): { prevRound: number | null; delta: Map<string, StandingDelta> } {
-  const round = rounds[idx];
-  const prevRound = rounds[idx - 1];
-  if (round == null || prevRound == null) return { prevRound: null, delta: new Map() };
-  return {
-    prevRound,
-    delta: standingsDelta(
-      rankSnapshot(snapshots.get(round), round),
-      rankSnapshot(snapshots.get(prevRound), prevRound),
-    ),
-  };
-}
-
-function LineStyleBadge({ lineType, color }: { lineType: LineDashKind; color: string }) {
-  const locale = useSlipstreamStore((s) => s.language);
-  if (lineType === "solid") {
-    return (
-      <span
-        title={t("season.line.primary", locale)}
-        className="inline-block h-[2.5px] w-3.5 shrink-0 rounded-full"
-        style={{ backgroundColor: color }}
-      />
-    );
-  }
-  return (
-    <span
-      title={
-        lineType === "dashed"
-          ? t("season.line.second", locale)
-          : t("season.line.third", locale)
-      }
-      className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-1 py-0.5"
-    >
-      <span
-        className="inline-block w-3.5 shrink-0"
-        style={{
-          borderTop: `2px ${lineType} ${color}`,
-          height: 0,
-        }}
-      />
-    </span>
-  );
-}
-
-interface ChartControlHeaderProps {
-  viewMode: ViewMode;
-  onViewModeChange: (mode: ViewMode) => void;
-  rounds: readonly number[];
-  activeIdx: number;
-  activeRound: number | null;
-  activeRace: RaceSummary | null;
-  isPlaying: boolean;
-  isMidSeason: boolean;
-  speed: PlaybackSpeed;
-  onPlayToggle: () => void;
-  onReset: () => void;
-  onSpeedToggle: () => void;
-  onScrub: (nextIdx: number) => void;
-}
-
-function ChartControlHeader({
-  viewMode,
-  onViewModeChange,
-  rounds,
-  activeIdx,
-  activeRound,
-  activeRace,
-  isPlaying,
-  isMidSeason,
-  speed,
-  onPlayToggle,
-  onReset,
-  onSpeedToggle,
-  onScrub,
-}: ChartControlHeaderProps) {
-  const locale = useSlipstreamStore((s) => s.language);
-  const maxIdx = Math.max(0, rounds.length - 1);
-  const canPlay = rounds.length > 1;
-  const firstRound = rounds[0] ?? 1;
-  const lastRound = rounds[maxIdx] ?? firstRound;
-  const progressPct = maxIdx > 0 ? Math.round((activeIdx / maxIdx) * 100) : 100;
-  const winnerColor = activeRace?.winnerTeamColor
-    ? getConstructorColor(activeRace.winnerConstructorId, activeRace.winnerTeamColor)
-    : null;
-
-  return (
-    <div className="mb-3 hidden space-y-2.5 sm:block">
-      {/* Chart Header Bar: View Mode Switcher + Active Round Pill */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-2.5">
-        <div
-          role="group"
-          aria-label={t("chart.mode", locale)}
-          className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs"
-        >
-          <button
-            type="button"
-            onClick={() => onViewModeChange("trajectory")}
-            aria-pressed={viewMode === "trajectory"}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
-              viewMode === "trajectory"
-                ? "bg-surface-elevated text-white ring-1 ring-white/10 shadow-sm"
-                : "text-zinc-400 hover:text-zinc-200",
-            )}
-          >
-            <TrendingUp className="h-3.5 w-3.5 text-red-400" />
-            {t("chart.trajectory", locale)}
-          </button>
-          <button
-            type="button"
-            onClick={() => onViewModeChange("bar-race")}
-            aria-pressed={viewMode === "bar-race"}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition cursor-pointer",
-              viewMode === "bar-race"
-                ? "bg-surface-elevated text-white ring-1 ring-white/10 shadow-sm"
-                : "text-zinc-400 hover:text-zinc-200",
-            )}
-          >
-            <BarChart3 className="h-3.5 w-3.5 text-amber-400" />
-            {t("chart.barRace", locale)}
-          </button>
-        </div>
-
-        {activeRound != null && (
-          <div className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 font-mono text-xs tabular-nums text-zinc-200">
-            <span
-              className={cn(
-                "h-1.5 w-1.5 shrink-0 rounded-full",
-                isPlaying
-                  ? "bg-red-500 animate-pulse"
-                  : isMidSeason
-                    ? "bg-amber-400"
-                    : "bg-emerald-400",
-              )}
-            />
-            <span className="font-bold text-white">
-              R{String(activeRound).padStart(2, "0")}
-            </span>
-            {activeRace && (
-              <>
-                <span className="text-zinc-600">·</span>
-                <span className="truncate max-w-[120px] sm:max-w-[165px] text-zinc-300">
-                  {formatShortGpName(activeRace.shortName)}
-                </span>
-              </>
-            )}
-            {activeRace?.winnerDriverCode && (
-              <>
-                <span className="text-zinc-600">·</span>
-                <span className="inline-flex shrink-0 items-center gap-1">
-                  <span className="text-zinc-500">{t("chart.winner", locale)}</span>
-                  {winnerColor && (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: winnerColor }}
-                    />
-                  )}
-                  <span className="font-bold text-white">{activeRace.winnerDriverCode}</span>
-                </span>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Compact Season Playback Control Bar */}
-      {rounds.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border border-white/[0.07] bg-surface-sunken/85 px-2.5 py-2 sm:flex-row sm:items-center sm:gap-3 sm:px-3">
-          <div className="flex items-center justify-between gap-2 sm:justify-start">
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={onPlayToggle}
-                disabled={!canPlay}
-                aria-label={isPlaying ? t("chart.pauseAria", locale) : t("chart.playAria", locale)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-xs font-semibold transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
-                  isPlaying
-                    ? "border border-red-500/40 bg-red-500/15 text-red-200 hover:bg-red-500/25"
-                    : "bg-brand text-white hover:bg-[#ff1e17] shadow-[0_0_12px_rgba(225,6,0,0.28)]",
-                )}
-              >
-                {isPlaying ? <Pause className="h-3 w-3 fill-current" /> : <Play className="h-3 w-3 fill-current" />}
-                <span>{isPlaying ? t("chart.pause", locale) : t("chart.play", locale)}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onReset}
-                disabled={!isMidSeason && !isPlaying}
-                title={t("chart.resetAria", locale)}
-                aria-label={t("chart.resetAria", locale)}
-                className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 font-mono text-xs font-medium text-zinc-300 transition hover:border-white/20 hover:bg-white/[0.07] hover:text-white cursor-pointer disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                <RotateCcw className="h-3 w-3" />
-                <span className="hidden sm:inline">{t("chart.reset", locale)}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onSpeedToggle}
-                disabled={!canPlay}
-                title={t("chart.speedTitle", locale, { speed: speed === "2x" ? t("chart.fastSpeed", locale) : t("chart.normalSpeed", locale) })}
-                aria-label={t("chart.speedAria", locale, { speed })}
-                className={cn(
-                  "inline-flex min-w-[36px] items-center justify-center rounded-md border px-2 py-1 font-mono text-xs font-semibold tabular-nums transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-40",
-                  speed === "2x"
-                    ? "border-amber-400/35 bg-amber-400/12 text-amber-300 hover:bg-amber-400/20"
-                    : "border-white/[0.08] bg-white/[0.03] text-zinc-300 hover:border-white/20 hover:text-white",
-                )}
-              >
-                {speed === "2x" ? "2×" : "1×"}
-              </button>
-            </div>
-
-            <span className="font-mono text-xs tabular-nums text-zinc-500 sm:hidden">
-              {activeIdx + 1}/{rounds.length}
-            </span>
-          </div>
-
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-500">
-              R{String(firstRound).padStart(2, "0")}
-            </span>
-            <input
-              type="range"
-              min={0}
-              max={maxIdx}
-              step={1}
-              value={activeIdx}
-              disabled={!canPlay}
-              onChange={(e) => onScrub(Number(e.target.value))}
-              aria-label={t("chart.scrub", locale)}
-              aria-valuemin={firstRound}
-              aria-valuemax={lastRound}
-              aria-valuenow={activeRound ?? lastRound}
-              aria-valuetext={
-                activeRound != null
-                  ? `${t("chart.round", locale, { n: activeRound })}${activeRace ? ` ${formatShortGpName(activeRace.shortName)}` : ""}`
-                  : undefined
-              }
-              className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/[0.09] accent-[#e10600] disabled:cursor-not-allowed disabled:opacity-40"
-              style={{
-                background: `linear-gradient(to right, #e10600 0%, #e10600 ${progressPct}%, rgba(255,255,255,0.09) ${progressPct}%, rgba(255,255,255,0.09) 100%)`,
-              }}
-            />
-            <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-400">
-              R{String(lastRound).padStart(2, "0")}
-            </span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** Round top of the points axis: hundreds today, tens for old seasons where the champion had about 30 points. */
-function pointsAxisMax(rows: readonly { points: number }[]): number {
-  const top = Math.max(1, ...rows.map((row) => row.points));
-  const step = top > 100 ? 100 : 10;
-  return Math.ceil(top / step) * step;
-}
-
-/** Points on a value x-axis, so playback can sit between two rounds. */
-function toXY(values: Array<number | null>): Array<[number, number | null]> {
-  return values.map((value, index) => [index, value]);
-}
-
-function readTooltipRows(rawParams: unknown): TooltipSeriesDatum[] {
-  const rows = (Array.isArray(rawParams) ? rawParams : [rawParams]) as Array<
-    Omit<TooltipSeriesDatum, "value"> & { value?: [number, number | null] }
-  >;
-  return rows.map((row) => ({ ...row, value: row.value?.[1] ?? undefined }));
 }
 
 export function ChampionshipProgression({ overview }: ChampionshipProgressionProps) {
@@ -408,21 +95,16 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
   } = overview;
 
   // Old rules counted only the best results, and until 1978 only one car per team, so totals can be below the sum of all races.
-  const droppedScores = useMemo(() => {
-    const drivers = new Map<string, number>();
-    const teams = new Map<string, number>();
-    if (!hasLapData(season.year)) {
-      for (const row of overview.resultsMatrix) {
-        const sum = Object.values(row.rounds).reduce((total, cell) => total + cell.points, 0);
-        drivers.set(row.driverId, sum);
-        teams.set(row.constructorId, (teams.get(row.constructorId) ?? 0) + sum);
-      }
-    }
-    return {
-      drivers: driverStandingsFinal.some((row) => (drivers.get(row.driverId) ?? 0) > row.points + 0.01),
-      teams: constructorStandingsFinal.some((row) => (teams.get(row.constructorId) ?? 0) > row.points + 0.01),
-    };
-  }, [season.year, overview.resultsMatrix, driverStandingsFinal, constructorStandingsFinal]);
+  const droppedScores = useMemo(
+    () =>
+      droppedScoreFlags(
+        hasLapData(season.year),
+        overview.resultsMatrix,
+        driverStandingsFinal,
+        constructorStandingsFinal,
+      ),
+    [season.year, overview.resultsMatrix, driverStandingsFinal, constructorStandingsFinal],
+  );
   const engineNotes = constructorStandingsFinal.filter((row) => row.note);
 
   const isMobile = useIsMobile();
@@ -470,43 +152,26 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
   }, [races]);
 
   // Rounds present in progression (sorted ascending)
-  const driverRounds = useMemo(() => {
-    const set = new Set<number>();
-    for (const row of driverProgression) set.add(row.round);
-    if (set.size === 0) {
-      for (const r of races) set.add(r.round);
-    }
-    return [...set].sort((a, b) => a - b);
-  }, [driverProgression, races]);
-
-  const constructorRounds = useMemo(() => {
-    const set = new Set<number>();
-    for (const row of constructorProgression) set.add(row.round);
-    if (set.size === 0) {
-      for (const r of races) set.add(r.round);
-    }
-    return [...set].sort((a, b) => a - b);
-  }, [constructorProgression, races]);
+  const driverRounds = useMemo(() => progressionRounds(driverProgression, races), [driverProgression, races]);
+  const constructorRounds = useMemo(
+    () => progressionRounds(constructorProgression, races),
+    [constructorProgression, races],
+  );
 
   const activeRounds = activeTab === "drivers" ? driverRounds : constructorRounds;
   const activeMaxIdx = Math.max(0, activeRounds.length - 1);
-  const effectiveIdx =
-    playbackIdx === null ? activeMaxIdx : Math.min(Math.max(0, playbackIdx), activeMaxIdx);
+  const effectiveIdx = clampPlaybackIdx(playbackIdx, activeMaxIdx);
 
   // Per-tab clamped indices so both memos remain cleanly typed and in-bounds
   const driverMaxIdx = Math.max(0, driverRounds.length - 1);
-  const driverEffectiveIdx =
-    playbackIdx === null ? driverMaxIdx : Math.min(Math.max(0, playbackIdx), driverMaxIdx);
+  const driverEffectiveIdx = clampPlaybackIdx(playbackIdx, driverMaxIdx);
   const driverIsMidSeason = driverMaxIdx > 0 && driverEffectiveIdx < driverMaxIdx;
   const activeDriverRound = driverRounds[driverEffectiveIdx] ?? null;
   const activeDriverRace =
     activeDriverRound != null ? raceByRound.get(activeDriverRound) ?? null : null;
 
   const constructorMaxIdx = Math.max(0, constructorRounds.length - 1);
-  const constructorEffectiveIdx =
-    playbackIdx === null
-      ? constructorMaxIdx
-      : Math.min(Math.max(0, playbackIdx), constructorMaxIdx);
+  const constructorEffectiveIdx = clampPlaybackIdx(playbackIdx, constructorMaxIdx);
   const constructorIsMidSeason = constructorMaxIdx > 0 && constructorEffectiveIdx < constructorMaxIdx;
   const activeConstructorRound = constructorRounds[constructorEffectiveIdx] ?? null;
   const activeConstructorRace =
@@ -521,11 +186,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
     }
     const timer = window.setTimeout(() => {
       setSnapBarFrame(false);
-      setPlaybackIdx((prev) => {
-        const cur = prev === null ? activeMaxIdx : prev;
-        const next = cur + 1;
-        return next >= activeMaxIdx ? null : next;
-      });
+      setPlaybackIdx((prev) => nextPlaybackIdx(prev, activeMaxIdx));
     }, stepMs);
     return () => window.clearTimeout(timer);
   }, [isPlaying, effectiveIdx, activeMaxIdx, stepMs]);
@@ -583,67 +244,18 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
   );
 
   // Precompute per-round cumulative standings snapshots for O(1) lookup during scrubbing & 2x playback
-  const driverSnapshotByRound = useMemo(() => {
-    const rawByRound = new Map<number, Map<string, DriverStandingRound>>();
-    for (const row of driverProgression) {
-      let m = rawByRound.get(row.round);
-      if (!m) {
-        m = new Map<string, DriverStandingRound>();
-        rawByRound.set(row.round, m);
-      }
-      m.set(row.driverId, row);
-    }
+  const driverSnapshotByRound = useMemo(
+    () => carriedSnapshots(driverProgression, driverRounds, (row) => row.driverId),
+    [driverProgression, driverRounds],
+  );
 
-    const snapshots = new Map<number, Map<string, DriverStandingRound>>();
-    const carry = new Map<string, DriverStandingRound>();
-    for (const round of driverRounds) {
-      const roundRows = rawByRound.get(round);
-      if (roundRows) {
-        for (const [driverId, row] of roundRows) {
-          carry.set(driverId, row);
-        }
-      }
-      snapshots.set(round, new Map(carry));
-    }
-    return snapshots;
-  }, [driverProgression, driverRounds]);
-
-  const constructorSnapshotByRound = useMemo(() => {
-    const rawByRound = new Map<number, Map<string, ConstructorStandingRound>>();
-    for (const row of constructorProgression) {
-      let m = rawByRound.get(row.round);
-      if (!m) {
-        m = new Map<string, ConstructorStandingRound>();
-        rawByRound.set(row.round, m);
-      }
-      m.set(row.constructorId, row);
-    }
-
-    const snapshots = new Map<number, Map<string, ConstructorStandingRound>>();
-    const carry = new Map<string, ConstructorStandingRound>();
-    for (const round of constructorRounds) {
-      const roundRows = rawByRound.get(round);
-      if (roundRows) {
-        for (const [constructorId, row] of roundRows) {
-          carry.set(constructorId, row);
-        }
-      }
-      snapshots.set(round, new Map(carry));
-    }
-    return snapshots;
-  }, [constructorProgression, constructorRounds]);
+  const constructorSnapshotByRound = useMemo(
+    () => carriedSnapshots(constructorProgression, constructorRounds, (row) => row.constructorId),
+    [constructorProgression, constructorRounds],
+  );
 
   // Assign deterministic teammate line styles across the entire sorted driver grid
-  const driverLineStyleMap = useMemo(() => {
-    const seenByTeam = new Map<string, number>();
-    const map = new Map<string, LineDashKind>();
-    for (const drv of sortedFinalDrivers) {
-      const count = seenByTeam.get(drv.constructorId) ?? 0;
-      seenByTeam.set(drv.constructorId, count + 1);
-      map.set(drv.driverId, count === 0 ? "solid" : count === 1 ? "dashed" : "dotted");
-    }
-    return map;
-  }, [sortedFinalDrivers]);
+  const driverLineStyleMap = useMemo(() => teammateLineStyles(sortedFinalDrivers), [sortedFinalDrivers]);
 
   const focusedDriverMeta = useMemo(
     () =>
@@ -666,19 +278,15 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
   // =========================================================================
   const chartRef = useRef<ECharts | null>(null);
   // Points per entrant per round, for the in-between frames of playback.
-  const nextPoints = useMemo(() => {
-    const map = new Map<string, Map<number, number>>();
-    const add = (id: string, round: number, points: number) => {
-      const rounds = map.get(id) ?? new Map<number, number>();
-      map.set(id, rounds.set(round, points));
-    };
-    if (activeTab === "drivers") {
-      for (const row of driverProgression) add(row.driverId, row.round, row.points);
-    } else {
-      for (const row of constructorProgression) add(row.constructorId, row.round, row.points);
-    }
-    return map;
-  }, [activeTab, driverProgression, constructorProgression]);
+  const nextPoints = useMemo(
+    () =>
+      pointsByEntrantRound(
+        activeTab === "drivers"
+          ? driverProgression.map((row) => ({ id: row.driverId, round: row.round, points: row.points }))
+          : constructorProgression.map((row) => ({ id: row.constructorId, round: row.round, points: row.points })),
+      ),
+    [activeTab, driverProgression, constructorProgression],
+  );
   const handleChartReady = useCallback((chart: ECharts) => {
     chartRef.current = chart;
   }, []);
@@ -1816,69 +1424,26 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
     return `${t("season.champ.moveVs", locale, { n: prevRound })}${gp ? ` (${formatShortGpName(gp.shortName)})` : ""}`;
   };
 
-  const driverTableData = useMemo<DriverStandingTableRow[]>(() => {
-    let sourceRows: DriverStandingRound[];
-    if (!driverIsMidSeason || activeDriverRound == null) {
-      sourceRows = sortedFinalDrivers;
-    } else {
-      const snapshot = driverSnapshotByRound.get(activeDriverRound);
-      if (!snapshot || snapshot.size === 0) {
-        sourceRows = sortedFinalDrivers;
-      } else {
-        const rows = Array.from(snapshot.values());
-        const allExactRound = rows.every((r) => r.round === activeDriverRound);
-        sourceRows = allExactRound
-          ? [...rows].sort((a, b) => a.position - b.position)
-          : [...rows]
-              .sort((a, b) => b.points - a.points || b.wins - a.wins || a.position - b.position)
-              .map((row, idx) => ({ ...row, position: idx + 1 }));
-      }
-    }
+  const driverTableData = useMemo<DriverStandingTableRow[]>(
+    () =>
+      withGapToLeader(
+        standingsTableSource(sortedFinalDrivers, driverSnapshotByRound, activeDriverRound, driverIsMidSeason),
+      ).map((d) => ({ ...d, lineType: driverLineStyleMap.get(d.driverId) ?? "solid" })),
+    [driverIsMidSeason, activeDriverRound, sortedFinalDrivers, driverSnapshotByRound, driverLineStyleMap],
+  );
 
-    const leaderPts = sourceRows[0]?.points ?? 0;
-    return sourceRows.map((d) => ({
-      ...d,
-      gapToLeader: Math.max(0, leaderPts - d.points),
-      lineType: driverLineStyleMap.get(d.driverId) ?? "solid",
-    }));
-  }, [
-    driverIsMidSeason,
-    activeDriverRound,
-    sortedFinalDrivers,
-    driverSnapshotByRound,
-    driverLineStyleMap,
-  ]);
-
-  const constructorTableData = useMemo<ConstructorStandingTableRow[]>(() => {
-    let sourceRows: ConstructorStandingRound[];
-    if (!constructorIsMidSeason || activeConstructorRound == null) {
-      sourceRows = sortedFinalConstructors;
-    } else {
-      const snapshot = constructorSnapshotByRound.get(activeConstructorRound);
-      if (!snapshot || snapshot.size === 0) {
-        sourceRows = sortedFinalConstructors;
-      } else {
-        const rows = Array.from(snapshot.values());
-        const allExactRound = rows.every((r) => r.round === activeConstructorRound);
-        sourceRows = allExactRound
-          ? [...rows].sort((a, b) => a.position - b.position)
-          : [...rows]
-              .sort((a, b) => b.points - a.points || b.wins - a.wins || a.position - b.position)
-              .map((row, idx) => ({ ...row, position: idx + 1 }));
-      }
-    }
-
-    const leaderPts = sourceRows[0]?.points ?? 0;
-    return sourceRows.map((c) => ({
-      ...c,
-      gapToLeader: Math.max(0, leaderPts - c.points),
-    }));
-  }, [
-    constructorIsMidSeason,
-    activeConstructorRound,
-    sortedFinalConstructors,
-    constructorSnapshotByRound,
-  ]);
+  const constructorTableData = useMemo<ConstructorStandingTableRow[]>(
+    () =>
+      withGapToLeader(
+        standingsTableSource(
+          sortedFinalConstructors,
+          constructorSnapshotByRound,
+          activeConstructorRound,
+          constructorIsMidSeason,
+        ),
+      ),
+    [constructorIsMidSeason, activeConstructorRound, sortedFinalConstructors, constructorSnapshotByRound],
+  );
 
   // Text summary, "Explain" finding and table of numbers for the WDC chart, all from driverTableData.
   const driverRoundLabel =

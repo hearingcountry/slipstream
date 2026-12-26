@@ -33,6 +33,8 @@
     "check:explain": "tsx --tsconfig tsconfig.app.json scripts/check-chart-explain.ts",
     "check:boundaries": "node scripts/check-boundaries.mjs",
     "check:gap-strip": "tsx --tsconfig tsconfig.app.json scripts/check-gap-strip.ts",
+    "check:progression": "tsx --tsconfig tsconfig.app.json scripts/check-championship-progression.ts",
+    "check:telemetry-session": "tsx --tsconfig tsconfig.app.json scripts/check-telemetry-session.ts",
     "audit:ui": "node scripts/ui-audit.mjs",
     "smoke": "node scripts/smoke-flows.mjs",
     "cf-typegen": "wrangler types",

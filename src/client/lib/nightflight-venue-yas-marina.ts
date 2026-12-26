@@ -52,18 +52,18 @@ function turnProgress(circuit: BuiltCircuit3D, num: number, fallback: number): n
   return circuit.corners.find((c) => c.number === num && !c.letter)?.progress ?? fallback;
 }
 
-/** Barrel-shaped canopy whose axis runs across the track, from one wing to the other. */
+/** Barrel-shaped canopy whose axis runs across the track, from one wing to the other: nine thin ribs, so the helicopter sees the road through it. */
 function canopy(base: THREE.Vector3, tan: XZ, right: XZ, lat0: number, lat1: number): THREE.BufferGeometry {
-  const rows = 8, cols = 12, pos: number[] = [], idx: number[] = [];
-  for (let i = 0; i < rows; i++) {
-    const lat = lat0 + ((lat1 - lat0) * i) / (rows - 1);
+  const ribs = 9, cols = 12, pos: number[] = [], idx: number[] = [];
+  for (let r = 0; r < ribs; r++) for (const w of [-0.7, 0.7]) {
+    const lat = lat0 + ((lat1 - lat0) * r) / (ribs - 1) + w;
     for (let j = 0; j < cols; j++) {
       const a = (Math.PI * j) / (cols - 1), along = CANOPY_R * Math.cos(a), up = CANOPY_R * Math.sin(a);
       pos.push(base.x + tan[0] * along + right[0] * lat, base.y + DECK_Y + up, base.z + tan[1] * along + right[1] * lat);
     }
   }
-  for (let i = 0; i < rows - 1; i++) for (let j = 0; j < cols - 1; j++) {
-    const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1;
+  for (let r = 0; r < ribs; r++) for (let j = 0; j < cols - 1; j++) {
+    const a = r * 2 * cols + j, b = a + 1, c = a + cols, d = c + 1;
     idx.push(a, c, b, b, c, d);
   }
   const geo = new THREE.BufferGeometry();

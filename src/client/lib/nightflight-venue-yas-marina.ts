@@ -1,27 +1,47 @@
 import * as THREE from "three";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
-import { makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { bake, buildMarina, strut, type Part, type Pier } from "./nightflight-boats";
+import { makeHoardingTex } from "./nightflight-barriers";
+import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 
 // ============================================================================
-// Yas Marina Circuit, Yas Island, Abu Dhabi. The race starts at 17:00 local and finishes after dark, so this is a dusk
+// Yas Marina Circuit, Yas Island, Abu Dhabi. The race starts at dusk and finishes under the lights, so this is a dusk
 // build: the floodlights come on and the hotel skin glows, while the sky keeps the generic dusk light.
-// What makes it Yas: a hotel with two wings either side of the track, joined by a curved canopy over the road in the
-// third sector; a pit and paddock block on the marina side; and a ring of tall floodlight masts. Names are our own.
-// Also here: a marina of yachts and pontoons on the water side of the hotel, a lit Ferris wheel on its promenade, and a
-// low red double-curved shell roof (a three-lobed theme-park pavilion, own design) with a launch tower and a coaster loop
-// behind the pit building. Boats hang off the shoreline found from the hotel's own turn, the shell off the pit lane.
-// Layout 2026: the hotel is anchored to turn 15 read from kit.circuit, the paddock to the pit lane, and the masts to
-// the lap's own progress. No fixed world coordinates. Turn 15's place in the sector comes from public sources and is
-// not checked against the 2026 data.
+// Signature features (corner numbers as in the 2026 telemetry; the hotel's turn is not checked against a source):
+//  1. The hotel the lap runs under, turns 15-16 in our data. BUILT (ours): two wings either side of the road behind the barriers,
+//     a steel deck and a curved glass canopy across the track, with an LED skin that lights from dusk. Sources: Wikipedia
+//     ("the circuit goes under" the hotel) and racingcircuits.info ("the circuit actually passes underneath"). Their turn
+//     numbers are not given, so the place is anchored to turn 15 of our data; shape, colours and glow are our design.
+//  2. The marina, along the hotel section. BUILT: piers and moored yachts at the shore found from the hotel's own stretch of road
+//     (recipe H) and a lit Ferris wheel on the promenade (ours, not sourced). Source for the marina: Wikipedia ("passes by the marina").
+//  3. The dusk race under permanent floodlights. BUILT: tall mast rows on both sides of the lap with lamp panels turned to the
+//     road, a pool of light on the verge under every mast and a pool every 20 m on the asphalt (recipe I, level 1). Sources:
+//     Wikipedia and racingcircuits.info (permanent lighting by Musco; "the largest permanent sports venue lighting project in
+//     the world"; "a dusk race"). Number and spacing of masts are ours.
+//  4. The north hairpin, turn 5 in the 2021 layout, banked and taken fast. BUILT (ours): open concrete stands with people on
+//     the outside of the turn (recipe A) and palms behind them. Source for the corner: yasmarinacircuit.com (the old chicane
+//     is gone, the old turn 7 hairpin is now turn 5, 20 m wide and super-elevated); the layout has 16 corners (Wikipedia).
+//  5. The back straight, 1.14 km (Wikipedia: longest straight) towards the turn 6-7 chicane. BUILT (ours): rows of palms on both
+//     sides (recipe G) and boards on posts (recipe E). Our telemetry zone for it is shorter (760 m), so we claim only the source's figure.
+// NOT built: the pit-lane exit tunnel under turn 1 (racingcircuits.info). The lap data leaves the tunnel out, and the road
+// must not change, so there is no portal to put it to.
+// Also ours, not sourced: a pit and paddock block on the marina side, a red three-lobed shell roof with a launch tower and a
+// coaster loop behind the pit lane (a generic theme-park pavilion, own design, no real name), boards every 500 m.
+// Layout 2026: the hotel is anchored to turn 15 read from kit.circuit, the paddock to the pit lane, the stands to turn 5 and the
+// masts to the lap's own progress. No fixed world coordinates.
+// Sources: https://en.wikipedia.org/wiki/Yas_Marina_Circuit
+//          https://www.racingcircuits.info/middle-east/united-arab-emirates/yas-marina.html
+//          https://www.yasmarinacircuit.com/en/w/track-reveal-1
+//          https://www.the-race.com/formula-1/full-set-of-abu-dhabi-f1-track-changes-revealed/
 // ============================================================================
 
 const HOTEL_TURN = 15;
 const HOTEL_FALLBACK = 0.85; // share of the lap, when the turn is missing from the data
 const CANOPY_R = 10; // half the canopy's depth along the track, metres
 const DECK_Y = 13; // height of the bridge deck above the track
-const MIN_TRACK_GAP = 36; // wings stay this far from the centreline, metres
 const TOWER_LAND = 64, TOWER_WATER = 82; // wing heights in metres: the one on land is lower than the one on the marina
 
 type XZ = [x: number, z: number];
@@ -32,18 +52,18 @@ function turnProgress(circuit: BuiltCircuit3D, num: number, fallback: number): n
   return circuit.corners.find((c) => c.number === num && !c.letter)?.progress ?? fallback;
 }
 
-/** Barrel-shaped canopy whose axis runs across the track, from one wing to the other. */
+/** Barrel-shaped canopy whose axis runs across the track, from one wing to the other: nine thin ribs, so the helicopter sees the road through it. */
 function canopy(base: THREE.Vector3, tan: XZ, right: XZ, lat0: number, lat1: number): THREE.BufferGeometry {
-  const rows = 8, cols = 12, pos: number[] = [], idx: number[] = [];
-  for (let i = 0; i < rows; i++) {
-    const lat = lat0 + ((lat1 - lat0) * i) / (rows - 1);
+  const ribs = 9, cols = 12, pos: number[] = [], idx: number[] = [];
+  for (let r = 0; r < ribs; r++) for (const w of [-0.45, 0.45]) {
+    const lat = lat0 + ((lat1 - lat0) * r) / (ribs - 1) + w;
     for (let j = 0; j < cols; j++) {
       const a = (Math.PI * j) / (cols - 1), along = CANOPY_R * Math.cos(a), up = CANOPY_R * Math.sin(a);
       pos.push(base.x + tan[0] * along + right[0] * lat, base.y + DECK_Y + up, base.z + tan[1] * along + right[1] * lat);
     }
   }
-  for (let i = 0; i < rows - 1; i++) for (let j = 0; j < cols - 1; j++) {
-    const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1;
+  for (let r = 0; r < ribs; r++) for (let j = 0; j < cols - 1; j++) {
+    const a = r * 2 * cols + j, b = a + 1, c = a + cols, d = c + 1;
     idx.push(a, c, b, b, c, d);
   }
   const geo = new THREE.BufferGeometry();
@@ -54,7 +74,7 @@ function canopy(base: THREE.Vector3, tan: XZ, right: XZ, lat0: number, lat1: num
 }
 
 function build(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, sc, sides, arch, ground, clear, claim, facing, keep } = kit;
+  const { circuit, sc, sides, arch, ground, clear, claim, facing, keep, instance, settle, rand } = kit, len = circuit.totalLengthM;
   // Shoreline direction from the circuit centre, as the generic scenery uses it
   const water: XZ = sc.waterDeg == null ? [0, 1] : [Math.sin((sc.waterDeg * Math.PI) / 180), Math.cos((sc.waterDeg * Math.PI) / 180)];
   /** Distance from the centreline to the barrier on one side, at a lap progress. */
@@ -63,6 +83,13 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     return w[Math.round((((p % 1) + 1) % 1) * n) % n];
   };
 
+  // The barriers use frames three times as dense; whatever stands beside the road follows the same frames
+  const fine = densifyCircuit(circuit, 3), sidesF = computeTrackside(fine, sc.street), nF = fine.frames.length;
+  /** A point `off` metres behind the barrier, with the direction away from the road. Side 0 = left, 1 = right. */
+  const beside = (u: number, side: 0 | 1, off: number) => {
+    const f = sampleFrame(fine.frames, u), sg = side ? 1 : -1, l = (sidesF[side].wall[Math.floor(f.progress * nF) % nF] + off) * sg;
+    return { x: f.pos[0] + f.right[0] * l, y: f.pos[1], z: f.pos[2] + f.right[2] * l, outX: f.right[0] * sg, outZ: f.right[2] * sg };
+  };
   const onNight: Array<(k: number) => void> = [];
   const put = (parts: THREE.BufferGeometry[], mat: THREE.Material) => {
     if (parts.length === 0) return;
@@ -90,11 +117,9 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   });
   onNight.push((k) => { skin.emissiveIntensity = k * 2; });
   const steel = new THREE.MeshStandardMaterial({ color: 0x9aa1a6, roughness: 0.45, metalness: 0.6 });
-  const white = new THREE.MeshStandardMaterial({ color: 0xe8e9e6, roughness: 0.6 });
-  // Lamp heads: dull by day, warm white at dusk
-  const lampDay = new THREE.Color(0xc4c8cc), lampNight = new THREE.Color(0xfff1d0).multiplyScalar(3);
-  const lamp = new THREE.MeshBasicMaterial({ color: lampDay, fog: false, side: THREE.DoubleSide });
-  onNight.push((k) => { lamp.color.copy(lampDay).lerp(lampNight, k); });
+  const white = new THREE.MeshStandardMaterial({ color: 0xe8e9e6, roughness: 0.6, side: THREE.DoubleSide });
+  // Lamp panels: dull by day, warm white at dusk
+  const lampDay = new THREE.Color(0xc4c8cc), lampNight = new THREE.Color(0xfff1d0).multiplyScalar(3.5);
 
   // --- Hotel: two wings across the track, a steel deck between them and a glass canopy over the road ---
   const p = turnProgress(circuit, HOTEL_TURN, HOTEL_FALLBACK), f = sampleFrame(circuit.frames, p);
@@ -102,12 +127,10 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   const point = (lat: number): XZ => [f.pos[0] + right[0] * lat, f.pos[2] + right[1] * lat];
   // The wing on the marina side is the taller one. Each wing moves outward until it clears the track.
   const waterSide = Math.sign(right[0] * water[0] + right[1] * water[1]) || 1;
-  const clearLat = (lat0: number, dir: number) => {
-    let lat = lat0;
-    while (Math.abs(lat) < 140 && ground(...point(lat)).d < MIN_TRACK_GAP) lat += 4 * dir;
-    return lat;
-  };
-  const waterLat = clearLat(MIN_TRACK_GAP * waterSide, waterSide), landLat = clearLat(-MIN_TRACK_GAP * waterSide, -waterSide);
+  // A wing's inner face stands 8 m behind the barrier on its side (the podium is 22 m across)
+  const sideOf = (dir: number): 0 | 1 => (dir < 0 ? 0 : 1);
+  const clearLat = (dir: number) => dir * (sidesF[sideOf(dir)].wall[Math.floor(p * nF) % nF] + 8 + 11);
+  const waterLat = clearLat(waterSide), landLat = clearLat(-waterSide);
   // Each wing is a podium, a tower set back on it, a stepped top and a crown; all steps stay inside 22 m across the track
   const wing = (lat: number, height: number) => {
     const [x, z] = point(lat), base = ground(x, z).h;
@@ -119,31 +142,53 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   };
   const skinParts = [
     ...wing(landLat, TOWER_LAND), ...wing(waterLat, TOWER_WATER),
-    canopy(new THREE.Vector3(f.pos[0], f.pos[1], f.pos[2]), tan, right, landLat, waterLat),
   ];
   put(skinParts, skin);
+  put([canopy(new THREE.Vector3(f.pos[0], f.pos[1], f.pos[2]), tan, right, landLat, waterLat)], white);
   const [mx, mz] = point((landLat + waterLat) / 2);
-  put([makeBox(1, 1, 1).applyMatrix4(facing(mx, f.pos[1] + DECK_Y, mz, tan[0], tan[1], Math.abs(waterLat - landLat), 1.4, 8))], steel);
+  put([makeBox(1, 1, 1).applyMatrix4(facing(mx, f.pos[1] + DECK_Y, mz, tan[0], tan[1], Math.abs(waterLat - landLat), 1.4, 3))], steel);
 
-  // --- Floodlight masts: a ring of tall masts outside the barrier, lamp heads turned to the track ---
-  const masts: THREE.BufferGeometry[] = [], heads: THREE.BufferGeometry[] = [];
-  const RING = 14;
-  for (let k = 0; k < RING; k++) {
-    const q = (k + 0.5) / RING, g = sampleFrame(circuit.frames, q), r = unit(g.right[0], g.right[2]);
-    const side: -1 | 1 = k % 2 ? 1 : -1, lat = side * (wall(side, q) + 9);
-    const x = g.pos[0] + r[0] * lat, z = g.pos[2] + r[1] * lat;
-    if (!clear(x, z, 4)) continue;
-    claim(x, z, 4);
-    const base = ground(x, z).h;
-    masts.push(makeBox(1.1, 36, 1.1, x, base + 18, z));
-    heads.push(makeBox(1, 1, 1).applyMatrix4(facing(x, base + 36, z, -r[0] * side, -r[1] * side, 6, 1.2, 2.4)));
+  // --- Floodlight masts: a row on each side, every ~110 m, lamp panels turned to the track (the permanent lighting) ---
+  const lampMast = new THREE.MeshStandardMaterial({ color: 0x8f969b, roughness: 0.5, metalness: 0.55 });
+  const masts: THREE.Matrix4[] = [], pools: THREE.Matrix4[] = [];
+  const poolTex = keep(makeCanvasTex(64, 64, (g) => {
+    const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, "rgba(255,236,200,0.9)"); grd.addColorStop(1, "rgba(255,236,200,0)");
+    g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  }));
+  const poolMat = new THREE.MeshBasicMaterial({ map: poolTex, color: "#000000", transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  for (let s = 40, k = 0; s < len; s += 110, k++) {
+    const sd: 0 | 1 = k % 2 ? 1 : 0, sg = sd ? 1 : -1, off = 3.2, q = beside(s / len, sd, off), f = sampleFrame(fine.frames, s / len);
+    if (!clear(q.x, q.z, 1.6, 6)) continue;
+    claim(q.x, q.z, 3);
+    masts.push(facing(q.x, ground(q.x, q.z).h, q.z, -q.outX, -q.outZ));
+    // The light lies in the plane of the road, just above it: a level square would cut through a sloping track
+    const along = new THREE.Vector3(...f.tangent), across = new THREE.Vector3(...f.right), lat = sg * (sidesF[sd].wall[Math.floor(f.progress * nF) % nF] + off - 11);
+    pools.push(new THREE.Matrix4().makeBasis(across, new THREE.Vector3().crossVectors(across, along), along.clone().negate())
+      .setPosition(f.pos[0] + f.right[0] * lat, f.pos[1] + f.right[1] * lat + 0.12, f.pos[2] + f.right[2] * lat));
   }
-  put(masts, steel);
-  if (heads.length) {
-    const mesh = new THREE.Mesh(mergeGeometries(heads), lamp);
-    mesh.castShadow = false;
-    arch.add(mesh);
+  instance(mergeGeometries([makeBox(0.5, 32, 0.5, 0, 16, 0), makeBox(0.3, 0.3, 3, 0, 32, 1.5)]), lampMast, masts, arch);
+  instance(makeBox(7.4, 2.8, 0.6, 0, 33.2, 2.8), lampMast, masts, arch);
+  const lampMat = new THREE.MeshBasicMaterial({ color: lampDay, fog: false });
+  onNight.push((k) => { lampMat.color.copy(lampDay).lerp(lampNight, k); poolMat.color.setScalar(0.36 * k); });
+  instance(makeBox(7, 2.4, 0.1, 0, 33.2, 3.15), lampMat, masts, arch);
+  instance(new THREE.PlaneGeometry(36, 36).rotateX(-Math.PI / 2), poolMat, pools, arch);
+  // Level 1 night light (recipe I): a pool every 20 m on the asphalt itself, so the road is bright and even
+  const spotTex = keep(makeCanvasTex(128, 128, (ctx) => {
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "#fff"); g.addColorStop(0.35, "#8a8a8a"); g.addColorStop(0.7, "#222"); g.addColorStop(1, "#000");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  }));
+  const roadPool = new THREE.MeshBasicMaterial({ map: spotTex, color: "#000000", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const roadPools: THREE.Matrix4[] = [];
+  for (let s = 0; s < len; s += 20) {
+    const f = sampleFrame(fine.frames, s / len), along = new THREE.Vector3(...f.tangent), across = new THREE.Vector3(...f.right);
+    roadPools.push(new THREE.Matrix4().makeBasis(across, new THREE.Vector3().crossVectors(across, along), along.clone().negate()).setPosition(f.pos[0], f.pos[1] + 0.12, f.pos[2]));
   }
+  instance(new THREE.PlaneGeometry(44, 44).rotateX(-Math.PI / 2), roadPool, roadPools, arch);
+  const fill = new THREE.HemisphereLight(0xfff1dc, 0x8a7a62, 0); // soft fill without shadows
+  kit.group.add(fill);
+  onNight.push((k) => { roadPool.color.set("#ffe2b8").multiplyScalar(0.16 * k); fill.intensity = 0.9 * k; });
 
   // --- Pit and paddock block on the marina side of the pit lane ---
   // The pit lane when the data has one, else the start/finish straight
@@ -233,6 +278,59 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
       break;
     }
   }
+
+  // --- North hairpin (turn 5): open concrete stands on the outside of the turn, with people (recipe A) ---
+  const concrete = new THREE.MeshStandardMaterial({ color: 0xa9a9a6, roughness: 0.92 });
+  const stand = (u: number, side: 0 | 1, rows = 14) => {
+    const TREAD = 0.8, RISE = 0.43, WIDE = 24, deep = rows * TREAD, q = beside(u, side, 3);
+    const spot = settle({ x: q.x, y: q.y, z: q.z, inX: -q.outX, inZ: -q.outZ }, WIDE / 2, deep + 1);
+    if (!spot) return;
+    const m = facing(spot.x, spot.y, spot.z, spot.inX, spot.inZ), top = (r: number) => 2 + r * RISE;
+    instance(mergeGeometries(Array.from({ length: rows }, (_, r) => makeBox(WIDE, top(r) + 4, TREAD, 0, (top(r) - 4) / 2, -(r + 0.5) * TREAD))), concrete, [m], arch);
+    const seats = Array.from({ length: rows }, (_, r): StandRow => {
+      const at = (x: number) => new THREE.Vector3(x, top(r) + 0.45, -(r + 0.6) * TREAD).applyMatrix4(m);
+      return { from: at(-WIDE / 2 + 0.4), to: at(WIDE / 2 - 0.4), look: Math.atan2(spot.inX, spot.inZ) };
+    });
+    buildStandCrowd(kit, seats, arch);
+    claim(spot.x - spot.inX * (deep / 2), spot.z - spot.inZ * (deep / 2), WIDE / 2 + 2);
+  };
+  const t5 = circuit.corners.find((c) => c.number === 5 && !c.letter);
+  if (t5) {
+    const out: 0 | 1 = /left/i.test(t5.direction) ? 1 : 0; // the outside of a left turn is the right-hand side
+    for (const d of [-60, -30, 0, 30, 60]) stand(t5.progress + d / len, out);
+  }
+
+  // --- Palms: rows on both sides of the back straight and the road into the hotel (recipe G) ---
+  const palms: TreeSpot[] = [];
+  const palmRow = (u0: number, u1: number, side: 0 | 1, gap: number) => {
+    for (let s = u0 * len; s < u1 * len; s += gap + rand() * 4) {
+      const q = beside(s / len, side, 7);
+      if (!clear(q.x, q.z, 3, 10)) continue;
+      palms.push({ kind: "palm", x: q.x, y: ground(q.x, q.z).h - 0.15, z: q.z, height: 9 + rand() * 3, open: true });
+    }
+  };
+  for (const z of circuit.straightZones) for (const side of [0, 1] as const) palmRow(z.startProgress, z.endProgress, side, 16);
+  for (const side of [0, 1] as const) palmRow(p - 0.03, p - 0.012, side, 14);
+  for (const t of palms) claim(t.x, t.z, 3);
+  if (palms.length) kit.group.add(buildForest(palms, rand, keep));
+
+  // --- Our own boards on posts 4 m behind the barrier, one per 500 m step, so that no step of the lap is bare (recipe E) ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
+  const boardPlane = (w: number, h: number, count: number) => {
+    const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
+    for (let q = 0; q < a.count; q++) a.setX(q, a.getX(q) * (count / 8));
+    return g;
+  };
+  const boards: THREE.Matrix4[] = [];
+  for (let b = 0; b < len; b += 500) {
+    const s = Math.min(b + 250, len - 40);
+    for (const sd of [0, 1] as const) {
+      const q = beside(s / len, sd, 4);
+      if (clear(q.x, q.z, 2, 6)) { boards.push(facing(q.x, ground(q.x, q.z).h, q.z, -q.outX, -q.outZ)); break; }
+    }
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, boards, arch);
+  instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, boards, arch);
 
   return {
     skip: ["masts"],

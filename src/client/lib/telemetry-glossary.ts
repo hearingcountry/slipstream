@@ -23,9 +23,24 @@ export const SEASON_GLOSSARY: Array<{ term: string; meaning: string }> = [
   { term: "WDC", meaning: "World Drivers' Championship: the season's driver title, won by the driver with the most points. Held since 1950. Points systems changed over time, so compare titles across eras with care." },
 ];
 
-/** Definition for a term from either list, matched ignoring case. Returns null for unknown terms. */
-export function lookupGlossary(term: string): string | null {
+// Indonesian definitions for SEASON_GLOSSARY, keyed by its term. Terms stay as written (P1, DNF, Pole position).
+const SEASON_MEANING_ID: Record<string, string> = {
+  "P1": "Posisi 1, tempat pertama. Dalam balapan berarti pemenang; dalam klasemen berarti pemimpin.",
+  "Pole position": "Posisi pertama di grid, diraih lewat putaran kualifikasi tercepat. Format kualifikasi berubah dari tahun ke tahun, jadi cek aturan musimnya.",
+  "DNF": "Tidak finis: mobil berhenti sebelum balapan berakhir, misalnya karena kecelakaan atau kerusakan mekanis. Sebagian tabel menulisnya RET (retired).",
+  "DNS": "Tidak start: pembalap terdaftar tetapi tidak pernah ikut start, misalnya karena kegagalan sebelum balapan atau mengundurkan diri.",
+  "DSQ": "Didiskualifikasi: hasil dicabut setelah balapan, biasanya oleh stewards karena melanggar aturan. Pembalap kehilangan finis dan poinnya.",
+  "VSC": "Virtual Safety Car: perlambatan untuk seluruh balapan. Pembalap harus menjaga waktu putaran minimum, tanpa Safety Car yang merapatkan barisan. Pit stop kehilangan waktu lebih sedikit saat VSC.",
+  "FP": "Free Practice: latihan bebas tanpa waktu resmi sebelum kualifikasi, biasanya FP1 sampai FP3. Akhir pekan sprint punya lebih sedikit sesi latihan, dan waktu latihan tidak menentukan grid.",
+  "Stint": "Satu rangkaian putaran dengan satu set ban, dari start sampai pit stop pertama, atau di antara dua pit stop.",
+  "Undercut": "Masuk pit lebih dulu dari lawan agar ban baru memberi keunggulan waktu. Paling efektif jika ban baru jauh lebih cepat.",
+  "WDC": "World Drivers' Championship: gelar juara dunia pembalap untuk musim itu, diraih pembalap dengan poin terbanyak. Diberikan sejak 1950. Sistem poin berubah dari waktu ke waktu, jadi bandingkan gelar lintas era dengan hati-hati.",
+};
+
+/** Definition for a term from either list, matched ignoring case. Returns null for unknown terms. Indonesian falls back to English where no translation exists. */
+export function lookupGlossary(term: string, locale: "en" | "id" = "en"): string | null {
   const key = term.trim().toLowerCase();
   const entry = [...TELEMETRY_GLOSSARY, ...SEASON_GLOSSARY].find((item) => item.term.toLowerCase() === key);
-  return entry?.meaning ?? null;
+  if (!entry) return null;
+  return (locale === "id" && SEASON_MEANING_ID[entry.term]) || entry.meaning;
 }

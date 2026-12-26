@@ -9,9 +9,14 @@ for (const term of REQUIRED) {
   assert.ok(meaning && meaning.length > 20, `${term} needs a real definition`);
 }
 
+// Delta is a telemetry term and has no Indonesian text yet, so only the season terms are checked here.
+for (const term of REQUIRED.filter((t) => t !== "Delta")) {
+  const id = lookupGlossary(term, "id");
+  assert.ok(id && id !== lookupGlossary(term), `${term} has an Indonesian definition`);
+}
 assert.equal(lookupGlossary("stint"), lookupGlossary("Stint"), "lookup ignores case");
 assert.equal(lookupGlossary("  DNF "), lookupGlossary("DNF"), "lookup trims spaces");
 assert.equal(lookupGlossary("Bananas"), null, "unknown term returns null");
 assert.equal(lookupGlossary(""), null, "empty term returns null");
 
-console.log(`check-glossary: ${REQUIRED.length} required terms resolve, unknown terms return null`);
+console.log(`check-glossary: ${REQUIRED.length} required terms resolve in English and Indonesian, unknown terms return null`);

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { lookupGlossary } from "@/lib/telemetry-glossary";
 import { cn } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 /**
  * A race word that opens its definition on tap, Enter or Space; Escape closes it.
@@ -9,7 +10,8 @@ import { cn } from "@/lib/utils";
  * Unknown terms render as plain text.
  */
 export function GlossaryTerm({ term, children, className }: { term: string; children?: ReactNode; className?: string }) {
-  const meaning = lookupGlossary(term);
+  const locale = useSlipstreamStore((s) => s.language);
+  const meaning = lookupGlossary(term, locale);
   if (!meaning) return <>{children ?? term}</>;
   return (
     <Popover.Root>

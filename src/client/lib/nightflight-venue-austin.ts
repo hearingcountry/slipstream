@@ -3,6 +3,8 @@ import { makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightfli
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
+import { makeHoardingTex } from "./nightflight-barriers";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 
 // ============================================================================
 // Circuit of the Americas (COTA), Austin, Texas. Daylight build (ours): no floodlights, no night light.
@@ -33,6 +35,11 @@ interface Anchors {
   t1: number; // turn 1 apex
   t16: number; // carousel: turns 16 and 18
   t18: number;
+  t3: number; // esses start
+  t6: number; // esses end
+  t11: number; // back straight: from turn 11 to turn 12
+  t12: number;
+  t15: number;
   valley: number; // mean track height: the floor the land settles to away from the road
 }
 
@@ -46,7 +53,7 @@ function anchors(circuit: BuiltCircuit3D): Anchors {
   const zones = circuit.straightZones, holds = (z: typeof zones[number]) => (z.startProgress <= z.endProgress ? z.startProgress <= 0.02 : true) || z.endProgress > 0.97;
   const longest = zones.filter(holds).sort((a, b) => b.lengthM - a.lengthM)[0] ?? { startProgress: 0.965, endProgress: 0.03 };
   const valley = circuit.frames.reduce((s, q) => s + q.pos[1], 0) / Math.max(1, circuit.frames.length);
-  const out: Anchors = { straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN], t1: at(1), t16: at(16), t18: at(18), valley };
+  const out: Anchors = { straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN], t1: at(1), t3: at(3), t6: at(6), t11: at(11), t12: at(12), t15: at(15), t16: at(16), t18: at(18), valley };
   memo.set(circuit, out);
   return out;
 }
@@ -180,6 +187,46 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
     put(white, makeBox(9.5, 0.6, 9.5, 0, 69, 0), at); // roof cap
     put(steel, makeBox(0.3, 7, 0.3, 0, 73, 0), at); // spire to about 76 m
   }
+
+  // Turn 15/16 stadium-section stands: an open stand on the outside of Turn 16, facing the carousel (stylised, ours)
+  const turn16 = outside(16);
+  if (Number.isFinite(A.t16) && turn16) stand(wrap(A.t16), turn16, 24, 36, 8, false);
+
+  // Recipe E: our own boards on the whole lap, every 250 m, so that no 500 m stretch stands bare. The side with room wins.
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
+  const boardPlane = (w: number, h: number, count: number) => {
+    const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
+    for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (count / 8));
+    return g;
+  };
+  const signs: THREE.Matrix4[] = [];
+  for (let m = 120, k = 0; m < circuit.totalLengthM; m += 250, k++) {
+    for (const side of (k % 2 ? [1, -1] : [-1, 1]) as Side[]) {
+      const s = spot(m / circuit.totalLengthM, side, 6);
+      if (!clear(s.x, s.z, 8, 12)) continue;
+      signs.push(facing(s.x, s.y, s.z, s.inX, s.inZ)); claim(s.x, s.z, 8);
+      break;
+    }
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, signs, arch);
+  instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
+
+  // Recipe G: rows of chosen live oaks on the esses (turns 3 to 6) and along the back straight (turn 11 to turn 12)
+  const rows: TreeSpot[] = [];
+  const row = (from: number, to: number, side: Side, beyond: number, step: number) => {
+    if (!Number.isFinite(from + to)) return;
+    const len = ((to - from + 1) % 1) * circuit.totalLengthM;
+    for (let m = 0; m < len; m += step) {
+      const s = spot(wrap(from + m / circuit.totalLengthM), side, beyond);
+      if (!clear(s.x, s.z, 4, 12)) continue;
+      rows.push({ kind: "broadleaf", x: s.x, y: s.y - 0.15, z: s.z, height: 8 + rand() * 3, open: true });
+      claim(s.x, s.z, 4);
+    }
+  };
+  row(A.t3 - 0.006, A.t6 + 0.004, 1, 9, 14);
+  row(A.t3 - 0.006, A.t6 + 0.004, -1, 11, 18);
+  row(A.t11 + 0.01, A.t12 - 0.012, -1, 12, 22);
+  if (rows.length) kit.group.add(buildForest(rows, rand, keep));
 
   // Scrub oak, Ashe juniper and limestone outcrops, scattered over the open ground that the grandstands and the road leave free
   const oakGeo = new THREE.SphereGeometry(1, 9, 6), junGeo = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), rockGeo = new THREE.DodecahedronGeometry(1, 0);

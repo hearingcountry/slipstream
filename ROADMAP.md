@@ -6,13 +6,13 @@
 
 | Status | Jumlah |
 |---|---:|
-| Rencana | 2 |
+| Rencana | 1 |
 | Lanjutan | 6 |
 | Periksa | 3 |
-| Verifikasi | 15 |
+| Verifikasi | 16 |
 | Selesai | 10 |
 
-Kriteria selesai: **55/79** (70%).
+Kriteria selesai: **57/79** (72%).
 
 ## Fase
 
@@ -21,7 +21,7 @@ Kriteria selesai: **55/79** (70%).
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 22/23 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 13/19 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 5/15 |
-| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 13/15 |
+| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 15/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 2/7 |
 
 ## 1 · Fondasi
@@ -74,7 +74,7 @@ Kriteria selesai: **55/79** (70%).
 | [E04](docs/roadmap/04-eksplorasi.md) | Selesai | How Close Was It? | 2/2 |
 | [E05](docs/roadmap/04-eksplorasi.md) | Verifikasi | Kartu berbagi | 2/2 |
 | [E06](docs/roadmap/04-eksplorasi.md) | Verifikasi | Beranda personal | 2/2 |
-| [E07](docs/roadmap/04-eksplorasi.md) | Rencana | Tebak sebelum replay | 0/2 |
+| [E07](docs/roadmap/04-eksplorasi.md) | Verifikasi | Tebak sebelum replay | 2/2 |
 
 ## 5 · Pengujian dan arsitektur
 

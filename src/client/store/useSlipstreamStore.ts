@@ -21,6 +21,8 @@ interface SlipstreamState {
   followedDriverId: string | null;
   /** Personal home (E06): order of summaries and chosen shortcuts. Device only. */
   homeLayout: HomeLayout;
+  /** Podium guesses (E07), keyed "year:round" -> driver ids P1..P3. [] = skipped on purpose. This device only. */
+  raceGuesses: Record<string, string[]>;
 
   // Race Explorer filters
   fuelCorrected: boolean;
@@ -51,6 +53,7 @@ interface SlipstreamState {
   setHomeLayout: (layout: HomeLayout) => void;
   /** Back to the default order and shortcuts. Does not touch the followed driver. */
   resetHomeLayout: () => void;
+  setRaceGuess: (key: string, picks: string[] | null) => void;
   setFuelCorrected: (val: boolean) => void;
   setCleanLapsOnly: (val: boolean) => void;
   setSelectedRaceDrivers: (drivers: string[]) => void;
@@ -78,6 +81,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       spoilerFree: false,
       followedDriverId: null,
       homeLayout: DEFAULT_HOME_LAYOUT,
+      raceGuesses: {},
 
       fuelCorrected: false,
       cleanLapsOnly: true,
@@ -138,6 +142,11 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       setFollowedDriverId: (driverId) => set({ followedDriverId: driverId }),
       setHomeLayout: (layout) => set({ homeLayout: sanitizeHomeLayout(layout) }),
       resetHomeLayout: () => set({ homeLayout: DEFAULT_HOME_LAYOUT }),
+      setRaceGuess: (key, picks) =>
+        set((s) => {
+          const { [key]: _old, ...rest } = s.raceGuesses;
+          return { raceGuesses: picks ? { ...rest, [key]: picks } : rest };
+        }),
       setFuelCorrected: (val) => set({ fuelCorrected: val }),
       setCleanLapsOnly: (val) => set({ cleanLapsOnly: val }),
       setSelectedRaceDrivers: (drivers) => set({ selectedRaceDrivers: drivers }),
@@ -180,6 +189,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
         spoilerFree: state.spoilerFree,
         followedDriverId: state.followedDriverId,
         homeLayout: state.homeLayout,
+        raceGuesses: state.raceGuesses,
         fuelCorrected: state.fuelCorrected,
         cleanLapsOnly: state.cleanLapsOnly,
         showStraightModeZones: state.showStraightModeZones,

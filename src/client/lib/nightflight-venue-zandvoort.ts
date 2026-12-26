@@ -1,18 +1,25 @@
 import * as THREE from "three";
 import { bankRise, computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { makeHoardingTex } from "./nightflight-barriers";
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Circuit Zandvoort, Netherlands. Race at 15:00 local, so this is a daylight build only.
-// What makes it Zandvoort: the lap sits in a valley of dunes between the North Sea (west, see waterDeg 270 in the
-// scenery table) and a pine forest inland; the orange grandstands of the Dutch crowd; Tarzan (turn 1) with its
-// Tarzan-In stand on the outside of the hairpin; Hugenholtz (turn 3) with a smaller stand; the main grandstand on
-// the straight, opposite the pit lane.
-// Sources (public, checked 2026): Wikipedia "Zandvoort Circuit" (4.259 km, 14 turns); F1 fan guide on formula1.com
-// (dunes, orange crowd); Motorsport Magazine circuit archive (dunes as natural grandstands); Mercedes-AMG F1 article on
-// corner names (Tarzanbocht = turn 1, Hugenholtzbocht = turn 3).
+// Circuit Zandvoort, Netherlands. No RACE_LIGHT entry, so the scenery is a daylight build.
+// Signature features, with the corner each is near. Metres are lap distance from the 2026 telemetry in
+// scripts/fixtures/track-lines.json (ours). The stand design, its colour and its size are ours.
+//   1. Roofed grandstand, 14 rows, on the main straight from 3,815 m (after turn 14) past the line, on the side away
+//      from the pit lane, 16 m behind the barrier. Built with `stand` (the method of Recipe A).
+//   2. Stand on the outside of turn 1 (Tarzan, a right-hander, so on the left), at 350 m, 50 m long, 7 rows,
+//      20 m behind the barrier. Turn name: Wikipedia "Circuit Zandvoort" (turn 1 = Tarzan).
+//   3. Stand on the outside of turn 3 (Hugenholtz, a left-hander, so on the right), at 818 m, 36 m long, 5 rows,
+//      18 m behind the barrier. Turn name: Wikipedia (turn 3 = Hugenholtz).
+// Also ours, not a signature feature: boards on posts on the outside of turn 12, at 3150 to 3190 m (Recipe E). They
+// fill the one 500 m step of the lap (3000 to 3500 m) that had no stand, tree or building behind the barrier.
+// Setting: the track lies in the dunes north of Zandvoort (Wikipedia). The dune shape and the pine forest inland are ours;
+// Wikipedia does not mention the forest. The North Sea lies west (waterDeg 270 in the scenery table).
+// Sources checked 2026-12-26: Wikipedia "Circuit Zandvoort" (4.259 km, 14 turns, turn names, dunes).
 // Layout 2026: corners and straights are read from kit.circuit by number, so the scenery follows this season's
 // telemetry. Nothing is in fixed world coordinates.
 // ============================================================================
@@ -203,6 +210,17 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
   const blade = (a: number, lean: number, h: number) => new THREE.ConeGeometry(0.07, h, 3).translate(0, h / 2, 0).rotateZ(lean).rotateY(a);
   instance(mergeGeometries([0, 1, 2, 3, 4, 5, 6].map((i) => blade(i * 0.9, 0.12 + 0.26 * ((i * 5) % 7) / 6, 0.6 + 0.12 * ((i * 3) % 5)))), sand, tufts, arch, tuftCol);
   instance(new THREE.IcosahedronGeometry(1, 0).translate(0, 0.5, 0), sand, scrub, arch, scrubCol);
+
+  // --- Recipe E (boards on posts), outside turn 12: 3150 to 3190 m, 4 m behind the barrier. Names are ours (makeHoardingTex) ---
+  const boardSide = outside(12), boardMat = std(0xffffff, 0.6, { map: keep(makeHoardingTex()) }), boards: THREE.Matrix4[] = [];
+  if (boardSide) for (const s of [3150, 3170, 3190]) {
+    const p = spot(s / L, boardSide, 4);
+    if (clear(p.x, p.z, 2, 6)) boards.push(facing(p.x, ground(p.x, p.z).h, p.z, p.inX, p.inZ));
+  }
+  const board = new THREE.PlaneGeometry(14.6, 1.2).translate(0, 2.6, 0), boardUv = board.attributes.uv;
+  for (let i = 0; i < boardUv.count; i++) boardUv.setX(i, boardUv.getX(i) * (3 / 8)); // three of the eight boards in the texture
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, boards, arch);
+  instance(board, boardMat, boards, arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 

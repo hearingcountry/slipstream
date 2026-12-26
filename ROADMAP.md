@@ -7,19 +7,19 @@
 | Status | Jumlah |
 |---|---:|
 | Rencana | 1 |
-| Lanjutan | 4 |
+| Lanjutan | 3 |
 | Periksa | 3 |
-| Verifikasi | 18 |
+| Verifikasi | 19 |
 | Selesai | 10 |
 
-Kriteria selesai: **60/79** (76%).
+Kriteria selesai: **61/80** (76%).
 
 ## Fase
 
 | Fase | ID | Kriteria selesai |
 |---|---:|---:|
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 22/23 |
-| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 13/19 |
+| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 14/20 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 7 | 6/15 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 15/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 4/7 |
@@ -50,7 +50,7 @@ Kriteria selesai: **60/79** (76%).
 | [P06](docs/roadmap/02-pemula.md) | Verifikasi | Bebas spoiler | 0/2 |
 | [P07](docs/roadmap/02-pemula.md) | Selesai | Identitas pembalap dan tim | 2/2 |
 | [P08](docs/roadmap/02-pemula.md) | Verifikasi | Asal dan kepastian data | 1/2 |
-| [P09](docs/roadmap/02-pemula.md) | Lanjutan | Bahasa Indonesia | 2/3 |
+| [P09](docs/roadmap/02-pemula.md) | Verifikasi | Bahasa Indonesia | 3/4 |
 
 ## 3 · Sirkuit 3D
 

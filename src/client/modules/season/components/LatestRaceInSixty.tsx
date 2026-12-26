@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { getCircuitPhoto } from "@/lib/photos";
 import { isResultVisible } from "@/lib/spoiler-free";
 import { t } from "@/lib/i18n";
+import { LoanwordTerms } from "@/components/ui/glossary-term";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { buttonVariants } from "@/components/ui/button";
 import { getTextSafeConstructorColor, hasLapData } from "@shared/f1-constants";
@@ -130,7 +131,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
   }
   if (poleName && poleName !== winnerName) sentences.push(t("lis.pole", locale, { name: poleName }));
   else if (poleName && poleName === winnerName) sentences.push(t("lis.alsoPole", locale));
-  if (flName) sentences.push(t("lis.fl", locale, { name: flName, time: race.fastestLapTime ? t("lis.time", locale, { time: race.fastestLapTime }) : "" }));
+  if (flName) sentences.push(t("lis.fl", locale, { name: flName, time: race.fastestLapTime ? t("lis.time", locale, { time: locale === "en" ? race.fastestLapTime : race.fastestLapTime.replace(".", ",") }) : "" }));
 
   const stats: Array<{ label: string; value: string }> = [];
   if (race.overtakesCount != null) stats.push({ label: t("race.overtakes", locale), value: String(race.overtakesCount) });
@@ -220,6 +221,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
           <ArrowRight aria-hidden="true" className="size-4" />
         </Link>
       </div>}
+      <LoanwordTerms terms={["Lap", "Grid", "Pit"]} />
       {photo && <div className="mt-4"><PhotoCredit photo={photo} recent={!hasLapData(season.year)} /></div>}
       </div>
     </section>

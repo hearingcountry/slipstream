@@ -6,6 +6,7 @@ import { getConstructorColor, hasLapData } from "@shared/f1-constants";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { GlossaryTerm } from "@/components/ui/glossary-term";
+import { localizeReason } from "@/lib/retirement-reason";
 import { SimpleTooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { t, type Locale, type MessageKey } from "@/lib/i18n";
@@ -256,7 +257,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
                   )}
                   {cell.reasonRetired && (
                     <div className="border-t border-white/10 pt-1 text-xs text-red-300">
-                      {t("matrix.reason", locale)} {cell.reasonRetired}
+                      {t("matrix.reason", locale)} {localizeReason(cell.reasonRetired, locale)}
                     </div>
                   )}
                   <div className="border-t border-white/10 pt-1 text-xs text-zinc-500">
@@ -341,11 +342,11 @@ export function SeasonResultsMatrix({
           <div className="flex items-center gap-2">
             <Grid3X3 className="h-4 w-4 text-red-400" />
             <h2 className="font-display text-base font-bold tracking-tight text-white">
-              Season Results Heatmap Matrix
+              {t("matrix.title", locale)}
             </h2>
           </div>
           <p className="text-xs text-zinc-400">
-            Race classifications sorted by <GlossaryTerm term="WDC" /> rank · click any tile or round header to open the Race Weekend
+            {t("matrix.subA", locale)} <GlossaryTerm term="WDC" /> {t("matrix.subB", locale)}
           </p>
         </div>
 
@@ -363,7 +364,7 @@ export function SeasonResultsMatrix({
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
-                Top 12
+                {t("matrix.top12", locale)}
               </button>
               <button
                 type="button"
@@ -375,7 +376,7 @@ export function SeasonResultsMatrix({
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
-                All drivers ({sortedDrivers.length})
+                {t("matrix.allDrivers", locale, { n: sortedDrivers.length })}
               </button>
             </div>
           )}
@@ -388,15 +389,15 @@ export function SeasonResultsMatrix({
                 <span className="size-3 rounded-[3px] bg-slate-300/60" />
                 <span className="size-3 rounded-[3px] bg-orange-400/60" />
               </span>
-              Podium
+              {t("matrix.legend.podium", locale)}
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded-[3px] bg-emerald-500/45" aria-hidden="true" />
-              {hasLapData(year) ? "Points (P4–P10)" : "Points (P4 and below)"}
+              {t(hasLapData(year) ? "matrix.legend.points" : "matrix.legend.pointsAll", locale)}
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded-[3px] border border-white/20" aria-hidden="true" />
-              No points
+              {t("matrix.legend.noPoints", locale)}
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-3 rounded-[3px] bg-red-500/45" aria-hidden="true" />
@@ -404,7 +405,7 @@ export function SeasonResultsMatrix({
             </li>
             <li className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-purple-400" aria-hidden="true" />
-              Fastest lap
+              {t("matrix.legend.fastestLap", locale)}
             </li>
           </ul>
         </div>
@@ -414,7 +415,7 @@ export function SeasonResultsMatrix({
       <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-surface-raised/95">
         {visibleDrivers.length === 0 || sortedRaces.length === 0 ? (
           <div className="px-5 py-10 text-center text-xs text-zinc-500">
-            No race results matrix data available for {year}.
+            {t("matrix.empty", locale, { year })}
           </div>
         ) : (
           <div className="w-full overflow-x-auto">
@@ -422,7 +423,7 @@ export function SeasonResultsMatrix({
               <thead>
                 <tr className="border-b border-white/[0.07] bg-surface-sunken">
                   <th className="sticky left-0 z-20 border-r border-white/[0.07] bg-surface-sunken px-2 sm:px-3 py-2 text-left text-xs font-semibold text-zinc-400 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.75)]">
-                    Driver
+                    {t("season.table.driver", locale)}
                   </th>
                   {sortedRaces.map((race) => {
                     const code = getRoundShortCode(race);
@@ -446,7 +447,7 @@ export function SeasonResultsMatrix({
                     );
                   })}
                   <th className="sticky right-0 z-20 border-l border-white/[0.07] bg-surface-sunken px-2 sm:px-3 py-2 text-right text-xs font-semibold text-zinc-400 shadow-[-6px_0_12px_-6px_rgba(0,0,0,0.75)]">
-                    Pts
+                    {t("season.table.pts", locale)}
                   </th>
                 </tr>
               </thead>

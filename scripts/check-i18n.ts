@@ -1,6 +1,8 @@
 // Self-check: every message exists in both locales, English fills gaps, Indonesian numbers use a comma, and long text still fits its slot.
 import assert from "node:assert/strict";
-import { DEFAULT_LOCALE, MESSAGES, count, formatMonthDay, formatNumber, t, type MessageKey } from "../src/client/lib/i18n";
+import { DEFAULT_LOCALE, MESSAGES, count, formatMonthDay, formatNumber, sessionTitle, t, type MessageKey } from "../src/client/lib/i18n";
+import { readFileSync } from "node:fs";
+import { hasReasonTranslation, localizeReason } from "../src/client/lib/retirement-reason";
 import { RACE_VIEWS } from "../src/client/lib/race-views";
 import { buildRaceStory } from "../src/client/modules/race/lib/race-story";
 import type { RaceResultRow } from "../src/shared/types";
@@ -66,4 +68,26 @@ const idWinner = buildRaceStory(input, "id")[0].text;
 assert.ok(idWinner.includes("von Trips-Hohenstaufen memenangi balapan"), `long name kept whole: ${idWinner}`);
 assert.ok(idWinner.endsWith("dengan selisih 61,234s, naik 11 posisi dari P12."), `id winner line: ${idWinner}`);
 
-console.log(`i18n checks passed: ${keys.length} keys in en and id, fallback, comma decimals, longest tab ${longestViewLabel} characters`);
+// Session names: known ones are translated, an unknown one keeps the data's name.
+assert.equal(sessionTitle("Practice 1", "id"), "Latihan bebas 1");
+assert.equal(sessionTitle("Practice 1", "en"), "Practice 1");
+assert.equal(sessionTitle("Race", "en"), "Race");
+assert.equal(sessionTitle("Mystery Session", "id"), "Mystery Session");
+
+// Retirement reasons: every value seen in the F1DB data (fixture, read from the live API on 2026-12-26) has an Indonesian text.
+// A value outside the table (new in a later sync) is shown as written, never guessed.
+const reasons: string[] = JSON.parse(readFileSync(new URL("./fixtures/retirement-reasons.json", import.meta.url), "utf8"));
+const untranslated = reasons.filter((r) => !hasReasonTranslation(r));
+assert.deepEqual(untranslated, [], `retirement reasons without an Indonesian text: ${untranslated.join(", ")}`);
+for (const r of reasons) assert.equal(localizeReason(r, "en"), r, `English keeps "${r}" as written`);
+assert.equal(localizeReason("Hydraulics", "id"), "Hidraulik");
+assert.equal(localizeReason("Collision", "id"), "Tabrakan");
+assert.equal(localizeReason("Spun Off", "id"), localizeReason("Spun off", "id"), "case does not matter");
+assert.equal(localizeReason("  Engine ", "id"), "Mesin", "outer spaces do not matter");
+assert.equal(localizeReason("Car raced by Hobbs", "id"), "Mobil dikendarai Hobbs", "the driver name stays as written");
+assert.equal(localizeReason("Caused collision with Trulli", "id"), "Menyebabkan tabrakan dengan Trulli");
+assert.equal(localizeReason("Something new in 2027", "id"), "Something new in 2027", "an unknown value is shown as the data wrote it");
+assert.equal(localizeReason(null, "id"), "");
+assert.equal(localizeReason("", "id"), "");
+
+console.log(`i18n checks passed: ${keys.length} keys in en and id, ${reasons.length} retirement reasons, fallback, comma decimals, longest tab ${longestViewLabel} characters`);

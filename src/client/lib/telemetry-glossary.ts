@@ -13,6 +13,10 @@ export const TELEMETRY_GLOSSARY: Array<{ term: string; meaning: string }> = [
 export const SEASON_GLOSSARY: Array<{ term: string; meaning: string }> = [
   { term: "P1", meaning: "Position 1, first place. In a race it is the winner; in the standings it is the leader." },
   { term: "Pole position", meaning: "The first spot on the grid, won by the fastest qualifying lap. Qualifying formats changed over the years, so check the season's rules." },
+  { term: "Lap", meaning: "One full trip round the circuit. A race is a set number of laps, and lap time is how long one takes." },
+  { term: "Grid", meaning: "The starting order on the track, set by qualifying. P1 on the grid is pole position; a grid penalty moves a driver back." },
+  { term: "Pit", meaning: "The pit lane and garages beside the track. A pit stop is the pause there to change tyres, or to repair the car." },
+  { term: "Safety Car", meaning: "A road car that leads the field at a set speed after a crash or hazard, so marshals can work safely. Gaps between cars close up behind it." },
   { term: "DNF", meaning: "Did not finish: the car stopped before the race ended, for example after a crash or mechanical failure. Some tables show it as RET (retired)." },
   { term: "DNS", meaning: "Did not start: the driver was entered but never took the start, for example after a pre-race failure or a withdrawal." },
   { term: "DSQ", meaning: "Disqualified: the result was removed after the race, usually by the stewards for a rule breach. The driver loses that finish and its points." },
@@ -27,6 +31,10 @@ export const SEASON_GLOSSARY: Array<{ term: string; meaning: string }> = [
 const SEASON_MEANING_ID: Record<string, string> = {
   "P1": "Posisi 1, tempat pertama. Dalam balapan berarti pemenang; dalam klasemen berarti pemimpin.",
   "Pole position": "Posisi pertama di grid, diraih lewat putaran kualifikasi tercepat. Format kualifikasi berubah dari tahun ke tahun, jadi cek aturan musimnya.",
+  "Lap": "Satu putaran penuh mengelilingi sirkuit. Balapan berlangsung beberapa lap, dan waktu lap adalah lama satu putaran. Istilah ini dipakai apa adanya di liputan F1 berbahasa Indonesia.",
+  "Grid": "Urutan start di lintasan, ditentukan kualifikasi. P1 di grid berarti pole position; penalti grid memundurkan pembalap.",
+  "Pit": "Jalur pit dan garasi di samping lintasan. Pit stop adalah berhenti di sana untuk ganti ban atau memperbaiki mobil.",
+  "Safety Car": "Mobil jalan raya yang memimpin barisan dengan kecepatan tetap setelah kecelakaan atau bahaya, agar petugas lintasan bisa bekerja aman. Jarak antarmobil merapat di belakangnya.",
   "DNF": "Tidak finis: mobil berhenti sebelum balapan berakhir, misalnya karena kecelakaan atau kerusakan mekanis. Sebagian tabel menulisnya RET (retired).",
   "DNS": "Tidak start: pembalap terdaftar tetapi tidak pernah ikut start, misalnya karena kegagalan sebelum balapan atau mengundurkan diri.",
   "DSQ": "Didiskualifikasi: hasil dicabut setelah balapan, biasanya oleh stewards karena melanggar aturan. Pembalap kehilangan finis dan poinnya.",

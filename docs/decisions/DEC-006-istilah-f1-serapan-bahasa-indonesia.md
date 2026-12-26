@@ -1,0 +1,9 @@
+# DEC-006 · Istilah F1 serapan tetap dalam bentuk Inggris di antarmuka Indonesia
+
+- Status: Diterima (Accepted). Pemilik boleh membatalkannya
+- Tanggal: 2026-12-26
+- Terkait: [P09](../roadmap/02-pemula.md) (kriteria P09.1), [P01](../roadmap/02-pemula.md) (glosarium)
+- Keputusan: Di antarmuka Indonesia, istilah Lap, Grid, Pit, VSC, DNF dan Safety Car dipakai dalam bentuk Inggris yang lazim di liputan F1 berbahasa Indonesia. Setiap istilah punya ketukan glosarium (`GlossaryTerm`) berisi penjelasan Indonesia, dan satu baris "Istilah:" muncul sekali per layar utama (cerita balapan dan ringkasan balapan terbaru). Kata umum yang lain diterjemahkan (misalnya "Putaran" untuk round, "Pembalap", "Klasemen", "Kualifikasi"). Nilai dari data (alasan pensiun) diterjemahkan lewat tabel nilai yang tetap, dan nilai di luar tabel tampil apa adanya.
+- Alasan: Penggemar F1 Indonesia membaca dan mengucapkan istilah ini dalam bentuk Inggris. Terjemahan harfiah ("putaran" untuk lap) bentrok dengan "putaran" untuk round, yang sudah dipakai di Slipstream. Glosarium P01 sudah memakai istilah Inggris sebagai kata kunci, jadi tetap konsisten. Pemula tetap mendapat penjelasan lewat ketukan. Pemilik meminta praktik terbaik tanpa menunggu jawaban.
+- Konsekuensi: Teks seperti "2 VSC (3 lap: 2, 38–39)" dan kolom Grid, Lap dan Pit tetap Inggris dan itu disengaja. Penjelasan ada di `SEASON_MEANING_ID` di `telemetry-glossary.ts`, diperiksa oleh `check:glossary`. Alasan pensiun diterjemahkan di `retirement-reason.ts` (198 nilai dari F1DB, 1950–2026), diperiksa oleh `check:i18n` terhadap `scripts/fixtures/retirement-reasons.json`. Nilai baru dari sinkronisasi berikutnya tampil dalam bahasa Inggris sampai ditambahkan ke tabel. Terjemahan alasan pensiun belum ditinjau penutur asli. Bila pemilik memilih terjemahan penuh, ubah teks di i18n dan hapus baris "Istilah:".
+- Menggantikan: Tidak ada

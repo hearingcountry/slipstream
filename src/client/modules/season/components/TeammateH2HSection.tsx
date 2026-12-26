@@ -1,4 +1,4 @@
-import { t } from "@/lib/i18n";
+import { formatNumber, t } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { useMemo } from "react";
 import { Link } from "react-router";
@@ -145,7 +145,7 @@ export function TeammateH2HSection({
             </p>
           </div>
           <Badge variant="mono" className="text-xs">
-            {teammateH2H.length} Constructors
+            {t("season.h2h.constructorsCount", locale, { n: teammateH2H.length })}
           </Badge>
         </div>
 
@@ -378,7 +378,7 @@ export function TeammateH2HSection({
           </div>
           {overallFinishRate != null && (
             <Badge variant="success" className="font-mono text-xs tabular-nums">
-              {t("season.h2h.gridFinishRate", locale, { pct: overallFinishRate.toFixed(1) })}
+              {t("season.h2h.gridFinishRate", locale, { pct: formatNumber(overallFinishRate, 1, locale) })}
             </Badge>
           )}
         </div>

@@ -263,7 +263,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                         race.winnerDriverId ? (
                           <Link
                             to={`/drivers/${race.winnerDriverId}`}
-                            title={`Open ${race.winnerDriverName ?? race.winnerDriverCode} Career Dossier`}
+                            title={t("season.dossier", locale, { name: race.winnerDriverName ?? race.winnerDriverCode ?? "" })}
                             className="group/win relative z-10 inline-flex max-w-full items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 transition hover:brightness-125"
                             style={{
                               borderColor: hexToRgba(winnerColor, 0.38),

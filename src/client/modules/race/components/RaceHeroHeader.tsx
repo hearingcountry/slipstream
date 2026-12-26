@@ -25,7 +25,7 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { Switch } from "@/components/ui/switch";
 import { getCircuitPhoto } from "@/lib/photos";
-import { formatNumber, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { isResultVisible } from "@/lib/spoiler-free";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
 import { cn } from "@/lib/utils";
@@ -257,7 +257,7 @@ export function RaceHeroHeader({
                 return winnerId ? (
                   <Link
                     to={`/drivers/${winnerId}`}
-                    title={`Open ${race.winnerDriverName ?? winnerMeta?.fullName ?? race.winnerDriverCode} career dossier`}
+                    title={t("season.dossier", locale, { name: race.winnerDriverName ?? winnerMeta?.fullName ?? race.winnerDriverCode })}
                     className="group/win inline-flex min-h-10 items-center gap-2 rounded-md transition hover:text-white sm:min-h-0"
                   >
                     {inner}
@@ -434,7 +434,7 @@ export function RaceHeroHeader({
                   key={sessionName}
                   type="button"
                   onClick={() => onSessionChange(sessionName)}
-                  title={sessionName}
+                  title={sessionTitle(sessionName, locale)}
                   className={cn(
                     "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition-all cursor-pointer sm:min-h-0 sm:px-2.5",
                     isActive

@@ -36,7 +36,7 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { drawCanvasWatermark } from "@/lib/watermark";
 import { cn } from "@/lib/utils";
-import { compoundName, rcmBadge, sessionTitle, t, type Locale } from "@/lib/i18n";
+import { compoundName, formatNumber, rcmBadge, sessionTitle, t, type Locale } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   isRaceLikeSession,
@@ -803,9 +803,9 @@ function formatGapDisplay(car: SampledCarState, locale: Locale): {
   }
   const g = car.gapToLeaderSec;
   if (g < 1.0) {
-    return { text: `+${g.toFixed(1)}s`, tone: "attack" };
+    return { text: `+${formatNumber(g, 1, locale)}s`, tone: "attack" };
   }
-  return { text: `+${g.toFixed(1)}s`, tone: "normal" };
+  return { text: `+${formatNumber(g, 1, locale)}s`, tone: "normal" };
 }
 
 // ============================================================

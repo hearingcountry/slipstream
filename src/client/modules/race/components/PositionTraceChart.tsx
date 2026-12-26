@@ -1,5 +1,5 @@
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
-import { t, type Locale } from "@/lib/i18n";
+import { sessionTitle, t, type Locale } from "@/lib/i18n";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ECharts, EChartsOption } from "@/lib/echarts";
 import { AlertTriangle, RotateCcw, TrendingUp } from "@/components/ui/icons";
@@ -382,7 +382,7 @@ export function PositionTraceChart({
           if (list.length === 0) return "";
           const lapLabel = list[0].axisValueLabel ?? "";
           const isGridCol = lapLabel === "Grid";
-          const heading = isGridCol ? "Starting Grid" : `Lap ${lapLabel}`;
+          const heading = isGridCol ? t("pos.startGrid", locale) : `Lap ${lapLabel}`;
           const valid = list
             .filter((p) => typeof p.value === "number")
             .sort((a, b) => (a.value as number) - (b.value as number));
@@ -514,7 +514,7 @@ export function PositionTraceChart({
             <CardTitle>{t("race.posTitle", locale)}</CardTitle>
             {hasGridColumn && (
               <Badge variant="mono" className="text-xs">
-                Grid → Lap {totalLaps}
+                {t("pos.gridToLap", locale, { n: totalLaps })}
               </Badge>
             )}
             {trackStatusBands.some((b) => b.status === "4") && (
@@ -572,7 +572,7 @@ export function PositionTraceChart({
               className="h-7 px-2.5 text-xs"
             >
               <RotateCcw className="h-3 w-3" />
-              Reset ({customDrivers.length})
+              {t("pos.reset", locale, { n: customDrivers.length })}
             </Button>
           )}
         </div>
@@ -584,15 +584,15 @@ export function PositionTraceChart({
             <AlertTriangle className="h-6 w-6 text-zinc-500" />
             <div className="space-y-1">
               <p className="text-sm font-medium text-zinc-200">
-                No lap-by-lap position trace in {activeSession}
+                {t("pos.none", locale, { session: sessionTitle(activeSession, locale) })}
               </p>
               <p className="max-w-md text-xs text-zinc-500">
-                Position progression is recorded for wheel-to-wheel sessions (Race &amp; Sprint). Practice and Qualifying sessions log timing sheets instead.
+                {t("pos.noneBody", locale)}
               </p>
             </div>
             {hasRaceSession && onJumpToRace && (
               <Button size="sm" variant="secondary" onClick={onJumpToRace}>
-                Switch to Race Session
+                {t("rp.needRace.button", locale)}
               </Button>
             )}
           </div>
@@ -622,7 +622,7 @@ export function PositionTraceChart({
                     key={entry.code}
                     type="button"
                     onClick={() => onToggleCustomDriver(entry.code)}
-                    title={`Toggle ${entry.meta?.fullName ?? entry.code}${entry.isPl ? " (Pit Lane Start)" : ""}`}
+                    title={t("pos.toggle", locale, { name: `${entry.meta?.fullName ?? entry.code}${entry.isPl ? t("pos.plSuffix", locale) : ""}` })}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition cursor-pointer",
                       isPinned

@@ -1133,7 +1133,7 @@ export function PitStrategySimulator({
 
             {optimalStrategies && (
               <span className="font-mono text-xs text-zinc-500 tabular-nums">
-                {t("sim.basedOn", locale, { n: paceModel.cleanLapCount, strategies: optimalStrategies.evaluatedCount.toLocaleString(), ms: formatNumber(Math.max(0.1, optimalStrategies.computeMs), 1, locale) })}
+                {t("sim.basedOn", locale, { n: paceModel.cleanLapCount, strategies: formatNumber(optimalStrategies.evaluatedCount, 0, locale), ms: formatNumber(Math.max(0.1, optimalStrategies.computeMs), 1, locale) })}
               </span>
             )}
           </div>

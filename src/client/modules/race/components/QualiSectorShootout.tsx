@@ -799,10 +799,10 @@ export function QualiSectorShootout({
       drivers.map((d) => ({
         value: d.code,
         dotColor: d.teamColor,
-        label: `P${d.positionText} · ${d.code} · ${formatLapTime(d.displayLapSec)}`,
+        label: `P${d.positionText} · ${d.code} · ${formatLapTime(d.displayLapSec, locale)}`,
         sublabel: d.qualiSegment ? `L${d.lapNumber} · ${d.qualiSegment}` : `L${d.lapNumber}`,
       })),
-    [drivers],
+    [drivers, locale],
   );
 
   // Handlers
@@ -1077,7 +1077,7 @@ export function QualiSectorShootout({
                 />
                 <span className="font-bold text-zinc-100">{driverA.code}</span>
                 <span className="tabular-nums text-zinc-400">
-                  {formatLapTime(driverA.displayLapSec)}
+                  {formatLapTime(driverA.displayLapSec, locale)}
                 </span>
               </span>
               <span className="text-zinc-600">{t("qss.vs", locale)}</span>
@@ -1088,7 +1088,7 @@ export function QualiSectorShootout({
                 />
                 <span className="font-bold text-zinc-100">{driverB.code}</span>
                 <span className="tabular-nums text-zinc-400">
-                  {formatLapTime(driverB.displayLapSec)}
+                  {formatLapTime(driverB.displayLapSec, locale)}
                 </span>
               </span>
             </div>

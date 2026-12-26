@@ -803,7 +803,7 @@ export function ClassificationPanel({
     if (hasAnyIdealLap) {
       cols.push({
         id: "idealLap",
-        header: effectiveQualiSeg === "ALL" ? "Ideal / Table" : `${effectiveQualiSeg} Ideal`,
+        header: effectiveQualiSeg === "ALL" ? t("cls.idealTable", locale) : t("cls.segIdeal", locale, { seg: effectiveQualiSeg }),
         enableSorting: false,
         cell: ({ row }) => {
           const tel = driverTelemetryMap.get(row.original.driverCode.toUpperCase());
@@ -840,7 +840,7 @@ export function ClassificationPanel({
                   title={t("race.stitched", locale)}
                   className="text-xs font-semibold text-emerald-400"
                 >
-                  0.000s
+                  {formatNumber(0, 3, locale)}s
                 </span>
               )}
             </div>
@@ -985,7 +985,7 @@ export function ClassificationPanel({
                 )}
                 {sprintQualifyingResults.length > 0 && (
                   <TabsTrigger value="sprintQuali">
-                    Sprint Qualifying
+                    {sessionTitle("Sprint Qualifying", locale)}
                     <span className="font-mono text-xs text-zinc-500">
                       {sprintQualifyingResults.length}
                     </span>
@@ -1006,7 +1006,7 @@ export function ClassificationPanel({
                         : "text-zinc-400 hover:text-zinc-200",
                     )}
                   >
-                    All
+                    {t("cls.allSegments", locale)}
                   </button>
                   {availableQualiSegments.map((seg) => (
                     <button

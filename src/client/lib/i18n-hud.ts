@@ -167,6 +167,9 @@ export const hudEn = {
   "hud.page.back2d": "Back to 2D map",
   "hud.page.circuitOnly": "Circuit only: no lap telemetry for this round yet",
   "hud.assetFail": "An asset did not load.",
+  "hud.map": "Track map",
+  "hud.mapAria": "Slipstream 2D sector track map",
+  "hud.mapTurns": "{n} turns",
   // @@en
 };
 
@@ -336,5 +339,8 @@ export const hudId: Record<keyof typeof hudEn, string> = {
   "hud.page.back2d": "Kembali ke peta 2D",
   "hud.page.circuitOnly": "Hanya sirkuit: belum ada telemetri lap untuk putaran ini",
   "hud.assetFail": "Satu aset gagal dimuat.",
+  "hud.map": "Peta lintasan",
+  "hud.mapAria": "Peta lintasan 2D Slipstream per sektor",
+  "hud.mapTurns": "{n} tikungan",
   // @@id
 };

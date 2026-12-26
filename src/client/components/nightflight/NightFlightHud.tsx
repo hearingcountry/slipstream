@@ -824,9 +824,9 @@ const TelemetryDock = memo(function TelemetryDock({
         </button>
         <button
           type="button" onClick={() => onPlaybackSpeedChange(nextSpeed)} className={cn(ICON_BUTTON, "tabular-nums")}
-          aria-label={t("hud.speedAria", locale, { a: playbackSpeed, b: nextSpeed })} title={t("hud.speed", locale)}
+          aria-label={t("hud.speedAria", locale, { a: formatNumber(playbackSpeed, playbackSpeed % 1 ? 1 : 0, locale), b: formatNumber(nextSpeed, nextSpeed % 1 ? 1 : 0, locale) })} title={t("hud.speed", locale)}
         >
-          {playbackSpeed}×
+          {formatNumber(playbackSpeed, playbackSpeed % 1 ? 1 : 0, locale)}×
         </button>
       </div>
     </section>

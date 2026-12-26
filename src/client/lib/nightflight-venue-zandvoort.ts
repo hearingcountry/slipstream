@@ -15,7 +15,8 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 //   1. Tarzan, turn 1 (a right-hander, 346 m). Wikipedia calls Tarzan and Hugenholtz "extreme banked corners" and gives no
 //      angle for Tarzan, so none is claimed. BUILT: 50 m stand, 7 rows, on the outside (left), 20 m behind the barrier.
 //   2. Hugenholtzbocht, turn 3 (a left-hander, 817 m), banked 19 degrees (Wikipedia). The road banking is in nightflight-track.
-//      BUILT: 36 m stand, 5 rows, on the outside (right), 18 m behind the barrier.
+//      BUILT: stand, 5 rows, on the outside (right), 18 m behind the barrier. 36 m long where it fits; `settle` finds no room at
+//      36 m here, so `stand` slides it up to 60 m along the road and shortens it (about 20 m in 2026).
 //   3. Arie Luyendyk bend, turn 14 (a right-hander, 3,714 m, the last corner), banked 18 degrees (Wikipedia). BUILT: 36 m stand,
 //      6 rows, on the outside (left), 18 m behind the barrier, the first of the stands that lead to the main straight.
 //   4. Main straight: Wikipedia says a grandstand was added along it in the 1999-2001 rebuild. BUILT: roofed stand, 14 rows,
@@ -117,7 +118,7 @@ export const zandvoort: Venue = {
 };
 
 function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, arch, ground, claim, facing, instance, keep, rand, clear, settle } = kit;
+  const { circuit, arch, ground, surface, claim, facing, instance, keep, rand, clear, settle } = kit;
   const fine = densifyCircuit(circuit, 3), sides = computeTrackside(fine, false), n = fine.frames.length;
   const A = anchors(circuit), L = circuit.totalLengthM;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
@@ -148,10 +149,15 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
   };
 
   /** A grandstand: rows step up and back from the barrier, orange seats, crowd on the rows. Local +z faces the track. */
-  const stand = (p: number, side: Side, beyond: number, len: number, rows: number, seats: THREE.Material, roof: boolean) => {
-    const going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise, s = settle(spot(p, side, beyond), len / 2, depth + 2);
+  const stand = (p0: number, side: Side, beyond: number, len0: number, rows: number, seats: THREE.Material, roof: boolean) => {
+    const going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise;
+    // Where it does not fit, slide it along the road by up to 60 m, then shorten it, rather than drop it
+    let s: ReturnType<typeof settle> = null, len = len0;
+    for (let k = 0; k < 15 && !s; k++) { len = len0 * [1, 0.75, 0.55][k % 3]; s = settle(spot(p0 + [0, -30, 30, -60, 60][Math.floor(k / 3)] / L, side, beyond), len / 2, depth + 2); }
     if (!s) return;
-    const at = facing(s.x, s.y, s.z, s.inX, s.inZ);
+    // The ground beside the road may stand above the road (dunes, a rise): seat the stand on the higher of the road and the ground at its front and middle
+    const base = Math.max(s.y, surface(s.x, s.z) + 0.3, surface(s.x - s.inX * depth / 2, s.z - s.inZ * depth / 2) + 0.3);
+    const at = facing(s.x, base, s.z, s.inX, s.inZ);
     for (let a = -len / 2; a <= len / 2; a += 9) for (let b = -2; b <= depth + 6; b += 8) claim(s.x - s.inX * b - s.inZ * a, s.z - s.inZ * b + s.inX * a, 8);
     put(concrete, makeBox(len, 6, depth + 1, 0, -3, -depth / 2), at); // base sunk into the ground, so it does not float on the dune slope
     put(fascia, makeBox(len, 1.1, 0.3, 0, 0.55, 0.25), at);

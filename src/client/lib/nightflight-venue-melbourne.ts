@@ -157,7 +157,8 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
     const rot = Math.atan2(wx, wz);
     for (const [back, along] of [[12, 22], [12, -22], [18, 22], [18, -22], [26, 0]]) {
       const hx = sx - wx * back + (tx / tl) * along, hz = sz - wz * back + (tz / tl) * along, hy = ground(hx, hz).h;
-      if (!clear(hx, hz, 12, 20)) continue;
+      // the shore strip is claimed as water, so `clear` would refuse it: check dry land and room to the road by hand, along the house
+      if ([-10, 0, 10].some((k) => { const g = ground(hx + (tx / tl) * k, hz + (tz / tl) * k); return g.h < y + 1.2 || g.d < 24; })) continue;
       towers.volume(planBox(hx, hz, 20, 9, rot), hy - 2, hy + 4.2, "plain", { tint: "#e6e1d3", lit: 0.2, base: hy });
       towers.volume(planBox(hx, hz, 21.5, 10.5, rot), hy + 4.2, hy + 6.4, "plain", { tint: "#7a4a40", top: planBox(hx, hz, 17, 0.5, rot) });
       claim(hx, hz, 16);

@@ -981,7 +981,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       if (cancelled || !track) return;
       performance.mark("s07-env-start");
       try {
-        env = buildNightEnvironment(props.circuit, scenery, props.circuitId);
+        env = buildNightEnvironment(props.circuit, scenery, props.circuitId, stateRef.current.quality);
         rt.scene.add(env.group);
         rt.env = env;
         setCredit(mapOf(props.circuitId)?.credit ?? null);

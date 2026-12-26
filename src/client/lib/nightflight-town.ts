@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { VenueKit } from "./nightflight-scenery";
+import { photoFile } from "./nightflight-quality";
 import { bankRise, computeTrackside, densifyCircuit } from "./nightflight-scene-builders";
 import { clearRoad, fitMap, layOnRoad, mapOf, type CityMap, type MapFit } from "./nightflight-map";
 import { sightCeiling } from "./nightflight-heli";
@@ -87,10 +88,16 @@ export function buildMapTown(kit: VenueKit, { id, boats, taken = kit.taken, ...p
   const m = layMap(kit.circuit, id, kit.sc.street);
   if (!m) return null;
   const { fit, land } = m, p = new THREE.Vector3(), night = { value: 0 }, loader = new THREE.TextureLoader();
-  const picture = (url: string, repeat: boolean) => { const t = loader.load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return kit.keep(t); };
+  const picture = (url: string, repeat: boolean, onError?: () => void) => { const t = loader.load(url, undefined, undefined, onError); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; return kit.keep(t); };
+  // The copy for this quality preset; when it is missing, the original comes instead (a bigger download, but the land keeps its picture)
+  const aerial = (file: string) => {
+    const small = photoFile(file, kit.quality);
+    const t: THREE.Texture = picture(`/3d/${small}`, false, small === file ? undefined : () => loader.load(`/3d/${file}`, (full) => { t.image = full.image; t.needsUpdate = true; }));
+    return t;
+  };
   const reflection = picture("/textures/harbour-env.webp", false);
   reflection.mapping = THREE.EquirectangularReflectionMapping;
-  const maps = { stone: picture("/textures/rock-wall.webp", true), noise: kit.keep(makeNoise()), reflection, photos: land ? m.map.photos?.map(({ file, box }) => ({ map: picture(`/3d/${file}`, false), box })) : undefined };
+  const maps = { stone: picture("/textures/rock-wall.webp", true), noise: kit.keep(makeNoise()), reflection, photos: land ? m.map.photos?.map(({ file, box }) => ({ map: aerial(file), box })) : undefined };
   const scale = fit.matrix.getMaxScaleOnAxis(), place = (x: number, y: number, z: number) => { p.set(x, y, z); fit.move(p, false); return p.clone().applyMatrix4(fit.matrix); };
   // The town is built on the untouched land; what was moved for the road is baked in afterwards
   const raw = m.map.land ? landGeometry(m.map.land) : null, height = raw ? landHeight(raw) : (x: number, z: number) => { const w = place(x, 0, z); return (kit.surface(w.x, w.z) - m.seaY) / scale; };

@@ -15,6 +15,7 @@ import {
 import { hasLapData } from "@shared/f1-constants";
 import type { CircuitAtlasResponse } from "@shared/types";
 import { api } from "@/lib/api";
+import { formatNumber, intlLocale, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Badge } from "@/components/ui/badge";
@@ -26,12 +27,14 @@ import { RoundTimelineStrip } from "@/modules/atlas/components/RoundTimelineStri
 import { CircuitDossierPanel } from "@/modules/atlas/components/CircuitDossierPanel";
 import {
   formatShortGpLabel,
+  formatWholeNumber,
   getContractStatusKey,
   hexToRgba,
   type MapColorMode,
 } from "@/modules/atlas/components/atlas-utils";
 
 const EARTH_EQUATOR_KM = 40075;
+
 
 function AtlasKpiTile({
   accentColor,
@@ -113,6 +116,7 @@ export function WorldAtlasPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedSeason = useSlipstreamStore((s) => s.selectedSeason);
   const setSeason = useSlipstreamStore((s) => s.setSeason);
+  const locale = useSlipstreamStore((s) => s.language);
 
   const rawYearParam = searchParams.get("year");
   const parsedYearParam = rawYearParam ? Number.parseInt(rawYearParam, 10) : NaN;
@@ -141,6 +145,8 @@ export function WorldAtlasPage() {
 
   const [selectedRound, setSelectedRound] = useState<number | null>(null);
   const lastSelectedCircuitIdRef = useRef<string | null>(requestedCircuitParam);
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   const lapData = hasLapData(year);
   const [pickedColorMode, setColorMode] = useState<MapColorMode>("contract");
   // Contracts, tyres and the circuit outlines describe recent seasons only.
@@ -161,7 +167,7 @@ export function WorldAtlasPage() {
       })
       .catch((err) => {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Failed to load World Circuit Atlas");
+        setError(err instanceof Error ? err.message : t("atlas.page.loadFailedDefault", localeRef.current));
         setLoading(false);
       });
 
@@ -314,7 +320,7 @@ export function WorldAtlasPage() {
           </div>
           <div className="space-y-1">
             <h2 className="font-display text-base font-semibold text-white">
-              Failed to load {year} World Circuit Atlas
+              {t("atlas.page.loadFailed", locale, { year })}
             </h2>
             <p className="font-mono text-xs text-zinc-400">{error}</p>
           </div>
@@ -324,7 +330,7 @@ export function WorldAtlasPage() {
             className="mt-1"
           >
             <RefreshCw className="h-3.5 w-3.5" />
-            Retry Atlas Sync
+            {t("atlas.page.retrySync", locale)}
           </Button>
         </CardContent>
       </Card>
@@ -334,6 +340,8 @@ export function WorldAtlasPage() {
   if (!atlas) return null;
 
   const isSyncing = loading && Boolean(atlas);
+  // Indonesian writes 40075, not 40,075 (DEC-007)
+  const numberFormat = locale === "en" ? { maximumFractionDigits: 0 } : { maximumFractionDigits: 0, useGrouping: false };
 
   return (
     <div className="space-y-4">
@@ -342,15 +350,19 @@ export function WorldAtlasPage() {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-xs font-semibold text-cyan-400">
             <Globe2 className="h-3.5 w-3.5" />
-            <span>Where the season is raced</span>
+            <span>{t("atlas.page.eyebrow", locale)}</span>
           </div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-[26px]">
-            {atlas.seasonYear} World Circuit Atlas
+            {t("atlas.page.title", locale, { year: atlas.seasonYear })}
           </h1>
           <p className="max-w-2xl pt-1 text-sm leading-snug text-zinc-300">
-            {`${atlas.totalRounds} races in ${atlas.seasonYear}${
-              kpiStats.sprintCount > 0 ? `, ${kpiStats.sprintCount} with a sprint` : ""
-            }. The teams and cars travel about ${Math.round(atlas.totalFlightDistanceKm).toLocaleString("en-US")} km between them. Select a circuit to see its layout${lapData ? ", tyres" : ""} and pole-lap history.`}
+            {t("atlas.page.intro", locale, {
+              rounds: atlas.totalRounds,
+              year: atlas.seasonYear,
+              sprint: kpiStats.sprintCount > 0 ? t("atlas.page.introSprint", locale, { n: kpiStats.sprintCount }) : "",
+              km: formatWholeNumber(atlas.totalFlightDistanceKm, locale),
+              tyres: lapData ? t("atlas.page.introTyres", locale) : "",
+            })}
           </p>
         </div>
 
@@ -363,15 +375,15 @@ export function WorldAtlasPage() {
               className="font-mono text-xs"
             >
               <Loader2 className="h-3 w-3 animate-spin" />
-              Syncing {year}…
+              {t("atlas.page.syncing", locale, { year })}
             </Badge>
           )}
           <Badge variant="mono" className="text-xs max-sm:hidden">
-            {atlas.totalRounds} circuits
+            {t("atlas.page.circuits", locale, { n: atlas.totalRounds })}
           </Badge>
           {kpiStats.sprintCount > 0 && (
             <Badge variant="warning" className="font-mono text-xs max-sm:hidden">
-              {kpiStats.sprintCount} Sprint
+              {t("atlas.page.sprintBadge", locale, { n: kpiStats.sprintCount })}
             </Badge>
           )}
         </div>
@@ -387,7 +399,7 @@ export function WorldAtlasPage() {
             <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
             <div className="min-w-0">
               <span className="font-semibold text-red-100">
-                Failed to load {year} World Circuit Atlas:
+                {t("atlas.page.loadFailed", locale, { year })}:
               </span>{" "}
               <span className="font-mono text-xs text-red-200/90">{error}</span>
             </div>
@@ -399,7 +411,7 @@ export function WorldAtlasPage() {
             className="shrink-0 border-red-500/30 bg-red-950/50 text-red-100 hover:border-red-400/50 hover:bg-red-900/60"
           >
             <RefreshCw className="h-3 w-3" />
-            Retry
+            {t("atlas.page.retry", locale)}
           </Button>
         </div>
       )}
@@ -416,7 +428,7 @@ export function WorldAtlasPage() {
           {/* 1. Total Rounds */}
           <AtlasKpiTile
             accentColor="#e10600"
-            label="Total Rounds"
+            label={t("atlas.kpi.totalRounds", locale)}
             className="max-sm:hidden" // the intro sentence already says this
             icon={<Flag className="h-3.5 w-3.5 text-red-400" />}
           >
@@ -424,27 +436,27 @@ export function WorldAtlasPage() {
               <span className="font-mono text-2xl font-bold leading-none tabular-nums text-white">
                 <NumberFlow
                   value={atlas.totalRounds}
-                  locales="en-US"
-                  format={{ maximumFractionDigits: 0 }}
+                  locales={intlLocale(locale)}
+                  format={numberFormat}
                   className="tabular-nums"
                   willChange
                 />
               </span>
               <span className="font-mono text-xs font-semibold tabular-nums text-zinc-400">
-                {kpiStats.completedCount}/{atlas.totalRounds} run
+                {t("atlas.kpi.run", locale, { done: kpiStats.completedCount, total: atlas.totalRounds })}
               </span>
             </div>
             <p className="mt-1.5 text-xs text-zinc-400">
               {kpiStats.sprintCount > 0
-                ? `${kpiStats.sprintCount} Sprint weekends on the ${atlas.seasonYear} calendar`
-                : `Full ${atlas.seasonYear} FIA championship calendar`}
+                ? t("atlas.kpi.sprintWeekends", locale, { n: kpiStats.sprintCount, year: atlas.seasonYear })
+                : t("atlas.kpi.fullCalendar", locale, { year: atlas.seasonYear })}
             </p>
           </AtlasKpiTile>
 
           {/* 2. Total Air-Freight Distance */}
           <AtlasKpiTile
             accentColor="#38BDF8"
-            label={lapData ? "Travel distance (air freight)" : "Distance between races"}
+            label={t(lapData ? "atlas.kpi.travel" : "atlas.kpi.distance", locale)}
             className="max-sm:hidden"
             icon={<Plane className="h-3.5 w-3.5 text-sky-400" />}
           >
@@ -452,8 +464,8 @@ export function WorldAtlasPage() {
               <span className="font-mono text-2xl font-bold leading-none tabular-nums text-white">
                 <NumberFlow
                   value={Math.round(atlas.totalFlightDistanceKm)}
-                  locales="en-US"
-                  format={{ maximumFractionDigits: 0 }}
+                  locales={intlLocale(locale)}
+                  format={numberFormat}
                   suffix=" km"
                   className="tabular-nums"
                   willChange
@@ -461,16 +473,16 @@ export function WorldAtlasPage() {
               </span>
             </div>
             <p className="mt-1.5 font-mono text-xs tabular-nums text-zinc-400">
-              {atlas.legs.length} legs · ≈{" "}
-              <span className="text-sky-300">{kpiStats.earthOrbits.toFixed(2)}×</span>{" "}
-              Earth equator
+              {t("atlas.kpi.legs", locale, { n: atlas.legs.length })}{" "}
+              <span className="text-sky-300">{formatNumber(kpiStats.earthOrbits, 2, locale)}×</span>{" "}
+              {t("atlas.kpi.equator", locale)}
             </p>
           </AtlasKpiTile>
 
           {/* 3. Longest Flight Leg */}
           <AtlasKpiTile
             accentColor="#A855F7"
-            label={lapData ? "Longest Flight Leg" : "Longest trip"}
+            label={t(lapData ? "atlas.kpi.longestLeg" : "atlas.kpi.longestTrip", locale)}
             icon={<Route className="h-3.5 w-3.5 text-purple-400" />}
           >
             {kpiStats.longestLeg ? (
@@ -479,8 +491,8 @@ export function WorldAtlasPage() {
                   <span className="font-mono text-xl font-bold leading-none tabular-nums text-white">
                     <NumberFlow
                       value={Math.round(kpiStats.longestLeg.distanceKm)}
-                      locales="en-US"
-                      format={{ maximumFractionDigits: 0 }}
+                      locales={intlLocale(locale)}
+                      format={numberFormat}
                       suffix=" km"
                       className="tabular-nums"
                       willChange
@@ -502,13 +514,13 @@ export function WorldAtlasPage() {
                 </p>
               </>
             ) : (
-              <p className="font-mono text-xs text-zinc-500">No flight legs computed</p>
+              <p className="font-mono text-xs text-zinc-500">{t("atlas.kpi.noLegs", locale)}</p>
             )}
           </AtlasKpiTile>
 
           {/* 4. Contracts Expiring / New; older seasons show the countries visited */}
           {!lapData ? (
-            <AtlasKpiTile accentColor="#22D3EE" label="Countries" icon={<Globe2 className="h-3.5 w-3.5 text-cyan-400" />}>
+            <AtlasKpiTile accentColor="#22D3EE" label={t("atlas.kpi.countries", locale)} icon={<Globe2 className="h-3.5 w-3.5 text-cyan-400" />}>
               <span className="font-mono text-2xl font-bold leading-none tabular-nums text-white">
                 {new Set(atlas.circuits.map((c) => c.countryId)).size}
               </span>
@@ -516,16 +528,16 @@ export function WorldAtlasPage() {
           ) : (
           <AtlasKpiTile
             accentColor={kpiStats.finalYearCount > 0 ? "#F59E0B" : "#22D3EE"}
-            label="Race contracts"
+            label={t("atlas.kpi.contracts", locale)}
             icon={<FileCheck2 className="h-3.5 w-3.5 text-cyan-400" />}
           >
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 font-mono text-lg font-bold leading-none tabular-nums">
               <span className="text-cyan-300">
                 <NumberFlow
                   value={kpiStats.newCount}
-                  locales="en-US"
-                  format={{ maximumFractionDigits: 0 }}
-                  suffix=" new"
+                  locales={intlLocale(locale)}
+                  format={numberFormat}
+                  suffix={` ${t("atlas.kpi.new", locale)}`}
                   className="tabular-nums"
                   willChange
                 />
@@ -534,9 +546,9 @@ export function WorldAtlasPage() {
               <span className="text-amber-300">
                 <NumberFlow
                   value={kpiStats.finalYearCount}
-                  locales="en-US"
-                  format={{ maximumFractionDigits: 0 }}
-                  suffix=" ending"
+                  locales={intlLocale(locale)}
+                  format={numberFormat}
+                  suffix={` ${t("atlas.kpi.ending", locale)}`}
                   className="tabular-nums"
                   willChange
                 />
@@ -544,8 +556,8 @@ export function WorldAtlasPage() {
             </div>
             <p className="mt-1.5 font-mono text-xs tabular-nums text-zinc-400">
               {kpiStats.rotationCount > 0
-                ? `${kpiStats.rotationCount} on rotation · ${kpiStats.trackedContracts} contracts tracked`
-                : `${kpiStats.trackedContracts} of ${atlas.totalRounds} circuits with a current contract`}
+                ? t("atlas.kpi.rotation", locale, { n: kpiStats.rotationCount, total: kpiStats.trackedContracts })
+                : t("atlas.kpi.withContract", locale, { n: kpiStats.trackedContracts, total: atlas.totalRounds })}
             </p>
           </AtlasKpiTile>
           )}
@@ -590,7 +602,7 @@ export function WorldAtlasPage() {
           ) : (
             <Card>
               <CardContent className="py-12 text-center text-xs text-zinc-500">
-                No circuits available for {atlas.seasonYear}.
+                {t("atlas.page.empty", locale, { year: atlas.seasonYear })}
               </CardContent>
             </Card>
           )}
@@ -602,7 +614,7 @@ export function WorldAtlasPage() {
       <footer className="rounded-xl border border-white/[0.07] bg-surface-sunken/85 px-4 py-3 text-xs text-zinc-500">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs text-zinc-400">
-            Atlas Geospatial &amp; Contract Sources
+            {t("atlas.page.sources", locale)}
           </span>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <a

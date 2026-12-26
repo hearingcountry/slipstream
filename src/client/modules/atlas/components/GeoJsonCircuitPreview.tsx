@@ -2,7 +2,9 @@ import { useId, useMemo } from "react";
 import { Compass, MapPin } from "@/components/ui/icons";
 import type { CircuitAtlasEntry } from "@shared/types";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { formatCoords, hexToRgba } from "./atlas-utils";
 
 interface GeoJsonCircuitPreviewProps {
@@ -200,6 +202,7 @@ export function GeoJsonCircuitPreview({
   className,
 }: GeoJsonCircuitPreviewProps) {
   const glowFilterId = useId();
+  const locale = useSlipstreamStore((s) => s.language);
 
   const projectedGeo = useMemo(() => {
     const feature = findMatchingCircuitFeature(geoJson, entry.bacingerId);
@@ -214,7 +217,7 @@ export function GeoJsonCircuitPreview({
     [projectedGeo, entry.svgMarkup],
   );
 
-  const coordsLabel = formatCoords(entry.latitude, entry.longitude);
+  const coordsLabel = formatCoords(entry.latitude, entry.longitude, locale);
 
   return (
     <div
@@ -251,10 +254,10 @@ export function GeoJsonCircuitPreview({
             }}
           />
           {projectedGeo
-            ? "Track layout"
+            ? t("atlas.preview.layout", locale)
             : geoJsonLoading && entry.bacingerId
-              ? "Loading track layout…"
-              : "Circuit Blueprint"}
+              ? t("atlas.preview.loadingLayout", locale)
+              : t("atlas.preview.blueprint", locale)}
         </span>
         {coordsLabel && (
           <span className="inline-flex items-center gap-1 font-mono tabular-nums text-zinc-500">
@@ -276,7 +279,7 @@ export function GeoJsonCircuitPreview({
               preserveAspectRatio="xMidYMid meet"
               className="h-full w-full overflow-visible"
               role="img"
-              aria-label={`${entry.name} GeoJSON circuit track layout`}
+              aria-label={t("atlas.preview.svgLabel", locale, { name: entry.name })}
             >
               <defs>
                 <filter
@@ -379,7 +382,7 @@ export function GeoJsonCircuitPreview({
           <div className="flex flex-col items-center justify-center gap-1.5 text-center text-zinc-500">
             <Compass className="h-6 w-6 opacity-50" />
             <span className="font-mono text-xs">
-              Track geometry unavailable
+              {t("atlas.preview.unavailable", locale)}
             </span>
           </div>
         )}
@@ -391,10 +394,10 @@ export function GeoJsonCircuitPreview({
           {projectedGeo ? (
             <>
               <span className="h-2 w-2 rounded-full bg-brand ring-2 ring-brand/30" />
-              <span className="text-zinc-400">Start / Finish</span>
+              <span className="text-zinc-400">{t("atlas.preview.startFinish", locale)}</span>
             </>
           ) : (
-            <span className="text-zinc-400">F1DB Vector Outline</span>
+            <span className="text-zinc-400">{t("atlas.preview.outline", locale)}</span>
           )}
         </span>
         <span className="truncate text-zinc-500">

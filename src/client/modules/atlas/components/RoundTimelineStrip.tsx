@@ -4,10 +4,13 @@ import type { CircuitAtlasEntry, CircuitAtlasResponse } from "@shared/types";
 import { normalizeHexColor } from "@shared/f1-constants";
 import { usePrefersReducedMotion } from "@/hooks/useViewport";
 import { Card } from "@/components/ui/card";
+import { t } from "@/lib/i18n";
 import { cn, formatDateShort } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   CONTRACT_STATUS_META,
   formatShortGpLabel,
+  formatWholeNumber,
   getContractStatusKey,
   type MapColorMode,
 } from "./atlas-utils";
@@ -28,6 +31,7 @@ export function RoundTimelineStrip({
   colorMode,
 }: RoundTimelineStripProps) {
   const reducedMotion = usePrefersReducedMotion();
+  const locale = useSlipstreamStore((s) => s.language);
   const buttonRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
 
   const sortedCircuits = useMemo(
@@ -89,7 +93,7 @@ export function RoundTimelineStrip({
               type="button"
               onClick={() => handleStep(-1)}
               disabled={!canPrev}
-              aria-label="Previous round"
+              aria-label={t("atlas.timeline.prev", locale)}
               className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center border-r border-white/[0.08] text-zinc-300 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
@@ -98,7 +102,7 @@ export function RoundTimelineStrip({
               type="button"
               onClick={() => handleStep(1)}
               disabled={!canNext}
-              aria-label="Next round"
+              aria-label={t("atlas.timeline.next", locale)}
               className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center text-zinc-300 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-30 cursor-pointer"
             >
               <ChevronRight className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
@@ -123,19 +127,19 @@ export function RoundTimelineStrip({
           {inboundLeg && (
             <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-0.5">
               <Plane className="h-2.5 w-2.5 text-sky-400" />
-              <span className="text-zinc-500">From</span>
+              <span className="text-zinc-500">{t("atlas.timeline.from", locale)}</span>
               <span className="text-zinc-200">{formatShortGpLabel(inboundLeg.fromName)}</span>
               <span className="text-sky-300">
-                {Math.round(inboundLeg.distanceKm).toLocaleString("en-US")} km
+                {formatWholeNumber(inboundLeg.distanceKm, locale)} km
               </span>
             </span>
           )}
           {outboundLeg && (
             <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.07] bg-surface-raised px-2 py-0.5">
-              <span className="text-zinc-500">Next</span>
+              <span className="text-zinc-500">{t("atlas.timeline.nextLeg", locale)}</span>
               <span className="text-zinc-200">{formatShortGpLabel(outboundLeg.toName)}</span>
               <span className="text-red-300">
-                {Math.round(outboundLeg.distanceKm).toLocaleString("en-US")} km
+                {formatWholeNumber(outboundLeg.distanceKm, locale)} km
               </span>
             </span>
           )}
@@ -191,7 +195,7 @@ export function RoundTimelineStrip({
                 </span>
                 <span className="inline-flex items-center gap-0.5 font-mono text-xs tabular-nums text-zinc-500">
                   {c.hasSprint && <Zap className="h-2.5 w-2.5 text-amber-400" />}
-                  {formatDateShort(c.date)}
+                  {formatDateShort(c.date, locale)}
                 </span>
               </div>
 

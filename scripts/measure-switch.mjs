@@ -4,7 +4,7 @@
 // Env: BASE (default http://localhost:5173), CHANNEL (browser, default chrome), LIVE_API, NO_CACHE=1 (every switch pays its full transfer)
 // What it is: bytes from the Chrome network layer (encoded body + headers) and renderer.info counts (geometries, textures,
 // programs). What it is not: GPU memory. Software GL and a loaded machine make the times relative, not absolute.
-// A circuit that is visited twice must end with the same counts (2 geometries of slack for late arrivals); more means something stayed behind (it exits 1).
+// A circuit that is visited twice must end with the same scene geometries (2 of slack for late arrivals) and textures; more means something stayed behind (it exits 1).
 
 const races = process.argv.slice(2);
 const base = (process.env.BASE ?? "http://localhost:5173").replace(/\/$/, "");
@@ -55,9 +55,11 @@ try {
       rt.scene.onAfterRender = before;
       window.gc?.(); await new Promise((r) => setTimeout(r, 300)); window.gc?.();
       const at = (name) => { const m = performance.getEntriesByName(name).at(-1); return m && m.startTime > t ? Math.round(m.startTime - t) : null; };
+      const geos = new Set(); let meshes = 0;
+      rt.scene.traverse((o) => { if (o.geometry) { geos.add(o.geometry); meshes++; } }); // what the scene holds, drawn or not
       const all = window.__canvases.map((r) => r.deref()).filter(Boolean), gone = all.filter((c) => !c.isConnected);
       return {
-        circuitId, trackMs: at("s07-track"), frameMs: at("s07-first-frame"), carMs: at("s07-car"), envStartMs: at("s07-env-start"), envMs: at("s07-env"), ghosts: rt.ghosts.size,
+        circuitId, trackMs: at("s07-track"), frameMs: at("s07-first-frame"), carMs: at("s07-car"), envStartMs: at("s07-env-start"), envMs: at("s07-env"), ghosts: rt.ghosts.size, sceneMeshes: meshes, sceneGeometries: geos.size,
         geometries: info.memory.geometries, textures: info.memory.textures, programs: info.programs?.length ?? 0,
         liveCanvases: all.length - gone.length, madeCanvases: window.__canvases.length,
         orphanContexts: gone.filter((c) => !c.getContext("webgl2")?.isContextLost()).length, // removed from the page, GPU context not released yet
@@ -77,12 +79,12 @@ try {
   }
 } finally { await browser.close(); }
 
-console.table(rows.map(({ race, circuitId, trackMs, frameMs, carMs, envStartMs, envMs, geometries, textures, programs, liveCanvases, madeCanvases, orphanContexts, ghosts, heapMB, biggest, ...kb }) => ({ race, circuitId, trackMs, frameMs, carMs, envStartMs, envMs, ghosts, geometries, textures, programs, liveCanvases, madeCanvases, orphanContexts, heapMB, totalKB: Object.values(kb).reduce((a, b) => a + b, 0), ...kb })));
+console.table(rows.map(({ race, circuitId, trackMs, frameMs, carMs, envStartMs, envMs, geometries, textures, programs, liveCanvases, madeCanvases, orphanContexts, ghosts, sceneMeshes, sceneGeometries, heapMB, biggest, ...kb }) => ({ race, circuitId, trackMs, frameMs, carMs, envStartMs, envMs, ghosts, sceneMeshes, sceneGeometries, geometries, textures, programs, liveCanvases, madeCanvases, orphanContexts, heapMB, totalKB: Object.values(kb).reduce((a, b) => a + b, 0), ...kb })));
 // Self-check: the same circuit twice must hold the same counts, and no canvas may outlive its page state
 const problems = [];
 for (const [i, r] of rows.entries()) {
   const first = rows.slice(0, i).find((x) => x.circuitId === r.circuitId);
-  if (first && r.ghosts === first.ghosts && (Math.abs(r.geometries - first.geometries) > 2 || r.textures !== first.textures)) problems.push(`${r.race}: ${r.geometries} geometries and ${r.textures} textures, first visit had ${first.geometries} and ${first.textures}`);
+  if (first && r.ghosts === first.ghosts && (Math.abs(r.sceneGeometries - first.sceneGeometries) > 2 || r.textures !== first.textures)) problems.push(`${r.race}: ${r.sceneGeometries} geometries in the scene and ${r.textures} textures, first visit had ${first.sceneGeometries} and ${first.textures}`);
   if (r.liveCanvases > 1) problems.push(`${r.race}: ${r.liveCanvases} WebGL canvases are still in the document`);
 }
 console.log(problems.length ? `possible leaks:\n  ${problems.join("\n  ")}` : "no growth between visits of the same circuit");

@@ -170,7 +170,7 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
   const turn14 = outside(14);
   if (Number.isFinite(A.t14) && turn14) {
     stand(wrap(A.t14 + 0.006), turn14, 16, 44, 7, false);
-    stand(wrap(A.t14 - 0.002), turn14, 56, 52, 9, true);
+    stand(wrap(A.t14 - 0.004), turn14, 38, 52, 9, true);
   }
 
   // --- Tricolour flags on tall poles along the main straight, in front of the stand, streaming with the lap ---

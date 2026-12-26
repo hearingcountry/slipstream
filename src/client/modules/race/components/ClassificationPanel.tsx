@@ -1,5 +1,6 @@
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
-import { t, type Locale } from "@/lib/i18n";
+import { t, type Locale, type MessageKey } from "@/lib/i18n";
+import { localizeReason } from "@/lib/retirement-reason";
 
 /** Lapped gaps arrive from the data as English text; translate the known shape. */
 function localizeGap(gap: string | null, locale: Locale): string | null {
@@ -97,7 +98,7 @@ function FocusToggle({ code, focused, onToggle }: { code: string; focused: boole
       type="button"
       onClick={() => onToggle(code)}
       aria-pressed={focused}
-      aria-label={`${focused ? "Remove" : "Add"} ${code} ${focused ? "from" : "to"} the driver focus`}
+      aria-label={t(focused ? "race.focus.removeLabel" : "race.focus.addLabel", locale, { code })}
       title={focused ? t("race.focus.stop", locale, { code }) : t("race.focus.follow", locale, { code })}
       className={cn(
         "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border transition",
@@ -118,12 +119,14 @@ function MiniSectorStrip({
   ms3,
   miniSectors,
   lapNum,
+  locale,
 }: {
   ms1: string[];
   ms2: string[];
   ms3: string[];
   miniSectors: string[];
   lapNum: number | null;
+  locale: Locale;
 }) {
   if (miniSectors.length === 0) {
     return <span className="font-mono text-xs text-zinc-600">—</span>;
@@ -141,7 +144,7 @@ function MiniSectorStrip({
   return (
     <div
       className="inline-flex items-center gap-1"
-      title={lapNum != null ? `Best Lap #${lapNum} Mini-Sectors` : "Mini-Sectors"}
+      title={lapNum != null ? t("race.miniSectorsLap", locale, { n: lapNum }) : t("race.miniSectors", locale)}
     >
       {groups.map((grp) => (
         <div key={grp.sector} className="inline-flex items-center gap-[2px]">
@@ -152,7 +155,7 @@ function MiniSectorStrip({
                 key={`${grp.sector}-${idx}`}
                 className="inline-block h-2.5 w-[5px] rounded-[1.5px]"
                 style={{ backgroundColor: spec.color }}
-                title={`${grp.sector ? `S${grp.sector} · ` : ""}Mini #${idx + 1}: ${spec.label}`}
+                title={`${grp.sector ? `S${grp.sector} · ` : ""}${t("race.miniSector", locale, { n: idx + 1, label: t(`minisector.${code in MINI_SECTOR_COLORS ? code : "7"}` as MessageKey, locale) })}`}
               />
             );
           })}
@@ -423,7 +426,7 @@ export function ClassificationPanel({
               {hasLapData(year) && <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />}
               <Link
                 to={`/drivers/${r.driverId}`}
-                title={`Open ${r.driverName} Career Dossier`}
+                title={t("season.dossier", locale, { name: r.driverName })}
                 className="group/drv inline-flex items-center gap-2 transition hover:text-white"
               >
                 <DriverAvatar
@@ -503,7 +506,7 @@ export function ClassificationPanel({
               )}
               {penalty > 0 && (
                 <span
-                  title={`${penalty}-place grid penalty`}
+                  title={t("race.gridPenalty", locale, { n: penalty })}
                   className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0 font-mono text-xs font-bold tabular-nums text-rose-300"
                 >
                   −{penalty}
@@ -559,13 +562,13 @@ export function ClassificationPanel({
           const r = row.original;
           if (r.reasonRetired) {
             return (
-              <span className="font-mono text-xs text-red-300">{r.reasonRetired}</span>
+              <span className="font-mono text-xs text-red-300">{localizeReason(r.reasonRetired, locale)}</span>
             );
           }
           if (r.positionNumber === 1) {
             return (
               <span className="font-mono font-semibold tabular-nums text-zinc-100">
-                {r.timeText ?? "Winner"}
+                {r.timeText ?? t("race.winnerFallback", locale)}
               </span>
             );
           }
@@ -611,6 +614,7 @@ export function ClassificationPanel({
               ms3={tel?.ms3 ?? []}
               miniSectors={tel?.miniSectors ?? []}
               lapNum={tel?.bestLapNum ?? null}
+              locale={locale}
             />
           );
         },
@@ -670,7 +674,7 @@ export function ClassificationPanel({
               {hasLapData(year) && <FocusToggle code={code} focused={focus.includes(code)} onToggle={toggleFocus} />}
               <Link
                 to={`/drivers/${r.driverId}`}
-                title={`Open ${r.driverName} Career Dossier`}
+                title={t("season.dossier", locale, { name: r.driverName })}
                 className="group/drv inline-flex items-center gap-2 transition hover:text-white"
               >
                 <DriverAvatar
@@ -863,6 +867,7 @@ export function ClassificationPanel({
               ms3={tel?.ms3 ?? []}
               miniSectors={tel?.miniSectors ?? []}
               lapNum={tel?.bestLapNum ?? null}
+              locale={locale}
             />
           );
         },
@@ -1032,7 +1037,7 @@ export function ClassificationPanel({
                 emptyMessage={t("race.noRaceClass", locale)}
               />
               {raceNotes.length > 0 && (
-                <ul aria-label="Notes on shared cars" className="mt-3 space-y-1 text-xs text-zinc-400">
+                <ul aria-label={t("race.sharedNotes", locale)} className="mt-3 space-y-1 text-xs text-zinc-400">
                   {raceNotes.map((r) => (
                     <li key={r.driverId}>
                       <span className="font-semibold text-zinc-200">{r.driverName}:</span> {r.note}
@@ -1172,7 +1177,7 @@ export function ClassificationPanel({
                     <Link
                       key={d.code}
                       to={`/drivers/${resolvedId}`}
-                      title={`Open ${meta?.fullName ?? d.code} Career Dossier`}
+                      title={t("season.dossier", locale, { name: meta?.fullName ?? d.code })}
                       className={badgeClass}
                     >
                       {inner}
@@ -1233,7 +1238,7 @@ export function ClassificationPanel({
                       </span>
                       <Link
                         to={`/drivers/${row.driverId}`}
-                        title={`Open ${row.driverName} Career Dossier`}
+                        title={t("season.dossier", locale, { name: row.driverName })}
                         className="group/drv flex min-w-0 items-center gap-2 transition hover:text-white"
                       >
                         <DriverAvatar

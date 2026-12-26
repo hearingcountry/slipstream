@@ -18,6 +18,7 @@
     "check:story": "tsx --tsconfig tsconfig.app.json scripts/check-story.ts",
     "check:share": "tsx --tsconfig tsconfig.app.json scripts/check-share-cards.ts",
     "check:race-time": "tsx --tsconfig tsconfig.app.json scripts/check-race-local-time.ts",
+    "check:glossary": "tsx --tsconfig tsconfig.app.json scripts/check-glossary.ts",
     "check:i18n": "tsx --tsconfig tsconfig.app.json scripts/check-i18n.ts",
     "check:tour": "tsx --tsconfig tsconfig.app.json scripts/check-tour.ts",
     "check:brake": "tsx --tsconfig tsconfig.app.json scripts/check-brake.ts",

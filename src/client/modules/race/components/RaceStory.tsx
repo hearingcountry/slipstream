@@ -1,11 +1,15 @@
 import { useMemo } from "react";
 import { Card } from "@/components/ui/card";
+import { LoanwordTerms } from "@/components/ui/glossary-term";
 import { buildRaceStory } from "@/modules/race/lib/race-story";
 import { t } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { RaceDetailResponse } from "@shared/types";
 import type { ParsedLap, TrackStatusBand, WeatherSummary } from "./race-utils";
 import { ReplayLapLink } from "./ReplayLapLink";
+
+/** Loanwords the Result tab uses in Indonesian: the story lines, the table headers (Grid, Lap, Pit) and the DNF rows. */
+const STORY_TERMS = ["Lap", "Grid", "Pit", "VSC", "Safety Car", "DNF"] as const;
 
 interface RaceStoryProps {
   activeSession: string;
@@ -50,6 +54,7 @@ export function RaceStory({ activeSession, raceDetail, parsedLaps, trackStatusBa
           </li>
         ))}
       </ul>
+      <LoanwordTerms terms={STORY_TERMS} />
     </Card>
   );
 }

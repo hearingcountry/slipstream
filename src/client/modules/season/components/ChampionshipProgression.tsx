@@ -1770,7 +1770,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   }}
                   className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/[0.06] px-2 py-1 font-mono text-xs font-medium text-zinc-200 transition hover:bg-white/[0.1] cursor-pointer"
                 >
-                  Unpin
+                  {t("chart.unpin", locale)}
                   <X className="h-3 w-3 text-zinc-400" />
                 </button>
               </div>
@@ -1801,7 +1801,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                       : "text-zinc-400 hover:text-zinc-200",
                   )}
                 >
-                  {viewMode === "bar-race" ? "Top 10" : "Top 8"}
+                  {t(viewMode === "bar-race" ? "chart.top10" : "chart.top8", locale)}
                 </button>
                 <button
                   type="button"
@@ -1825,7 +1825,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               </TabsTrigger>
               <TabsTrigger value="constructors">
                 <Building2 className="h-3.5 w-3.5 text-emerald-400" />
-                Constructors (WCC)
+                {t("season.champ.constructorsTab", locale)}
               </TabsTrigger>
             </TabsList>
           </div>
@@ -1866,7 +1866,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                 />
               ) : (
                 <div className="flex h-[320px] sm:h-[360px] items-center justify-center text-xs text-zinc-500">
-                  Driver championship progression data not yet available.
+                  {t("season.champ.noDriverData", locale)}
                 </div>
               )}
             </div>
@@ -1879,7 +1879,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   </span>
                   {driverIsMidSeason && activeDriverRound != null && (
                     <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-red-300">
-                      As of R{String(activeDriverRound).padStart(2, "0")}
+                      {t("season.champ.asOf", locale, { round: String(activeDriverRound).padStart(2, "0") })}
                     </span>
                   )}
                 </div>
@@ -1986,7 +1986,7 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                 />
               ) : (
                 <div className="flex h-[320px] sm:h-[360px] items-center justify-center text-xs text-zinc-500">
-                  Constructor championship progression data not yet available.
+                  {t("season.champ.noConstructorData", locale)}
                 </div>
               )}
             </div>
@@ -1995,11 +1995,11 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-zinc-300">
-                    WCC Standings
+                    {t("season.champ.wcc", locale)}
                   </span>
                   {constructorIsMidSeason && activeConstructorRound != null && (
                     <span className="inline-flex items-center rounded border border-red-500/30 bg-red-500/12 px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-red-300">
-                      As of R{String(activeConstructorRound).padStart(2, "0")}
+                      {t("season.champ.asOf", locale, { round: String(activeConstructorRound).padStart(2, "0") })}
                     </span>
                   )}
                 </div>

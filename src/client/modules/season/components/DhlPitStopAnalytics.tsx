@@ -12,7 +12,7 @@ import { getConstructorColor } from "@shared/f1-constants";
 import type { EChartsOption } from "@/lib/echarts";
 import { useIsMobile } from "@/hooks/useViewport";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
-import { t } from "@/lib/i18n";
+import { formatNumber, t } from "@/lib/i18n";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
@@ -278,7 +278,7 @@ export function DhlPitStopAnalytics({
                     show: true,
                     position: "end",
                     distance: 4,
-                    formatter: t("season.dhl.gridMedianChart", locale, { v: gridMedianSec.toFixed(2) }),
+                    formatter: t("season.dhl.gridMedianChart", locale, { v: formatNumber(gridMedianSec, 2, locale) }),
                     color: "#facc15",
                     fontSize: 9.5,
                     fontFamily: '"Chakra Petch", sans-serif',
@@ -643,7 +643,7 @@ export function DhlPitStopAnalytics({
           <div className="flex flex-wrap items-center gap-2">
             <Wrench className="h-4 w-4 text-amber-400" />
             <h2 className="font-display text-base font-bold tracking-tight text-white">
-              DHL Pit Stop Lab
+              {t("season.dhl.title", locale)}
             </h2>
             <Badge variant="warning" className="font-mono text-xs">
               <Timer className="h-3 w-3" />
@@ -660,7 +660,7 @@ export function DhlPitStopAnalytics({
 
         {gridMedianSec != null && (
           <Badge variant="mono" className="text-xs tabular-nums">
-            {t("season.dhl.gridMedian", locale, { v: gridMedianSec.toFixed(2) })}
+            {t("season.dhl.gridMedian", locale, { v: formatNumber(gridMedianSec, 2, locale) })}
           </Badge>
         )}
       </div>
@@ -716,7 +716,7 @@ export function DhlPitStopAnalytics({
             />
           ) : (
             <div className="flex h-[380px] items-center justify-center text-xs text-zinc-500">
-              No DHL championship points available.
+              {t("season.dhl.noPoints", locale)}
             </div>
           )}
         </div>

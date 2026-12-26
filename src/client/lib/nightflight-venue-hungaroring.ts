@@ -82,7 +82,7 @@ export const hungaroring: Venue = {
       const c = circuit.corners.find((k) => k.number === num && !k.letter), o = outsideOf(circuit, num);
       if (c && o && lat * o > 0) bank = Math.max(bank, during(p, c.progress - 0.007, c.progress + 0.007, 0.005));
     }
-    return floor + bowl + far + knoll + bank * smooth(26, 44, d) * smooth(130, 80, d) * 6;
+    return floor + bowl + far + knoll + bank * smooth(24, 42, d) * smooth(130, 80, d) * 6;
   },
   // Open grass by the road and the stands, broadleaf woods up the slopes, conifers in patches
   woods: (x, z, d, circuit) => {
@@ -233,21 +233,19 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
     for (const num of BANKS) {
       const c = circuit.corners.find((k) => k.number === num && !k.letter), o = outside(num);
       if (!c || !o) continue;
-      const looks: number[] = [];
-      for (let along = -32; along <= 32; along += 2.6) for (let beyond = 30; beyond <= 62; beyond += 2.4) {
+      for (let along = -32; along <= 32; along += 2.6) for (let beyond = 12; beyond <= 46; beyond += 2.2) {
         const q = wrap(c.progress + (along + (rand() - 0.5) * 1.4) / Lm), t = spot(q, o, beyond + (rand() - 0.5) * 1.2);
-        if (rand() > 0.62 || !clear(t.x, t.z, 1.2) ) continue;
+        if (rand() > 0.8 || !clear(t.x, t.z, 1.2)) continue;
         people.push({ x: t.x, y: t.y, z: t.z, look: Math.atan2(t.inX, t.inZ), kind: "fan" });
-        looks.push(q);
       }
       for (const along of [-24, 0, 24]) {
-        const t = spot(wrap(c.progress + along / Lm), o, 72);
+        const t = spot(wrap(c.progress + along / Lm), o, 56);
         if (!clear(t.x, t.z, 5)) continue;
         tents.push(facing(t.x, t.y - 0.1, t.z, t.inX, t.inZ));
         tentCol.push(new THREE.Color(canopy[Math.floor(rand() * canopy.length)]));
         claim(t.x, t.z, 6);
       }
-      const mid = spot(c.progress, o, 46);
+      const mid = spot(c.progress, o, 30);
       claim(mid.x, mid.z, 20);
     }
     instance(makeBox(5, 2.4, 5, 0, 1.2, 0), std(0xffffff, 0.8), tents, arch, tentCol);
@@ -262,12 +260,25 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
       for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (count / 8));
       return g;
     };
-    for (const m of [380, 1500, 2230, 3290, 3880]) {
-      const side: Side = m === 380 ? (grandSide < 0 ? 1 : -1) : -pitSide as Side, t = spot(m / Lm, side, 10), f = frame(m / Lm);
-      if (clear(t.x, t.z, 4, 8)) { signs.push(facing(t.x, t.y, t.z, t.inX, t.inZ)); claim(t.x, t.z, 8); void f; }
+    for (const m of [540, 1500, 2230, 3290, 3880]) {
+      const side: Side = m === 540 ? (turn1 ? (-turn1 as Side) : grandSide) : (-pitSide as Side), t = spot(m / Lm, side, 10);
+      if (clear(t.x, t.z, 4, 8)) { signs.push(facing(t.x, t.y, t.z, t.inX, t.inZ)); claim(t.x, t.z, 8); }
     }
     instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, signs, arch);
     instance(board(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
+  }
+
+  // --- Recipe G: belts of tall broadleaf trees close behind the barrier on stretches the woods do not reach ---
+  {
+    const belt: TreeSpot[] = [];
+    for (const [from, to, side] of [[670, 900, -1], [1300, 1650, 1], [2100, 2450, -1], [3200, 3420, 1], [3880, 3990, 1]] as const) {
+      for (let m = from; m < to; m += 11) {
+        const t = spot(m / Lm, side, 11 + rand() * 5);
+        if (clear(t.x, t.z, 4, 12)) belt.push({ kind: "broadleaf", x: t.x, y: t.y - 0.15, z: t.z, height: 9 + rand() * 4, open: true });
+      }
+    }
+    for (const t of belt) claim(t.x, t.z, 4);
+    arch.add(buildForest(belt, rand, keep));
   }
 
   buildPeople(kit, people, arch);

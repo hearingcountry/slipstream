@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { ReuiSelect, type SelectOption } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   FEATURED_ERA_DUELS,
   formatSeasonSpan,
@@ -66,6 +68,7 @@ export function CompareSelectorDeck({
   isFetching = false,
   onChangeSelection,
 }: CompareSelectorDeckProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const [copied, setCopied] = useState(false);
 
   // Drivers of the latest season first, then by name.
@@ -105,10 +108,10 @@ export function CompareSelectorDeck({
     if (!unique.includes(selection.yearA)) unique.unshift(selection.yearA);
     return unique.map((y) => ({
       value: String(y),
-      label: `${y} Season`,
-      sublabel: getEraLabel(y),
+      label: t("season.yearLabel", locale, { year: y }),
+      sublabel: getEraLabel(y, locale),
     }));
-  }, [recordA, selection.yearA]);
+  }, [recordA, selection.yearA, locale]);
 
   const yearOptionsB = useMemo<SelectOption[]>(() => {
     const years =
@@ -119,10 +122,10 @@ export function CompareSelectorDeck({
     if (!unique.includes(selection.yearB)) unique.unshift(selection.yearB);
     return unique.map((y) => ({
       value: String(y),
-      label: `${y} Season`,
-      sublabel: getEraLabel(y),
+      label: t("season.yearLabel", locale, { year: y }),
+      sublabel: getEraLabel(y, locale),
     }));
-  }, [recordB, selection.yearB]);
+  }, [recordB, selection.yearB, locale]);
 
   const handleDriverAChange = useCallback(
     (nextDriverId: string) => {
@@ -274,10 +277,10 @@ export function CompareSelectorDeck({
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
             <Flame className="h-3.5 w-3.5 text-red-400" />
-            Famous matchups
+            {t("cmp.preset.title", locale)}
           </div>
           <span className="hidden text-xs text-zinc-500 sm:inline">
-            One click, different eras of F1
+            {t("cmp.preset.hint", locale)}
           </span>
         </div>
 
@@ -290,8 +293,8 @@ export function CompareSelectorDeck({
                 disabled={!isAvailable}
                 title={
                   isAvailable
-                    ? `${preset.label} — ${preset.subtitle}`
-                    : `Requires synced ${missingYears.join(" & ")} season data`
+                    ? `${preset.label} — ${t(preset.subtitleKey, locale)}`
+                    : t("cmp.preset.needSync", locale, { years: missingYears.join(" & ") })
                 }
                 onClick={() => handlePresetClick(preset, resolvedDriverA, resolvedDriverB)}
                 className={cn(
@@ -318,7 +321,7 @@ export function CompareSelectorDeck({
                   )}
                 </div>
                 <span className="mt-0.5 truncate w-full text-xs text-zinc-400">
-                  {isAvailable ? preset.subtitle : `Sync ${missingYears.join("/")} to unlock`}
+                  {isAvailable ? t(preset.subtitleKey, locale) : t("cmp.preset.syncToUnlock", locale, { years: missingYears.join("/") })}
                 </span>
               </button>
             ),
@@ -345,17 +348,17 @@ export function CompareSelectorDeck({
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: colorA, boxShadow: `0 0 8px ${colorA}` }}
               />
-              Driver A
+              {t("cmp.sel.driverA", locale)}
             </span>
             <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-xs text-zinc-400">
-              {getEraLabel(selection.yearA)}
+              {getEraLabel(selection.yearA, locale)}
             </span>
           </div>
 
           <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(125px,0.85fr)]">
             <Combobox
-              ariaLabel="Select Driver A"
-              searchPlaceholder="Search drivers"
+              ariaLabel={t("cmp.sel.selectA", locale)}
+              searchPlaceholder={t("cmp.sel.search", locale)}
               value={selection.driverA}
               onValueChange={handleDriverAChange}
               options={
@@ -367,7 +370,7 @@ export function CompareSelectorDeck({
               className="w-full"
             />
             <ReuiSelect
-              ariaLabel="Select Season Year A"
+              ariaLabel={t("cmp.sel.yearA", locale)}
               value={String(selection.yearA)}
               onValueChange={handleYearAChange}
               options={yearOptionsA}
@@ -385,18 +388,18 @@ export function CompareSelectorDeck({
             size="sm"
             onClick={handleSwap}
             disabled={isFetching}
-            title="Swap Side A and Side B"
+            title={t("cmp.sel.swapTitle", locale)}
             className="h-9 flex-1 sm:flex-none lg:w-full gap-1.5 border-white/12 px-3 font-mono text-xs"
           >
             <ArrowLeftRight className="h-3.5 w-3.5 text-zinc-300" />
-            <span>Swap</span>
+            <span>{t("cmp.sel.swap", locale)}</span>
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={handleCopyShareLink}
-            title="Copy shareable comparison link"
+            title={t("cmp.sel.shareTitle", locale)}
             className={cn(
               "h-9 flex-1 sm:flex-none lg:w-full gap-1.5 px-3 font-mono text-xs",
               copied && "border-emerald-500/40 bg-emerald-500/12 text-emerald-300",
@@ -405,12 +408,12 @@ export function CompareSelectorDeck({
             {copied ? (
               <>
                 <Check className="h-3.5 w-3.5 text-emerald-400" />
-                <span>Copied</span>
+                <span>{t("cmp.sel.copied", locale)}</span>
               </>
             ) : (
               <>
                 <Link2 className="h-3.5 w-3.5 text-zinc-400" />
-                <span>Share</span>
+                <span>{t("cmp.sel.share", locale)}</span>
               </>
             )}
           </Button>
@@ -433,28 +436,28 @@ export function CompareSelectorDeck({
                 className="h-2 w-2 rounded-full"
                 style={{ backgroundColor: colorB, boxShadow: `0 0 8px ${colorB}` }}
               />
-              Driver B
+              {t("cmp.sel.driverB", locale)}
             </span>
             <div className="flex items-center gap-1.5">
               {isContrastOverride && (
                 <span
-                  title="Same driver or team on both sides, so one colour was changed to keep them apart"
+                  title={t("cmp.sel.colourTitle", locale)}
                   className="hidden items-center gap-1 rounded border border-amber-400/30 sm:inline-flex bg-amber-400/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-amber-300"
                 >
                   <Sparkles className="h-2.5 w-2.5" />
-                  Colour adjusted
+                  {t("cmp.sel.colourAdjusted", locale)}
                 </span>
               )}
               <span className="rounded border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5 font-mono text-xs text-zinc-400">
-                {getEraLabel(selection.yearB)}
+                {getEraLabel(selection.yearB, locale)}
               </span>
             </div>
           </div>
 
           <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(125px,0.85fr)]">
             <Combobox
-              ariaLabel="Select Driver B"
-              searchPlaceholder="Search drivers"
+              ariaLabel={t("cmp.sel.selectB", locale)}
+              searchPlaceholder={t("cmp.sel.search", locale)}
               value={selection.driverB}
               onValueChange={handleDriverBChange}
               options={
@@ -466,7 +469,7 @@ export function CompareSelectorDeck({
               className="w-full"
             />
             <ReuiSelect
-              ariaLabel="Select Season Year B"
+              ariaLabel={t("cmp.sel.yearB", locale)}
               value={String(selection.yearB)}
               onValueChange={handleYearBChange}
               options={yearOptionsB}
@@ -484,7 +487,7 @@ export function CompareSelectorDeck({
         >
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
           <span>
-            Same driver &amp; season selected — pick a different year or rival for a true delta duel
+            {t("cmp.sel.sameWarning", locale)}
           </span>
         </div>
       )}

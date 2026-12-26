@@ -2,8 +2,10 @@ import { BookOpen, CircleHelp, Flag } from "@/components/ui/icons";
 import { Term, withTerms } from "@/components/ui/term";
 import { applyWatermark } from "@/lib/watermark";
 import { type LapStory } from "@/modules/telemetry/lib/lap-story";
-import { TELEMETRY_GLOSSARY } from "@/lib/telemetry-glossary";
+import { TELEMETRY_GLOSSARY, glossaryTermName, lookupGlossary } from "@/lib/telemetry-glossary";
 import { cn } from "@/lib/utils";
+import { formatNumber, t, type Locale } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 export type TelemetryViewMode = "story" | "pro";
 
@@ -13,12 +15,13 @@ interface ModeToggleProps {
 }
 
 export function TelemetryModeToggle({ mode, onChange }: ModeToggleProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const options: Array<{ value: TelemetryViewMode; label: string; hint: string }> = [
-    { value: "story", label: "Story", hint: "Plain-English summary" },
-    { value: "pro", label: "Pro", hint: "Every chart and table" },
+    { value: "story", label: t("lab.story.mode.story", locale), hint: t("lab.story.mode.storyHint", locale) },
+    { value: "pro", label: t("lab.story.mode.pro", locale), hint: t("lab.story.mode.proHint", locale) },
   ];
   return (
-    <div role="group" aria-label="Telemetry detail level" className="inline-flex rounded-lg border border-border bg-surface-sunken p-0.5">
+    <div role="group" aria-label={t("lab.story.toggleAria", locale)} className="inline-flex rounded-lg border border-border bg-surface-sunken p-0.5">
       {options.map((option) => (
         <button
           key={option.value}
@@ -57,7 +60,7 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
 }
 
 /** Draw the story onto a canvas, stamp the Slipstream mark, and download a PNG. */
-export function exportStoryPng(story: LapStory): void {
+export function exportStoryPng(story: LapStory, locale: Locale = "en"): void {
   const scale = 2;
   const width = 1200;
   const pad = 56;
@@ -71,13 +74,20 @@ export function exportStoryPng(story: LapStory): void {
     sections.push({ lines: wrapLines(measure, text, width - pad * 2 - (bullet ? 28 : 0)), size, weight, color, gap, bullet });
   };
 
-  add("The lap in plain English", 22, 500, "#a8a8b3", 14);
+  add(t("lab.story.title", locale), 22, 500, "#a8a8b3", 14);
   add(story.headline, 44, 700, "#ffffff", 14);
   if (story.gapExplainer) add(story.gapExplainer, 26, 400, "#d4d4d8", 28);
   const bulletColor = { gain: "#34d399", loss: "#f87171", neutral: "#8b8b96" } as const;
   for (const finding of story.findings) add(finding.text, 24, 400, "#e4e4e7", 12, bulletColor[finding.tone]);
   for (const corner of story.corners) {
-    add(`${corner.label}: ${corner.winner.name} +${corner.apexDeltaKph.toFixed(1)} km/h at the apex (${Math.round(corner.winnerApexKph)} km/h)`, 22, 400, "#d4d4d8", 10, corner.winner.color);
+    add(
+      t("lab.story.exportCorner", locale, {
+        label: corner.label,
+        name: corner.winner.name,
+        kph: formatNumber(corner.apexDeltaKph, 1, locale),
+        apex: Math.round(corner.winnerApexKph),
+      }),
+      22, 400, "#d4d4d8", 10, corner.winner.color);
   }
 
   let height = pad;
@@ -128,15 +138,12 @@ export function exportStoryPng(story: LapStory): void {
 }
 
 export function TelemetryStory({ story, loading }: { story: LapStory | null; loading: boolean }) {
+  const locale = useSlipstreamStore((s) => s.language);
   if (!story) {
     return (
       <section aria-live="polite" className="rounded-2xl border border-border bg-card p-5 text-sm text-zinc-400">
-        <p className="font-semibold text-zinc-200">The lap in plain English</p>
-        <p className="mt-1">
-          {loading
-            ? "Reading the telemetry…"
-            : "Pick two drivers and a lap above and this panel will explain, in plain words, who was quicker and where."}
-        </p>
+        <p className="font-semibold text-zinc-200">{t("lab.story.title", locale)}</p>
+        <p className="mt-1">{loading ? t("lab.story.loading", locale) : t("lab.story.empty", locale)}</p>
       </section>
     );
   }
@@ -149,7 +156,7 @@ export function TelemetryStory({ story, loading }: { story: LapStory | null; loa
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p id="story-title" className="flex items-center gap-1.5 text-sm font-medium text-zinc-400">
             <BookOpen aria-hidden="true" className="size-4" />
-            The lap in plain English
+            {t("lab.story.title", locale)}
           </p>
         </div>
         <h2 className="font-display text-2xl font-bold tracking-tight text-white">
@@ -174,18 +181,19 @@ export function TelemetryStory({ story, loading }: { story: LapStory | null; loa
         <div className="border-t border-border px-5 py-4">
           <p className="flex items-center gap-1.5 text-sm font-medium text-zinc-300">
             <Flag aria-hidden="true" className="size-4" />
-            Corners that made the difference
+            {t("lab.story.corners", locale)}
           </p>
           <ul className="mt-3 grid gap-2.5 sm:grid-cols-3">
             {story.corners.map((corner) => (
               <li key={corner.label} className="rounded-xl border border-border bg-surface-sunken p-3.5">
                 <p className="text-sm text-zinc-400">{corner.label}</p>
-                <p className="mt-1 text-xl font-bold tabular-nums text-white">+{corner.apexDeltaKph.toFixed(1)} km/h</p>
+                <p className="mt-1 text-xl font-bold tabular-nums text-white">+{formatNumber(corner.apexDeltaKph, 1, locale)} km/h</p>
                 <p className="mt-1 text-sm leading-snug text-zinc-300">
                   <span className="font-semibold" style={{ color: corner.winner.color }}>
                     {corner.winner.name}
                   </span>{" "}
-                  was quicker through the <Term>apex</Term>, at {Math.round(corner.winnerApexKph)} km/h.
+                  {t("lab.story.cornerQuicker", locale)} <Term>apex</Term>
+                  {t("lab.story.cornerAt", locale, { kph: Math.round(corner.winnerApexKph) })}
                 </p>
               </li>
             ))}
@@ -195,7 +203,7 @@ export function TelemetryStory({ story, loading }: { story: LapStory | null; loa
 
       {story.fact && (
         <p className="border-t border-border px-5 py-3.5 text-sm text-zinc-400">
-          <span className="font-semibold text-zinc-300">Did you know? </span>
+          <span className="font-semibold text-zinc-300">{t("lab.story.didYouKnow", locale)} </span>
           {withTerms(story.fact)}
         </p>
       )}
@@ -203,13 +211,13 @@ export function TelemetryStory({ story, loading }: { story: LapStory | null; loa
       <details className="group border-t border-border px-5 py-3.5">
         <summary className="flex min-h-8 cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-zinc-300 hover:text-white [&::-webkit-details-marker]:hidden">
           <CircleHelp aria-hidden="true" className="size-4" />
-          What do these terms mean?
+          {t("lab.story.terms", locale)}
         </summary>
         <dl className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
           {TELEMETRY_GLOSSARY.map((entry) => (
             <div key={entry.term}>
-              <dt className="text-sm font-semibold text-zinc-100">{entry.term}</dt>
-              <dd className="text-sm leading-snug text-zinc-400">{entry.meaning}</dd>
+              <dt className="text-sm font-semibold text-zinc-100">{glossaryTermName(entry.term, locale)}</dt>
+              <dd className="text-sm leading-snug text-zinc-400">{lookupGlossary(entry.term, locale) ?? entry.meaning}</dd>
             </div>
           ))}
         </dl>

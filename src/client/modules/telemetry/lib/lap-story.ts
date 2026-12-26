@@ -4,6 +4,7 @@ import type {
   DriverSpeedRegimeDna,
   SpeedRegimeKey,
 } from "../../../lib/telemetry-math";
+import { DEFAULT_LOCALE, formatNumber, t, type Locale, type MessageKey } from "../../../lib/i18n";
 
 /** A Formula 1 car is roughly 5.5 m long; used to make gaps tangible. */
 const CAR_LENGTH_M = 5.5;
@@ -36,12 +37,9 @@ export interface LapStory {
   fact: string | null;
 }
 
-const REGIME_PHRASE: Record<SpeedRegimeKey, string> = {
-  Straight: "the straights",
-  High: "high-speed corners",
-  Medium: "medium-speed corners",
-  Low: "slow corners",
-};
+function regimePhrase(regime: SpeedRegimeKey, locale: Locale): string {
+  return t(`lab.story.regime.${regime}` as MessageKey, locale);
+}
 
 function surname(name: string, fallback: string): string {
   const parts = name.trim().split(/\s+/);
@@ -56,8 +54,8 @@ function toStoryDriver(driver: AlignedDriverTelemetry, color: string): StoryDriv
   };
 }
 
-function secs(value: number): string {
-  return `${Math.abs(value).toFixed(3)}s`;
+function secs(value: number, locale: Locale): string {
+  return `${formatNumber(Math.abs(value), 3, locale)}s`;
 }
 
 /**
@@ -70,6 +68,7 @@ export function buildLapStory(
   corners: CornerComparisonRow[],
   dna: DriverSpeedRegimeDna[],
   colorFor: (driver: AlignedDriverTelemetry) => string,
+  locale: Locale = DEFAULT_LOCALE,
 ): LapStory | null {
   if (drivers.length < 2) return null;
   const [a, b] = drivers;
@@ -91,10 +90,13 @@ export function buildLapStory(
   const avgMps = (slowerRaw.stats.avgSpeedKph || 0) / 3.6;
   const gapMeters = avgMps > 0 ? gapSec * avgMps : null;
 
-  const headline = `${faster.name} was ${secs(gapSec)} quicker over this lap.`;
+  const headline = t("lab.story.headline", locale, { name: faster.name, gap: secs(gapSec, locale) });
   const gapExplainer =
     gapMeters != null
-      ? `At race speed that is about ${Math.round(gapMeters)} metres, roughly ${Math.max(1, Math.round(gapMeters / CAR_LENGTH_M))} car lengths, between them at the finish line.`
+      ? t("lab.story.gapExplainer", locale, {
+          meters: Math.round(gapMeters),
+          cars: Math.max(1, Math.round(gapMeters / CAR_LENGTH_M)),
+        })
       : null;
 
   const findings: LapStory["findings"] = [];
@@ -111,13 +113,21 @@ export function buildLapStory(
     if (biggestLoss && biggestLoss.lost > 0.02) {
       findings.push({
         tone: "loss",
-        text: `${slower.name} lost the most time on ${REGIME_PHRASE[biggestLoss.regime]} (${secs(biggestLoss.lost)}).`,
+        text: t("lab.story.loss", locale, {
+          name: slower.name,
+          regime: regimePhrase(biggestLoss.regime, locale),
+          gap: secs(biggestLoss.lost, locale),
+        }),
       });
     }
     if (biggestGain && biggestGain.lost < -0.02) {
       findings.push({
         tone: "gain",
-        text: `${slower.name} hit back on ${REGIME_PHRASE[biggestGain.regime]}, winning ${secs(biggestGain.lost)} there.`,
+        text: t("lab.story.gain", locale, {
+          name: slower.name,
+          regime: regimePhrase(biggestGain.regime, locale),
+          gap: secs(biggestGain.lost, locale),
+        }),
       });
     }
   }
@@ -127,7 +137,11 @@ export function buildLapStory(
     const quick = topDiff > 0 ? a : b;
     findings.push({
       tone: "neutral",
-      text: `${toStoryDriver(quick, "").name} reached a higher top speed, ${Math.round(Math.max(a.stats.maxSpeedKph, b.stats.maxSpeedKph))} km/h against ${Math.round(Math.min(a.stats.maxSpeedKph, b.stats.maxSpeedKph))} km/h.`,
+      text: t("lab.story.topSpeed", locale, {
+        name: toStoryDriver(quick, "").name,
+        high: Math.round(Math.max(a.stats.maxSpeedKph, b.stats.maxSpeedKph)),
+        low: Math.round(Math.min(a.stats.maxSpeedKph, b.stats.maxSpeedKph)),
+      }),
     });
   }
 
@@ -136,7 +150,10 @@ export function buildLapStory(
     const more = throttleDiff > 0 ? a : b;
     findings.push({
       tone: "neutral",
-      text: `${toStoryDriver(more, "").name} spent ${Math.abs(throttleDiff).toFixed(1)} percentage points more of the lap with the throttle fully down.`,
+      text: t("lab.story.throttle", locale, {
+        name: toStoryDriver(more, "").name,
+        points: formatNumber(Math.abs(throttleDiff), 1, locale),
+      }),
     });
   }
 
@@ -160,7 +177,11 @@ export function buildLapStory(
       loser,
       apexDeltaKph: Math.abs(delta),
       winnerApexKph: winnerMetric?.minSpeedKph ?? 0,
-      text: `${winner.name} carried ${Math.abs(delta).toFixed(1)} km/h more speed through ${row.label}.`,
+      text: t("lab.story.corner", locale, {
+        name: winner.name,
+        kph: formatNumber(Math.abs(delta), 1, locale),
+        label: row.label,
+      }),
     };
   });
 
@@ -180,10 +201,10 @@ export function buildLapStory(
         .map((row, index) =>
           index === 0
             ? toStoryDriver(row.d, "").name
-            : `${toStoryDriver(row.d, "").name} (+${((row.t as number) - lead).toFixed(3)}s)`,
+            : `${toStoryDriver(row.d, "").name} (+${formatNumber((row.t as number) - lead, 3, locale)}s)`,
         )
-        .join(", then ");
-      findings.unshift({ tone: "neutral", text: `Order on this lap: ${order}.` });
+        .join(t("lab.story.orderJoin", locale));
+      findings.unshift({ tone: "neutral", text: t("lab.story.order", locale, { order }) });
     }
 
     // Third driver against the reference: say where the difference came from.
@@ -202,7 +223,13 @@ export function buildLapStory(
       if (main && main.lost > 0.02) {
         findings.push({
           tone: cSlower ? "loss" : "gain",
-          text: `${cName} was ${secs(cRel)} ${cSlower ? "slower" : "quicker"} than ${aName}, mostly on ${REGIME_PHRASE[main.regime]} (${secs(main.lost)}).`,
+          text: t(cSlower ? "lab.story.slower" : "lab.story.quicker", locale, {
+            name: cName,
+            gap: secs(cRel, locale),
+            other: aName,
+            regime: regimePhrase(main.regime, locale),
+            lost: secs(main.lost, locale),
+          }),
         });
       }
     }
@@ -211,7 +238,7 @@ export function buildLapStory(
   const peak = Math.max(...drivers.map((d) => d.stats.peakLatG ?? 0));
   const fact =
     peak >= 3
-      ? `In the hardest corner the drivers felt about ${peak.toFixed(1)} G-force sideways, so their head and helmet weighed roughly ${Math.round(peak)} times more than normal.`
+      ? t("lab.story.fact", locale, { g: formatNumber(peak, 1, locale), times: Math.round(peak) })
       : null;
 
   return {

@@ -27,8 +27,17 @@ export const SEASON_GLOSSARY: Array<{ term: string; meaning: string }> = [
   { term: "WDC", meaning: "World Drivers' Championship: the season's driver title, won by the driver with the most points. Held since 1950. Points systems changed over time, so compare titles across eras with care." },
 ];
 
-// Indonesian definitions for SEASON_GLOSSARY, keyed by its term. Terms stay as written (P1, DNF, Pole position).
+// Indonesian definitions for both lists, keyed by the English term. Terms stay as written (P1, DNF, Pole position).
 const SEASON_MEANING_ID: Record<string, string> = {
+  // Telemetry lab terms
+  "Apex": "Titik paling lambat dan paling dalam di tikungan. Membawa lebih banyak kecepatan lewat sini biasanya berarti keluar tikungan lebih cepat.",
+  "Throttle and brake": "Seberapa dalam pembalap menekan tiap pedal, dari 0% (lepas) sampai 100% (gas penuh atau rem penuh).",
+  "Delta": "Selisih waktu berjalan antara dua lap. Saat garis naik, pembalap yang lain mulai tertinggal.",
+  "Dirty air": "Udara bergejolak di belakang mobil lain. Udara ini mengurangi grip, jadi membuntuti terlalu dekat memakan waktu lap.",
+  "Straight mode / DRS": "Pengaturan sayap berhambatan rendah di lintasan lurus yang menambah kecepatan puncak. Mobil 2026 memakai Straight mode; mobil lama memakai DRS.",
+  "Gear and RPM": "Gigi adalah rasio transmisi (1 sampai 8). RPM adalah seberapa cepat mesin berputar, maksimal sekitar 12000.",
+  "G-force": "Dorongan pada tubuh. 1 G sama dengan berat normal, dan 5 G di tikungan terasa lima kali lebih berat.",
+  // Race and season terms
   "P1": "Posisi 1, tempat pertama. Dalam balapan berarti pemenang; dalam klasemen berarti pemimpin.",
   "Pole position": "Posisi pertama di grid, diraih lewat putaran kualifikasi tercepat. Format kualifikasi berubah dari tahun ke tahun, jadi cek aturan musimnya.",
   "Lap": "Satu putaran penuh mengelilingi sirkuit. Balapan berlangsung beberapa lap, dan waktu lap adalah lama satu putaran. Istilah ini dipakai apa adanya di liputan F1 berbahasa Indonesia.",
@@ -44,6 +53,17 @@ const SEASON_MEANING_ID: Record<string, string> = {
   "Undercut": "Masuk pit lebih dulu dari lawan agar ban baru memberi keunggulan waktu. Paling efektif jika ban baru jauh lebih cepat.",
   "WDC": "World Drivers' Championship: gelar juara dunia pembalap untuk musim itu, diraih pembalap dengan poin terbanyak. Diberikan sejak 1950. Sistem poin berubah dari waktu ke waktu, jadi bandingkan gelar lintas era dengan hati-hati.",
 };
+
+// Indonesian names for the telemetry terms shown in the lab's glossary list. Terms not listed keep their English name.
+const TELEMETRY_TERM_ID: Record<string, string> = {
+  "Throttle and brake": "Throttle dan rem",
+  "Gear and RPM": "Gigi dan RPM",
+};
+
+/** The name of a telemetry term in the reader's language. */
+export function glossaryTermName(term: string, locale: "en" | "id" = "en"): string {
+  return (locale === "id" && TELEMETRY_TERM_ID[term]) || term;
+}
 
 /** Definition for a term from either list, matched ignoring case. Returns null for unknown terms. Indonesian falls back to English where no translation exists. */
 export function lookupGlossary(term: string, locale: "en" | "id" = "en"): string | null {

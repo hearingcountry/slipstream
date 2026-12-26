@@ -4,7 +4,9 @@ import {
   type BuiltCircuit3D,
   type MiniMapCarDot,
 } from "@/lib/nightflight-types";
+import { formatNumber, t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 export interface NightFlightMiniMapProps {
   circuit: BuiltCircuit3D;
@@ -262,6 +264,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
   activeSector,
   className,
 }: NightFlightMiniMapProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const geometry = useMemo(() => buildMiniMapGeometry(circuit), [circuit]);
 
   // Render rivals first, primary driver on top
@@ -293,7 +296,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
             }}
           />
           <span className="font-display text-[11px] font-bold text-zinc-200">
-            Track map
+            {t("hud.map", locale)}
           </span>
         </div>
 
@@ -321,7 +324,7 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
         <svg
           viewBox={`0 0 ${VB_W} ${VB_H}`}
           className="block h-[116px] w-full overflow-visible"
-          aria-label="Slipstream 2D sector track map"
+          aria-label={t("hud.mapAria", locale)}
         >
           <StaticTrackLayer geometry={geometry} />
 
@@ -382,9 +385,9 @@ export const NightFlightMiniMap = memo(function NightFlightMiniMap({
 
       {/* Compact Footer Metric Strip */}
       <div className="flex items-center justify-between border-t border-white/[0.06] bg-white/[0.015] px-2.5 py-0.5 text-[11px] font-medium text-zinc-500">
-        <span className="tabular-nums">{circuit.corners.length} turns</span>
+        <span className="tabular-nums">{t("hud.mapTurns", locale, { n: circuit.corners.length })}</span>
         <span className="tabular-nums text-zinc-400">
-          {(circuit.totalLengthM / 1000).toFixed(3)} km
+          {formatNumber(circuit.totalLengthM / 1000, 3, locale)} km
         </span>
       </div>
     </div>

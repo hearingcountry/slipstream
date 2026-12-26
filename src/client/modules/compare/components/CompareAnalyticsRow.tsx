@@ -3,6 +3,8 @@ import { TrendingUp } from "@/components/ui/icons";
 import type { DriverSeasonProfile } from "@shared/types";
 import { getTextSafeConstructorColor } from "@shared/f1-constants";
 import type { EChartsOption } from "@/lib/echarts";
+import { t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +29,7 @@ export function CompareAnalyticsRow({
   colorA,
   colorB,
 }: CompareAnalyticsRowProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const isMobile = useIsMobile();
   const prefersReducedMotion = usePrefersReducedMotion();
 
@@ -99,12 +102,12 @@ export function CompareAnalyticsRow({
                     <span style="font-family:'Chakra Petch',sans-serif;">${escapeHtml(tag)}</span>
                   </span>
                   <span style="font-family:'Chakra Petch',sans-serif;font-weight:700;color:${color};font-variant-numeric:tabular-nums;">
-                    ${formatPointsValue(item.points)} pts
+                    ${t("cmp.chart.pts", locale, { pts: formatPointsValue(item.points, locale) })}
                   </span>
                 </div>
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-left:18px;font-size:10px;color:#94a3b8;">
                   <span>${escapeHtml(gpName)}</span>
-                  <span style="font-family:'Chakra Petch',sans-serif;">Fin ${escapeHtml(item.finishText || "—")} · WDC P${item.position}</span>
+                  <span style="font-family:'Chakra Petch',sans-serif;">${escapeHtml(t("cmp.chart.finWdc", locale, { fin: item.finishText || "—", pos: item.position }))}</span>
                 </div>
               </div>
             `;
@@ -118,8 +121,8 @@ export function CompareAnalyticsRow({
                   const col = delta > 0 ? colorB : delta < 0 ? colorA : "#a1a1aa";
                   return `
                     <div style="margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,0.08);display:flex;justify-content:space-between;font-size:10px;font-family:'Chakra Petch',sans-serif;">
-                      <span style="color:#94a3b8;">Points Δ (${escapeHtml(labelB)} − ${escapeHtml(labelA)})</span>
-                      <span style="color:${col};font-weight:700;">${sign}${formatPointsValue(Math.abs(delta))} pts</span>
+                      <span style="color:#94a3b8;">${escapeHtml(t("cmp.chart.pointsDelta", locale, { a: labelA, b: labelB }))}</span>
+                      <span style="color:${col};font-weight:700;">${sign}${t("cmp.chart.pts", locale, { pts: formatPointsValue(Math.abs(delta), locale) })}</span>
                     </div>
                   `;
                 })()
@@ -128,7 +131,7 @@ export function CompareAnalyticsRow({
           return `
             <div style="min-width:228px">
               <div style="margin-bottom:5px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,0.08);font-family:'Chakra Petch',sans-serif;font-size:11px;font-weight:700;color:#e6e8ec;">
-                Round ${round}
+                ${t("cmp.chart.round", locale, { n: round })}
               </div>
               ${rowHtml(labelA, colorA, false, pA)}
               ${rowHtml(labelB, colorB, true, pB)}
@@ -150,7 +153,7 @@ export function CompareAnalyticsRow({
       },
       yAxis: {
         type: "value",
-        name: "Pts",
+        name: t("cmp.chart.axisPts", locale),
         nameTextStyle: {
           color: "#71717a",
           fontSize: 10,
@@ -206,7 +209,7 @@ export function CompareAnalyticsRow({
             fontSize: 10,
             fontWeight: 700,
             formatter: (p: { value?: unknown }) => {
-              const v = typeof p.value === "number" ? formatPointsValue(p.value) : "";
+              const v = typeof p.value === "number" ? formatPointsValue(p.value, locale) : "";
               return `${labelA} · ${v}`;
             },
           },
@@ -254,14 +257,14 @@ export function CompareAnalyticsRow({
             fontSize: 10,
             fontWeight: 700,
             formatter: (p: { value?: unknown }) => {
-              const v = typeof p.value === "number" ? formatPointsValue(p.value) : "";
+              const v = typeof p.value === "number" ? formatPointsValue(p.value, locale) : "";
               return `${labelB} · ${v}`;
             },
           },
         },
       ],
     };
-  }, [colorA, colorB, driverA.progression, driverB.progression, isMobile, labelA, labelB, prefersReducedMotion]);
+  }, [colorA, colorB, driverA.progression, driverB.progression, isMobile, labelA, labelB, locale, prefersReducedMotion]);
 
   const hasProgression =
     driverA.progression.length > 0 || driverB.progression.length > 0;
@@ -274,10 +277,10 @@ export function CompareAnalyticsRow({
           <div className="space-y-0.5">
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-400" />
-              Cumulative Championship Points Progression
+              {t("cmp.chart.title", locale)}
             </CardTitle>
             <CardDescription>
-              Running points total after each race. Solid line: {labelA}. Dashed line: {labelB}.
+              {t("cmp.chart.desc", locale, { a: labelA, b: labelB })}
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
@@ -293,7 +296,7 @@ export function CompareAnalyticsRow({
                 className="inline-block h-[2.5px] w-3 rounded-full"
                 style={{ backgroundColor: colorA }}
               />
-              {labelA}: {formatPointsValue(driverA.points)} pts
+              {labelA}: {t("cmp.chart.pts", locale, { pts: formatPointsValue(driverA.points, locale) })}
             </span>
             <span
               className="inline-flex items-center gap-1.5 rounded border px-1.5 py-0.5"
@@ -307,7 +310,7 @@ export function CompareAnalyticsRow({
                 className="inline-block w-3"
                 style={{ borderTop: `2px dashed ${colorB}`, height: 0 }}
               />
-              {labelB}: {formatPointsValue(driverB.points)} pts
+              {labelB}: {t("cmp.chart.pts", locale, { pts: formatPointsValue(driverB.points, locale) })}
             </span>
           </div>
         </CardHeader>
@@ -320,7 +323,7 @@ export function CompareAnalyticsRow({
             />
           ) : (
             <div className="flex h-[290px] sm:h-[335px] items-center justify-center rounded-lg border border-dashed border-white/[0.08] font-mono text-xs text-zinc-500">
-              No championship round progression recorded for this pair yet.
+              {t("cmp.chart.empty", locale)}
             </div>
           )}
         </CardContent>

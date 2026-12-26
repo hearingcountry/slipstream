@@ -27,13 +27,14 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { cn, localizeTimeText } from "@/lib/utils";
+import { DEFAULT_LOCALE, formatNumber, t, type Locale, type MessageKey } from "@/lib/i18n";
 
-function formatReplayClock(sec: number): string {
-  if (!Number.isFinite(sec) || sec <= 0) return "0:00.0";
+function formatReplayClock(sec: number, locale: Locale = DEFAULT_LOCALE): string {
+  if (!Number.isFinite(sec) || sec <= 0) return localizeTimeText("0:00.0", locale);
   const mins = Math.floor(sec / 60);
   const rem = sec - mins * 60;
-  return `${mins}:${rem.toFixed(1).padStart(4, "0")}`;
+  return localizeTimeText(`${mins}:${rem.toFixed(1).padStart(4, "0")}`, locale);
 }
 
 export interface TrackDominanceMapProps {
@@ -142,11 +143,11 @@ const PEDAL_COLORS = {
   full: "#10b981",
 } as const;
 
-const TRACK_MODE_TABS: Array<{ id: TrackColorMode; label: string }> = [
-  { id: "dominance", label: "Dominance" },
-  { id: "speed", label: "Speed" },
-  { id: "gear", label: "Gear" },
-  { id: "pedals", label: "Pedals" },
+const TRACK_MODE_TABS: Array<{ id: TrackColorMode; label: MessageKey }> = [
+  { id: "dominance", label: "lab.charts.map.dominance" },
+  { id: "speed", label: "lab.charts.map.speed" },
+  { id: "gear", label: "lab.charts.map.gear" },
+  { id: "pedals", label: "lab.charts.map.pedals" },
 ];
 
 const REPLAY_SPEEDS = [0.5, 1, 2] as const;
@@ -167,10 +168,10 @@ function speedToHexColor(kph: number): string {
     const a = stops[i];
     const b = stops[i + 1];
     if (kph >= a.kph && kph <= b.kph) {
-      const t = (kph - a.kph) / Math.max(b.kph - a.kph, 1);
-      const r = Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * t);
-      const g = Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * t);
-      const bl = Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * t);
+      const frac = (kph - a.kph) / Math.max(b.kph - a.kph, 1);
+      const r = Math.round(a.rgb[0] + (b.rgb[0] - a.rgb[0]) * frac);
+      const g = Math.round(a.rgb[1] + (b.rgb[1] - a.rgb[1]) * frac);
+      const bl = Math.round(a.rgb[2] + (b.rgb[2] - a.rgb[2]) * frac);
       return `rgb(${r},${g},${bl})`;
     }
   }
@@ -779,6 +780,7 @@ export function TrackDominanceMap({
   showCornerNumbers,
   headerSwitcher,
 }: TrackDominanceMapProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const pointerRafRef = useRef<number>(0);
   const pendingPointerDistRef = useRef<number | null>(null);
@@ -858,10 +860,10 @@ export function TrackDominanceMap({
       }
       if (replayTimerLabelRef.current) {
         if (dist == null) {
-          replayTimerLabelRef.current.textContent = `0:00.0 / ${formatReplayClock(lapDurationSec)}`;
+          replayTimerLabelRef.current.textContent = `${formatReplayClock(0, locale)} / ${formatReplayClock(lapDurationSec, locale)}`;
         } else {
-          const t = sampleAlignedDriverAtDistance(refDriver, dist).time;
-          replayTimerLabelRef.current.textContent = `${formatReplayClock(t)} / ${formatReplayClock(lapDurationSec)}`;
+          const sampleT = sampleAlignedDriverAtDistance(refDriver, dist).time;
+          replayTimerLabelRef.current.textContent = `${formatReplayClock(sampleT, locale)} / ${formatReplayClock(lapDurationSec, locale)}`;
         }
       }
     };
@@ -872,7 +874,7 @@ export function TrackDominanceMap({
       updateProgressDom(state.hoverDistance);
     });
     return unsubscribe;
-  }, [refDriver, lapDurationSec, aligned]);
+  }, [refDriver, lapDurationSec, aligned, locale]);
 
   // Compute tightly fitted auto-aspect SVG circuit geometry
   const geometry = useMemo<TrackGeometry | null>(() => {
@@ -1508,7 +1510,7 @@ export function TrackDominanceMap({
           {headerSwitcher ?? (
             <span className="inline-flex items-center gap-1.5 font-display text-xs font-semibold text-zinc-100 truncate">
               <Compass className="h-3.5 w-3.5 shrink-0 text-red-400" />
-              2D Track Map
+              {t("lab.charts.map.title", locale)}
             </span>
           )}
         </div>
@@ -1522,7 +1524,7 @@ export function TrackDominanceMap({
           )}
           {aligned && (
             <Badge variant="mono" className="px-1.5 py-0 text-xs">
-              {(aligned.maxDistance / 1000).toFixed(2)} km
+              {formatNumber(aligned.maxDistance / 1000, 2, locale)} km
             </Badge>
           )}
         </div>
@@ -1545,7 +1547,7 @@ export function TrackDominanceMap({
                     : "text-zinc-400 hover:text-zinc-100",
                 )}
               >
-                {tab.label}
+                {t(tab.label, locale)}
               </button>
             );
           })}
@@ -1553,7 +1555,7 @@ export function TrackDominanceMap({
 
         {trackColorMode !== "dominance" && refDriver && (
           <span className="font-mono text-xs text-zinc-500 truncate">
-            {refDriver.displayCode} trace
+            {t("lab.charts.map.trace", locale, { code: refDriver.displayCode })}
           </span>
         )}
       </div>
@@ -1568,7 +1570,7 @@ export function TrackDominanceMap({
           ) : !geometry ? (
             <div className="flex h-[260px] flex-col items-center justify-center gap-2 text-xs text-zinc-500">
               <Compass className="h-6 w-6 opacity-40" />
-              <span>Select drivers with telemetry to render circuit map.</span>
+              <span>{t("lab.charts.map.empty", locale)}</span>
             </div>
           ) : (
             <svg
@@ -1581,7 +1583,7 @@ export function TrackDominanceMap({
               onPointerCancel={handleSvgPointerUpOrCancel}
               onPointerLeave={handleSvgPointerLeave}
               role="img"
-              aria-label={`Interactive track map for ${circuitName ?? raceName ?? "circuit"}`}
+              aria-label={t("lab.charts.map.ariaMap", locale, { name: circuitName ?? raceName ?? t("lab.charts.map.circuit", locale) })}
             >
               <StaticTrackLayer
                 geometry={geometry}
@@ -1630,10 +1632,10 @@ export function TrackDominanceMap({
                       ? "border-red-500/50 bg-brand text-white"
                       : "border-white/12 bg-surface-raised text-zinc-200 hover:border-white/25",
                   )}
-                  title={isPlaying ? "Pause Ghost Car Replay" : "Play 60fps Ghost Car Lap Replay"}
+                  title={isPlaying ? t("lab.charts.map.pauseTitle", locale) : t("lab.charts.map.playTitle", locale)}
                 >
                   {isPlaying ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
-                  {isPlaying ? "Pause" : "Replay"}
+                  {isPlaying ? t("lab.charts.map.pause", locale) : t("lab.charts.map.replay", locale)}
                 </button>
 
                 {/* Speed Selector: 0.5x | 1x | 2x */}
@@ -1650,7 +1652,7 @@ export function TrackDominanceMap({
                           : "text-zinc-500 hover:text-zinc-300",
                       )}
                     >
-                      {spd}×
+                      {localizeTimeText(String(spd), locale)}×
                     </button>
                   ))}
                 </div>
@@ -1659,7 +1661,7 @@ export function TrackDominanceMap({
               {/* Sync Mode: Distance vs Time (Ghost Race!) */}
               <div
                 className="inline-flex items-center rounded border border-white/[0.08] bg-surface-raised p-0.5"
-                title="Dist: align cars at equal distance · Time: real-time Ghost Race separation"
+                title={t("lab.charts.map.syncTitle", locale)}
               >
                 {(["distance", "time"] as const).map((mode) => (
                   <button
@@ -1675,7 +1677,7 @@ export function TrackDominanceMap({
                         : "text-zinc-500 hover:text-zinc-300",
                     )}
                   >
-                    {mode === "distance" ? "Dist" : "Time"}
+                    {mode === "distance" ? t("lab.charts.map.syncDist", locale) : t("lab.charts.map.syncTime", locale)}
                   </button>
                 ))}
               </div>
@@ -1685,7 +1687,7 @@ export function TrackDominanceMap({
             <div className="flex items-center gap-2">
               <div
                 role="slider"
-                aria-label="Lap replay scrubber"
+                aria-label={t("lab.charts.map.scrubber", locale)}
                 aria-valuemin={0}
                 aria-valuemax={Math.round(aligned.maxDistance)}
                 tabIndex={0}
@@ -1707,7 +1709,7 @@ export function TrackDominanceMap({
                 ref={replayTimerLabelRef}
                 className="shrink-0 font-mono text-xs text-zinc-400 tabular-nums"
               >
-                0:00.0 / {formatReplayClock(lapDurationSec)}
+                {formatReplayClock(0, locale)} / {formatReplayClock(lapDurationSec, locale)}
               </span>
             </div>
           </div>
@@ -1718,7 +1720,7 @@ export function TrackDominanceMap({
           {trackColorMode === "speed" ? (
             <div className="space-y-1">
               <div className="flex items-center justify-between font-mono text-xs text-zinc-400">
-                <span>VELOCITY HEATMAP</span>
+                <span>{t("lab.charts.map.heatmap", locale)}</span>
                 <span>85 → 330+ km/h</span>
               </div>
               <div
@@ -1748,23 +1750,23 @@ export function TrackDominanceMap({
             <div className="flex items-center justify-between gap-2 font-mono text-xs">
               <span className="inline-flex items-center gap-1.5 text-red-300">
                 <span className="h-2 w-2 rounded-full bg-red-500" />
-                Braking
+                {t("lab.charts.kpi.braking", locale)}
               </span>
               <span className="inline-flex items-center gap-1.5 text-amber-300">
                 <span className="h-2 w-2 rounded-full bg-amber-400" />
-                Coast / Partial
+                {t("lab.charts.map.coast", locale)}
               </span>
               <span className="inline-flex items-center gap-1.5 text-emerald-300">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
-                Full Throttle
+                {t("lab.charts.kpi.fullThrottle", locale)}
               </span>
             </div>
           ) : dominance && dominance.driverSummaries.length > 0 ? (
             <>
               <div className="flex items-center justify-between text-xs font-semibold text-zinc-400">
-                <span>Mini-Sector Dominance</span>
+                <span>{t("lab.charts.map.miniSector", locale)}</span>
                 <span className="font-mono text-zinc-500 tabular-nums">
-                  {dominance.miniSectorCount} sectors
+                  {t("lab.charts.map.sectors", locale, { n: dominance.miniSectorCount })}
                 </span>
               </div>
 
@@ -1803,9 +1805,9 @@ export function TrackDominanceMap({
 
                 {pitLossNormal != null && (
                   <span className="font-mono text-xs text-zinc-500 tabular-nums">
-                    Pit {pitLossNormal.toFixed(1)}s
-                    {pitLossVsc != null ? ` · VSC ${pitLossVsc.toFixed(1)}s` : ""}
-                    {pitLossSc != null ? ` · SC ${pitLossSc.toFixed(1)}s` : ""}
+                    Pit {formatNumber(pitLossNormal, 1, locale)}s
+                    {pitLossVsc != null ? ` · VSC ${formatNumber(pitLossVsc, 1, locale)}s` : ""}
+                    {pitLossSc != null ? ` · SC ${formatNumber(pitLossSc, 1, locale)}s` : ""}
                   </span>
                 )}
               </div>

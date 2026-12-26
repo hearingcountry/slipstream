@@ -4,6 +4,9 @@ import { AlertCircle, GitCompareArrows, Loader2, RefreshCw, RotateCcw } from "@/
 import type { CrossSeasonCompareResponse } from "@shared/types";
 import { hasLapData } from "@shared/f1-constants";
 import { api } from "@/lib/api";
+import { t } from "@/lib/i18n";
+import { localizeTimeText } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -78,6 +81,7 @@ function ComparePageSkeleton() {
 }
 
 export function ComparePage() {
+  const locale = useSlipstreamStore((s) => s.language);
   const [searchParams, setSearchParams] = useSearchParams();
 
   const selection = useMemo(
@@ -129,7 +133,7 @@ export function ComparePage() {
         const message =
           err instanceof Error
             ? err.message
-            : "Failed to load cross-season driver comparison.";
+            : t("cmp.page.errorFallback", locale);
         setError(message);
         setLoading(false);
       });
@@ -143,6 +147,7 @@ export function ComparePage() {
     selection.driverB,
     selection.yearB,
     retryCount,
+    locale,
   ]);
 
   const colors = useMemo(() => {
@@ -172,24 +177,32 @@ export function ComparePage() {
 
   const summary = useMemo(() => {
     if (!data) return null;
+    const num = (n: number) => localizeTimeText(String(n), locale);
+    const lastName = (p: CrossSeasonCompareResponse["driverA"]) => p.driverName.split(" ").slice(-1)[0];
     const side = (p: CrossSeasonCompareResponse["driverA"]) => {
-      const last = p.driverName.split(" ").slice(-1)[0];
-      const finish = p.finalPosition ? `, finishing P${p.finalPosition}` : "";
-      return `${last} scored ${p.points} points in ${p.seasonYear}${finish}`;
+      const finish = p.finalPosition ? t("cmp.sum.finishing", locale, { pos: p.finalPosition }) : "";
+      return t("cmp.sum.side", locale, { last: lastName(p), points: num(p.points), year: p.seasonYear, finish });
     };
     const shared = data.sharedCircuits.length;
     const lapByLap = hasLapData(data.driverA.seasonYear) && hasLapData(data.driverB.seasonYear);
     const circuits =
       shared > 0
-        ? ` ${shared} circuit${shared === 1 ? " was" : "s were"} raced in both seasons${lapByLap ? ", so you can compare lap by lap" : ""}.`
-        : " No circuit was raced in both seasons.";
+        ? ` ${t(shared === 1 ? "cmp.sum.circuitsOne" : "cmp.sum.circuitsMany", locale, { n: shared, lap: lapByLap ? t("cmp.sum.lapByLap", locale) : "" })}`
+        : ` ${t("cmp.sum.noCircuit", locale)}`;
     if (data.driverA.driverId === data.driverB.driverId) {
       const pos = (p: CrossSeasonCompareResponse["driverA"]) => (p.finalPosition ? ` (P${p.finalPosition})` : "");
-      const last = data.driverA.driverName.split(" ").slice(-1)[0];
-      return `${last} scored ${data.driverA.points} points in ${data.driverA.seasonYear}${pos(data.driverA)} and ${data.driverB.points} in ${data.driverB.seasonYear}${pos(data.driverB)}.${circuits}`;
+      return `${t("cmp.sum.same", locale, {
+        last: lastName(data.driverA),
+        pointsA: num(data.driverA.points),
+        yearA: data.driverA.seasonYear,
+        posA: pos(data.driverA),
+        pointsB: num(data.driverB.points),
+        yearB: data.driverB.seasonYear,
+        posB: pos(data.driverB),
+      })}${circuits}`;
     }
     return `${side(data.driverA)}; ${side(data.driverB)}.${circuits}`;
-  }, [data]);
+  }, [data, locale]);
 
   const handleResetDefault = useCallback(() => {
     handleChangeSelection(DEFAULT_COMPARE_SELECTION);
@@ -202,10 +215,10 @@ export function ComparePage() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-400">
             <GitCompareArrows className="h-3.5 w-3.5" />
-            Compare drivers across seasons
+            {t("cmp.page.kicker", locale)}
           </div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-white sm:text-[26px]">
-            Head-to-head: any driver, any season
+            {t("cmp.page.title", locale)}
           </h1>
           {summary && <p className="max-w-2xl pt-1 text-sm leading-snug text-zinc-300">{summary}</p>}
         </div>
@@ -214,7 +227,7 @@ export function ComparePage() {
           {loading && data && (
             <Badge variant="primary" className="font-mono text-xs">
               <Loader2 className="h-3 w-3 animate-spin" />
-              Updating
+              {t("cmp.page.updating", locale)}
             </Badge>
           )}
           {data && (
@@ -224,7 +237,7 @@ export function ComparePage() {
                 {formatDriverYearTag(data.driverB.driverCode, data.driverB.seasonYear)}
               </Badge>
               <Badge variant="outline" className="font-mono text-xs tabular-nums max-sm:hidden">
-                {data.sharedCircuits.length} shared circuits
+                {t("cmp.shared.many", locale, { n: data.sharedCircuits.length })}
               </Badge>
             </>
           )}
@@ -250,7 +263,7 @@ export function ComparePage() {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
               <div className="space-y-0.5">
                 <p className="text-xs font-semibold text-red-200">
-                  Unable to load requested driver comparison
+                  {t("cmp.page.errorTitle", locale)}
                 </p>
                 <p className="font-mono text-xs text-zinc-400">{error}</p>
               </div>
@@ -263,7 +276,7 @@ export function ComparePage() {
                 onClick={() => setRetryCount((c) => c + 1)}
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                Retry
+                {t("cmp.page.retry", locale)}
               </Button>
               <Button
                 type="button"
@@ -272,7 +285,7 @@ export function ComparePage() {
                 onClick={handleResetDefault}
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                Reset
+                {t("cmp.page.reset", locale)}
               </Button>
             </div>
           </CardContent>
@@ -308,7 +321,7 @@ export function ComparePage() {
           />
 
           {/* Shared Circuits Head-to-Head Era Duel Table + 1-Click Telemetry Overlay */}
-          <MobileFold label={`Compare all ${data.sharedCircuits.length} shared circuits`}>
+          <MobileFold label={t("cmp.page.foldAll", locale, { n: data.sharedCircuits.length })}>
           <SharedCircuitsDuelTable
             sharedCircuits={data.sharedCircuits}
             driverA={data.driverA}

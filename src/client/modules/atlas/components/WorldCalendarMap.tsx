@@ -19,14 +19,18 @@ import {
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
+import { formatNumber, t } from "@/lib/i18n";
 import { cn, formatDateShort } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   CONTRACT_STATUS_META,
   PRIMARY_CONTRACT_STATUSES,
+  contractStatusShortLabel,
   escapeHtml,
   formatAltitude,
   formatCountryLabel,
   formatShortGpLabel,
+  formatWholeNumber,
   getContractStatusKey,
   getContractStatusMeta,
   hexToRgba,
@@ -134,6 +138,10 @@ export function WorldCalendarMap({
 }: WorldCalendarMapProps) {
   const isMobile = useIsMobile();
   const reducedMotion = usePrefersReducedMotion();
+  const locale = useSlipstreamStore((s) => s.language);
+  // The tooltip text is built on hover, so it reads the language from a ref and the chart keeps its zoom when the language changes.
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
 
   const [showFlightArcs, setShowFlightArcs] = useState(true);
   const [mapReady, setMapReady] = useState(() => Boolean(echarts.getMap(WORLD_MAP_NAME)));
@@ -159,7 +167,7 @@ export function WorldCalendarMap({
       })
       .catch((err) => {
         if (!cancelled) {
-          setMapError(err instanceof Error ? err.message : "Failed to load world map geometry");
+          setMapError(err instanceof Error ? err.message : t("atlas.map.loadFailed", localeRef.current));
         }
       });
     return () => {
@@ -241,6 +249,7 @@ export function WorldCalendarMap({
             data?: PinDatum | LegDatum;
           };
           if (!p?.data) return "";
+          const locale = localeRef.current;
 
           // Flight arc tooltip
           if (p.seriesId === "flight-arcs-base" || p.seriesId === "flight-arcs-active") {
@@ -249,9 +258,9 @@ export function WorldCalendarMap({
             const rTo = `R${String(leg.toRound).padStart(2, "0")}`;
             return [
               `<div style="min-width:170px">`,
-              `<div style="font-family:'Chakra Petch',sans-serif;font-size:10px;color:#38bdf8;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:3px">Air-Freight Leg · ${rFrom} → ${rTo}</div>`,
+              `<div style="font-family:'Chakra Petch',sans-serif;font-size:10px;color:#38bdf8;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:3px">${escapeHtml(t("atlas.map.tip.leg", locale, { from: rFrom, to: rTo }))}</div>`,
               `<div style="font-weight:600;color:#fff;font-size:12px">${escapeHtml(formatShortGpLabel(leg.fromName))} → ${escapeHtml(formatShortGpLabel(leg.toName))}</div>`,
-              `<div style="margin-top:4px;font-family:'Chakra Petch',sans-serif;font-size:11px;color:#cbd5e1">${Math.round(leg.distanceKm).toLocaleString("en-US")} km</div>`,
+              `<div style="margin-top:4px;font-family:'Chakra Petch',sans-serif;font-size:11px;color:#cbd5e1">${formatWholeNumber(leg.distanceKm, locale)} km</div>`,
               `</div>`,
             ].join("");
           }
@@ -262,30 +271,30 @@ export function WorldCalendarMap({
           const c = pin.entry;
           const rTag = `R${String(c.round).padStart(2, "0")}`;
           const contractMeta = getContractStatusMeta(c.contract);
-          const location = [c.placeName, formatCountryLabel(c.countryId)]
+          const location = [c.placeName, formatCountryLabel(c.countryId, locale)]
             .filter(Boolean)
             .join(", ");
           const winnerLine = c.winnerDriverCode
-            ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">Winner</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;color:#fff"><span style="display:inline-block;width:7px;height:7px;border-radius:99px;background:${escapeHtml(normalizeHexColor(c.winnerTeamColor))};margin-right:5px"></span>${escapeHtml(c.winnerDriverCode)}</span></div>`
-            : `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">Status</span><span style="font-family:'Chakra Petch',sans-serif;color:#94a3b8">Scheduled</span></div>`;
+            ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">${escapeHtml(t("atlas.map.tip.winner", locale))}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;color:#fff"><span style="display:inline-block;width:7px;height:7px;border-radius:99px;background:${escapeHtml(normalizeHexColor(c.winnerTeamColor))};margin-right:5px"></span>${escapeHtml(c.winnerDriverCode)}</span></div>`
+            : `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">${escapeHtml(t("atlas.map.tip.status", locale))}</span><span style="font-family:'Chakra Petch',sans-serif;color:#94a3b8">${escapeHtml(t("atlas.map.tip.scheduled", locale))}</span></div>`;
 
           const contractLine = c.contract
-            ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">Contract</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:600;color:${contractMeta.color}">${escapeHtml(contractMeta.shortLabel)}${c.contract.expiry ? ` · ${c.contract.expiry}` : ""}</span></div>`
+            ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">${escapeHtml(t("atlas.map.tip.contract", locale))}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:600;color:${contractMeta.color}">${escapeHtml(contractStatusShortLabel(contractMeta.key, locale))}${c.contract.expiry ? ` · ${c.contract.expiry}` : ""}</span></div>`
             : "";
 
           const specsLine =
             c.lengthKm != null || c.altitudeM != null
               ? `<div style="margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,0.08);display:flex;gap:10px;font-family:'Chakra Petch',sans-serif;font-size:10px;color:#94a3b8">${
-                  c.lengthKm != null ? `<span>${c.lengthKm.toFixed(3)} km</span>` : ""
-                }${c.altitudeM != null ? `<span>Alt ${escapeHtml(formatAltitude(c.altitudeM))}</span>` : ""}</div>`
+                  c.lengthKm != null ? `<span>${formatNumber(c.lengthKm, 3, locale)} km</span>` : ""
+                }${c.altitudeM != null ? `<span>${escapeHtml(t("atlas.map.tip.alt", locale, { value: formatAltitude(c.altitudeM, locale) }))}</span>` : ""}</div>`
               : "";
 
           return [
             `<div style="min-width:190px;max-width:255px">`,
             `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px">`,
-            `<span style="font-family:'Chakra Petch',sans-serif;font-size:10px;font-weight:700;color:#fca5a5">${rTag} · ${escapeHtml(formatDateShort(c.date))}</span>`,
+            `<span style="font-family:'Chakra Petch',sans-serif;font-size:10px;font-weight:700;color:#fca5a5">${rTag} · ${escapeHtml(formatDateShort(c.date, locale))}</span>`,
             c.hasSprint
-              ? `<span style="font-family:'Chakra Petch',sans-serif;font-size:9px;color:#fcd34d;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.35);border-radius:4px;padding:0 4px">SPRINT</span>`
+              ? `<span style="font-family:'Chakra Petch',sans-serif;font-size:9px;color:#fcd34d;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.35);border-radius:4px;padding:0 4px">${escapeHtml(t("atlas.map.tip.sprint", locale))}</span>`
               : "",
             `</div>`,
             `<div style="font-weight:700;font-size:12px;color:#fff;line-height:1.25">${escapeHtml(c.name)}</div>`,
@@ -297,7 +306,7 @@ export function WorldCalendarMap({
             contractLine,
             `</div>`,
             specsLine,
-            `<div style="margin-top:5px;font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:0.06em">Click pin to open dossier</div>`,
+            `<div style="margin-top:5px;font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:0.06em">${escapeHtml(t("atlas.map.tip.open", locale))}</div>`,
             `</div>`,
           ].join("");
         },
@@ -472,7 +481,7 @@ export function WorldCalendarMap({
     if (showFlightArcs && baseLegs.length > 0) {
       nextSeries.push({
         id: "flight-arcs-base",
-        name: "Season Flight Arcs",
+        name: t("atlas.map.series.arcs", locale),
         type: "lines",
         coordinateSystem: "geo",
         zlevel: 1,
@@ -504,7 +513,7 @@ export function WorldCalendarMap({
     if (showFlightArcs && activeLegs.length > 0) {
       nextSeries.push({
         id: "flight-arcs-active",
-        name: "Active Circuit Legs",
+        name: t("atlas.map.series.activeArcs", locale),
         type: "lines",
         coordinateSystem: "geo",
         zlevel: 2,
@@ -534,7 +543,7 @@ export function WorldCalendarMap({
 
     nextSeries.push({
       id: "circuit-pins",
-      name: "Circuits",
+      name: t("atlas.map.series.circuits", locale),
       type: "scatter",
       coordinateSystem: "geo",
       zlevel: 3,
@@ -567,7 +576,7 @@ export function WorldCalendarMap({
 
     nextSeries.push({
       id: "selected-circuit",
-      name: "Selected Circuit",
+      name: t("atlas.map.series.selected", locale),
       type: "effectScatter",
       coordinateSystem: "geo",
       zlevel: 4,
@@ -604,7 +613,7 @@ export function WorldCalendarMap({
     });
 
     return nextSeries;
-  }, [geoCircuits, legs, selectedEntry, colorMode, showFlightArcs, reducedMotion, isMobile]);
+  }, [geoCircuits, legs, selectedEntry, colorMode, showFlightArcs, reducedMotion, isMobile, locale]);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -657,10 +666,13 @@ export function WorldCalendarMap({
         <div className="min-w-0 space-y-0.5">
           <CardTitle className="flex items-center gap-2">
             <Globe2 className="h-4 w-4 text-red-400" />
-            <span>{seasonYear} Race calendar map</span>
+            <span>{t("atlas.map.title", locale, { year: seasonYear })}</span>
           </CardTitle>
           <CardDescription className="max-sm:hidden">
-            Select a circuit to see its layout{hasLapData(seasonYear) && ", tyres, contract"} and pole-lap history. Curved lines {hasLapData(seasonYear) ? "show the flights between races" : "join one race to the next"}.
+            {t("atlas.map.desc", locale, {
+              extra: hasLapData(seasonYear) ? t("atlas.map.descExtra", locale) : "",
+              lines: t(hasLapData(seasonYear) ? "atlas.map.linesFlights" : "atlas.map.linesJoin", locale),
+            })}
           </CardDescription>
         </div>
 
@@ -669,7 +681,7 @@ export function WorldCalendarMap({
           {/* Color Mode Segmented Toggle */}
           {hasLapData(seasonYear) && <div
             role="group"
-            aria-label="Pin color mode"
+            aria-label={t("atlas.map.colorMode", locale)}
             className="inline-flex items-center rounded-lg border border-white/[0.09] bg-surface-sunken p-0.5"
           >
             <button
@@ -682,7 +694,7 @@ export function WorldCalendarMap({
                   : "text-zinc-400 hover:text-zinc-200",
               )}
             >
-              Contract Status
+              {t("atlas.map.contractStatus", locale)}
             </button>
             <button
               type="button"
@@ -694,7 +706,7 @@ export function WorldCalendarMap({
                   : "text-zinc-400 hover:text-zinc-200",
               )}
             >
-              Winner Team
+              {t("atlas.map.winnerTeam", locale)}
             </button>
           </div>}
 
@@ -704,7 +716,7 @@ export function WorldCalendarMap({
             <Switch
               checked={showFlightArcs}
               onCheckedChange={setShowFlightArcs}
-              label="Flight Arcs"
+              label={t("atlas.map.flightArcs", locale)}
               className="text-xs"
             />
           </div>
@@ -732,7 +744,7 @@ export function WorldCalendarMap({
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-surface-sunken/90">
               <Loader2 className="h-5 w-5 animate-spin text-red-400" />
               <span className="font-mono text-xs text-zinc-400">
-                Initializing world vector projection…
+                {t("atlas.map.loading", locale)}
               </span>
             </div>
           )}
@@ -741,7 +753,7 @@ export function WorldCalendarMap({
           {mapError && (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-surface-sunken/95 p-6 text-center">
               <p className="text-xs font-medium text-red-300">
-                Unable to render world atlas geometry
+                {t("atlas.map.renderFailed", locale)}
               </p>
               <p className="font-mono text-xs text-zinc-500">{mapError}</p>
             </div>
@@ -753,8 +765,8 @@ export function WorldCalendarMap({
               <button
                 type="button"
                 onClick={() => adjustZoom(1.45)}
-                title="Zoom in"
-                aria-label="Zoom in"
+                title={t("atlas.map.zoomIn", locale)}
+                aria-label={t("atlas.map.zoomIn", locale)}
                 className="flex h-8 w-8 items-center justify-center border-b border-white/[0.08] text-zinc-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -762,8 +774,8 @@ export function WorldCalendarMap({
               <button
                 type="button"
                 onClick={() => adjustZoom(0.68)}
-                title="Zoom out"
-                aria-label="Zoom out"
+                title={t("atlas.map.zoomOut", locale)}
+                aria-label={t("atlas.map.zoomOut", locale)}
                 className="flex h-8 w-8 items-center justify-center border-b border-white/[0.08] text-zinc-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
               >
                 <Minus className="h-3.5 w-3.5" />
@@ -772,8 +784,8 @@ export function WorldCalendarMap({
                 type="button"
                 onClick={handleFocusSelected}
                 disabled={!selectedEntry || selectedEntry.latitude == null}
-                title="Focus selected circuit"
-                aria-label="Focus selected circuit"
+                title={t("atlas.map.focus", locale)}
+                aria-label={t("atlas.map.focus", locale)}
                 className="flex h-8 w-8 items-center justify-center border-b border-white/[0.08] text-zinc-300 transition hover:bg-white/[0.08] hover:text-red-400 disabled:opacity-35 cursor-pointer"
               >
                 <Crosshair className="h-3.5 w-3.5" />
@@ -781,8 +793,8 @@ export function WorldCalendarMap({
               <button
                 type="button"
                 onClick={handleResetView}
-                title="Reset world zoom"
-                aria-label="Reset world zoom"
+                title={t("atlas.map.reset", locale)}
+                aria-label={t("atlas.map.reset", locale)}
                 className="flex h-8 w-8 items-center justify-center text-zinc-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -809,14 +821,14 @@ export function WorldCalendarMap({
                             boxShadow: `0 0 6px ${hexToRgba(meta.color, 0.7)}`,
                           }}
                         />
-                        {meta.shortLabel}
+                        {contractStatusShortLabel(statusKey, locale)}
                       </span>
                     );
                   })}
                   {hasUnlistedContract && (
                     <span className="inline-flex items-center gap-1.5 font-medium text-zinc-400">
                       <span className="h-2 w-2 rounded-full bg-[#64748B]" />
-                      Historical
+                      {t("atlas.map.historical", locale)}
                     </span>
                   )}
                 </>
@@ -841,7 +853,7 @@ export function WorldCalendarMap({
                   {winnerLegendItems.upcomingCount > 0 && (
                     <span className="inline-flex items-center gap-1.5 font-medium text-zinc-400">
                       <span className="h-2 w-2 rounded-full bg-[#52525B]" />
-                      Scheduled ({winnerLegendItems.upcomingCount})
+                      {t("atlas.map.scheduledCount", locale, { n: winnerLegendItems.upcomingCount })}
                     </span>
                   )}
                 </>
@@ -859,14 +871,14 @@ export function WorldCalendarMap({
                   />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-brand ring-1 ring-white" />
                 </span>
-                Selected
+                {t("atlas.map.selected", locale)}
               </span>
             </div>
           </div>
 
           {/* Bottom-Right Subtle Interaction Hint */}
           <div className="pointer-events-none absolute bottom-3 right-3 z-20 hidden rounded-md border border-white/[0.07] bg-surface-sunken/80 px-2 py-1 text-xs text-zinc-500 backdrop-blur-sm xl:block">
-            Drag to pan · Scroll to zoom · {geoCircuits.length} GPS beacons
+            {t("atlas.map.hint", locale, { n: geoCircuits.length })}
           </div>
         </div>
       </CardContent>

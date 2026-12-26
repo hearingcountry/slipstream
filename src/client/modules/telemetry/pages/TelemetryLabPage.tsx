@@ -29,7 +29,6 @@ import type {
 import {
   COMPOUND_COLORS,
   getTextSafeConstructorColor,
-  SESSION_SHORT_LABELS,
   hasLapData,
 } from "@shared/f1-constants";
 import { api } from "@/lib/api";
@@ -44,6 +43,7 @@ import {
   parseCompareParam,
   pickDefaultSession,
   resolveCompatibleSession,
+  sessionShortLabel,
   sortSessions,
 } from "@/modules/telemetry/lib/telemetry-session";
 import {
@@ -84,6 +84,7 @@ import { ReuiSelect, type SelectOption } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SimpleTooltip } from "@/components/ui/tooltip";
 import { cn, formatLapTime } from "@/lib/utils";
+import { formatNumber, sessionTitle, t } from "@/lib/i18n";
 
 interface TelemetryCacheEntry {
   payload?: TiTelemetryPayload;
@@ -144,6 +145,7 @@ interface ResolvedSlot {
 type RailViewMode = "track" | "gg";
 
 export function TelemetryLabPage() {
+  const locale = useSlipstreamStore((s) => s.language);
   const { year: yearParam, round: roundParam } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -283,7 +285,7 @@ export function TelemetryLabPage() {
       .catch((err: unknown) => {
         if (cancelled) return;
         setRaceDetail(null);
-        setRaceError(err instanceof Error ? err.message : "Failed to load race weekend details.");
+        setRaceError(err instanceof Error ? err.message : t("lab.page.err.race", locale));
       })
       .finally(() => {
         if (!cancelled) setRaceLoading(false);
@@ -292,6 +294,7 @@ export function TelemetryLabPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- locale only words the fallback error text; a language change must not refetch
   }, [year, round, raceReloadNonce, setHoverDistance, setTelemetryZoomRange]);
 
   // Discover all synced seasons that use this circuit.
@@ -421,7 +424,9 @@ export function TelemetryLabPage() {
       .catch((err: unknown) => {
         if (cancelled) return;
         setSessionError(
-          err instanceof Error ? err.message : `Unable to load ${activeSession} session telemetry.`,
+          err instanceof Error
+            ? err.message
+            : t("lab.page.err.session", locale, { session: sessionTitle(activeSession, locale) }),
         );
       })
       .finally(() => {
@@ -431,6 +436,7 @@ export function TelemetryLabPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- locale only words the fallback error text; a language change must not refetch
   }, [year, round, activeSession, sessionReloadNonce, setHoverDistance, setTelemetryZoomRange]);
 
   // Primary entrants lookup for DriverAvatar portraits
@@ -637,7 +643,7 @@ export function TelemetryLabPage() {
     if (ranked.length >= 2) {
       list.push({
         id: "fastest",
-        label: "Two fastest laps",
+        label: t("lab.page.matchup.fastest", locale),
         hint: `${ranked[0].driverCode} vs ${ranked[1].driverCode}`,
         codes: [ranked[0].driverCode, ranked[1].driverCode],
       });
@@ -645,7 +651,7 @@ export function TelemetryLabPage() {
       if (mate) {
         list.push({
           id: "teammates",
-          label: "Teammates",
+          label: t("lab.page.matchup.teammates", locale),
           hint: `${ranked[0].driverCode} vs ${mate.driverCode}`,
           codes: [ranked[0].driverCode, mate.driverCode],
         });
@@ -679,7 +685,7 @@ export function TelemetryLabPage() {
         if (front && mid) {
           list.push({
             id: "midfield",
-            label: "Front vs midfield",
+            label: t("lab.page.matchup.midfield", locale),
             hint: `${front.g.driverCode} vs ${mid.g.driverCode}`,
             codes: [front.g.driverCode, mid.g.driverCode],
           });
@@ -689,7 +695,7 @@ export function TelemetryLabPage() {
         if (mid !== ranked[0]) {
           list.push({
             id: "midfield",
-            label: "Fastest vs 8th fastest",
+            label: t("lab.page.matchup.eighth", locale),
             hint: `${ranked[0].driverCode} vs ${mid.driverCode}`,
             codes: [ranked[0].driverCode, mid.driverCode],
           });
@@ -697,7 +703,7 @@ export function TelemetryLabPage() {
       }
     }
     return list;
-  }, [driversWithLaps, activeSession, raceDetail]);
+  }, [driversWithLaps, activeSession, raceDetail, locale]);
 
   const applyMatchup = useCallback(
     (codes: [string, string]) => {
@@ -868,7 +874,7 @@ export function TelemetryLabPage() {
               error:
                 err instanceof Error
                   ? err.message
-                  : `Unable to load ${spec.year} ${spec.session} telemetry.`,
+                  : t("lab.page.err.era", locale, { year: spec.year, session: sessionTitle(spec.session, locale) }),
             },
           }));
         });
@@ -1198,7 +1204,7 @@ export function TelemetryLabPage() {
             ...prev,
             [key]: {
               loading: false,
-              error: err instanceof Error ? err.message : "Telemetry unavailable for this lap.",
+              error: err instanceof Error ? err.message : t("lab.page.err.lap", locale),
             },
           }));
         });
@@ -1271,9 +1277,9 @@ export function TelemetryLabPage() {
   const lapStory = useMemo(
     () =>
       aligned
-        ? buildLapStory(aligned.drivers, cornerRows, speedRegimeDna, (d) => getTextSafeConstructorColor(d.traceColor))
+        ? buildLapStory(aligned.drivers, cornerRows, speedRegimeDna, (d) => getTextSafeConstructorColor(d.traceColor), locale)
         : null,
-    [aligned, cornerRows, speedRegimeDna],
+    [aligned, cornerRows, speedRegimeDna, locale],
   );
 
   const straightModeZoneCount = useMemo(() => {
@@ -1327,11 +1333,11 @@ export function TelemetryLabPage() {
         value: g.driverCode,
         label: `${g.driverCode} · ${g.lastName || g.fullName}`,
         sublabel: g.fastestLap?.lapTimeSec
-          ? `P${idx + 1} ${formatLapTime(g.fastestLap.lapTimeSec)}`
+          ? `P${idx + 1} ${formatLapTime(g.fastestLap.lapTimeSec, locale)}`
           : g.team,
         dotColor: g.teamColor,
       })),
-    [],
+    [locale],
   );
 
   const primaryDriverSelectOptions = useMemo<SelectOption[]>(
@@ -1562,7 +1568,7 @@ export function TelemetryLabPage() {
 
       return {
         value: String(lap.lapNumber),
-        label: `L${lap.lapNumber} · ${formatLapTime(lap.lapTimeSec)}`,
+        label: `L${lap.lapNumber} · ${formatLapTime(lap.lapTimeSec, locale)}`,
         sublabel:
           [comp.short, ...flags].filter(Boolean).join(" ") +
           (lap.tyreAge != null ? ` (${Math.round(lap.tyreAge)}L)` : ""),
@@ -1571,17 +1577,18 @@ export function TelemetryLabPage() {
     });
 
   const race = raceDetail?.race;
-  const gpShortTitle = (race?.shortName ?? `Round ${round}`).replace(/ Grand Prix$/i, " GP");
+  const gpShortTitle = (race?.shortName ?? t("lab.page.round", locale, { round })).replace(/ Grand Prix$/i, " GP");
 
   const hasStraightModeGeometry = (canonicalCorners?.StraightModeStartX?.length ?? 0) > 0;
   const hasDrsOrOvertakeGeometry = (canonicalCorners?.OvertakeActivationX?.length ?? 0) > 0;
   const has2026Slot = activeSlots.some((s) => s.year >= 2026) || year >= 2026;
   const showZoneTogglePill = has2026Slot || hasStraightModeGeometry || hasDrsOrOvertakeGeometry;
-  const zoneToggleLabel = has2026Slot || hasStraightModeGeometry ? "Straight mode" : "DRS zones";
+  const isStraightZone = has2026Slot || hasStraightModeGeometry;
+  const zoneToggleLabel = t(isStraightZone ? "lab.page.zone.straight" : "lab.page.zone.drs", locale);
 
   const crossEraBanner = useMemo(
-    () => buildCrossEraBannerLabel(distinctSlotYears),
-    [distinctSlotYears],
+    () => buildCrossEraBannerLabel(distinctSlotYears, locale),
+    [distinctSlotYears, locale],
   );
 
   // Top Rail Switcher (2D Track | G-G Circle) embedded directly in Sticky Rail Header
@@ -1598,7 +1605,7 @@ export function TelemetryLabPage() {
         )}
       >
         <Compass className="h-3 w-3" />
-        2D Track
+        {t("lab.page.rail.track", locale)}
       </button>
       <button
         type="button"
@@ -1611,7 +1618,7 @@ export function TelemetryLabPage() {
         )}
       >
         <Disc className="h-3 w-3" />
-        G-G Circle
+        {t("lab.page.rail.gg", locale)}
       </button>
     </div>
   );
@@ -1621,8 +1628,8 @@ export function TelemetryLabPage() {
       <Card className="mx-auto max-w-xl">
         <CardContent className="space-y-4 p-8 text-center">
           <h1 className="font-display text-lg font-semibold text-white">{gpShortTitle} {year}</h1>
-          <p className="text-sm text-zinc-300">Telemetry and lap times start in 2018, so there is nothing to show for this race.</p>
-          <Link to={`/${year}/race/${round}`} className={buttonVariants({ variant: "default" })}>See the race result</Link>
+          <p className="text-sm text-zinc-300">{t("lab.page.noData", locale)}</p>
+          <Link to={`/${year}/race/${round}`} className={buttonVariants({ variant: "default" })}>{t("lab.page.seeResult", locale)}</Link>
         </CardContent>
       </Card>
     );
@@ -1651,12 +1658,12 @@ export function TelemetryLabPage() {
             ) : availableSessions.length > 0 ? (
               <>
                 <ReuiSelect
-                  ariaLabel="Select session"
+                  ariaLabel={t("lab.page.sessionSelect", locale)}
                   value={activeSession}
                   onValueChange={handleSelectSession}
                   options={availableSessions.map((ses) => ({
                     value: ses,
-                    label: SESSION_SHORT_LABELS[ses] ?? ses,
+                    label: sessionShortLabel(ses, locale),
                   }))}
                   className="h-9 min-h-0 min-w-[112px] px-2.5 font-mono text-xs font-semibold sm:hidden"
                 />
@@ -1675,7 +1682,7 @@ export function TelemetryLabPage() {
                             : "border-white/[0.08] bg-surface-raised text-zinc-400 hover:border-white/20 hover:text-zinc-100",
                         )}
                       >
-                        {SESSION_SHORT_LABELS[ses] ?? ses}
+                        {sessionShortLabel(ses, locale)}
                       </button>
                     );
                   })}
@@ -1683,7 +1690,7 @@ export function TelemetryLabPage() {
               </>
             ) : (
               <Badge variant="outline" className="text-xs text-zinc-500">
-                No sessions synced
+                {t("lab.page.noSessions", locale)}
               </Badge>
             )}
           </div>
@@ -1703,7 +1710,10 @@ export function TelemetryLabPage() {
             {weatherSummary && (
               <div
                 className="hidden items-center gap-1.5 rounded-md border border-white/[0.07] bg-surface-sunken px-2 py-0.5 font-mono text-xs text-zinc-300 xl:inline-flex tabular-nums"
-                title={`Air ${weatherSummary.air.toFixed(1)}°C · Track ${weatherSummary.track.toFixed(1)}°C`}
+                title={t("lab.page.weather", locale, {
+                  air: formatNumber(weatherSummary.air, 1, locale),
+                  track: formatNumber(weatherSummary.track, 1, locale),
+                })}
               >
                 <Thermometer className="h-3 w-3 text-amber-400" />
                 <span>{weatherSummary.air.toFixed(0)}°</span>
@@ -1711,7 +1721,7 @@ export function TelemetryLabPage() {
                 <span className="text-zinc-200">{weatherSummary.track.toFixed(0)}°C</span>
                 {weatherSummary.rain && (
                   <span className="rounded bg-sky-500/20 px-1 text-xs font-bold text-sky-300">
-                    WET
+                    {t("lab.page.wet", locale)}
                   </span>
                 )}
               </div>
@@ -1722,10 +1732,7 @@ export function TelemetryLabPage() {
                 ? [
                     {
                       label: zoneToggleLabel,
-                      tooltip:
-                        zoneToggleLabel === "Straight mode"
-                          ? "Highlight 2026 Active-Aero Straight Mode (low-drag wing) zones on the track map and telemetry charts."
-                          : "Highlight DRS activation zones on the track map and telemetry charts.",
+                      tooltip: t(isStraightZone ? "lab.page.zone.straightTip" : "lab.page.zone.drsTip", locale),
                       active: showStraightModeZones,
                       toggle: () => setShowStraightModeZones(!showStraightModeZones),
                       activeClass: "border-white/25 bg-white/10 text-zinc-100",
@@ -1733,9 +1740,8 @@ export function TelemetryLabPage() {
                   ]
                 : []),
               {
-                label: "Corners",
-                tooltip:
-                  "Show turn numbers (T1, T2, …) and vertical corner reference markers across the track map and speed trace.",
+                label: t("lab.page.corners", locale),
+                tooltip: t("lab.page.cornersTip", locale),
                 active: showCornerNumbers,
                 toggle: () => setShowCornerNumbers(!showCornerNumbers),
                 activeClass: "border-white/25 bg-white/10 text-zinc-100",
@@ -1765,42 +1771,40 @@ export function TelemetryLabPage() {
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-full justify-start")}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Race Weekend
+              {t("lab.page.back", locale)}
             </Link>
             <Button
               variant="outline"
               size="sm"
               disabled={!lapStory}
               onClick={() => {
-                if (lapStory) exportStoryPng(lapStory);
+                if (lapStory) exportStoryPng(lapStory, locale);
               }}
               className="w-full justify-start"
             >
               <Download aria-hidden="true" className="h-3.5 w-3.5" />
-              Save as image
+              {t("lab.page.saveImage", locale)}
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={handleCopyShareLink}
               className={cn("w-full justify-start", copiedLink && "border-emerald-500/40 text-emerald-300")}
-              title="Copy shareable telemetry URL (includes cross-era compare params)"
+              title={t("lab.page.copyTip", locale)}
             >
               {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
-              {copiedLink ? "Copied" : "Copy link"}
+              {copiedLink ? t("lab.page.copied", locale) : t("lab.page.copyLink", locale)}
             </Button>
             {[
               {
-                label: "Dirty air",
-                tooltip:
-                  "Show the gap-to-car-ahead channel to spot slipstream tow and aerodynamic dirty-air turbulence.",
+                label: t("lab.page.dirtyAir", locale),
+                tooltip: t("lab.page.dirtyAirTip", locale),
                 active: showDirtyAirChannel,
                 toggle: () => setShowDirtyAirChannel(!showDirtyAirChannel),
               },
               {
-                label: "Elevation",
-                tooltip:
-                  "Overlay the track elevation profile (Z-axis) to inspect gradient changes and verify lap distance alignment.",
+                label: t("lab.page.elevation", locale),
+                tooltip: t("lab.page.elevationTip", locale),
                 active: showElevationCheck,
                 toggle: () => setShowElevationCheck(!showElevationCheck),
               },
@@ -1826,10 +1830,10 @@ export function TelemetryLabPage() {
               return (
                 <div key={spec.uid} className="space-y-1.5 border-t border-white/[0.08] pt-2.5">
                   <p className="font-mono text-xs font-semibold text-zinc-300">
-                    Slot {idx + 1}{name ? ` · ${name}` : ""}
+                    {t("lab.page.slot", locale, { n: idx + 1 })}{name ? ` · ${name}` : ""}
                   </p>
                   {circuitYearOptions.length > 1 && (idx >= 1 || spec.year !== year || spec.round !== round) && (
-                    <div role="group" aria-label={`Season for slot ${idx + 1}`} className="flex flex-wrap gap-1">
+                    <div role="group" aria-label={t("lab.page.slotSeason", locale, { n: idx + 1 })} className="flex flex-wrap gap-1">
                       {circuitYearOptions.map((opt) => {
                         const active = opt.value === String(spec.year);
                         return (
@@ -1859,8 +1863,8 @@ export function TelemetryLabPage() {
                   >
                     <Zap className="h-3.5 w-3.5" />
                     {isOnFastest
-                      ? `On ${name}'s fastest valid lap`
-                      : `Jump to fastest valid lap${fastestLapNum != null ? ` (L${fastestLapNum})` : ""}`}
+                      ? t("lab.page.onFastest", locale, { name })
+                      : `${t("lab.page.jumpFastest", locale)}${fastestLapNum != null ? ` (L${fastestLapNum})` : ""}`}
                   </Button>
                   {idx >= 1 && slotSpecs.length > 1 && (
                     <Button
@@ -1870,7 +1874,7 @@ export function TelemetryLabPage() {
                       className="w-full justify-start whitespace-normal text-left"
                     >
                       <X className="h-3.5 w-3.5" />
-                      Remove {name || `slot ${idx + 1}`} from comparison
+                      {t("lab.page.remove", locale, { name: name || t("lab.page.slotFallback", locale, { n: idx + 1 }) })}
                     </Button>
                   )}
                 </div>
@@ -1884,7 +1888,7 @@ export function TelemetryLabPage() {
                 className="w-full justify-start whitespace-normal text-left"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5" />
-                Swap reference driver 1 and compare driver 2
+                {t("lab.page.swap", locale)}
               </Button>
             )}
             {slotSpecs.length < 3 && driversWithLaps.length > 0 && (
@@ -1895,7 +1899,7 @@ export function TelemetryLabPage() {
                 className="w-full justify-start whitespace-normal text-left"
               >
                 <Plus className="h-3.5 w-3.5 text-red-400" />
-                {slotSpecs.length === 1 ? "Add compare driver" : "Add 3rd driver"}
+                {slotSpecs.length === 1 ? t("lab.page.addCompare", locale) : t("lab.page.addThird", locale)}
               </Button>
             )}
           </TelemetryMoreMenu>
@@ -1904,7 +1908,10 @@ export function TelemetryLabPage() {
 
       {sessionFallback && (
         <p role="status" className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-zinc-300">
-          {sessionFallback.requested} is not part of this weekend, so {sessionFallback.shown} is shown.
+          {t("lab.page.sessionFallback", locale, {
+            requested: sessionTitle(sessionFallback.requested, locale),
+            shown: sessionTitle(sessionFallback.shown, locale),
+          })}
         </p>
       )}
 
@@ -1915,7 +1922,7 @@ export function TelemetryLabPage() {
             <div className="flex min-w-0 items-center gap-3">
               <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
               <div className="min-w-0">
-                <p className="font-semibold text-red-100">Telemetry source unavailable</p>
+                <p className="font-semibold text-red-100">{t("lab.page.sourceDown", locale)}</p>
                 <p className="mt-0.5 text-red-300/80">{raceError ?? sessionError}</p>
               </div>
             </div>
@@ -1928,7 +1935,7 @@ export function TelemetryLabPage() {
                 className="h-8 border-red-400/30 bg-red-950/40 text-red-100 hover:border-red-300/50 hover:bg-red-900/50"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                Retry
+                {t("lab.page.retry", locale)}
               </Button>
               <Link
                 to={`/${year}/race/${round}`}
@@ -1938,7 +1945,7 @@ export function TelemetryLabPage() {
                 )}
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                Back to Race Weekend
+                {t("lab.page.back", locale)}
               </Link>
             </div>
           </CardContent>
@@ -1993,8 +2000,8 @@ export function TelemetryLabPage() {
                         style={{ backgroundColor: accentColor }}
                         title={
                           idx === 0
-                            ? `Reference (${spec.year})`
-                            : `Compare Slot ${idx + 1} (${spec.year})`
+                            ? t("lab.page.refTitle", locale, { year: spec.year })
+                            : t("lab.page.compareTitle", locale, { n: idx + 1, year: spec.year })
                         }
                       />
 
@@ -2031,23 +2038,23 @@ export function TelemetryLabPage() {
 
                     {/* Driver Dropdown */}
                     <ReuiSelect
-                      ariaLabel={`Select Driver ${idx + 1}`}
+                      ariaLabel={t("lab.page.selectDriver", locale, { n: idx + 1 })}
                       value={resolved?.driverCode ?? spec.driverCode}
                       onValueChange={(nextCode) => handleDriverChange(idx, nextCode)}
                       options={slotDriverOptions}
                       disabled={Boolean(eraCtx?.loading) || slotDriverOptions.length === 0}
-                      placeholder={eraCtx?.loading ? `Loading ${spec.year}...` : "Driver..."}
+                      placeholder={eraCtx?.loading ? t("lab.page.loadingYear", locale, { year: spec.year }) : t("lab.page.driverPlaceholder", locale)}
                       className="order-1 h-8 min-h-0 min-w-0 flex-1 px-2 text-xs sm:h-7 sm:min-w-[96px] sm:max-w-[144px]"
                     />
 
                     {/* Lap Dropdown (Row 2 full-width on <sm, inline middle on sm+) */}
                     <ReuiSelect
-                      ariaLabel={`Select lap for ${resolved?.displayCode ?? spec.driverCode}`}
+                      ariaLabel={t("lab.page.selectLap", locale, { code: resolved?.displayCode ?? spec.driverCode })}
                       value={resolved ? String(resolved.lapNumber) : ""}
                       onValueChange={(val) => handleLapChange(idx, Number(val))}
                       options={lapOptions}
                       disabled={!resolved || lapOptions.length === 0}
-                      placeholder={eraCtx?.loading ? "Syncing..." : "Lap..."}
+                      placeholder={eraCtx?.loading ? t("lab.page.syncing", locale) : t("lab.page.lapPlaceholder", locale)}
                       className="order-last h-8 min-h-0 w-full basis-full min-w-0 px-2 font-mono text-xs sm:order-2 sm:h-7 sm:w-auto sm:basis-auto sm:min-w-[104px] sm:max-w-[152px] sm:flex-1"
                     />
 
@@ -2061,7 +2068,7 @@ export function TelemetryLabPage() {
                   {eraCtx?.error && (
                     <div className="mt-1.5 flex items-center justify-between gap-2 rounded border border-red-500/25 bg-red-950/30 px-2 py-0.5 text-xs text-red-300">
                       <span className="truncate">
-                        {spec.year} session unavailable
+                        {t("lab.page.eraDown", locale, { year: spec.year })}
                       </span>
                       <div className="flex shrink-0 items-center gap-2">
                         <button
@@ -2070,14 +2077,14 @@ export function TelemetryLabPage() {
                           className="inline-flex items-center gap-1 font-semibold text-white hover:text-red-200 cursor-pointer"
                         >
                           <RefreshCw className="h-2.5 w-2.5" />
-                          Retry
+                          {t("lab.page.retry", locale)}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleSlotYearChange(idx, String(year))}
                           className="font-semibold text-amber-300 underline cursor-pointer"
                         >
-                          Use {year}
+                          {t("lab.page.useYear", locale, { year })}
                         </button>
                       </div>
                     </div>
@@ -2087,7 +2094,7 @@ export function TelemetryLabPage() {
                   {!eraCtx?.error && resolved && cacheEntry?.error && (
                     <div className="mt-1.5 flex items-center justify-between gap-2 rounded border border-red-500/25 bg-red-950/30 px-2 py-0.5 text-xs text-red-300">
                       <span className="truncate">
-                        {resolved.displayCode} Lap {resolved.lapNumber} telemetry failed
+                        {t("lab.page.lapFailed", locale, { code: resolved.displayCode, n: resolved.lapNumber })}
                       </span>
                       <div className="flex shrink-0 items-center gap-2">
                         <button
@@ -2096,7 +2103,7 @@ export function TelemetryLabPage() {
                           className="inline-flex items-center gap-1 font-semibold text-white hover:text-red-200 cursor-pointer"
                         >
                           <RefreshCw className="h-2.5 w-2.5" />
-                          Retry
+                          {t("lab.page.retry", locale)}
                         </button>
                         {fastestLapNum != null && fastestLapNum !== resolved.lapNumber && (
                           <button
@@ -2121,15 +2128,13 @@ export function TelemetryLabPage() {
       {/* 2b. Detail level + plain-English story */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-zinc-400">
-          {viewMode === "story"
-            ? "Showing the short version. Switch to Pro for every channel and corner."
-            : "Showing every channel, table and corner."}
+          {viewMode === "story" ? t("lab.page.hintStory", locale) : t("lab.page.hintPro", locale)}
         </p>
         <TelemetryModeToggle mode={viewMode} onChange={setViewMode} />
       </div>
       {viewMode === "story" && matchups.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Suggested matchups">
-          <span className="text-sm text-zinc-400">Try a matchup:</span>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("lab.page.matchup.aria", locale)}>
+          <span className="text-sm text-zinc-400">{t("lab.page.matchup.try", locale)}</span>
           {matchups.map((matchup) => (
             <button
               key={matchup.id}
@@ -2201,7 +2206,7 @@ export function TelemetryLabPage() {
           <div className="flex items-center gap-2">
             <Activity className="h-4 w-4 text-red-400" />
             <h2 className="font-display text-sm font-semibold text-zinc-200">
-              Lap summary and best possible lap
+              {t("lab.page.summary", locale)}
             </h2>
           </div>
           <DriverTelemetryKpiCards

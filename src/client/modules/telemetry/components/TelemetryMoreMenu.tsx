@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ChevronDown } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 /** Secondary telemetry actions behind one disclosure button. Escape or a tap outside closes it. */
 export function TelemetryMoreMenu({ children }: { children: ReactNode }) {
@@ -9,6 +11,7 @@ export function TelemetryMoreMenu({ children }: { children: ReactNode }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  const locale = useSlipstreamStore((s) => s.language);
 
   useEffect(() => {
     if (!open) return;
@@ -35,13 +38,13 @@ export function TelemetryMoreMenu({ children }: { children: ReactNode }) {
         ref={buttonRef}
         variant="secondary"
         size="sm"
-        aria-label="More telemetry options"
+        aria-label={t("lab.menu.moreAria", locale)}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
         className="h-9 px-2.5 text-xs sm:h-7 sm:px-2"
       >
-        More
+        {t("lab.menu.more", locale)}
         <ChevronDown aria-hidden="true" className={cn("h-3 w-3 transition", open && "rotate-180")} />
       </Button>
       {open && (

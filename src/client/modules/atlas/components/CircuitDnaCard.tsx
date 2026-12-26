@@ -37,7 +37,7 @@ function rowCopy(row: CircuitDnaRow, locale: Locale): { label: string; value: st
   const d = row.detail;
   switch (row.id) {
     case "pole":
-      return { label, value: formatLapTime(row.headline), detail: [seasonsLabel(row), races] };
+      return { label, value: formatLapTime(row.headline, locale), detail: [seasonsLabel(row), races] };
     case "topSpeed":
       return { label, value: `${num(row.headline)} km/${locale === "id" ? "j" : "h"}`, detail: [t(key("topSpeed.detail"), locale, { n: num(d ?? row.headline) }), seasonsLabel(row), races] };
     case "braking":
@@ -62,7 +62,7 @@ function rowCopy(row: CircuitDnaRow, locale: Locale): { label: string; value: st
     case "lapElevation":
       return { label, value: `${num(row.headline)} m`, detail: [d == null ? null : t(key("lapElevation.detail"), locale, { n: num(d) }), seasonsLabel(row), races] };
     case "elevation":
-      return { label, value: formatAltitude(row.headline), detail: [t(key("elevation.detail"), locale)] };
+      return { label, value: formatAltitude(row.headline, locale), detail: [t(key("elevation.detail"), locale)] };
     case "overtakes":
       return { label, value: num(row.headline, Number.isInteger(row.headline) ? 0 : 1), detail: [t(key("overtakes.detail"), locale, { n: d ?? 0 }), seasonsLabel(row), races] };
     case "pitLane":

@@ -43,7 +43,7 @@ import { SimpleTooltip } from "@/components/ui/tooltip";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import { cn } from "@/lib/utils";
-import { formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { compoundName, formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   buildCategoryMarkAreaData,
@@ -712,7 +712,7 @@ export function PitStrategySimulator({
       const allocTag = getAllocationTag(compound, pirelliAllocation);
       const displayName = allocTag
         ? `${compound[0]} (${allocTag})`
-        : compound[0] + compound.slice(1).toLowerCase();
+        : compoundName(compound, locale).replace(/^./, (c) => c.toUpperCase());
 
       const data = ages.map((a) =>
         Number(evalTyrePenalty(paceModel, compound, a).toFixed(3)),
@@ -1209,7 +1209,7 @@ export function PitStrategySimulator({
                         "relative flex h-full items-center justify-center gap-1 overflow-hidden px-1 font-mono text-xs font-bold tabular-nums transition-all",
                         idx > 0 && "border-l-2 border-surface-sunken",
                       )}
-                      title={t("sim.actualStint", locale, { n: idx + 1, compound: st.compound, a: st.startLap, b: st.endLap, len })}
+                      title={t("sim.actualStint", locale, { n: idx + 1, compound: compoundName(st.compound, locale).toUpperCase(), a: st.startLap, b: st.endLap, len })}
                     >
                       <span className="truncate">
                         {cStyle.short} · {len}L
@@ -1287,7 +1287,7 @@ export function PitStrategySimulator({
                         "relative flex h-full items-center justify-center gap-1 overflow-hidden px-1 font-mono text-xs font-bold tabular-nums transition-all duration-150",
                         idx > 0 && "border-l-2 border-surface-sunken",
                       )}
-                      title={t("sim.simStint", locale, { n: idx + 1, compound: st.compound, alloc: allocTag ? ` (${allocTag})` : "", a: st.startLap, b: st.endLap, len })}
+                      title={t("sim.simStint", locale, { n: idx + 1, compound: compoundName(st.compound, locale).toUpperCase(), alloc: allocTag ? ` (${allocTag})` : "", a: st.startLap, b: st.endLap, len })}
                     >
                       <span className="truncate">
                         {cStyle.short}

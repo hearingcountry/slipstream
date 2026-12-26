@@ -1,5 +1,10 @@
 // Small typed dictionary for the Season and Race pages. English is the default and the fallback for any missing key.
 
+import { labEn, labId } from "./i18n-lab";
+import { atlasEn, atlasId } from "./i18n-atlas";
+import { compareEn, compareId } from "./i18n-compare";
+import { hudEn, hudId } from "./i18n-hud";
+
 export const LOCALES = ["en", "id"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "en";
@@ -1138,7 +1143,14 @@ const en = {
   "cls.idealTable": "Ideal / Table",
   "cls.segIdeal": "{seg} Ideal",
   "cls.allSegments": "All",
+  "ui.select": "Select…",
+  "ui.search": "Search…",
+  "ui.noMatch": "No match found.",
   // @@en
+  ...labEn,
+  ...atlasEn,
+  ...compareEn,
+  ...hudEn,
 };
 
 export type MessageKey = keyof typeof en;
@@ -1747,9 +1759,9 @@ const id: Record<MessageKey, string> = {
   "strategist.cond.RED": "Bendera merah",
   "strategist.window": "{condition} · lap {start}–{end}",
   "strategist.situation": "{driver} memakai ban {compound}, umur {age} lap. Apa keputusanmu?",
-  "strategist.compound.SOFT": "soft",
-  "strategist.compound.MEDIUM": "medium",
-  "strategist.compound.HARD": "hard",
+  "strategist.compound.SOFT": "lunak",
+  "strategist.compound.MEDIUM": "sedang",
+  "strategist.compound.HARD": "keras",
   "strategist.pit": "Pit di lap {lap}",
   "strategist.stay": "Bertahan di lintasan",
   "strategist.actual.title": "Keputusan tim",
@@ -2276,7 +2288,14 @@ const id: Record<MessageKey, string> = {
   "cls.idealTable": "Ideal / Terbuang",
   "cls.segIdeal": "Ideal {seg}",
   "cls.allSegments": "Semua",
+  "ui.select": "Pilih…",
+  "ui.search": "Cari…",
+  "ui.noMatch": "Tidak ada yang cocok.",
   // @@id
+  ...labId,
+  ...atlasId,
+  ...compareId,
+  ...hudId,
 };
 
 export type MessageTable = Record<Locale, Partial<Record<MessageKey, string>>>;

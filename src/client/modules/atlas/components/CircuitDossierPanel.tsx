@@ -30,13 +30,14 @@ import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { cn, formatDateShort, formatDelta, formatLapTime } from "@/lib/utils";
+import { cn, formatDateShort, formatDelta, formatLapTime, localizeTimeText } from "@/lib/utils";
 import { GeoJsonCircuitPreview } from "./GeoJsonCircuitPreview";
 import { CircuitDnaCard } from "./CircuitDnaCard";
 import { ShareCardPanel } from "@/components/share/ShareCardPanel";
-import { formatNumber, t, type Locale } from "@/lib/i18n";
+import { compoundName, formatNumber, t, type Locale } from "@/lib/i18n";
 import type { ShareCardRow } from "@/lib/share-card";
 import {
+  contractStatusLabel,
   escapeHtml,
   formatAltitude,
   formatCircuitTypeLabel,
@@ -94,9 +95,11 @@ function SpecTile({
 function CompoundPill({
   role,
   spec,
+  locale,
 }: {
   role: "HARD" | "MEDIUM" | "SOFT";
   spec: string;
+  locale: Locale;
 }) {
   const palette = COMPOUND_COLORS[role] ?? COMPOUND_COLORS.UNKNOWN;
   // The compound hue is authored for a filled chip; lifted variants keep it
@@ -116,7 +119,7 @@ function CompoundPill({
           {palette.short}
         </span>
         <span className="text-xs font-semibold capitalize text-zinc-400">
-          {role.toLowerCase()}
+          {compoundName(role, locale)}
         </span>
       </div>
       <span
@@ -157,7 +160,7 @@ export function CircuitDossierPanel({
     ? normalizeHexColor(entry.winnerTeamColor, contractMeta.color)
     : contractMeta.color;
 
-  const locationLabel = [entry.placeName, formatCountryLabel(entry.countryId)]
+  const locationLabel = [entry.placeName, formatCountryLabel(entry.countryId, locale)]
     .filter(Boolean)
     .join(" · ");
 
@@ -199,11 +202,11 @@ export function CircuitDossierPanel({
   const presentEras = useMemo(() => {
     const map = new Map<string, ReturnType<typeof getRegulationEra>>();
     for (const pt of polePoints) {
-      const era = getRegulationEra(pt.year);
+      const era = getRegulationEra(pt.year, locale);
       if (!map.has(era.id)) map.set(era.id, era);
     }
     return Array.from(map.values());
-  }, [polePoints]);
+  }, [polePoints, locale]);
 
   // Build ECharts Multi-Era Pole Lap Evolution option
   const eraChartOption = useMemo<EChartsOption>(() => {
@@ -220,8 +223,8 @@ export function CircuitDossierPanel({
     // Identify regulation boundary vertical markLines (e.g., 2022 Ground Effect, 2026 Active Aero)
     const eraBoundaryLines: Array<Record<string, unknown>> = [];
     for (let i = 1; i < polePoints.length; i++) {
-      const prevEra = getRegulationEra(polePoints[i - 1].year);
-      const currEra = getRegulationEra(polePoints[i].year);
+      const prevEra = getRegulationEra(polePoints[i - 1].year, locale);
+      const currEra = getRegulationEra(polePoints[i].year, locale);
       if (prevEra.id !== currEra.id) {
         eraBoundaryLines.push({
           xAxis: polePoints[i].axisLabel,
@@ -244,7 +247,7 @@ export function CircuitDossierPanel({
     }
 
     const scatterData = polePoints.map((pt) => {
-      const era = getRegulationEra(pt.year);
+      const era = getRegulationEra(pt.year, locale);
       const ptColor = pt.poleTeamColor
         ? normalizeHexColor(pt.poleTeamColor, era.color)
         : era.color;
@@ -309,7 +312,7 @@ export function CircuitDossierPanel({
           const pt = raw?.data?.pointMeta ?? polePoints[raw?.dataIndex ?? 0];
           if (!pt) return "";
 
-          const era = getRegulationEra(pt.year);
+          const era = getRegulationEra(pt.year, locale);
           const teamColor = pt.poleTeamColor
             ? normalizeHexColor(pt.poleTeamColor, era.color)
             : era.color;
@@ -321,12 +324,12 @@ export function CircuitDossierPanel({
             ? (() => {
                 const d = pt.poleSec - prev.poleSec;
                 const dColor = d < 0 ? "#34d399" : d > 0 ? "#fbbf24" : "#94a3b8";
-                return `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">vs ${escapeHtml(prev.axisLabel)}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:600;color:${dColor}">${escapeHtml(formatDelta(d, 3))}</span></div>`;
+                return `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">vs ${escapeHtml(prev.axisLabel)}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:600;color:${dColor}">${escapeHtml(formatDelta(d, 3, locale))}</span></div>`;
               })()
             : "";
 
           const winnerHtml = pt.winnerDriverCode
-            ? `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">Race Winner</span><span style="font-family:'Chakra Petch',sans-serif;color:#e2e8f0"><span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:${escapeHtml(normalizeHexColor(pt.winnerTeamColor))};margin-right:4px"></span>${escapeHtml(pt.winnerDriverCode)}</span></div>`
+            ? `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">${escapeHtml(t("atlas.dossier.chart.raceWinner", locale))}</span><span style="font-family:'Chakra Petch',sans-serif;color:#e2e8f0"><span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:${escapeHtml(normalizeHexColor(pt.winnerTeamColor))};margin-right:4px"></span>${escapeHtml(pt.winnerDriverCode)}</span></div>`
             : "";
 
           return [
@@ -336,11 +339,11 @@ export function CircuitDossierPanel({
             `<span style="font-family:'Chakra Petch',sans-serif;font-size:9px;color:${era.color};border:1px solid ${hexToRgba(era.color, 0.35)};background:${hexToRgba(era.color, 0.12)};border-radius:4px;padding:0 4px">${escapeHtml(era.shortLabel)}</span>`,
             `</div>`,
             `<div style="display:flex;justify-content:space-between;gap:12px">`,
-            `<span style="color:#8b93a7">Pole Lap</span>`,
-            `<span style="font-family:'Chakra Petch',sans-serif;font-weight:700;color:#fff">${escapeHtml(formatLapTime(pt.poleSec))}</span>`,
+            `<span style="color:#8b93a7">${escapeHtml(t("atlas.dossier.chart.poleLap", locale))}</span>`,
+            `<span style="font-family:'Chakra Petch',sans-serif;font-weight:700;color:#fff">${escapeHtml(formatLapTime(pt.poleSec, locale))}</span>`,
             `</div>`,
             pt.poleDriverCode
-              ? `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">Pole Sitter</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;color:#fff"><span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:${escapeHtml(teamColor)};margin-right:4px"></span>${escapeHtml(pt.poleDriverCode)}</span></div>`
+              ? `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#8b93a7">${escapeHtml(t("atlas.dossier.chart.poleSitter", locale))}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;color:#fff"><span style="display:inline-block;width:6px;height:6px;border-radius:99px;background:${escapeHtml(teamColor)};margin-right:4px"></span>${escapeHtml(pt.poleDriverCode)}</span></div>`
               : "",
             deltaHtml,
             winnerHtml,
@@ -368,7 +371,7 @@ export function CircuitDossierPanel({
           color: "#8b93a7",
           fontSize: 10,
           fontFamily: '"Chakra Petch", sans-serif',
-          formatter: (val: number) => formatLapTime(val),
+          formatter: (val: number) => formatLapTime(val, locale),
         },
         splitLine: {
           lineStyle: { color: "rgba(255,255,255,0.05)" },
@@ -376,7 +379,7 @@ export function CircuitDossierPanel({
       },
       series: [
         {
-          name: "Pole Pace",
+          name: t("atlas.dossier.chart.polePace", locale),
           type: "line",
           smooth: 0.22,
           showSymbol: false,
@@ -409,7 +412,7 @@ export function CircuitDossierPanel({
               : undefined,
         },
         {
-          name: "Pole Benchmark",
+          name: t("atlas.dossier.chart.poleBenchmark", locale),
           type: "scatter",
           labelLayout: { hideOverlap: true },
           z: 5,
@@ -417,7 +420,7 @@ export function CircuitDossierPanel({
         },
       ],
     };
-  }, [polePoints, seasonYear, entry.round, accentColor]);
+  }, [polePoints, seasonYear, entry.round, accentColor, locale]);
 
   const altitudeHighlight =
     entry.altitudeM != null
@@ -445,12 +448,12 @@ export function CircuitDossierPanel({
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant="primary" className="text-xs">
-                R{String(entry.round).padStart(2, "0")} · {formatDateShort(entry.date)}
+                R{String(entry.round).padStart(2, "0")} · {formatDateShort(entry.date, locale)}
               </Badge>
               {entry.hasSprint && (
                 <Badge variant="warning" className="text-xs">
                   <Zap className="h-2.5 w-2.5" />
-                  Sprint
+                  {t("atlas.dossier.sprint", locale)}
                 </Badge>
               )}
               {entry.contract && (
@@ -460,12 +463,12 @@ export function CircuitDossierPanel({
                     contractMeta.badgeClass,
                   )}
                 >
-                  {contractMeta.label}
+                  {contractStatusLabel(contractMeta.key, locale)}
                 </Badge>
               )}
             </div>
             <span className="text-xs text-zinc-500">
-              {seasonYear} GP
+              {t("atlas.dossier.gp", locale, { year: seasonYear })}
             </span>
           </div>
 
@@ -503,7 +506,7 @@ export function CircuitDossierPanel({
               {entry.poleDriverCode && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 text-xs">
                   <Zap className="h-3 w-3 text-purple-400" />
-                  <span className="text-zinc-400">Pole</span>
+                  <span className="text-zinc-400">{t("atlas.dossier.pole", locale)}</span>
                   <span className="font-mono font-bold text-zinc-100">
                     {entry.poleDriverCode}
                   </span>
@@ -512,12 +515,12 @@ export function CircuitDossierPanel({
               {entry.fastestLapTime && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-xs tabular-nums text-zinc-200">
                   <Timer className="h-3 w-3 text-purple-400" />
-                  {entry.fastestLapTime}
+                  {localizeTimeText(entry.fastestLapTime, locale)}
                 </span>
               )}
               {entry.overtakesCount != null && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-surface-raised px-2 py-0.5 font-mono text-xs tabular-nums text-emerald-300">
-                  {entry.overtakesCount} passes
+                  {t("atlas.dossier.passes", locale, { n: entry.overtakesCount })}
                 </span>
               )}
             </div>
@@ -526,15 +529,15 @@ export function CircuitDossierPanel({
 
         <Tabs defaultValue="layout" className="gap-3">
           <TabsList className="flex w-full">
-            <TabsTrigger value="layout" className="flex-1 px-2">Layout</TabsTrigger>
-            {lapData && <TabsTrigger value="contract" className="flex-1 px-2">Contract and tyres</TabsTrigger>}
-            <TabsTrigger value="poles" className="flex-1 px-2">Pole history</TabsTrigger>
+            <TabsTrigger value="layout" className="flex-1 px-2">{t("atlas.dossier.tab.layout", locale)}</TabsTrigger>
+            {lapData && <TabsTrigger value="contract" className="flex-1 px-2">{t("atlas.dossier.tab.contract", locale)}</TabsTrigger>}
+            <TabsTrigger value="poles" className="flex-1 px-2">{t("atlas.dossier.tab.poles", locale)}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="layout" className="space-y-4">
           {photo && (
             <img src={photo.large} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="(min-width: 1280px) 420px, 100vw"
-              alt={`${entry.name} seen from above or trackside`} loading="lazy" className="aspect-video w-full rounded-lg object-cover" />
+              alt={t("atlas.dossier.photoAlt", locale, { name: entry.name })} loading="lazy" className="aspect-video w-full rounded-lg object-cover" />
           )}
           {photo && <PhotoCredit photo={photo} recent={!hasLapData(seasonYear)} />}
           {/* 2. Real GeoJSON Circuit Vector Preview (with F1DB SVG fallback) */}
@@ -548,34 +551,34 @@ export function CircuitDossierPanel({
           {/* 3. Specs Grid (Length, Turns, Altitude, Opened, Type, Direction) */}
           <div className="grid grid-cols-3 gap-2">
             <SpecTile
-              label="Length"
-              value={entry.lengthKm != null ? `${entry.lengthKm.toFixed(3)} km` : "—"}
+              label={t("atlas.dossier.spec.length", locale)}
+              value={entry.lengthKm != null ? `${formatNumber(entry.lengthKm, 3, locale)} km` : "—"}
               icon={<Route className="h-3 w-3" />}
             />
             <SpecTile
-              label="Turns"
+              label={t("atlas.dossier.spec.turns", locale)}
               value={entry.turns != null ? String(entry.turns) : "—"}
               icon={<Gauge className="h-3 w-3" />}
             />
             <SpecTile
-              label="Altitude"
-              value={formatAltitude(entry.altitudeM)}
+              label={t("atlas.dossier.spec.altitude", locale)}
+              value={formatAltitude(entry.altitudeM, locale)}
               icon={<Mountain className="h-3 w-3" />}
               highlightClass={altitudeHighlight}
             />
             <SpecTile
-              label="Opened"
+              label={t("atlas.dossier.spec.opened", locale)}
               value={entry.openedYear != null ? String(entry.openedYear) : "—"}
               icon={<Calendar className="h-3 w-3" />}
             />
             <SpecTile
-              label="Type"
-              value={formatCircuitTypeLabel(entry.circuitType)}
+              label={t("atlas.dossier.spec.type", locale)}
+              value={formatCircuitTypeLabel(entry.circuitType, locale)}
               icon={<Flag className="h-3 w-3" />}
             />
             <SpecTile
-              label="Direction"
-              value={formatDirectionLabel(entry.direction)}
+              label={t("atlas.dossier.spec.direction", locale)}
+              value={formatDirectionLabel(entry.direction, locale)}
               icon={<Compass className="h-3 w-3" />}
             />
           </div>
@@ -591,7 +594,7 @@ export function CircuitDossierPanel({
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
                   <FileCheck2 className="h-3.5 w-3.5" style={{ color: contractMeta.color }} />
-                  <span>FIA Calendar Contract</span>
+                  <span>{t("atlas.dossier.contractTitle", locale)}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge
@@ -600,7 +603,7 @@ export function CircuitDossierPanel({
                       contractMeta.badgeClass,
                     )}
                   >
-                    {contractMeta.label}
+                    {contractStatusLabel(contractMeta.key, locale)}
                   </Badge>
                   {entry.contract?.type && (
                     <span className="font-mono text-xs text-zinc-400">
@@ -612,7 +615,7 @@ export function CircuitDossierPanel({
 
               <div className="text-right shrink-0">
                 <div className="text-xs font-medium text-zinc-500">
-                  Contract Until
+                  {t("atlas.dossier.contractUntil", locale)}
                 </div>
                 <div className="font-mono text-xl font-bold leading-tight tabular-nums text-white">
                   {entry.contract?.expiry != null ? entry.contract.expiry : "—"}
@@ -620,8 +623,8 @@ export function CircuitDossierPanel({
                 {contractYearsLeft != null && contractYearsLeft >= 0 && (
                   <div className="font-mono text-xs tabular-nums text-zinc-500">
                     {contractYearsLeft === 0
-                      ? "Expires this year"
-                      : `+${contractYearsLeft} ${contractYearsLeft === 1 ? "yr" : "yrs"}`}
+                      ? t("atlas.dossier.expiresThisYear", locale)
+                      : t(contractYearsLeft === 1 ? "atlas.dossier.yearsLeft.one" : "atlas.dossier.yearsLeft.other", locale, { n: contractYearsLeft })}
                   </div>
                 )}
               </div>
@@ -633,7 +636,7 @@ export function CircuitDossierPanel({
               </p>
             ) : !entry.contract ? (
               <p className="mt-2 border-t border-white/[0.06] pt-2 text-xs text-zinc-500">
-                No active future contract record listed for this historical venue.
+                {t("atlas.dossier.noContract", locale)}
               </p>
             ) : null}
 
@@ -648,7 +651,7 @@ export function CircuitDossierPanel({
                   rel="noreferrer"
                   className="inline-flex min-h-9 shrink-0 items-center gap-1 font-medium text-zinc-300 transition hover:text-white sm:min-h-0"
                 >
-                  <span>Source</span>
+                  <span>{t("atlas.dossier.source", locale)}</span>
                   <ExternalLink className="h-2.5 w-2.5" />
                 </a>
               )}
@@ -660,7 +663,7 @@ export function CircuitDossierPanel({
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-zinc-400">
-                  Pirelli Tyre Allocation
+                  {t("atlas.dossier.tyreAllocation", locale)}
                 </span>
                 <div className="flex items-center gap-2 text-xs font-mono text-zinc-500">
                   {entry.pirelliAllocation.era && (
@@ -673,16 +676,16 @@ export function CircuitDossierPanel({
                       rel="noreferrer"
                       className="inline-flex min-h-9 items-center gap-0.5 text-zinc-400 hover:text-zinc-200 sm:min-h-0"
                     >
-                      Spec
+                      {t("atlas.dossier.spec", locale)}
                       <ExternalLink className="h-2.5 w-2.5" />
                     </a>
                   )}
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <CompoundPill role="HARD" spec={entry.pirelliAllocation.hard} />
-                <CompoundPill role="MEDIUM" spec={entry.pirelliAllocation.medium} />
-                <CompoundPill role="SOFT" spec={entry.pirelliAllocation.soft} />
+                <CompoundPill role="HARD" spec={entry.pirelliAllocation.hard} locale={locale} />
+                <CompoundPill role="MEDIUM" spec={entry.pirelliAllocation.medium} locale={locale} />
+                <CompoundPill role="SOFT" spec={entry.pirelliAllocation.soft} locale={locale} />
               </div>
             </div>
           )}
@@ -695,10 +698,10 @@ export function CircuitDossierPanel({
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-100">
                   <History className="h-3.5 w-3.5 text-cyan-400" />
-                  <span>How pole laps got faster</span>
+                  <span>{t("atlas.dossier.polesTitle", locale)}</span>
                 </div>
                 <p className="mt-0.5 text-xs text-zinc-500">
-                  <GlossaryTerm term="Pole position">Pole</GlossaryTerm> lap time at this circuit, year by year. {polePoints.length > 9 && "Layouts changed over time, so not every year can be compared."}
+                  <GlossaryTerm term="Pole position">Pole</GlossaryTerm>{t("atlas.dossier.polesDesc", locale)} {polePoints.length > 9 && t("atlas.dossier.layoutsChanged", locale)}
                 </p>
               </div>
 
@@ -712,7 +715,7 @@ export function CircuitDossierPanel({
                   )}
                 >
                   {eraDeltaSummary.fromYear}→{eraDeltaSummary.toYear}:{" "}
-                  {formatDelta(eraDeltaSummary.deltaSec, 3)}
+                  {formatDelta(eraDeltaSummary.deltaSec, 3, locale)}
                 </span>
               )}
             </div>
@@ -743,10 +746,10 @@ export function CircuitDossierPanel({
               <div className="mt-3 flex h-[120px] flex-col items-center justify-center rounded-lg border border-dashed border-white/[0.08] bg-surface-sunken px-4 text-center">
                 <Timer className="h-4 w-4 text-zinc-600" />
                 <p className="mt-1.5 text-xs font-medium text-zinc-400">
-                  No synced pole lap benchmarks yet
+                  {t("atlas.dossier.noPoles", locale)}
                 </p>
                 <p className="mt-0.5 font-mono text-xs text-zinc-600">
-                  Inaugural or pending qualifying data for this venue
+                  {t("atlas.dossier.noPolesDetail", locale)}
                 </p>
               </div>
             )}
@@ -764,7 +767,7 @@ export function CircuitDossierPanel({
             <Button className="h-9 w-full justify-between px-3 font-display text-xs font-semibold">
               <span className="inline-flex items-center gap-1.5">
                 <Flag className="h-3.5 w-3.5" />
-                Open Race Weekend
+                {t("atlas.dossier.openWeekend", locale)}
               </span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
@@ -784,7 +787,7 @@ export function CircuitDossierPanel({
             >
               <span className="inline-flex items-center gap-1.5">
                 <Activity className="h-3.5 w-3.5 text-cyan-400" />
-                Cross-Era Telemetry
+                {t("atlas.dossier.crossEra", locale)}
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
             </Button>
@@ -795,7 +798,7 @@ export function CircuitDossierPanel({
           cards={[{
             kind: "circuit",
             title: entry.fullName || entry.name,
-            subtitle: [entry.placeName, formatCountryLabel(entry.countryId)].filter(Boolean).join(" · ") || entry.shortName,
+            subtitle: [entry.placeName, formatCountryLabel(entry.countryId, locale)].filter(Boolean).join(" · ") || entry.shortName,
             facts: circuitFacts(entry, locale),
           }]}
           resultVisible

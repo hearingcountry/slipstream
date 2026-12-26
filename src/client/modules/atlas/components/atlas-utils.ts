@@ -1,4 +1,5 @@
-import { DEFAULT_LOCALE, t, type Locale } from "@/lib/i18n";
+import { localizeCountry } from "@/lib/country-name";
+import { DEFAULT_LOCALE, formatNumber, t, type Locale, type MessageKey } from "@/lib/i18n";
 import type { CircuitContractInfo } from "@shared/types";
 
 export type MapColorMode = "contract" | "winner";
@@ -12,8 +13,6 @@ export type ContractStatusKey =
 
 export interface ContractStatusMeta {
   key: ContractStatusKey;
-  label: string;
-  shortLabel: string;
   color: string;
   badgeClass: string;
 }
@@ -21,36 +20,26 @@ export interface ContractStatusMeta {
 export const CONTRACT_STATUS_META: Record<ContractStatusKey, ContractStatusMeta> = {
   New: {
     key: "New",
-    label: "NEW",
-    shortLabel: "New",
     color: "#22D3EE",
     badgeClass: "border-cyan-400/35 bg-cyan-500/15 text-cyan-300",
   },
   "Final Year": {
     key: "Final Year",
-    label: "FINAL YEAR",
-    shortLabel: "Final Year",
     color: "#F59E0B",
     badgeClass: "border-amber-500/40 bg-amber-500/15 text-amber-300",
   },
   Rotation: {
     key: "Rotation",
-    label: "ROTATION",
-    shortLabel: "Rotation",
     color: "#A855F7",
     badgeClass: "border-purple-500/35 bg-purple-500/15 text-purple-300",
   },
   Standard: {
     key: "Standard",
-    label: "STANDARD",
-    shortLabel: "Standard",
     color: "#10B981",
     badgeClass: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
   },
   Unlisted: {
     key: "Unlisted",
-    label: "HISTORICAL",
-    shortLabel: "No Contract",
     color: "#64748B",
     badgeClass: "border-white/12 bg-white/[0.05] text-zinc-400",
   },
@@ -74,6 +63,16 @@ export function getContractStatusKey(
   return "Standard";
 }
 
+/** "NEW" / "FINAL YEAR": the badge text. */
+export function contractStatusLabel(key: ContractStatusKey, locale: Locale = DEFAULT_LOCALE): string {
+  return t(`atlas.contract.${key}.label` as MessageKey, locale);
+}
+
+/** "New" / "Final Year": the legend and tooltip text. */
+export function contractStatusShortLabel(key: ContractStatusKey, locale: Locale = DEFAULT_LOCALE): string {
+  return t(`atlas.contract.${key}.short` as MessageKey, locale);
+}
+
 export function getContractStatusMeta(
   contract: CircuitContractInfo | null | undefined,
 ): ContractStatusMeta {
@@ -87,31 +86,21 @@ export interface RegulationEraMeta {
   color: string;
 }
 
-export function getRegulationEra(year: number): RegulationEraMeta {
-  if (year <= 2013) {
-    return { id: "classic", label: "Before the hybrid era", shortLabel: "Before 2014", color: "#A1A1AA" };
-  }
-  if (year <= 2021) {
-    return {
-      id: "hybrid",
-      label: "Turbo-Hybrid Era",
-      shortLabel: "Hybrid",
-      color: "#38BDF8",
-    };
-  }
-  if (year <= 2025) {
-    return {
-      id: "ground-effect",
-      label: "Ground Effect Era",
-      shortLabel: "Ground Effect",
-      color: "#F59E0B",
-    };
-  }
+const ERA_COLORS: Record<RegulationEraMeta["id"], string> = {
+  classic: "#A1A1AA",
+  hybrid: "#38BDF8",
+  "ground-effect": "#F59E0B",
+  "active-aero": "#22D3EE",
+};
+
+export function getRegulationEra(year: number, locale: Locale = DEFAULT_LOCALE): RegulationEraMeta {
+  const id: RegulationEraMeta["id"] =
+    year <= 2013 ? "classic" : year <= 2021 ? "hybrid" : year <= 2025 ? "ground-effect" : "active-aero";
   return {
-    id: "active-aero",
-    label: "Active Aero Era",
-    shortLabel: "Active Aero",
-    color: "#22D3EE",
+    id,
+    label: t(`atlas.era.${id}.label` as MessageKey, locale),
+    shortLabel: t(`atlas.era.${id}.short` as MessageKey, locale),
+    color: ERA_COLORS[id],
   };
 }
 
@@ -128,16 +117,19 @@ const COUNTRY_NAME_OVERRIDES: Record<string, string> = {
   "san-marino": "San Marino",
 };
 
-export function formatCountryLabel(countryId: string | null | undefined): string | null {
+export function formatCountryLabel(countryId: string | null | undefined, locale: Locale = DEFAULT_LOCALE): string | null {
   if (!countryId) return null;
   const clean = countryId.trim().toLowerCase();
   if (!clean) return null;
-  if (COUNTRY_NAME_OVERRIDES[clean]) return COUNTRY_NAME_OVERRIDES[clean];
-  return clean
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+  if (COUNTRY_NAME_OVERRIDES[clean]) return localizeCountry(COUNTRY_NAME_OVERRIDES[clean], locale);
+  return localizeCountry(
+    clean
+      .split(/[-_\s]+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" "),
+    locale,
+  );
 }
 
 export function formatCircuitTypeLabel(raw: string | null | undefined, locale: Locale = DEFAULT_LOCALE): string {
@@ -149,12 +141,12 @@ export function formatCircuitTypeLabel(raw: string | null | undefined, locale: L
   return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
 }
 
-export function formatDirectionLabel(raw: string | null | undefined): string {
+export function formatDirectionLabel(raw: string | null | undefined, locale: Locale = DEFAULT_LOCALE): string {
   if (!raw) return "—";
   const norm = raw.trim().toUpperCase().replace(/[\s-]+/g, "_");
-  if (norm === "CLOCKWISE") return "Clockwise";
+  if (norm === "CLOCKWISE") return t("atlas.direction.clockwise", locale);
   if (norm === "ANTI_CLOCKWISE" || norm === "COUNTER_CLOCKWISE" || norm === "ANTICLOCKWISE") {
-    return "Anti-Clockwise";
+    return t("atlas.direction.anticlockwise", locale);
   }
   return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
 }
@@ -166,22 +158,28 @@ export function formatShortGpLabel(shortName: string): string {
     .trim();
 }
 
-export function formatAltitude(altitudeM: number | null | undefined): string {
+/** Whole kilometres: "12,345" in English, "12345" in Indonesian (no thousands separator). */
+export function formatWholeNumber(value: number, locale: Locale = DEFAULT_LOCALE): string {
+  const rounded = Math.round(value);
+  return locale === "en" ? rounded.toLocaleString("en-US") : formatNumber(rounded, 0, locale);
+}
+
+export function formatAltitude(altitudeM: number | null | undefined, locale: Locale = DEFAULT_LOCALE): string {
   if (altitudeM == null || !Number.isFinite(altitudeM)) return "—";
-  const rounded = Math.round(altitudeM);
-  return `${rounded.toLocaleString("en-US")} m`;
+  return `${formatWholeNumber(altitudeM, locale)} m`;
 }
 
 export function formatCoords(
   lat: number | null | undefined,
   lon: number | null | undefined,
+  locale: Locale = DEFAULT_LOCALE,
 ): string | null {
   if (lat == null || lon == null || !Number.isFinite(lat) || !Number.isFinite(lon)) {
     return null;
   }
-  const latDir = lat >= 0 ? "N" : "S";
-  const lonDir = lon >= 0 ? "E" : "W";
-  return `${Math.abs(lat).toFixed(2)}°${latDir}, ${Math.abs(lon).toFixed(2)}°${lonDir}`;
+  const latDir = t(lat >= 0 ? "atlas.coord.n" : "atlas.coord.s", locale);
+  const lonDir = t(lon >= 0 ? "atlas.coord.e" : "atlas.coord.w", locale);
+  return `${formatNumber(Math.abs(lat), 2, locale)}°${latDir}, ${formatNumber(Math.abs(lon), 2, locale)}°${lonDir}`;
 }
 
 export function isSafeHttpUrl(url: string | null | undefined): url is string {

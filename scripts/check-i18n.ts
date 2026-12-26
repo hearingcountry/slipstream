@@ -4,6 +4,7 @@ import { DEFAULT_LOCALE, MESSAGES, compoundName, count, formatMonthDay, formatNu
 import { formatDelta, formatLapTime, formatMillisLap, localizeTimeText } from "../src/client/lib/utils";
 import { readFileSync } from "node:fs";
 import { hasReasonTranslation, localizeReason } from "../src/client/lib/retirement-reason";
+import { localizeCountry } from "../src/client/lib/country-name";
 import { RACE_VIEWS } from "../src/client/lib/race-views";
 import { buildRaceStory } from "../src/client/modules/race/lib/race-story";
 import type { RaceResultRow } from "../src/shared/types";
@@ -114,5 +115,35 @@ assert.equal(rcmBadge("YELLOW", "id"), "KUNING");
 assert.equal(rcmBadge("SOMETHING", "id"), "SOMETHING");
 assert.equal(compoundName("SOFT", "id"), "lunak");
 assert.equal(compoundName("UNKNOWN", "id"), "UNKNOWN");
+
+// P09.5: country names from data follow the language, unknown names stay as written, English is untouched.
+assert.equal(localizeCountry("United Arab Emirates", "id"), "Uni Emirat Arab");
+assert.equal(localizeCountry("UAE", "id"), "Uni Emirat Arab");
+assert.equal(localizeCountry("Monaco", "id"), "Monako");
+assert.equal(localizeCountry("Atlantis", "id"), "Atlantis");
+assert.equal(localizeCountry("United Arab Emirates", "en"), "United Arab Emirates");
+assert.equal(localizeCountry(null, "id"), "");
+
+// P09.5: one tyre vocabulary. The strategist card and the race tabs use the same words in each language.
+for (const c of ["SOFT", "MEDIUM", "HARD"] as const) {
+  for (const locale of ["en", "id"] as const) {
+    assert.equal(t(`strategist.compound.${c}`, locale), compoundName(c, locale), `strategist and race tabs agree on ${c} in ${locale}`);
+  }
+}
+assert.equal(compoundName("HARD", "id"), "keras");
+
+// P09.5: the new per-area tables (lab, atlas, compare, 3D HUD) keep English in en and no long id text is a copy of the English.
+const AREAS = ["lab.", "atlas.", "cmp.", "hud."];
+const INDONESIAN_WORDS = /\b(yang|dan|untuk|dengan|tidak|pada|ini|itu|dari)\b/i;
+// Names and formats that read the same in both languages.
+const SAME_TEXT_OK = new Set(["lab.page.zone.straight", "lab.charts.grid.delta", "atlas.era.ground-effect.short", "atlas.preview.startFinish", "cmp.preset.ver-25-26", "cmp.preset.ham-21-26", "hud.list.lapTitle"]);
+let areaKeys = 0;
+for (const key of keys.filter((k) => AREAS.some((a) => k.startsWith(a)))) {
+  areaKeys++;
+  assert.ok(!INDONESIAN_WORDS.test(en[key]), `${key}: English text looks Indonesian: ${en[key]}`);
+  const long = en[key].length >= 25 && en[key].includes(" ");
+  if (long && !SAME_TEXT_OK.has(key)) assert.notEqual(MESSAGES.id[key], en[key], `${key}: long text is not translated`);
+}
+assert.ok(areaKeys > 600, `lab, atlas, compare and HUD keys are present (${areaKeys})`);
 
 console.log(`i18n checks passed: ${keys.length} keys in en and id, ${reasons.length} retirement reasons, fallback, comma decimals, longest tab ${longestViewLabel} characters`);

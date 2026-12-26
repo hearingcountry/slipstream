@@ -1,4 +1,5 @@
-import { SESSION_ORDER, hasLapData } from "@shared/f1-constants";
+import { SESSION_ORDER, SESSION_SHORT_LABELS, hasLapData } from "@shared/f1-constants";
+import { DEFAULT_LOCALE, t, type Locale } from "@/lib/i18n";
 
 /** Which session, compare entries and lap the telemetry lab opens with (pure; no React). */
 
@@ -51,7 +52,13 @@ export function getRegulationEraShort(seasonYear: number): string {
   return "Turbo-Hybrid";
 }
 
-export function buildCrossEraBannerLabel(years: number[]): string | null {
+/** The short session tag for the pills ("QUALI"); Indonesian translates the two words that are not codes. */
+export function sessionShortLabel(session: string, locale: Locale = DEFAULT_LOCALE): string {
+  if (session === "Qualifying" || session === "Race") return t(`lab.page.session.short.${session}`, locale);
+  return SESSION_SHORT_LABELS[session] ?? session;
+}
+
+export function buildCrossEraBannerLabel(years: number[], locale: Locale = DEFAULT_LOCALE): string | null {
   const sorted = Array.from(new Set(years)).sort((a, b) => b - a);
   if (sorted.length < 2) return null;
   if (sorted.length === 2) {
@@ -59,12 +66,12 @@ export function buildCrossEraBannerLabel(years: number[]): string | null {
     const eraA = getRegulationEraShort(yA);
     const eraB = getRegulationEraShort(yB);
     if (eraA !== eraB) {
-      return `Cross-Era Mode: ${yA} ${eraA} vs ${yB} ${eraB}`;
+      return t("lab.era.crossMode", locale, { text: `${yA} ${eraA} vs ${yB} ${eraB}` });
     }
-    return `Cross-Era Mode: ${yA} vs ${yB} ${eraA}`;
+    return t("lab.era.crossMode", locale, { text: `${yA} vs ${yB} ${eraA}` });
   }
   const [first, ...rest] = sorted;
-  return `Cross-Era Mode: ${first} ${getRegulationEraShort(first)} vs ${rest.join(" · ")}`;
+  return t("lab.era.crossMode", locale, { text: `${first} ${getRegulationEraShort(first)} vs ${rest.join(" · ")}` });
 }
 
 export function buildEraContextKey(year: number, round: number, session: string): string {

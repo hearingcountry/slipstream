@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { ShareCardPanel } from "@/components/share/ShareCardPanel";
 import type { ShareCardInput } from "@/lib/share-card";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { intlLocale, t } from "@/lib/i18n";
 import {
   formatDriverYearTag,
   getEraLabel,
@@ -94,6 +95,7 @@ function DriverCornerHeader({
 }) {
   const isRight = align === "right";
   const isChampion = profile.finalPosition === 1;
+  const locale = useSlipstreamStore((s) => s.language);
 
   return (
     <div
@@ -110,7 +112,7 @@ function DriverCornerHeader({
       >
         <Link
           to={`/drivers/${profile.driverId}`}
-          title={`Open ${profile.driverName} Career Dossier`}
+          title={t("season.dossier", locale, { name: profile.driverName })}
           className="group/av relative shrink-0 rounded-full"
         >
           <DriverAvatar
@@ -126,7 +128,7 @@ function DriverCornerHeader({
           />
           {isChampion && (
             <span
-              title={`${profile.seasonYear} World Drivers' Champion`}
+              title={t("cmp.hero.champion", locale, { year: profile.seasonYear })}
               className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full border border-amber-400/50 bg-[#14120c] text-amber-400 shadow-md"
             >
               <Crown className="h-3 w-3" />
@@ -195,7 +197,7 @@ function DriverCornerHeader({
             </span>
             <span className="text-zinc-600">·</span>
             <span className="font-mono text-xs text-zinc-500">
-              {getEraLabel(profile.seasonYear)}
+              {getEraLabel(profile.seasonYear, locale)}
             </span>
           </div>
         </div>
@@ -245,6 +247,8 @@ export function HeadToHeadHeroCard({
   colorB,
 }: HeadToHeadHeroCardProps) {
   const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
+  const locale = useSlipstreamStore((s) => s.language);
+  const numberLocale = intlLocale(locale);
   // Points, wins and positions are results: they follow the spoiler-free switch.
   const shareDuel: ShareCardInput = {
     kind: "duel",
@@ -253,11 +257,11 @@ export function HeadToHeadHeroCard({
     a: { name: driverA.driverName, points: driverA.points, wins: driverA.wins, position: driverA.finalPosition },
     b: { name: driverB.driverName, points: driverB.points, wins: driverB.wins, position: driverB.finalPosition },
   };
-  const rows = useMemo<StatDuelRowSpec[]>(
-    () => [
+  const rows = useMemo<StatDuelRowSpec[]>(() => {
+    const specs: StatDuelRowSpec[] = [
       {
         id: "championshipPos",
-        label: "Championship Pos",
+        label: t("cmp.hero.championshipPos", locale),
         valueA: driverA.finalPosition,
         valueB: driverB.finalPosition,
         higherIsBetter: false,
@@ -267,7 +271,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "points",
-        label: "Points",
+        label: t("cmp.hero.points", locale),
         valueA: driverA.points,
         valueB: driverB.points,
         higherIsBetter: true,
@@ -276,7 +280,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "pointsPerStart",
-        label: "Points / Start",
+        label: t("cmp.hero.pointsPerStart", locale),
         valueA: driverA.pointsPerStart,
         valueB: driverB.pointsPerStart,
         higherIsBetter: true,
@@ -285,7 +289,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "wins",
-        label: "Wins",
+        label: t("cmp.hero.wins", locale),
         valueA: driverA.wins,
         valueB: driverB.wins,
         higherIsBetter: true,
@@ -294,7 +298,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "podiums",
-        label: "Podiums",
+        label: t("cmp.hero.podiums", locale),
         valueA: driverA.podiums,
         valueB: driverB.podiums,
         higherIsBetter: true,
@@ -303,7 +307,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "poles",
-        label: "Poles",
+        label: t("cmp.hero.poles", locale),
         valueA: driverA.poles,
         valueB: driverB.poles,
         higherIsBetter: true,
@@ -312,7 +316,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "fastestLaps",
-        label: "Fastest Laps",
+        label: t("cmp.hero.fastestLaps", locale),
         valueA: driverA.fastestLaps,
         valueB: driverB.fastestLaps,
         higherIsBetter: true,
@@ -321,7 +325,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "avgQuali",
-        label: "Avg Quali",
+        label: t("cmp.hero.avgQuali", locale),
         valueA: driverA.avgQualiPos,
         valueB: driverB.avgQualiPos,
         higherIsBetter: false,
@@ -331,7 +335,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "avgFinish",
-        label: "Avg Finish",
+        label: t("cmp.hero.avgFinish", locale),
         valueA: driverA.avgFinishPos,
         valueB: driverB.avgFinishPos,
         higherIsBetter: false,
@@ -341,7 +345,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "avgGridGain",
-        label: "Avg Grid Gain",
+        label: t("cmp.hero.avgGridGain", locale),
         valueA: driverA.avgPositionsGained,
         valueB: driverB.avgPositionsGained,
         higherIsBetter: true,
@@ -354,7 +358,7 @@ export function HeadToHeadHeroCard({
       },
       {
         id: "completionRate",
-        label: "Completion %",
+        label: t("cmp.hero.completion", locale),
         valueA: driverA.completionRate,
         valueB: driverB.completionRate,
         higherIsBetter: true,
@@ -362,9 +366,10 @@ export function HeadToHeadHeroCard({
         format: { minimumFractionDigits: 1, maximumFractionDigits: 1 },
         barMode: "percent",
       },
-    ],
-    [driverA, driverB],
-  );
+    ];
+    // Indonesian writes no thousands separator.
+    return locale === "en" ? specs : specs.map((r) => ({ ...r, format: { ...r.format, useGrouping: false } }));
+  }, [driverA, driverB, locale]);
 
   const tally = useMemo(() => {
     let winsA = 0;
@@ -416,7 +421,7 @@ export function HeadToHeadHeroCard({
           <div className="flex flex-row items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-surface-sunken/85 px-3 py-2 sm:flex-col sm:justify-center sm:px-4 sm:py-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-400">
               <Swords className="h-3.5 w-3.5 text-red-400" />
-              <span>Measures won</span>
+              <span>{t("cmp.hero.measuresWon", locale)}</span>
             </div>
             <div className="flex items-center gap-2 font-mono text-base font-bold tabular-nums sm:text-lg">
               <span style={{ color: textColorA }}>{tally.winsA}</span>
@@ -424,7 +429,7 @@ export function HeadToHeadHeroCard({
               <span style={{ color: textColorB }}>{tally.winsB}</span>
             </div>
             <div className="font-mono text-xs text-zinc-500">
-              {tally.ties > 0 ? `${tally.ties} tied · 11 measures` : "11 measures"}
+              {tally.ties > 0 ? t("cmp.hero.tiedMeasures", locale, { ties: tally.ties }) : t("cmp.hero.measures", locale)}
             </div>
           </div>
 
@@ -472,7 +477,7 @@ export function HeadToHeadHeroCard({
                     {row.valueA != null && Number.isFinite(row.valueA) ? (
                       <NumberFlow
                         value={row.valueA}
-                        locales="en-US"
+                        locales={numberLocale}
                         format={row.format}
                         prefix={row.prefix}
                         suffix={row.suffix}
@@ -542,7 +547,7 @@ export function HeadToHeadHeroCard({
                     {row.valueB != null && Number.isFinite(row.valueB) ? (
                       <NumberFlow
                         value={row.valueB}
-                        locales="en-US"
+                        locales={numberLocale}
                         format={row.format}
                         prefix={row.prefix}
                         suffix={row.suffix}
@@ -575,16 +580,16 @@ export function HeadToHeadHeroCard({
           <span style={{ color: textColorA }} className="font-semibold">
             {tagA}
           </span>{" "}
-          {driverA.starts} starts ({driverA.finished} fin · {driverA.dnfs} DNF)
+          {t("cmp.hero.record", locale, { starts: driverA.starts, fin: driverA.finished, dnf: driverA.dnfs })}
         </span>
         <span className="font-mono text-xs text-zinc-500 max-sm:hidden">
-          Click driver name to open full Career Dossier
+          {t("cmp.hero.dossierHint", locale)}
         </span>
         <span className="font-mono tabular-nums">
           <span style={{ color: textColorB }} className="font-semibold">
             {tagB}
           </span>{" "}
-          {driverB.starts} starts ({driverB.finished} fin · {driverB.dnfs} DNF)
+          {t("cmp.hero.record", locale, { starts: driverB.starts, fin: driverB.finished, dnf: driverB.dnfs })}
         </span>
       </div>
       <div className="px-4 pb-4 sm:px-6">

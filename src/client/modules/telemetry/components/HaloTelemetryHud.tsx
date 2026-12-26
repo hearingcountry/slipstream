@@ -16,6 +16,7 @@ import { usePrefersReducedMotion } from "@/hooks/useViewport";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, formatDelta } from "@/lib/utils";
+import { formatNumber, t, type Locale } from "@/lib/i18n";
 
 export interface HaloTelemetryHudProps {
   aligned: AlignedTelemetryBundle | null;
@@ -82,6 +83,12 @@ const G_MAX_SCALE = 5;
 const G_MAX_RADIUS_PX = 18;
 const G_CLAMP_RADIUS_PX = 18.5;
 
+/** A whole number: English keeps the browser's grouping ("12,034"), Indonesian has no thousands separator ("12034"). */
+function wholeNumber(value: number, locale: Locale): string {
+  const rounded = Math.round(value);
+  return locale === "en" ? rounded.toLocaleString() : formatNumber(rounded, 0, locale);
+}
+
 function computeDriverBaseline(drv: AlignedDriverTelemetry): DriverBaseline {
   let peakGear = 0;
   for (let i = 0; i < drv.gear.length; i++) {
@@ -141,6 +148,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
   corners = null,
   loading = false,
 }: HaloTelemetryHudProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const prefersReducedMotion = usePrefersReducedMotion();
   const prefersReducedMotionRef = useRef(prefersReducedMotion);
   prefersReducedMotionRef.current = prefersReducedMotion;
@@ -329,7 +337,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         if (rpmTextRef.current) {
           rpmTextRef.current.textContent =
             maxRpm != null && maxRpm > 0 && rpmVal > 0
-              ? Math.round(rpmVal).toLocaleString()
+              ? wholeNumber(rpmVal, locale)
               : "—";
         }
       };
@@ -365,7 +373,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
           statusDotRef.current.style.boxShadow = "none";
         }
         if (statusTextRef.current) {
-          statusTextRef.current.textContent = "LAP PEAK";
+          statusTextRef.current.textContent = t("lab.hud.lapPeak", locale);
           statusTextRef.current.style.color = "#9a9aa5";
         }
 
@@ -392,11 +400,11 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         }
 
         if (fDrv.aeroMode === "active-aero-zones") {
-          applyAeroPill(false, curSmCount > 0 ? `${curSmCount} ZN` : "ZONES");
+          applyAeroPill(false, curSmCount > 0 ? t("lab.hud.zn", locale, { n: curSmCount }) : t("lab.hud.zones", locale));
         } else {
           applyAeroPill(
             false,
-            fBase.drsActivePct > 0 ? `${Math.round(fBase.drsActivePct)}%` : "OFF",
+            fBase.drsActivePct > 0 ? `${Math.round(fBase.drsActivePct)}%` : t("lab.hud.off", locale),
           );
         }
 
@@ -405,7 +413,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         }
         if (gTextRef.current) {
           gTextRef.current.textContent =
-            fBase.peakCombinedG > 0 ? `${fBase.peakCombinedG.toFixed(1)}G` : "0.0G";
+            fBase.peakCombinedG > 0 ? `${formatNumber(fBase.peakCombinedG, 1, locale)}G` : `${formatNumber(0, 1, locale)}G`;
         }
 
         // Compare Mode Strip peak baseline
@@ -419,10 +427,10 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
           if (refs.gear) refs.gear.textContent = `G${base.peakGear || "N"}`;
           if (refs.delta) {
             if (drv.isReference) {
-              refs.delta.textContent = "REF";
+              refs.delta.textContent = t("lab.hud.ref", locale);
               refs.delta.style.color = "#9a9aa5";
             } else {
-              refs.delta.textContent = formatDelta(base.finalDeltaSec, 3);
+              refs.delta.textContent = formatDelta(base.finalDeltaSec, 3, locale);
               refs.delta.style.color =
                 base.finalDeltaSec < -0.002
                   ? "#34d399"
@@ -461,7 +469,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         statusDotRef.current.style.boxShadow = "0 0 6px rgba(225, 6, 0, 0.85)";
       }
       if (statusTextRef.current) {
-        statusTextRef.current.textContent = `${Math.round(focusSample.distance).toLocaleString()}m`;
+        statusTextRef.current.textContent = `${wholeNumber(focusSample.distance, locale)}m`;
         statusTextRef.current.style.color = "#e4e4e7";
       }
 
@@ -482,7 +490,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         brkBarRef.current.style.transform = brakeOn ? "scaleY(1)" : "scaleY(0)";
       }
       if (brkTextRef.current) {
-        brkTextRef.current.textContent = brakeOn ? "ON" : "0%";
+        brkTextRef.current.textContent = brakeOn ? t("lab.hud.on", locale) : "0%";
         brkTextRef.current.style.color = brakeOn ? "#fca5a5" : "#9a9aa5";
       }
 
@@ -490,10 +498,10 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         const inSm = curSmRanges.some(
           (z) => focusSample.distance >= z.dStart && focusSample.distance <= z.dEnd,
         );
-        applyAeroPill(inSm, inSm ? "ZONE" : "OFF");
+        applyAeroPill(inSm, inSm ? t("lab.hud.zone", locale) : t("lab.hud.off", locale));
       } else {
         const aeroActive = focusSample.drs > 0;
-        applyAeroPill(aeroActive, aeroActive ? "OPEN" : "OFF");
+        applyAeroPill(aeroActive, aeroActive ? t("lab.hud.open", locale) : t("lab.hud.off", locale));
       }
 
       if (fDrv.hasAcceleration) {
@@ -511,7 +519,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
           gDotRef.current.style.transform = `translate3d(${latPx.toFixed(2)}px, ${(-lonPx).toFixed(2)}px, 0)`;
         }
         if (gTextRef.current) {
-          gTextRef.current.textContent = `${Math.hypot(latG, lonG).toFixed(1)}G`;
+          gTextRef.current.textContent = `${formatNumber(Math.hypot(latG, lonG), 1, locale)}G`;
         }
       }
 
@@ -526,10 +534,10 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         if (refs.gear) refs.gear.textContent = `G${sample.gear || "N"}`;
         if (refs.delta) {
           if (drv.isReference) {
-            refs.delta.textContent = "REF";
+            refs.delta.textContent = t("lab.hud.ref", locale);
             refs.delta.style.color = "#9a9aa5";
           } else {
-            refs.delta.textContent = formatDelta(sample.delta, 3);
+            refs.delta.textContent = formatDelta(sample.delta, 3, locale);
             refs.delta.style.color =
               sample.delta < -0.002
                 ? "#34d399"
@@ -562,7 +570,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
     });
 
     return unsubscribe;
-  }, [aligned, focusIndex, baselines, gaugeMaxSpeed, straightModeRanges, smZoneCount, prefersReducedMotion]);
+  }, [aligned, focusIndex, baselines, gaugeMaxSpeed, straightModeRanges, smZoneCount, prefersReducedMotion, locale]);
 
   if (loading && !aligned) {
     return (
@@ -582,7 +590,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
       <div className="flex items-center justify-between gap-1.5 border-b border-white/[0.06] bg-surface-sunken px-2.5 py-1">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="text-xs font-bold text-zinc-500">
-            Live dashboard
+            {t("lab.hud.title", locale)}
           </span>
 
           <div className="inline-flex items-center gap-0.5 rounded border border-white/[0.07] bg-surface-raised p-0.5">
@@ -599,7 +607,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                       ? "bg-white/14 text-white"
                       : "text-zinc-500 hover:text-zinc-200",
                   )}
-                  title={`Focus Halo HUD on ${drv.displayCode} (Lap ${drv.lapNumber})`}
+                  title={t("lab.hud.focus", locale, { code: drv.displayCode, n: drv.lapNumber })}
                 >
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
@@ -621,7 +629,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
             ref={statusTextRef}
             className="min-w-[52px] text-right font-semibold text-zinc-500"
           >
-            LAP PEAK
+            {t("lab.hud.lapPeak", locale)}
           </span>
         </div>
       </div>
@@ -633,7 +641,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
           <svg
             viewBox="0 0 92 84"
             className="h-[68px] w-[76px] select-none sm:h-[72px] sm:w-[82px]"
-            aria-label={`${focusDriver.displayCode} speed and gear halo gauge`}
+            aria-label={t("lab.hud.gaugeAria", locale, { code: focusDriver.displayCode })}
           >
             {/* Background horseshoe track */}
             <path
@@ -695,7 +703,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               letterSpacing={1.1}
               fontFamily='"Chakra Petch", sans-serif'
             >
-              GEAR
+              {t("lab.hud.gear", locale)}
             </text>
             <text
               ref={gearTextRef}
@@ -746,7 +754,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
             <div
               ref={ledBarRef}
               className="flex w-full items-center gap-[2px]"
-              aria-label="15-LED RPM shift lights"
+              aria-label={t("lab.hud.ledAria", locale)}
             >
               {RPM_LEDS.map((led) => (
                 <span
@@ -767,7 +775,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                 className="font-semibold text-zinc-300"
               >
                 {focusBaseline.maxRpm
-                  ? Math.round(focusBaseline.maxRpm).toLocaleString()
+                  ? wholeNumber(focusBaseline.maxRpm, locale)
                   : "—"}
               </span>
             </div>
@@ -785,7 +793,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               </div>
               <div className="flex flex-col justify-center leading-tight">
                 <span className="text-xs font-semibold text-zinc-500">
-                  THR
+                  {t("lab.hud.thr", locale)}
                 </span>
                 <span
                   ref={thrTextRef}
@@ -806,7 +814,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               </div>
               <div className="flex flex-col justify-center leading-tight">
                 <span className="text-xs font-semibold text-zinc-500">
-                  BRK
+                  {t("lab.hud.brk", locale)}
                 </span>
                 <span
                   ref={brkTextRef}
@@ -823,10 +831,10 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               className="flex h-[34px] min-w-[40px] shrink-0 flex-col items-center justify-center rounded-md border border-white/[0.08] bg-surface-raised/90 px-1.5 font-mono text-zinc-500 transition-none"
               title={
                 focusDriver.aeroMode === "active-aero-zones"
-                  ? "2026 Straight Mode active-aero zones (derived from circuit geometry)"
+                  ? t("lab.hud.aeroZones", locale)
                   : focusYear >= 2026
-                    ? "2026 Active Aero Straight Mode status"
-                    : "DRS flap open status"
+                    ? t("lab.hud.aeroStraight", locale)
+                    : t("lab.hud.aeroDrs", locale)
               }
             >
               <div className="flex items-center gap-1 leading-none">
@@ -844,11 +852,11 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               >
                 {focusDriver.aeroMode === "active-aero-zones"
                   ? smZoneCount > 0
-                    ? `${smZoneCount} ZN`
-                    : "ZONES"
+                    ? t("lab.hud.zn", locale, { n: smZoneCount })
+                    : t("lab.hud.zones", locale)
                   : focusBaseline.drsActivePct > 0
                     ? `${Math.round(focusBaseline.drsActivePct)}%`
-                    : "OFF"}
+                    : t("lab.hud.off", locale)}
               </span>
             </div>
           </div>
@@ -858,7 +866,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
         {focusDriver.hasAcceleration && (
           <div
             className="flex shrink-0 flex-col items-center gap-1"
-            title="Live G-Force vector (±5G reticle: Up = Accel, Down = Braking, Left/Right = Lateral)"
+            title={t("lab.hud.gVector", locale)}
           >
             <div className="relative h-12 w-12 rounded-full border border-white/[0.14] bg-[#07090d]">
               {/* Inner 2.5G reference ring */}
@@ -886,8 +894,8 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
               className="font-mono text-xs font-bold leading-none text-zinc-300 tabular-nums"
             >
               {focusBaseline.peakCombinedG > 0
-                ? `${focusBaseline.peakCombinedG.toFixed(1)}G`
-                : "0.0G"}
+                ? `${formatNumber(focusBaseline.peakCombinedG, 1, locale)}G`
+                : `${formatNumber(0, 1, locale)}G`}
             </span>
           </div>
         )}
@@ -932,7 +940,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                     >
                       {base ? Math.round(base.peakSpeedKph) : "—"}
                     </span>
-                    <span className="text-xs text-zinc-500">kph</span>
+                    <span className="text-xs text-zinc-500">{t("lab.hud.kph", locale)}</span>
                   </span>
 
                   <span
@@ -949,9 +957,9 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                   className="w-[50px] shrink-0 text-right text-xs font-semibold text-zinc-400"
                 >
                   {drv.isReference
-                    ? "REF"
+                    ? t("lab.hud.ref", locale)
                     : base
-                      ? formatDelta(base.finalDeltaSec, 3)
+                      ? formatDelta(base.finalDeltaSec, 3, locale)
                       : "—"}
                 </span>
 
@@ -959,7 +967,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                 <div className="flex shrink-0 items-center gap-1">
                   <div
                     className="h-1.5 w-8 overflow-hidden rounded-full bg-white/[0.08]"
-                    title={`${drv.displayCode} throttle`}
+                    title={t("lab.hud.throttleOf", locale, { code: drv.displayCode })}
                   >
                     <div
                       ref={(el) => setCompareRef(drv.slotId, "thrBar", el)}
@@ -968,7 +976,7 @@ export const HaloTelemetryHud = memo(function HaloTelemetryHud({
                   </div>
                   <div
                     className="h-1.5 w-4 overflow-hidden rounded-full bg-white/[0.08]"
-                    title={`${drv.displayCode} brake`}
+                    title={t("lab.hud.brakeOf", locale, { code: drv.displayCode })}
                   >
                     <div
                       ref={(el) => setCompareRef(drv.slotId, "brkBar", el)}

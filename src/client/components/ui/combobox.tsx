@@ -2,7 +2,9 @@ import * as React from "react";
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { Check, ChevronDown, Search } from "@/components/ui/icons";
 import type { SelectOption } from "@/components/ui/select";
+import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 export interface ComboboxOption extends SelectOption {
   /** Extra words the search box should match, e.g. country or city. */
@@ -31,8 +33,11 @@ const matches = (option: ComboboxOption, query: string) => {
 };
 
 export function Combobox({
-  value, onValueChange, options, ariaLabel, placeholder = "Select…", searchPlaceholder = "Search…", className, disabled, container,
+  value, onValueChange, options, ariaLabel, placeholder, searchPlaceholder, className, disabled, container,
 }: ComboboxProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  placeholder ??= t("ui.select", locale);
+  searchPlaceholder ??= t("ui.search", locale);
   const selected = options.find((o) => o.value === value) ?? null;
 
   return (
@@ -74,7 +79,7 @@ export function Combobox({
                 className="h-11 w-full bg-transparent text-base text-white outline-none placeholder:text-zinc-500 sm:h-10 sm:text-sm"
               />
             </div>
-            <BaseCombobox.Empty className="px-3 text-sm text-zinc-400 not-empty:py-4">No match found.</BaseCombobox.Empty>
+            <BaseCombobox.Empty className="px-3 text-sm text-zinc-400 not-empty:py-4">{t("ui.noMatch", locale)}</BaseCombobox.Empty>
             <BaseCombobox.List className="min-h-0 overflow-y-auto p-1">
               {(option: ComboboxOption) => (
                 <BaseCombobox.Item

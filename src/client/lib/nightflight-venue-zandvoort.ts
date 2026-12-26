@@ -14,21 +14,20 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // The stand shapes, their colour, the board names and the pine belts are ours.
 //   1. Tarzan, turn 1 (a right-hander, 346 m). Wikipedia calls Tarzan and Hugenholtz "extreme banked corners" and gives no
 //      angle for Tarzan, so none is claimed. BUILT: 50 m stand, 7 rows, on the outside (left), 20 m behind the barrier.
-//   2. Hugenholtzbocht, turn 3 (a left-hander, 817 m), banked 19 degrees (Wikipedia). The road banking is in nightflight-track.
-//      BUILT: stand, 5 rows, on the outside (right), 18 m behind the barrier. 36 m long where it fits; `settle` finds no room at
-//      36 m here, so `stand` slides it up to 60 m along the road and shortens it (about 20 m in 2026).
-//   3. Arie Luyendyk bend, turn 14 (a right-hander, 3,714 m, the last corner), banked 18 degrees (Wikipedia). BUILT: 36 m stand,
-//      6 rows, on the outside (left), 18 m behind the barrier, the first of the stands that lead to the main straight.
-//   4. Main straight: Wikipedia says a grandstand was added along it in the 1999-2001 rebuild. BUILT: roofed stand, 14 rows,
-//      one block every 150 m of the longest straight, on the side away from the pit lane, 16 m behind the barrier.
-//   5. Dunes, pines and sea: the track lies "in the dunes north of Zandvoort, near the North Sea coast line" (Wikipedia). BUILT:
-//      dune ridges (`shape`, taller on the sea side), marram grass and scrub on them, a pine forest inland (`woods`; the pines
-//      are ours, Wikipedia does not name them), five Recipe G pine belts behind the barrier on the sea-side stretches, and the North Sea to the west
-//      (waterDeg 270 in the scenery table).
+//   2. Arie Luyendyk bend, turn 14 (a right-hander, 3,714 m, the last corner), banked 18 degrees (Wikipedia; the road banking is
+//      in nightflight-track). BUILT: 36 m stand, 6 rows, on the outside (left), 18 m behind the barrier.
+//   3. Main straight: Wikipedia says a grandstand was added along it in the 1999-2001 rebuild. BUILT: roofed stand, 14 rows,
+//      one block every 150 m of the longest straight (623 m), on the side away from the pit lane, 16 m behind the barrier.
+//   4. Dunes and pines: the track lies "in the dunes north of Zandvoort" (Wikipedia). BUILT: dune ridges (`shape`), marram grass
+//      and scrub on them, a pine forest inland (`woods`; Wikipedia does not name the pines, they are ours) and five Recipe G
+//      pine belts behind the barrier on the sea-side stretches the forest does not reach.
+//   5. Sea side: the circuit is "near the North Sea coast line" (Wikipedia). BUILT: the sea to the west (waterDeg 270 in the
+//      scenery table) and a taller, closer wall of dune crests on that side (`duneLift`).
+// Hugenholtzbocht (turn 3, banked 19 degrees per Wikipedia) has no stand of its own: the main straight runs close outside it, so `settle` finds no room.
 // Also ours, not a signature feature: boards on posts on the outside of turn 12, 3,150 to 3,190 m (Recipe E).
 // Crowds use buildStandCrowd (the helper of Recipe A), called once for all stands; the stand body is our own, in-file.
 // Behind the barrier, per 500 m of the 4,206 m lap: 0-500 main stand to about 230 m, stand at Tarzan, pine belt from 420; 500-1000
-// pine belt to 780, stand at Hugenholtz, pine belt from 900; 1000-1500 belt to 1150, then the forest from about 1,200 m; 1500-2500
+// pine belt to 780 and from 900; 1000-1500 belt to 1150, then the forest from about 1,200 m; 1500-2500
 // forest; 2500-3000 forest to 2,800 m, pine belt from 2,800; 3000-3500 belt to 3,040, boards at turn 12, belt 3,230-3,450; 3500-4000
 // pine belt 3,480-3,680, stand at turn 14, main stand from 3,815; 4000-4206 main stand. Layout 2026: corners and straights are read
 // from kit.circuit by number, so the scenery follows this season's telemetry. Nothing is in fixed world coordinates.
@@ -39,7 +38,6 @@ type Side = -1 | 1; // left, right
 interface Anchors {
   straight: [number, number]; // longest straight: start and end progress
   tarzan: number; // turn 1
-  hugenholtz: number; // turn 3
   luyendyk: number; // turn 14, the last corner
 }
 
@@ -50,7 +48,7 @@ function anchors(circuit: BuiltCircuit3D): Anchors {
   if (hit) return hit;
   const at = (num: number) => (circuit.corners.find((c) => c.number === num && !c.letter) ?? circuit.corners.find((c) => c.number === num))?.progress ?? NaN;
   const longest = circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((best, z) => (!best || z.lengthM > best.lengthM ? z : best), null);
-  const out: Anchors = { straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN], tarzan: at(1), hugenholtz: at(3), luyendyk: at(14) };
+  const out: Anchors = { straight: longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN], tarzan: at(1), luyendyk: at(14) };
   memo.set(circuit, out);
   return out;
 }
@@ -93,7 +91,7 @@ const duneLift = (x: number, z: number, d: number, circuit: BuiltCircuit3D) => {
 };
 /** Open ground by the track, as [from, to, metres]: the straight and the corners with stands. Forest beyond. */
 function openAreas(A: Anchors): Array<[number, number, number]> {
-  return [[A.straight[0], A.straight[1], 60], [A.tarzan - 0.012, A.tarzan + 0.012, 40], [A.hugenholtz - 0.01, A.hugenholtz + 0.01, 34], [A.luyendyk - 0.01, A.luyendyk + 0.01, 34]];
+  return [[A.straight[0], A.straight[1], 60], [A.tarzan - 0.012, A.tarzan + 0.012, 40], [A.luyendyk - 0.01, A.luyendyk + 0.01, 34]];
 }
 
 export const zandvoort: Venue = {
@@ -149,11 +147,9 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
   };
 
   /** A grandstand: rows step up and back from the barrier, orange seats, crowd on the rows. Local +z faces the track. */
-  const stand = (p0: number, side: Side, beyond: number, len0: number, rows: number, seats: THREE.Material, roof: boolean) => {
+  const stand = (p: number, side: Side, beyond: number, len: number, rows: number, seats: THREE.Material, roof: boolean) => {
     const going = 0.9, rise = 0.5, depth = rows * going, top = 1.4 + rows * rise;
-    // Where it does not fit, slide it along the road by up to 60 m, then shorten it, rather than drop it
-    let s: ReturnType<typeof settle> = null, len = len0;
-    for (let k = 0; k < 15 && !s; k++) { len = len0 * [1, 0.75, 0.55][k % 3]; s = settle(spot(p0 + [0, -30, 30, -60, 60][Math.floor(k / 3)] / L, side, beyond), len / 2, depth + 2); }
+    const s = settle(spot(p, side, beyond), len / 2, depth + 2);
     if (!s) return;
     // The ground beside the road may stand above the road (dunes, a rise): seat the stand on the higher of the road and the ground at its front and middle
     const base = Math.max(s.y, surface(s.x, s.z) + 0.3, surface(s.x - s.inX * depth / 2, s.z - s.inZ * depth / 2) + 0.3);
@@ -190,11 +186,9 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
   const grandSide: Side = pitSide < 0 ? 1 : -1;
   for (const p of straight) stand(p, grandSide, 16, 120, 14, orange, true);
 
-  // --- Tarzan (turn 1) and Hugenholtzbocht (turn 3), on the outside of each corner ---
+  // --- Tarzan (turn 1), on the outside. Hugenholtzbocht (turn 3) has no stand: its outside lies against the main straight and `settle` finds no room ---
   const tarzanSide = outside(1);
   if (Number.isFinite(A.tarzan) && tarzanSide) stand(A.tarzan, tarzanSide, 20, 50, 7, orange, false);
-  const hugSide = outside(3);
-  if (Number.isFinite(A.hugenholtz) && hugSide) stand(A.hugenholtz, hugSide, 18, 36, 5, orange, false);
   // --- Arie Luyendyk (turn 14), the last corner, on its outside ---
   const luyendykSide = outside(14);
   if (Number.isFinite(A.luyendyk) && luyendykSide) stand(A.luyendyk, luyendykSide, 18, 36, 6, orange, false);

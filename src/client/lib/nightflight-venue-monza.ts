@@ -21,8 +21,8 @@ import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 // [AF] https://forums.autosport.com/topic/53337-the-monza-banking : a visitor walked through the woods and climbed the
 //      banking at the exit of the Parabolica, with a view down the pit straight. One 2003 anecdote, so the exact place is ours.
 // Signature features. Each is built below with the recipe named; geometry, heights and colours are ours, not surveyed.
-// 1. Main straight grandstand with roof and crowd, opposite the pit lane, corners 11 to 1 (5173 m to 884 m). [W1] says the
-//    stands exist; their place is ours. Recipe A crowd (buildStandCrowd) on our own terrace ribbon (STANDS).
+// 1. Main straight grandstand with roof and crowd, opposite the pit lane, from about 290 m after corner 11 to corner 1
+//    (5460 m to 826 m; crowd within 160 m of the line). [W1] says the stands exist; their place is ours. Recipe A crowd (buildStandCrowd) on our own terrace ribbon (STANDS).
 // 2. Old oval banking behind the exit of corner 11 (from 5173 m). [W1] and [AF]. Concrete ramp ribbon in the technique of
 //    recipe B (a profile pulled along the lap); no recipe draws a bank. The weathered, mossy look is ours. The banking is
 //    NOT built behind Curva Grande: no source puts it there.
@@ -41,7 +41,7 @@ type Where = "pit" | "opp" | "out" | "both";
 /** Open ground beside the lap: corners from..to, which side, metres clear, tarmac car-park band [near, far]. */
 const OPEN: Array<{ from: number; to: number; where: Where; open: number; paved?: [number, number] }> = [
   { from: 11, to: 1, where: "pit", open: 150, paved: [60, 150] }, // pit complex and paddock car parks
-  { from: 11, to: 1, where: "opp", open: 60 }, // the far side of the main straight
+  { from: 11, to: 1, where: "opp", open: 72 }, // the far side of the main straight, clear of trees round the banking
   { from: 11, to: 11, where: "out", open: 170, paved: [55, 160] }, // car parks outside the Parabolica
   { from: 3, to: 3, where: "out", open: 50 },
   { from: 4, to: 5, where: "both", open: 40 },
@@ -49,9 +49,9 @@ const OPEN: Array<{ from: number; to: number; where: Where; open: number; paved?
   { from: 8, to: 10, where: "both", open: 45 },
 ];
 
-/** Stands: corners from..to, side, depth and height in metres; crowdM limits the crowd to that many metres either side of the line. The main grandstand faces the pit straight from across the track. */
-const STANDS: Array<{ from: number; to: number; where: "opp" | "out"; depth: number; height: number; roof?: boolean; crowdM?: number }> = [
-  { from: 11, to: 1, where: "opp", depth: 16, height: 13, roof: true, crowdM: 160 }, // crowd only within crowdM of the start line, to keep the people count down
+/** Stands: corners from..to, side, depth and height in metres; crowdM limits the crowd to that many metres either side of the line; after and before (lap fractions) trim the span. The main grandstand faces the pit straight from across the track. */
+const STANDS: Array<{ from: number; to: number; where: "opp" | "out"; depth: number; height: number; roof?: boolean; crowdM?: number; after?: number; before?: number }> = [
+  { from: 11, to: 1, where: "opp", depth: 16, height: 13, roof: true, crowdM: 160, after: 0.05, before: 0.01 }, // starts a lap fraction after corner 11 so the banking behind its exit stays in view; crowd only within crowdM of the start line, to keep the people count down
   { from: 11, to: 11, where: "out", depth: 12, height: 9 },
   { from: 3, to: 3, where: "out", depth: 8, height: 6 },
   { from: 8, to: 9, where: "out", depth: 8, height: 6 },
@@ -64,8 +64,8 @@ const BANK = {
   profile: [[24, -1], [30, 0.8], [38, 4], [46, 8.8], [53, 14.5], [57, 19.5], [58.2, 19.5], [58.2, -1]] as Array<[number, number]>,
 };
 
-/** Tree belts between corners, both sides: metres behind the barrier, metres between trees, tree height range, share of conifers. */
-const BELTS: Array<{ from: number; to: number; off: number; step: number; h: [number, number]; conifer?: number }> = [
+/** Tree belts between corners, both sides unless `opp` is set (then only opposite the pit lane): metres behind the barrier, metres between trees, tree height range, share of conifers. */
+const BELTS: Array<{ from: number; to: number; off: number; step: number; h: [number, number]; conifer?: number; opp?: boolean }> = [
   { from: 6, to: 7, off: 4, step: 8, h: [17, 23] }, // Lesmo oaks: Curva della Querce
   { from: 8, to: 10, off: 4, step: 9, h: [15, 20] }, // Ascari plane trees: Curva del Platano
   { from: 1, to: 3, off: 8, step: 14, h: [12, 18], conifer: 0.2 },
@@ -73,6 +73,7 @@ const BELTS: Array<{ from: number; to: number; off: number; step: number; h: [nu
   { from: 5, to: 6, off: 8, step: 14, h: [12, 18], conifer: 0.2 },
   { from: 7, to: 8, off: 8, step: 14, h: [12, 18], conifer: 0.2 },
   { from: 10, to: 11, off: 8, step: 14, h: [12, 18], conifer: 0.2 },
+  { from: 11, to: 1, off: 12, step: 30, h: [10, 14], opp: true }, // opposite the pits only, sparse so the banking stays in view
 ];
 
 let cached: { circuit: BuiltCircuit3D; pitSide: Side; corner: (k: number) => CircuitCorner3D | undefined } | null = null;
@@ -185,7 +186,7 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
   for (const s of STANDS) {
     const a0 = L.corner(s.from)?.progress, b0 = L.corner(s.to)?.progress;
     if (a0 === undefined || b0 === undefined) continue;
-    const pad = 0.006, start = wrap(a0 - pad), span = wrap(b0 + pad - start);
+    const pad = 0.006, start = wrap(a0 + (s.after ?? -pad)), span = wrap(b0 - (s.before ?? -pad) - start);
     const a = Math.round(start * n), count = Math.max(2, Math.round(span * n)), side = sideOf(circuit, s.where, s.from);
     // Stepped terraces: a riser and a tread per tier, from the track edge back to the rear wall
     const tiers = Math.max(3, Math.round(s.height / 1.4)), step = s.depth / tiers, rise = s.height / tiers;
@@ -248,7 +249,7 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
     const a = Math.round(wrap(pa - 0.004) * n), count = Math.round(wrap(pb + 0.004 - (pa - 0.004)) * n), skip = Math.max(1, Math.round(belt.step / 3));
     for (let r = 0; r <= count; r += skip) {
       const i = (a + r) % n, f = fine.frames[i];
-      for (const side of [-1, 1] as const) {
+      for (const side of belt.opp ? [sideOf(circuit, "opp", belt.from)] : ([-1, 1] as const)) {
         const u = gapAt(i, side) + belt.off + rand() * belt.off * 0.5, x = f.pos[0] + f.right[0] * side * u, z = f.pos[2] + f.right[2] * side * u;
         if (!clear(x, z, 3, 12)) continue;
         trees.push({ kind: belt.conifer && rand() < belt.conifer ? "conifer" : "broadleaf", x, y: ground(x, z).h - 0.15, z, height: belt.h[0] + rand() * (belt.h[1] - belt.h[0]), open: rand() < 0.3 });

@@ -5,6 +5,8 @@ import type { TiSessionInfo, TiWeather } from "@shared/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EChartBox } from "@/components/charts/EChartBox";
+import { sessionTitle, t, formatNumber } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { useIsMobile } from "@/hooks/useViewport";
 import {
   cleanTempSeries,
@@ -28,6 +30,8 @@ export function WeatherChart({
   activeSession,
   loading = false,
 }: WeatherChartProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  const session = sessionTitle(activeSession, locale);
   const isMobile = useIsMobile();
   const sessionStartSec = toNum(sessionInfo?.session_start_time);
   const trimThreshold =
@@ -128,7 +132,7 @@ export function WeatherChart({
           label: {
             show: true,
             position: "insideEndTop" as const,
-            formatter: isRaceLike ? "Lights Out" : "Session Start",
+            formatter: isRaceLike ? t("wx.lightsOut", locale) : t("wx.sessionStart", locale),
             color: "#fca5a5",
             fontSize: 9,
             fontWeight: 700,
@@ -146,7 +150,7 @@ export function WeatherChart({
     // Only include Rainfall series & legend entry when rain actually occurred
     if (summary.hasRain) {
       seriesList.push({
-        name: "Rainfall",
+        name: t("wx.rainfall", locale),
         type: "bar",
         yAxisIndex: 1,
         barWidth: "95%",
@@ -160,7 +164,7 @@ export function WeatherChart({
 
     seriesList.push(
       {
-        name: "Track Temp",
+        name: t("wx.trackTemp", locale),
         type: "line",
         yAxisIndex: 0,
         smooth: 0.25,
@@ -185,7 +189,7 @@ export function WeatherChart({
         z: 3,
       },
       {
-        name: "Air Temp",
+        name: t("wx.airTemp", locale),
         type: "line",
         yAxisIndex: 0,
         smooth: 0.25,
@@ -221,14 +225,14 @@ export function WeatherChart({
           if (!s) return "";
           return `<div style="min-width:190px;line-height:1.6;">
             <div style="font-weight:700;margin-bottom:5px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,0.1);font-family:'Chakra Petch',sans-serif;">
-              Session T+${s.timeLabel}
+              ${t("wx.tipTitle", locale, { t: s.timeLabel })}
             </div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#fb923c;">Track Temp</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;">${s.trackTemp != null ? `${s.trackTemp.toFixed(1)}°C` : "—"}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#38bdf8;">Air Temp</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;">${s.airTemp != null ? `${s.airTemp.toFixed(1)}°C` : "—"}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Humidity</span><span style="font-family:'Chakra Petch',sans-serif;">${s.humidity != null ? `${Math.round(s.humidity)}%` : "—"}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Wind</span><span style="font-family:'Chakra Petch',sans-serif;">${s.windSpeed != null ? `${s.windSpeed.toFixed(1)} m/s` : "—"}${s.windDir != null ? ` (${Math.round(s.windDir)}°)` : ""}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Pressure</span><span style="font-family:'Chakra Petch',sans-serif;">${s.pressure != null ? `${s.pressure.toFixed(0)} hPa` : "—"}</span></div>
-            <div style="display:flex;justify-content:space-between;"><span style="color:#60a5fa;">Rainfall</span><span style="font-family:'Chakra Petch',sans-serif;color:${s.rain ? "#60a5fa" : "#4ade80"};">${s.rain ? "WET / RAIN" : "DRY"}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#fb923c;">${t("wx.trackTemp", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;">${s.trackTemp != null ? `${formatNumber(s.trackTemp, 1, locale)}°C` : "—"}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#38bdf8;">${t("wx.airTemp", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;">${s.airTemp != null ? `${formatNumber(s.airTemp, 1, locale)}°C` : "—"}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("wx.humidity", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${s.humidity != null ? `${Math.round(s.humidity)}%` : "—"}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("wx.wind", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${s.windSpeed != null ? `${formatNumber(s.windSpeed, 1, locale)} m/s` : "—"}${s.windDir != null ? ` (${Math.round(s.windDir)}°)` : ""}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("wx.pressure", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${s.pressure != null ? `${s.pressure.toFixed(0)} hPa` : "—"}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#60a5fa;">${t("wx.rainfall", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;color:${s.rain ? "#60a5fa" : "#4ade80"};">${s.rain ? t("wx.wetRain", locale) : t("wx.dryTip", locale)}</span></div>
           </div>`;
         },
       },
@@ -283,7 +287,7 @@ export function WeatherChart({
       ],
       series: seriesList,
     };
-  }, [parsedSamples, summary.hasRain, lightsOutLabel, isRaceLike, isMobile]);
+  }, [parsedSamples, summary.hasRain, lightsOutLabel, isRaceLike, isMobile, locale]);
 
   return (
     <Card className="flex h-full flex-col">
@@ -291,24 +295,24 @@ export function WeatherChart({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Thermometer className="h-4 w-4 text-orange-400" />
-            <CardTitle>Weather &amp; Track Temperature</CardTitle>
+            <CardTitle>{t("wx.title", locale)}</CardTitle>
             {summary.hasRain ? (
               <Badge
                 variant="primary"
                 className="border-blue-500/35 bg-blue-500/20 text-blue-200"
               >
                 <CloudRain className="h-3 w-3" />
-                Rain
+                {t("wx.rain", locale)}
               </Badge>
             ) : (
               <Badge variant="success">
                 <Sun className="h-3 w-3" />
-                Dry
+                {t("wx.dry", locale)}
               </Badge>
             )}
           </div>
           <CardDescription>
-            Track and air temperature during the {activeSession.toLowerCase()}{lightsOutLabel ? `, with the ${isRaceLike ? "lights-out" : "start"} moment marked` : ""}.
+            {t("wx.desc", locale, { session: session.toLowerCase(), marker: lightsOutLabel ? t(isRaceLike ? "wx.markerLights" : "wx.markerStart", locale) : "" })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -318,51 +322,51 @@ export function WeatherChart({
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
             <div className="text-xs text-zinc-500">
-              Track Temp
+              {t("wx.trackTemp", locale)}
             </div>
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-orange-300">
-              {summary.avgTrackTemp != null ? `${summary.avgTrackTemp.toFixed(1)}°C` : "—"}
+              {summary.avgTrackTemp != null ? `${formatNumber(summary.avgTrackTemp, 1, locale)}°C` : "—"}
             </div>
             {summary.minTrackTemp != null && summary.maxTrackTemp != null && (
               <div className="font-mono text-xs text-zinc-500">
-                {summary.minTrackTemp.toFixed(1)}–{summary.maxTrackTemp.toFixed(1)}°C
+                {formatNumber(summary.minTrackTemp, 1, locale)}–{formatNumber(summary.maxTrackTemp, 1, locale)}°C
               </div>
             )}
           </div>
           <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
             <div className="text-xs text-zinc-500">
-              Air Temp
+              {t("wx.airTemp", locale)}
             </div>
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-sky-300">
-              {summary.avgAirTemp != null ? `${summary.avgAirTemp.toFixed(1)}°C` : "—"}
+              {summary.avgAirTemp != null ? `${formatNumber(summary.avgAirTemp, 1, locale)}°C` : "—"}
             </div>
-            <div className="font-mono text-xs text-zinc-500">Average</div>
+            <div className="font-mono text-xs text-zinc-500">{t("wx.average", locale)}</div>
           </div>
           <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
             <div className="flex items-center gap-1 text-xs text-zinc-500">
               <Droplets className="h-3 w-3 text-cyan-400" />
-              Humidity
+              {t("wx.humidity", locale)}
             </div>
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-zinc-100">
               {summary.avgHumidity != null ? `${Math.round(summary.avgHumidity)}%` : "—"}
             </div>
-            <div className="font-mono text-xs text-zinc-500">Relative</div>
+            <div className="font-mono text-xs text-zinc-500">{t("wx.relative", locale)}</div>
           </div>
           <div className="rounded-lg border border-white/[0.06] bg-surface-raised px-3 py-2">
             <div className="flex items-center gap-1 text-xs text-zinc-500">
               <Wind className="h-3 w-3 text-zinc-400" />
-              Peak Wind
+              {t("wx.peakWind", locale)}
             </div>
             <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-zinc-100">
-              {summary.maxWindSpeed != null ? `${summary.maxWindSpeed.toFixed(1)} m/s` : "—"}
+              {summary.maxWindSpeed != null ? `${formatNumber(summary.maxWindSpeed, 1, locale)} m/s` : "—"}
             </div>
-            <div className="font-mono text-xs text-zinc-500">Strongest gust</div>
+            <div className="font-mono text-xs text-zinc-500">{t("wx.gust", locale)}</div>
           </div>
         </div>
 
         {!loading && parsedSamples.length === 0 ? (
           <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
-            Weather telemetry stream is not available for {activeSession}.
+            {t("wx.none", locale, { session })}
           </div>
         ) : (
           <div className="flex-1">

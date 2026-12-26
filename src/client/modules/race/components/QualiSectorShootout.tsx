@@ -26,6 +26,8 @@ import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { ReuiSelect, type SelectOption } from "@/components/ui/select";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { cn, formatLapTime } from "@/lib/utils";
+import { formatNumber, intlLocale, t, type Locale } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { DriverMeta, ParsedLap } from "./race-utils";
 
 // ============================================================
@@ -118,7 +120,7 @@ function classifySectorStatus(
   return "yellow";
 }
 
-function getSectorStatusColor(status: SectorStatus): {
+function getSectorStatusColor(status: SectorStatus, locale: Locale): {
   text: string;
   dot: string;
   bar: string;
@@ -129,7 +131,7 @@ function getSectorStatusColor(status: SectorStatus): {
       text: "text-purple-300",
       dot: "#A855F7",
       bar: "#A855F7",
-      label: "Overall Best",
+      label: t("qss.overall", locale),
     };
   }
   if (status === "green") {
@@ -137,21 +139,21 @@ function getSectorStatusColor(status: SectorStatus): {
       text: "text-emerald-300",
       dot: "#22C55E",
       bar: "#22C55E",
-      label: "Personal Best",
+      label: t("qss.pb", locale),
     };
   }
   return {
     text: "text-amber-300",
     dot: "#EAB308",
     bar: "#EAB308",
-    label: "Slower",
+    label: t("qss.slower", locale),
   };
 }
 
-function formatCompactDelta(delta: number): string {
-  if (Math.abs(delta) < 0.0005) return "0.000s";
+function formatCompactDelta(delta: number, locale: Locale): string {
+  if (Math.abs(delta) < 0.0005) return `${formatNumber(0, 3, locale)}s`;
   const sign = delta > 0 ? "+" : "-";
-  return `${sign}${Math.abs(delta).toFixed(3)}s`;
+  return `${sign}${formatNumber(Math.abs(delta), 3, locale)}s`;
 }
 
 // ============================================================
@@ -165,13 +167,14 @@ function LapTimeDisplay({
   seconds: number;
   className?: string;
 }) {
+  const locale = useSlipstreamStore((s) => s.language);
   const { mins, rem } = splitLapParts(seconds);
   return (
     <NumberFlowGroup>
       <span className={cn("inline-flex items-baseline font-mono tabular-nums", className)}>
         {mins > 0 && (
           <>
-            <NumberFlow value={mins} respectMotionPreference />
+            <NumberFlow value={mins} locales={intlLocale(locale)} respectMotionPreference />
             <span>:</span>
           </>
         )}
@@ -183,6 +186,7 @@ function LapTimeDisplay({
             maximumFractionDigits: 3,
           }}
           suffix={mins > 0 ? undefined : "s"}
+          locales={intlLocale(locale)}
           respectMotionPreference
         />
       </span>
@@ -199,6 +203,7 @@ function DeltaFlowBadge({
   compact?: boolean;
   className?: string;
 }) {
+  const locale = useSlipstreamStore((s) => s.language);
   const isTied = Math.abs(delta) < 0.0005;
   const isAhead = delta <= -0.0005;
   const normalizedVal = isTied ? 0 : delta;
@@ -224,6 +229,7 @@ function DeltaFlowBadge({
           maximumFractionDigits: 3,
         }}
         suffix="s"
+        locales={intlLocale(locale)}
         respectMotionPreference
       />
     </span>
@@ -304,6 +310,8 @@ export function QualiSectorShootout({
   driverMap,
   entrantByCode,
 }: QualiSectorShootoutProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  const zeroClock = `0:00${formatNumber(0, 3, locale).slice(1)}`;
   const prefersReducedMotion = usePrefersReducedMotion();
   const isMobile = useIsMobile();
 
@@ -581,7 +589,7 @@ export function QualiSectorShootout({
           ? Math.min(pairDrivers[0].displayLapSec, pairDrivers[1].displayLapSec)
           : simTime;
         clockRef.current.textContent =
-          displayClockSec <= 0.0005 ? "0:00.000" : formatLapTime(displayClockSec);
+          displayClockSec <= 0.0005 ? zeroClock : formatLapTime(displayClockSec, locale);
       }
 
       for (let dIdx = 0; dIdx < 2; dIdx++) {
@@ -684,7 +692,7 @@ export function QualiSectorShootout({
             ? Math.min(pairDrivers[0].displayLapSec, pairDrivers[1].displayLapSec)
             : (elapsedMsRef.current / SHOOTOUT_DURATION_MS) * maxTotalSec;
         clockRef.current.textContent =
-          displayClockSec <= 0.0005 ? "0:00.000" : formatLapTime(displayClockSec);
+          displayClockSec <= 0.0005 ? zeroClock : formatLapTime(displayClockSec, locale);
       }
       return;
     }
@@ -791,10 +799,10 @@ export function QualiSectorShootout({
       drivers.map((d) => ({
         value: d.code,
         dotColor: d.teamColor,
-        label: `P${d.positionText} · ${d.code} · ${formatLapTime(d.displayLapSec)}`,
+        label: `P${d.positionText} · ${d.code} · ${formatLapTime(d.displayLapSec, locale)}`,
         sublabel: d.qualiSegment ? `L${d.lapNumber} · ${d.qualiSegment}` : `L${d.lapNumber}`,
       })),
-    [drivers],
+    [drivers, locale],
   );
 
   // Handlers
@@ -982,7 +990,7 @@ export function QualiSectorShootout({
 
   return (
     <section
-      aria-label="Qualifying Sector Shootout"
+      aria-label={t("qss.title", locale)}
       className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-surface-sunken shadow-lg shadow-black/40"
     >
       <style>{SHOOTOUT_STYLES}</style>
@@ -1001,7 +1009,7 @@ export function QualiSectorShootout({
               <Flag className="h-3.5 w-3.5" />
             </span>
             <h3 className="font-display text-xs font-semibold tracking-tight text-zinc-100 sm:text-sm">
-              {isSprintQuali ? "Sprint Qualifying Sector Shootout" : "Qualifying Sector Shootout"}
+              {isSprintQuali ? t("qss.titleSprint", locale) : t("qss.title", locale)}
             </h3>
             {activeSegmentLabel ? (
               <Badge
@@ -1015,7 +1023,7 @@ export function QualiSectorShootout({
                 variant="outline"
                 className="border-white/10 bg-white/[0.03] py-0 font-mono text-xs text-zinc-400"
               >
-                H2H FLYING LAP
+                {t("qss.h2h", locale)}
               </Badge>
             )}
 
@@ -1038,7 +1046,7 @@ export function QualiSectorShootout({
               to={telemetryUrl}
               className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/12 bg-surface-raised px-2.5 text-xs font-medium text-zinc-200 transition hover:border-purple-400/45 hover:bg-surface-raised hover:text-white"
             >
-              <span>Inspect in Telemetry Lab</span>
+              <span>{t("qss.inspect", locale)}</span>
               <ArrowUpRight className="h-3 w-3 text-purple-300" />
             </Link>
 
@@ -1046,7 +1054,7 @@ export function QualiSectorShootout({
               type="button"
               onClick={handleToggleCollapse}
               aria-expanded={isExpanded}
-              aria-label={isExpanded ? "Collapse sector shootout" : "Expand sector shootout"}
+              aria-label={isExpanded ? t("qss.collapse", locale) : t("qss.expand", locale)}
               className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-white/10 bg-surface-raised text-zinc-400 transition hover:border-white/20 hover:text-zinc-100"
             >
               {isExpanded ? (
@@ -1069,10 +1077,10 @@ export function QualiSectorShootout({
                 />
                 <span className="font-bold text-zinc-100">{driverA.code}</span>
                 <span className="tabular-nums text-zinc-400">
-                  {formatLapTime(driverA.displayLapSec)}
+                  {formatLapTime(driverA.displayLapSec, locale)}
                 </span>
               </span>
-              <span className="text-zinc-600">vs</span>
+              <span className="text-zinc-600">{t("qss.vs", locale)}</span>
               <span className="inline-flex items-center gap-1.5">
                 <span
                   className="h-2 w-2 rounded-full"
@@ -1080,7 +1088,7 @@ export function QualiSectorShootout({
                 />
                 <span className="font-bold text-zinc-100">{driverB.code}</span>
                 <span className="tabular-nums text-zinc-400">
-                  {formatLapTime(driverB.displayLapSec)}
+                  {formatLapTime(driverB.displayLapSec, locale)}
                 </span>
               </span>
             </div>
@@ -1099,7 +1107,7 @@ export function QualiSectorShootout({
                     value={driverA.code}
                     onValueChange={handleSelectDriverA}
                     options={selectOptions}
-                    ariaLabel="Select Driver A for qualifying sector shootout"
+                    ariaLabel={t("qss.selectA", locale)}
                     className="min-w-0 flex-1 font-mono text-xs sm:w-[205px] sm:flex-none"
                   />
                   <Button
@@ -1107,8 +1115,8 @@ export function QualiSectorShootout({
                     variant="secondary"
                     size="icon"
                     onClick={handleSwapDrivers}
-                    title="Swap Driver A & Driver B"
-                    aria-label="Swap drivers"
+                    title={t("qss.swapTitle", locale)}
+                    aria-label={t("qss.swapAria", locale)}
                     className="h-9 w-9 shrink-0 sm:h-8 sm:w-8"
                   >
                     <ArrowLeftRight className="h-3.5 w-3.5 text-zinc-300" />
@@ -1119,7 +1127,7 @@ export function QualiSectorShootout({
                   value={driverB.code}
                   onValueChange={handleSelectDriverB}
                   options={selectOptions}
-                  ariaLabel="Select Driver B for qualifying sector shootout"
+                  ariaLabel={t("qss.selectB", locale)}
                   className="w-full min-w-0 font-mono text-xs sm:w-[205px]"
                 />
               </div>
@@ -1139,17 +1147,17 @@ export function QualiSectorShootout({
                   {playbackStatus === "playing" ? (
                     <>
                       <Pause className="h-3.5 w-3.5" />
-                      <span>Pause</span>
+                      <span>{t("qss.pause", locale)}</span>
                     </>
                   ) : playbackStatus === "paused" ? (
                     <>
                       <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>Resume</span>
+                      <span>{t("qss.resume", locale)}</span>
                     </>
                   ) : (
                     <>
                       <Play className="h-3.5 w-3.5 fill-current" />
-                      <span>Replay Shootout</span>
+                      <span>{t("qss.replay", locale)}</span>
                     </>
                   )}
                 </Button>
@@ -1160,8 +1168,8 @@ export function QualiSectorShootout({
                     variant="secondary"
                     size="icon"
                     onClick={triggerReplay}
-                    title="Restart shootout from S1"
-                    aria-label="Restart shootout"
+                    title={t("qss.restartTitle", locale)}
+                    aria-label={t("qss.restartAria", locale)}
                     className="h-8 w-8 shrink-0"
                   >
                     <RotateCcw className="h-3.5 w-3.5 text-zinc-300" />
@@ -1173,7 +1181,7 @@ export function QualiSectorShootout({
             {/* Proportional Sector Column Header Strip (Desktop aligned with tracks) */}
             <div className="hidden items-center gap-3 px-3 md:flex">
               <div className="w-[156px] shrink-0 text-xs text-zinc-500">
-                Driver · Lap
+                {t("qss.driverLap", locale)}
               </div>
               <div
                 className="grid min-w-0 flex-1 gap-2"
@@ -1194,7 +1202,7 @@ export function QualiSectorShootout({
                       className="flex items-center justify-between gap-1 border-b border-white/[0.06] pb-1 font-mono text-xs"
                     >
                       <span className="font-semibold tracking-wider text-zinc-400">
-                        SECTOR {sec.label.slice(1)}
+                        {t("qss.sector", locale, { n: sec.label.slice(1) })}
                       </span>
                       {sec.done ? (
                         winnerCode ? (
@@ -1205,21 +1213,21 @@ export function QualiSectorShootout({
                             />
                             <span className="font-bold text-zinc-200">{winnerCode}</span>
                             <span className="text-emerald-400">
-                              -{Math.abs(sec.deltaA).toFixed(3)}s
+                              -{formatNumber(Math.abs(sec.deltaA), 3, locale)}s
                             </span>
                           </span>
                         ) : (
-                          <span className="text-zinc-400">EVEN</span>
+                          <span className="text-zinc-400">{t("qss.even", locale)}</span>
                         )
                       ) : (
-                        <span className="text-zinc-600">LIVE</span>
+                        <span className="text-zinc-600">{t("qss.live", locale)}</span>
                       )}
                     </div>
                   );
                 })}
               </div>
               <div className="w-[116px] shrink-0 text-right text-xs text-zinc-500">
-                Finish · Gap
+                {t("qss.finishGap", locale)}
               </div>
             </div>
 
@@ -1341,7 +1349,7 @@ export function QualiSectorShootout({
                               <span className="truncate">{driver.teamName}</span>
                               {lane.isTeammateSecondary && (
                                 <span className="shrink-0 rounded border border-amber-400/35 bg-amber-400/10 px-1 font-mono text-xs font-semibold text-amber-300">
-                                  T-CAM
+                                  {t("qss.teammate", locale)}
                                 </span>
                               )}
                             </div>
@@ -1364,7 +1372,7 @@ export function QualiSectorShootout({
                             />
                           ) : (
                             <span className="font-mono text-xs tabular-nums text-zinc-600">
-                              0:00.000
+                              {zeroClock}
                             </span>
                           )}
                           {activeGapDelta != null ? (
@@ -1381,7 +1389,7 @@ export function QualiSectorShootout({
                         style={{ gridTemplateColumns: sectorGridTemplate }}
                       >
                         {sectors.map((sec) => {
-                          const statusStyle = getSectorStatusColor(sec.status);
+                          const statusStyle = getSectorStatusColor(sec.status, locale);
                           const isPurpleStamped = sec.stamped && sec.status === "purple";
 
                           return (
@@ -1419,6 +1427,7 @@ export function QualiSectorShootout({
                                           minimumFractionDigits: 3,
                                           maximumFractionDigits: 3,
                                         }}
+                                        locales={intlLocale(locale)}
                                         respectMotionPreference
                                       />
                                     </span>
@@ -1472,7 +1481,7 @@ export function QualiSectorShootout({
                               {sec.miniCodes.length > 0 ? (
                                 <div
                                   className="flex h-2.5 w-full items-center gap-[1.5px] sm:gap-[2px]"
-                                  aria-label={`${driver.code} ${sec.label} mini-sectors`}
+                                  aria-label={t("qss.miniAria", locale, { code: driver.code, sector: sec.label })}
                                 >
                                   {sec.miniCodes.map((code, blockIdx) => {
                                     const spec =
@@ -1532,14 +1541,14 @@ export function QualiSectorShootout({
                             />
                           ) : (
                             <span className="font-mono text-sm tabular-nums text-zinc-600">
-                              0:00.000
+                              {zeroClock}
                             </span>
                           )}
                         </div>
                         {activeGapDelta != null ? (
                           <DeltaFlowBadge delta={activeGapDelta} compact />
                         ) : (
-                          <span className="font-mono text-xs text-zinc-600">Awaiting S1</span>
+                          <span className="font-mono text-xs text-zinc-600">{t("qss.awaiting", locale)}</span>
                         )}
                       </div>
                     </div>
@@ -1553,15 +1562,15 @@ export function QualiSectorShootout({
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1">
                   <span className="h-2 w-2 rounded-[2px] bg-[#A855F7] shadow-[0_0_6px_rgba(168,85,247,0.65)]" />
-                  <span>{hasAnyMiniSectors ? "Session Best" : "Purple Sector"}</span>
+                  <span>{hasAnyMiniSectors ? t("qss.sessionBest", locale) : t("qss.purpleSector", locale)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="h-2 w-2 rounded-[2px] bg-[#22C55E]" />
-                  <span>Personal Best</span>
+                  <span>{t("qss.pb", locale)}</span>
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="h-2 w-2 rounded-[2px] bg-[#EAB308]" />
-                  <span>Slower</span>
+                  <span>{t("qss.slower", locale)}</span>
                 </span>
               </div>
 
@@ -1571,21 +1580,21 @@ export function QualiSectorShootout({
                     {(driverA.purpleSectorCount > 0 || driverB.purpleSectorCount > 0) &&
                       !isMobile && (
                         <span
-                          title={`${driverA.code}: ${driverA.purpleMiniCount} purple mini-sectors · ${driverB.code}: ${driverB.purpleMiniCount} purple mini-sectors`}
+                          title={t("qss.purpleTip", locale, { a: driverA.code, an: driverA.purpleMiniCount, b: driverB.code, bn: driverB.purpleMiniCount })}
                           className="inline-flex items-center gap-1 rounded border border-purple-500/30 bg-purple-500/10 px-1.5 py-0.5 text-purple-200"
                         >
                           <Sparkles className="h-2.5 w-2.5" />
                           <span>
                             {driverA.purpleSectorCount >= driverB.purpleSectorCount
-                              ? `${driverA.code} ${driverA.purpleSectorCount}× Purple S`
-                              : `${driverB.code} ${driverB.purpleSectorCount}× Purple S`}
+                              ? t("qss.purpleCount", locale, { code: driverA.code, n: driverA.purpleSectorCount })
+                              : t("qss.purpleCount", locale, { code: driverB.code, n: driverB.purpleSectorCount })}
                           </span>
                         </span>
                       )}
                     <span className="inline-flex items-center gap-1.5 rounded border border-white/10 bg-surface-raised px-2 py-0.5 text-zinc-200">
-                      <span className="text-zinc-500">MARGIN</span>
+                      <span className="text-zinc-500">{t("qss.margin", locale)}</span>
                       {absFinalGap < 0.0005 ? (
-                        <span className="font-bold text-zinc-100">DEAD HEAT (0.000s)</span>
+                        <span className="font-bold text-zinc-100">{t("qss.deadHeat", locale, { v: formatNumber(0, 3, locale) })}</span>
                       ) : (
                         <>
                           <span
@@ -1600,7 +1609,7 @@ export function QualiSectorShootout({
                             {winnerIsA ? driverA.code : driverB.code}
                           </span>
                           <span className="font-bold tabular-nums text-emerald-400">
-                            {formatCompactDelta(-absFinalGap)}
+                            {formatCompactDelta(-absFinalGap, locale)}
                           </span>
                         </>
                       )}
@@ -1609,8 +1618,8 @@ export function QualiSectorShootout({
                 ) : (
                   <span className="text-zinc-500">
                     {playbackStatus === "paused"
-                      ? "Shootout paused — press Resume"
-                      : <><DataOriginBadge origin="simulated" className="mr-1.5" />Simulating proportional S1 → S2 → S3 telemetry…</>}
+                      ? t("qss.paused", locale)
+                      : <><DataOriginBadge origin="simulated" className="mr-1.5" />{t("qss.simulating", locale)}</>}
                   </span>
                 )}
               </div>

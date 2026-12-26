@@ -4,6 +4,8 @@ import type { TiRcmRaw } from "@shared/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { rcmBadge, sessionTitle, t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   formatUtcTimeShort,
   parseRcmMessages,
@@ -46,6 +48,8 @@ export function RaceControlPanel({
   driverMap,
   loading = false,
 }: RaceControlPanelProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  const session = sessionTitle(activeSession, locale);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RcmFilter>("IMPORTANT");
 
@@ -117,12 +121,12 @@ export function RaceControlPanel({
   }, [rows]);
 
   const filterButtons: Array<{ id: RcmFilter; label: string; count: number }> = [
-    { id: "IMPORTANT", label: "Important", count: counts.important },
-    { id: "ALL", label: "All", count: counts.all },
-    { id: "FLAGS", label: "Flags", count: counts.flags },
-    { id: "SC", label: "SC / VSC", count: counts.sc },
-    { id: "STEWARDS", label: "Stewards", count: counts.stewards },
-    { id: "TRACK_LIMITS", label: "Track Limits", count: counts.trackLimits },
+    { id: "IMPORTANT", label: t("rc.filter.important", locale), count: counts.important },
+    { id: "ALL", label: t("rc.filter.all", locale), count: counts.all },
+    { id: "FLAGS", label: t("rc.filter.flags", locale), count: counts.flags },
+    { id: "SC", label: t("rc.filter.sc", locale), count: counts.sc },
+    { id: "STEWARDS", label: t("rc.filter.stewards", locale), count: counts.stewards },
+    { id: "TRACK_LIMITS", label: t("rc.filter.trackLimits", locale), count: counts.trackLimits },
   ];
 
   return (
@@ -131,15 +135,15 @@ export function RaceControlPanel({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <RadioTower className="h-4 w-4 text-amber-400" />
-            <CardTitle>FIA Race Control Feed</CardTitle>
+            <CardTitle>{t("rc.title", locale)}</CardTitle>
             {rows.length > 0 && (
               <Badge variant="mono" className="text-xs">
-                {filtered.length}/{rows.length} Messages
+                {t("rc.count", locale, { shown: filtered.length, total: rows.length })}
               </Badge>
             )}
           </div>
           <CardDescription>
-            Chronological steward notes, flags, Safety Car deployments, and track-limit deletions in {activeSession}.
+            {t("rc.desc", locale, { session })}
           </CardDescription>
         </div>
       </CardHeader>
@@ -153,14 +157,14 @@ export function RaceControlPanel({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search message, car #, driver, turn, penalty..."
+              placeholder={t("rc.search", locale)}
               className="h-8 w-full rounded-lg border border-white/10 bg-surface-sunken pl-8 pr-7 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-red-500/50 focus:outline-none"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Clear search"
+                aria-label={t("rc.clearSearch", locale)}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
@@ -200,10 +204,10 @@ export function RaceControlPanel({
             <Flag className="h-5 w-5 text-zinc-600" />
             <p className="text-xs text-zinc-400">
               {rows.length === 0
-                ? `No Race Control messages recorded for ${activeSession}.`
+                ? t("rc.empty.none", locale, { session })
                 : filter === "IMPORTANT" && !query.trim()
-                  ? "No important messages in this session. Choose All to see every notice."
-                  : "No Race Control messages match your filter."}
+                  ? t("rc.empty.important", locale)
+                  : t("rc.empty.filter", locale)}
             </p>
           </div>
         ) : (
@@ -225,14 +229,14 @@ export function RaceControlPanel({
                           BADGE_STYLE[row.badgeType],
                         )}
                       >
-                        {row.badgeType}
+                        {rcmBadge(row.badgeType, locale)}
                       </span>
                       {row.lap != null &&
                         (row.lap >= 1 ? (
                           <ReplayLapLink lap={row.lap} />
                         ) : (
                           <Badge variant="mono" className="py-0 text-xs">
-                            Pre-Race
+                            {t("rc.preRace", locale)}
                           </Badge>
                         ))}
                       {row.sector != null && (
@@ -240,7 +244,7 @@ export function RaceControlPanel({
                           variant="outline"
                           className="py-0 font-mono text-xs text-zinc-400"
                         >
-                          Sector {row.sector}
+                          {t("rc.sector", locale, { n: row.sector })}
                         </Badge>
                       )}
                       {row.driverNumber && (
@@ -248,7 +252,7 @@ export function RaceControlPanel({
                           variant="outline"
                           className="py-0 font-mono text-xs text-zinc-300"
                         >
-                          Car #{row.driverNumber}
+                          {t("rc.car", locale, { n: row.driverNumber })}
                           {matchedDrv ? ` · ${matchedDrv.code}` : ""}
                         </Badge>
                       )}

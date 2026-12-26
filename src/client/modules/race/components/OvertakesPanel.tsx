@@ -8,6 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { cn } from "@/lib/utils";
+import { sessionTitle, t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   buildCategoryMarkAreaData,
   isRaceLikeSession,
@@ -54,6 +56,8 @@ export function OvertakesPanel({
   activeSession,
   loading = false,
 }: OvertakesPanelProps) {
+  const locale = useSlipstreamStore((s) => s.language);
+  const session = sessionTitle(activeSession, locale);
   const [excludeLap1, setExcludeLap1] = useState(false);
   const [sortBy, setSortBy] = useState<LeaderboardSort>("net");
   const [hoveredHotspot, setHoveredHotspot] = useState<HotspotPin | null>(null);
@@ -279,7 +283,7 @@ export function OvertakesPanel({
           if (!p) return "";
           return `<div style="font-family:'Chakra Petch',sans-serif;">
             <span style="color:#8b92a5;">Lap ${p.axisValue}:</span>
-            <span style="font-weight:700;color:#4ade80;margin-left:6px;">${p.value ?? 0} passes</span>
+            <span style="font-weight:700;color:#4ade80;margin-left:6px;">${t("ot.passes", locale, { n: p.value ?? 0 })}</span>
           </div>`;
         },
       },
@@ -313,7 +317,7 @@ export function OvertakesPanel({
       },
       series: [
         {
-          name: "Overtakes",
+          name: t("race.overtakes", locale),
           type: "bar",
           data: counts,
           barMaxWidth: 16,
@@ -327,7 +331,7 @@ export function OvertakesPanel({
         },
       ],
     };
-  }, [activeStats, totalLaps, trackStatusBands]);
+  }, [activeStats, totalLaps, trackStatusBands, locale]);
 
   const totalSectorPasses =
     activeStats.perSector.s1 +
@@ -336,9 +340,9 @@ export function OvertakesPanel({
     activeStats.perSector.start;
 
   const sectorPills = [
-    { id: "S1", label: "Sector 1", count: activeStats.perSector.s1, accent: "text-red-300 border-red-500/25 bg-red-500/10" },
-    { id: "S2", label: "Sector 2", count: activeStats.perSector.s2, accent: "text-sky-300 border-sky-500/25 bg-sky-500/10" },
-    { id: "S3", label: "Sector 3", count: activeStats.perSector.s3, accent: "text-amber-300 border-amber-500/25 bg-amber-500/10" },
+    { id: "S1", label: t("rc.sector", locale, { n: 1 }), count: activeStats.perSector.s1, accent: "text-red-300 border-red-500/25 bg-red-500/10" },
+    { id: "S2", label: t("rc.sector", locale, { n: 2 }), count: activeStats.perSector.s2, accent: "text-sky-300 border-sky-500/25 bg-sky-500/10" },
+    { id: "S3", label: t("rc.sector", locale, { n: 3 }), count: activeStats.perSector.s3, accent: "text-amber-300 border-amber-500/25 bg-amber-500/10" },
   ];
 
   const hasAnyOvertakes = parsedOvertakes.events.length > 0;
@@ -349,12 +353,12 @@ export function OvertakesPanel({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <ArrowRightLeft className="h-4 w-4 text-emerald-400" />
-            <CardTitle>Overtakes &amp; Passing Zones</CardTitle>
+            <CardTitle>{t("ot.title", locale)}</CardTitle>
           </div>
           <CardDescription>
-            {activeStats.events.length} on-track passes
-            {peakLap ? `, busiest on lap ${peakLap.lap} (${peakLap.count})` : ""}
-            {parsedOvertakes.pitUndercutEvents.length > 0 ? `. ${parsedOvertakes.pitUndercutEvents.length} passes made through pit stops are not counted.` : "."}
+            {t("ot.descMain", locale, { n: activeStats.events.length })}
+            {peakLap ? t("ot.descPeak", locale, { lap: peakLap.lap, count: peakLap.count }) : ""}
+            {parsedOvertakes.pitUndercutEvents.length > 0 ? t("ot.descPit", locale, { n: parsedOvertakes.pitUndercutEvents.length }) : "."}
           </CardDescription>
         </div>
 
@@ -364,7 +368,7 @@ export function OvertakesPanel({
             <Switch
               checked={excludeLap1}
               onCheckedChange={setExcludeLap1}
-              label={`Exclude Lap 1${lap1Count > 0 ? ` (${lap1Count})` : ""}`}
+              label={`${t("ot.excludeLap1", locale)}${lap1Count > 0 ? ` (${lap1Count})` : ""}`}
             />
           </div>
         )}
@@ -375,12 +379,12 @@ export function OvertakesPanel({
           <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/10 bg-surface-sunken px-6 py-12 text-center">
             <Zap className="h-6 w-6 text-zinc-600" />
             <p className="text-sm font-medium text-zinc-300">
-              No overtake events logged for {activeSession}
+              {t("ot.none", locale, { session })}
             </p>
             <p className="text-xs text-zinc-500">
               {isRaceLikeSession(activeSession)
-                ? `Overtake telemetry is not published for ${year} ${activeSession} (available from 2026 onward).`
-                : "Overtake detection is computed for Race and Sprint sessions."}
+                ? t("ot.unavailable", locale, { year, session })
+                : t("ot.computed", locale)}
             </p>
           </div>
         ) : (
@@ -388,11 +392,11 @@ export function OvertakesPanel({
             {/* Where on the lap the passes happened */}
             {totalSectorPasses > 0 && (
               <p className="text-sm text-zinc-400">
-                <span className="text-zinc-300">Where on the lap: </span>
+                <span className="text-zinc-300">{t("ot.where", locale)}</span>
                 {sectorPills
                   .map((sector) => `${sector.label} ${sector.count} (${Math.round((sector.count / totalSectorPasses) * 100)}%)`)
                   .join(" · ")}
-                {activeStats.perSector.start > 0 ? ` · Race start ${activeStats.perSector.start}` : ""}
+                {activeStats.perSector.start > 0 ? ` · ${t("ot.raceStart", locale, { n: activeStats.perSector.start })}` : ""}
               </p>
             )}
 
@@ -406,15 +410,15 @@ export function OvertakesPanel({
               >
                 <div className="mb-1.5 flex items-center justify-between px-1">
                   <span className="text-xs font-semibold text-zinc-200">
-                    Passes per Lap {excludeLap1 ? "(Laps 2–N Racing Only)" : "(All Laps)"}
+                    {t("ot.perLap", locale)} {excludeLap1 ? t("ot.lapsRacing", locale) : t("ot.allLaps", locale)}
                   </span>
                   <span className="font-mono text-xs text-zinc-500">
-                    {activeStats.events.length} total
+                    {t("ot.total", locale, { n: activeStats.events.length })}
                   </span>
                 </div>
                 {activeStats.events.length === 0 ? (
                   <div className="flex h-[220px] items-center justify-center text-xs text-zinc-500">
-                    All recorded passes occurred on Lap 1.
+                    {t("ot.lap1Only", locale)}
                   </div>
                 ) : (
                   <EChartBox
@@ -432,14 +436,14 @@ export function OvertakesPanel({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
                       <Flame className="h-3.5 w-3.5 text-orange-400" />
-                      Overtake Hotspot Map
+                      {t("ot.hotspot", locale)}
                     </span>
                     <span className="font-mono text-xs text-zinc-400">
                       {hoveredHotspot
-                        ? `${hoveredHotspot.count} passes (${hoveredHotspot.sharePct.toFixed(0)}%)`
+                        ? t("ot.hotspotCount", locale, { n: hoveredHotspot.count, pct: hoveredHotspot.sharePct.toFixed(0) })
                         : hotspotMap.topZone
-                          ? `Busiest spot: ${hotspotMap.topZone.count} passes`
-                          : "No zone pins"}
+                          ? t("ot.busiest", locale, { n: hotspotMap.topZone.count })
+                          : t("ot.noPins", locale)}
                     </span>
                   </div>
 
@@ -448,7 +452,7 @@ export function OvertakesPanel({
                       viewBox="0 0 280 200"
                       className="h-[188px] w-full max-w-[300px] select-none"
                       role="img"
-                      aria-label="Circuit overtake hotspot mini-map"
+                      aria-label={t("ot.mapAria", locale)}
                     >
                       {/* Base Circuit Track Outline */}
                       <path
@@ -477,7 +481,7 @@ export function OvertakesPanel({
                         stroke="#08090c"
                         strokeWidth={1.2}
                       >
-                        <title>Start / Finish Line</title>
+                        <title>{t("ot.startFinish", locale)}</title>
                       </circle>
 
                       {/* Overtake Density Pins by Mini-Sector */}
@@ -531,7 +535,7 @@ export function OvertakesPanel({
                               </text>
                             )}
                             <title>
-                              {`Mini-Sector #${pin.miniSector}: ${pin.count} passes (${pin.sharePct.toFixed(1)}%)`}
+                              {t("ot.pinTitle", locale, { n: pin.miniSector, count: pin.count, pct: pin.sharePct.toFixed(1) })}
                             </title>
                           </g>
                         );
@@ -542,20 +546,20 @@ export function OvertakesPanel({
                   <div className="flex items-center justify-between border-t border-white/[0.06] pt-2 text-xs text-zinc-500">
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3 w-3 text-zinc-500" />
-                      {hotspotMap.pins.length} active passing zones
+                      {t("ot.zones", locale, { n: hotspotMap.pins.length })}
                     </span>
                     <span className="inline-flex items-center gap-2 font-mono">
                       <span className="inline-flex items-center gap-1">
                         <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                        Low
+                        {t("ot.low", locale)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <span className="h-2 w-2 rounded-full bg-amber-500" />
-                        Mid
+                        {t("ot.mid", locale)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <span className="h-2 w-2 rounded-full bg-red-500" />
-                        Hotspot
+                        {t("ot.hot", locale)}
                       </span>
                     </span>
                   </div>
@@ -569,7 +573,7 @@ export function OvertakesPanel({
               <div className="space-y-3 rounded-xl border border-white/[0.06] bg-surface-sunken p-3 sm:p-4 xl:col-span-7">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-zinc-100">
-                    Driver Made / Lost / Net Leaderboard
+                    {t("ot.board", locale)}
                   </span>
                   <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs font-mono">
                     {(["net", "made", "lost"] as LeaderboardSort[]).map((mode) => (
@@ -584,7 +588,7 @@ export function OvertakesPanel({
                             : "text-zinc-500 hover:text-zinc-200",
                         )}
                       >
-                        {mode}
+                        {t(`ot.sort.${mode}`, locale)}
                       </button>
                     ))}
                   </div>
@@ -592,10 +596,10 @@ export function OvertakesPanel({
 
                 <div className="max-h-[272px] overflow-y-auto pr-1 space-y-1.5">
                   <div className="grid grid-cols-[1fr_42px_42px_42px] sm:grid-cols-[1fr_54px_54px_54px] items-center px-2 pb-1 text-xs text-zinc-500 border-b border-white/[0.06]">
-                    <span>Driver</span>
-                    <span className="text-right text-emerald-400/80">Made</span>
-                    <span className="text-right text-amber-400/80">Lost</span>
-                    <span className="text-right text-zinc-300">Net</span>
+                    <span>{t("ot.col.driver", locale)}</span>
+                    <span className="text-right text-emerald-400/80">{t("ot.col.made", locale)}</span>
+                    <span className="text-right text-amber-400/80">{t("ot.col.lost", locale)}</span>
+                    <span className="text-right text-zinc-300">{t("ot.col.net", locale)}</span>
                   </div>
                   {sortedLeaderboard.map((row) => {
                     const meta = driverMap.get(row.driverCode);
@@ -672,10 +676,10 @@ export function OvertakesPanel({
               <div className="space-y-2.5 rounded-xl border border-white/[0.06] bg-surface-sunken p-3 sm:p-4 xl:col-span-5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-zinc-200">
-                    Recorded Pass Feed
+                    {t("ot.feed", locale)}
                   </span>
                   <span className="font-mono text-xs text-zinc-500">
-                    {activeStats.events.length} events
+                    {t("ot.events", locale, { n: activeStats.events.length })}
                   </span>
                 </div>
                 <div className={cn("overflow-y-auto rounded-lg border border-white/[0.06] bg-surface-sunken divide-y divide-white/[0.04]", showAllPasses && "max-h-[272px]")}>
@@ -702,7 +706,7 @@ export function OvertakesPanel({
                             />
                             {ev.overtaker}
                           </span>
-                          <span className="text-xs text-emerald-400">passed</span>
+                          <span className="text-xs text-emerald-400">{t("ot.passed", locale)}</span>
                           <span className="inline-flex items-center gap-1.5 font-mono text-zinc-300">
                             <span
                               className="h-2 w-2 rounded-full"
@@ -734,7 +738,7 @@ export function OvertakesPanel({
                     aria-expanded={showAllPasses}
                     className="inline-flex min-h-6 cursor-pointer items-center text-xs font-medium text-zinc-300 underline-offset-2 hover:text-white hover:underline"
                   >
-                    {showAllPasses ? "Show fewer passes" : `Show all ${activeStats.events.length} passes`}
+                    {showAllPasses ? t("ot.fewer", locale) : t("ot.all", locale, { n: activeStats.events.length })}
                   </button>
                 )}
               </div>

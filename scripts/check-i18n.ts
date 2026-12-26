@@ -1,6 +1,7 @@
 // Self-check: every message exists in both locales, English fills gaps, Indonesian numbers use a comma, and long text still fits its slot.
 import assert from "node:assert/strict";
-import { DEFAULT_LOCALE, MESSAGES, count, formatMonthDay, formatNumber, sessionTitle, t, type MessageKey } from "../src/client/lib/i18n";
+import { DEFAULT_LOCALE, MESSAGES, compoundName, count, formatMonthDay, formatNumber, rcmBadge, sessionTitle, t, type MessageKey } from "../src/client/lib/i18n";
+import { formatDelta, formatLapTime, formatMillisLap, localizeTimeText } from "../src/client/lib/utils";
 import { readFileSync } from "node:fs";
 import { hasReasonTranslation, localizeReason } from "../src/client/lib/retirement-reason";
 import { RACE_VIEWS } from "../src/client/lib/race-views";
@@ -89,5 +90,29 @@ assert.equal(localizeReason("Caused collision with Trulli", "id"), "Menyebabkan 
 assert.equal(localizeReason("Something new in 2027", "id"), "Something new in 2027", "an unknown value is shown as the data wrote it");
 assert.equal(localizeReason(null, "id"), "");
 assert.equal(localizeReason("", "id"), "");
+
+// Lap times and deltas (DEC-007): a decimal comma in Indonesian, unchanged in English.
+assert.equal(formatLapTime(83.456, "en"), "1:23.456");
+assert.equal(formatLapTime(83.456, "id"), "1:23,456");
+assert.equal(formatLapTime(83.456), "1:23.456", "default locale is en");
+assert.equal(formatLapTime(59.1, "id"), "59,100s");
+assert.equal(formatMillisLap(87335, "id"), "1:27,335");
+assert.equal(formatDelta(0.512, 3, "id"), "+0,512s");
+assert.equal(formatDelta(-1.5, 2, "id"), "-1,50s");
+assert.equal(formatDelta(0.512), "+0.512s");
+assert.equal(localizeTimeText("1:27:05.123", "id"), "1:27:05,123");
+assert.equal(localizeTimeText("+1 lap", "id"), "+1 lap");
+assert.equal(localizeTimeText("+5.123", "en"), "+5.123");
+
+// Race Control badges: every badge the feed parser can produce has an Indonesian text; an unknown one keeps its code.
+const badges = ["RED", "DOUBLE YELLOW", "YELLOW", "SC/VSC", "CHEQUERED", "CLEAR", "PENALTY", "INVESTIGATION", "TRACK LIMITS", "BLUE", "INFO"];
+for (const b of badges) {
+  assert.equal(rcmBadge(b, "en"), b, `English keeps ${b}`);
+  assert.ok(rcmBadge(b, "id").length > 0);
+}
+assert.equal(rcmBadge("YELLOW", "id"), "KUNING");
+assert.equal(rcmBadge("SOMETHING", "id"), "SOMETHING");
+assert.equal(compoundName("SOFT", "id"), "lunak");
+assert.equal(compoundName("UNKNOWN", "id"), "UNKNOWN");
 
 console.log(`i18n checks passed: ${keys.length} keys in en and id, ${reasons.length} retirement reasons, fallback, comma decimals, longest tab ${longestViewLabel} characters`);

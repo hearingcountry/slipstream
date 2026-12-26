@@ -43,6 +43,8 @@ import { SimpleTooltip } from "@/components/ui/tooltip";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import { cn } from "@/lib/utils";
+import { formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   buildCategoryMarkAreaData,
   isRaceLikeSession,
@@ -89,14 +91,16 @@ export interface PitStrategySimulatorProps {
 const MIN_STINT_LAPS = 3;
 const DEG_CHART_MAX_AGE = 45;
 
-function fmtSignedSec(sec: number, digits = 2): string {
+function fmtSignedSec(sec: number, digits: number, locale: Locale): string {
   if (!Number.isFinite(sec)) return "—";
-  if (Math.abs(sec) < 0.005) return `0.${"0".repeat(digits)}s`;
+  if (Math.abs(sec) < 0.005) return `${formatNumber(0, digits, locale)}s`;
   const sign = sec > 0 ? "+" : "-";
-  return `${sign}${Math.abs(sec).toFixed(digits)}s`;
+  return `${sign}${formatNumber(Math.abs(sec), digits, locale)}s`;
 }
 
-function formatStintSummary(stints: StrategyStint[]): string {
+const condName = (cond: string, locale: Locale) => t(`sim.cond.${cond}` as MessageKey, locale);
+
+function formatStintSummary(stints: StrategyStint[], locale: Locale): string {
   if (stints.length === 0) return "—";
   const stops = Math.max(0, stints.length - 1);
   const seq = stints.map((s) => COMPOUND_COLORS[s.compound]?.short ?? "?").join("→");
@@ -105,8 +109,8 @@ function formatStintSummary(stints: StrategyStint[]): string {
     .map((s) => `L${s.endLap}`)
     .join(", ");
   return stops === 0
-    ? `0-Stop (${seq})`
-    : `${stops}-Stop (${seq} @ ${pits})`;
+    ? t("sim.zeroStopSummary", locale, { seq })
+    : t("sim.stopsSummary", locale, { n: stops, seq, pits });
 }
 
 function getAllocationTag(
@@ -169,6 +173,7 @@ export function PitStrategySimulator({
   hasRaceSession = false,
   onJumpToRace,
 }: PitStrategySimulatorProps) {
+  const locale = useSlipstreamStore((s) => s.language);
   const isMobile = useIsMobile();
   const isRaceLike = isRaceLikeSession(activeSession);
 
@@ -495,7 +500,7 @@ export function PitStrategySimulator({
         label: {
           show: true,
           position: "insideEndTop",
-          formatter: "Actual Baseline (0.0s)",
+          formatter: t("sim.actualBaseline", locale),
           color: "#71717a",
           fontSize: 9,
           fontFamily: '"Chakra Petch", sans-serif',
@@ -511,7 +516,7 @@ export function PitStrategySimulator({
         label: {
           show: true,
           position: "insideEndBottom",
-          formatter: `Act L${pitLap}`,
+          formatter: t("sim.actShort", locale, { lap: pitLap }),
           color: "#a1a1aa",
           fontSize: 9,
           fontFamily: '"Chakra Petch", sans-serif',
@@ -527,7 +532,7 @@ export function PitStrategySimulator({
         label: {
           show: true,
           position: "insideEndTop",
-          formatter: `Sim L${pitLap}`,
+          formatter: t("sim.simShort", locale, { lap: pitLap }),
           color: "#fca5a5",
           fontSize: 9,
           fontWeight: 700,
@@ -569,30 +574,30 @@ export function PitStrategySimulator({
           const simShort = COMPOUND_COLORS[p.simCompound]?.short ?? "?";
           const condTag =
             p.condition !== "GREEN"
-              ? `<span style="margin-left:6px;padding:1px 4px;border-radius:3px;font-size:9px;font-weight:700;background:rgba(249,115,22,0.2);color:#fdba74;">${p.condition}</span>`
+              ? `<span style="margin-left:6px;padding:1px 4px;border-radius:3px;font-size:9px;font-weight:700;background:rgba(249,115,22,0.2);color:#fdba74;">${condName(p.condition, locale)}</span>`
               : "";
           return `
             <div style="font-family:'Chakra Petch',sans-serif;min-width:190px;line-height:1.5;">
               <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:4px;margin-bottom:5px;">
-                <span style="font-weight:700;color:#fff;">LAP ${p.lap}${condTag}</span>
-                <span style="font-weight:700;color:${deltaColor};">${fmtSignedSec(p.cumDeltaSec, 2)}</span>
+                <span style="font-weight:700;color:#fff;">${t("sim.tip.lap", locale, { lap: p.lap })}${condTag}</span>
+                <span style="font-weight:700;color:${deltaColor};">${fmtSignedSec(p.cumDeltaSec, 2, locale)}</span>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;">
-                <span>Sim Tyre</span>
-                <span style="color:#e2e8f0;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${simCompCol};margin-right:4px;"></span>${simShort} · Age ${p.simTyreAge}${p.isSimPitIn ? " (BOX)" : ""}</span>
+                <span>${t("sim.tip.simTyre", locale)}</span>
+                <span style="color:#e2e8f0;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${simCompCol};margin-right:4px;"></span>${t("sim.tip.age", locale, { short: simShort, age: p.simTyreAge, box: p.isSimPitIn ? t("sim.tip.box", locale) : "" })}</span>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;">
-                <span>Act Tyre</span>
-                <span style="color:#cbd5e1;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${actCompCol};margin-right:4px;"></span>${actShort} · Age ${p.actualTyreAge}${p.isActualPitIn ? " (BOX)" : ""}</span>
+                <span>${t("sim.tip.actTyre", locale)}</span>
+                <span style="color:#cbd5e1;"><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${actCompCol};margin-right:4px;"></span>${t("sim.tip.age", locale, { short: actShort, age: p.actualTyreAge, box: p.isActualPitIn ? t("sim.tip.box", locale) : "" })}</span>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:3px;">
-                <span>Lap Δ</span>
-                <span style="color:#e2e8f0;">${fmtSignedSec(p.lapDeltaSec, 3)}</span>
+                <span>${t("sim.tip.lapDelta", locale)}</span>
+                <span style="color:#e2e8f0;">${fmtSignedSec(p.lapDeltaSec, 3, locale)}</span>
               </div>
               ${
                 p.simPosition != null && p.actualPosition != null
                   ? `<div style="display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px;">
-                       <span>Position</span>
+                       <span>${t("sim.tip.position", locale)}</span>
                        <span style="color:#fff;">P${p.actualPosition} → <strong>P${p.simPosition}</strong></span>
                      </div>`
                   : ""
@@ -607,7 +612,7 @@ export function PitStrategySimulator({
         itemWidth: 14,
         itemHeight: 8,
         textStyle: { color: "#94a3b8", fontSize: 10 },
-        data: ["Cumulative Δ (s)", "Sim Position"],
+        data: [t("sim.series.cum", locale), t("sim.series.pos", locale)],
       },
       xAxis: {
         type: "category",
@@ -621,18 +626,18 @@ export function PitStrategySimulator({
       yAxis: [
         {
           type: "value",
-          name: "Δs (− faster)",
+          name: t("sim.axis.delta", locale),
           nameTextStyle: { color: "#8b93a7", fontSize: 10, padding: [0, 0, 0, 12] },
           interval: deltaStep,
           min: Math.floor(deltaLo / deltaStep + 1e-9) * deltaStep,
           max: Math.ceil(deltaHi / deltaStep - 1e-9) * deltaStep,
           axisLabel: {
-            formatter: (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(deltaDecimals)}s`,
+            formatter: (v: number) => `${v > 0 ? "+" : ""}${formatNumber(v, deltaDecimals, locale)}s`,
           },
         },
         {
           type: "value",
-          name: "Pos",
+          name: t("sim.axis.pos", locale),
           inverse: true,
           min: 1,
           max: maxPos,
@@ -646,7 +651,7 @@ export function PitStrategySimulator({
       ],
       series: [
         {
-          name: "Cumulative Δ (s)",
+          name: t("sim.series.cum", locale),
           type: "line",
           yAxisIndex: 0,
           data: cumDeltas,
@@ -674,7 +679,7 @@ export function PitStrategySimulator({
           },
         },
         {
-          name: "Sim Position",
+          name: t("sim.series.pos", locale),
           type: "line",
           yAxisIndex: 1,
           step: "end",
@@ -690,7 +695,7 @@ export function PitStrategySimulator({
         },
       ],
     };
-  }, [simResult, trackStatusBands, activeSimScEvent, isMobile, selectedDriverMeta]);
+  }, [simResult, trackStatusBands, activeSimScEvent, isMobile, selectedDriverMeta, locale]);
 
   // ============================================================
   // Chart 2: How the tyres wear down Curves (L1..L45)
@@ -738,7 +743,7 @@ export function PitStrategySimulator({
               label: {
                 show: true,
                 position: "top" as const,
-                formatter: `Cliff L${cp.cliffAge}`,
+                formatter: t("sim.cliff", locale, { n: cp.cliffAge }),
                 color,
                 fontSize: 9,
                 fontWeight: 700,
@@ -781,7 +786,7 @@ export function PitStrategySimulator({
                     <span style="width:7px;height:7px;border-radius:50%;background:${item.color ?? "#fff"};"></span>
                     ${item.seriesName ?? ""}
                   </span>
-                  <span style="font-weight:700;color:#fff;">${fmtSignedSec(v, 2)}/lap</span>
+                  <span style="font-weight:700;color:#fff;">${t("sim.perLap", locale, { v: fmtSignedSec(v, 2, locale) })}</span>
                 </div>
               `;
             })
@@ -789,7 +794,7 @@ export function PitStrategySimulator({
           return `
             <div style="font-family:'Chakra Petch',sans-serif;min-width:165px;line-height:1.5;">
               <div style="border-bottom:1px solid rgba(255,255,255,0.1);padding-bottom:3px;margin-bottom:4px;font-weight:700;color:#fff;">
-                Tyre Age ${ageLabel} <span style="color:#71717a;font-weight:400;">vs Fresh M</span>
+                ${t("sim.tip.tyreAge", locale, { age: ageLabel })} <span style="color:#71717a;font-weight:400;">${t("sim.tip.vsFresh", locale)}</span>
               </div>
               ${rows}
             </div>
@@ -806,7 +811,7 @@ export function PitStrategySimulator({
       xAxis: {
         type: "category",
         data: xLabels,
-        name: "Tyre Age (Laps)",
+        name: t("sim.axis.tyreAge", locale),
         nameLocation: "middle",
         nameGap: 20,
         nameTextStyle: { color: "#64748b", fontSize: 10 },
@@ -816,10 +821,10 @@ export function PitStrategySimulator({
       },
       yAxis: {
         type: "value",
-        name: "Penalty vs M L1",
+        name: t("sim.axis.penalty", locale),
         nameTextStyle: { color: "#8b93a7", fontSize: 10, padding: [0, 0, 0, 14] },
         axisLabel: {
-          formatter: (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}s`,
+          formatter: (v: number) => `${v > 0 ? "+" : ""}${formatNumber(v, 1, locale)}s`,
         },
       },
       series: [
@@ -828,7 +833,7 @@ export function PitStrategySimulator({
         buildCompoundSeries("HARD", COMPOUND_COLORS.HARD.bg),
       ],
     };
-  }, [paceModel, pirelliAllocation, isMobile]);
+  }, [paceModel, pirelliAllocation, isMobile, locale]);
 
   // ============================================================
   // Loading / Non-Race / Empty States
@@ -861,20 +866,16 @@ export function PitStrategySimulator({
           </div>
           <div className="max-w-md space-y-1.5">
             <h3 className="font-display text-base font-semibold text-white">
-              Pit Strategy &amp; Undercut Simulator
+              {t("sim.needRace.title", locale)}
             </h3>
             <p className="text-xs leading-relaxed text-zinc-400">
-              Counterfactual undercut modelling, Safety Car pit-window injection, and
-              circuit tyre degradation fitting require a{" "}
-              <span className="font-medium text-zinc-200">Race</span> or{" "}
-              <span className="font-medium text-zinc-200">Sprint</span> session.
-              Currently viewing <span className="font-mono text-zinc-200">{activeSession}</span>.
+              {t("sim.needRace.body", locale, { session: sessionTitle(activeSession, locale) })}
             </p>
           </div>
           {hasRaceSession && onJumpToRace && (
             <Button onClick={onJumpToRace} className="gap-2">
               <Zap className="h-3.5 w-3.5" />
-              Switch to Race Session
+              {t("sim.needRace.button", locale)}
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           )}
@@ -889,8 +890,7 @@ export function PitStrategySimulator({
         <CardContent className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
           <AlertTriangle className="h-7 w-7 text-amber-400" />
           <p className="text-xs text-zinc-400">
-            Insufficient clean race lap telemetry to initialize the counterfactual pit
-            strategy simulator for this session.
+            {t("sim.noData", locale)}
           </p>
         </CardContent>
       </Card>
@@ -940,13 +940,13 @@ export function PitStrategySimulator({
                 )}
                 <div className="flex flex-col">
                   <span className="text-xs font-semibold text-zinc-500">
-                    Contender
+                    {t("sim.contender", locale)}
                   </span>
                   <ReuiSelect
                     value={effectiveDriver}
                     onValueChange={handleSelectDriver}
                     options={driverSelectOptions}
-                    ariaLabel="Select driver to simulate"
+                    ariaLabel={t("sim.selectAria", locale)}
                     className="mt-0.5 min-w-[205px] sm:min-w-[235px]"
                   />
                 </div>
@@ -955,7 +955,7 @@ export function PitStrategySimulator({
               {simResult.hasWetLaps && (
                 <Badge variant="warning" className="text-xs">
                   <Info className="h-3 w-3" />
-                  Mixed/Wet race — dry compounds modelled
+                  {t("sim.wet", locale)}
                 </Badge>
               )}
             </div>
@@ -973,7 +973,7 @@ export function PitStrategySimulator({
                 )}
               >
                 <RotateCcw className="h-3 w-3" />
-                Reset to Actual
+                {t("sim.reset", locale)}
               </Button>
 
               {optimalStrategies?.optimalOneStop && (
@@ -988,7 +988,7 @@ export function PitStrategySimulator({
                   )}
                 >
                   <Zap className="h-3 w-3 text-amber-400" />
-                  <span>Optimal 1-Stop</span>
+                  <span>{t("sim.opt1", locale)}</span>
                   {opt1Delta != null && (
                     <span
                       className={cn(
@@ -1000,7 +1000,7 @@ export function PitStrategySimulator({
                             : "bg-white/10 text-zinc-300",
                       )}
                     >
-                      {fmtSignedSec(opt1Delta, 2)}
+                      {fmtSignedSec(opt1Delta, 2, locale)}
                     </span>
                   )}
                 </button>
@@ -1018,7 +1018,7 @@ export function PitStrategySimulator({
                   )}
                 >
                   <Zap className="h-3 w-3 text-amber-400" />
-                  <span>Optimal 2-Stop</span>
+                  <span>{t("sim.opt2", locale)}</span>
                   {opt2Delta != null && (
                     <span
                       className={cn(
@@ -1030,7 +1030,7 @@ export function PitStrategySimulator({
                             : "bg-white/10 text-zinc-300",
                       )}
                     >
-                      {fmtSignedSec(opt2Delta, 2)}
+                      {fmtSignedSec(opt2Delta, 2, locale)}
                     </span>
                   )}
                 </button>
@@ -1054,7 +1054,7 @@ export function PitStrategySimulator({
                           : "text-zinc-400 hover:text-zinc-100",
                       )}
                     >
-                      {cnt}-Stop
+                      {t("sim.nStop", locale, { n: cnt })}
                     </button>
                   );
                 })}
@@ -1070,7 +1070,7 @@ export function PitStrategySimulator({
                 <Switch
                   checked={simScEnabled}
                   onCheckedChange={setSimScEnabled}
-                  label="Inject Simulated SC/VSC"
+                  label={t("sim.injectSc", locale)}
                 />
 
                 {simScEnabled && (
@@ -1105,11 +1105,11 @@ export function PitStrategySimulator({
                         max={Math.max(4, driverMaxLap - 3)}
                         value={clampedScLap}
                         onChange={(e) => setSimScLap(Number(e.target.value))}
-                        aria-label="Simulated Safety Car lap"
+                        aria-label={t("sim.scAria", locale)}
                         className="h-1.5 w-24 sm:w-32 cursor-pointer accent-orange-500"
                       />
                       <span className="hidden font-mono text-xs text-zinc-400 sm:inline tabular-nums">
-                        ({simScType === "SC" ? paceModel.pitLossSC.toFixed(1) : paceModel.pitLossVSC.toFixed(1)}s pit)
+                        {t("sim.pitSeconds", locale, { v: formatNumber(simScType === "SC" ? paceModel.pitLossSC : paceModel.pitLossVSC, 1, locale) })}
                       </span>
                     </div>
                   </div>
@@ -1121,9 +1121,9 @@ export function PitStrategySimulator({
                 <Switch
                   checked={applyTrafficPenalty}
                   onCheckedChange={setApplyTrafficPenalty}
-                  label="Slower in traffic (dirty air)"
+                  label={t("sim.traffic", locale)}
                 />
-                <SimpleTooltip content="Applies +0.35s/lap for up to 3 green laps whenever a counterfactual stop rejoins < 1.8s behind a slower car.">
+                <SimpleTooltip content={t("sim.trafficTip", locale)}>
                   <span className="inline-flex text-zinc-500 hover:text-zinc-300 cursor-help">
                     <Info className="h-3.5 w-3.5" />
                   </span>
@@ -1133,9 +1133,7 @@ export function PitStrategySimulator({
 
             {optimalStrategies && (
               <span className="font-mono text-xs text-zinc-500 tabular-nums">
-                Based on {paceModel.cleanLapCount} clean laps. Compared{" "}
-                {optimalStrategies.evaluatedCount.toLocaleString()} strategies in{" "}
-                {Math.max(0.1, optimalStrategies.computeMs).toFixed(1)} ms.
+                {t("sim.basedOn", locale, { n: paceModel.cleanLapCount, strategies: formatNumber(optimalStrategies.evaluatedCount, 0, locale), ms: formatNumber(Math.max(0.1, optimalStrategies.computeMs), 1, locale) })}
               </span>
             )}
           </div>
@@ -1150,11 +1148,11 @@ export function PitStrategySimulator({
           <div className="space-y-0.5">
             <CardTitle className="flex items-center gap-2">
               <GitCompareArrows className="h-4 w-4 text-red-400" />
-              Interactive Stint &amp; Pit-Window Editor
+              {t("sim.editor", locale)}
             </CardTitle>
             <CardDescription className="font-mono text-xs tabular-nums">
-              Actual: {formatStintSummary(actualStints)} · Simulated:{" "}
-              <span className="text-zinc-200">{formatStintSummary(simStints)}</span>
+              {t("sim.actualSimulated", locale, { actual: formatStintSummary(actualStints, locale) })}
+              <span className="text-zinc-200">{formatStintSummary(simStints, locale)}</span>
             </CardDescription>
           </div>
 
@@ -1162,16 +1160,12 @@ export function PitStrategySimulator({
             {/* FIA 2-Compound Compliance Pill */}
             {activeSession === "Sprint" ? (
               <Badge variant="outline" className="text-xs text-zinc-300">
-                Sprint · Free Compound Choice
+                {t("sim.sprintFree", locale)}
               </Badge>
             ) : simResult.fiaTwoCompoundValid ? (
               <Badge variant="success" className="gap-1.5 text-xs">
                 <CheckCircle2 className="h-3 w-3" />
-                FIA 2-Compound Legal (
-                {simResult.distinctCompoundsUsed
-                  .map((c) => COMPOUND_COLORS[c].short)
-                  .join(" + ")}
-                )
+                {t("sim.fiaLegal", locale, { list: simResult.distinctCompoundsUsed.map((c) => COMPOUND_COLORS[c].short).join(" + ") })}
               </Badge>
             ) : (
               <Badge
@@ -1179,7 +1173,7 @@ export function PitStrategySimulator({
                 className="gap-1.5 border-rose-500/45 bg-rose-500/20 text-xs text-rose-200"
               >
                 <ShieldAlert className="h-3 w-3" />
-                FIA 2-Compound Violation (1 Compound Only)
+                {t("sim.fiaViolation", locale)}
               </Badge>
             )}
           </div>
@@ -1192,10 +1186,10 @@ export function PitStrategySimulator({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-zinc-400">
-                  Actual Strategy ({effectiveDriver})
+                  {t("sim.actualStrategy", locale, { code: effectiveDriver })}
                 </span>
                 <span className="font-mono text-zinc-500 tabular-nums">
-                  {driverMaxLap} Laps
+                  {t("sim.lapsCount", locale, { n: driverMaxLap })}
                 </span>
               </div>
               <div className="relative flex h-7 w-full overflow-hidden rounded-lg border border-white/[0.08] bg-surface-raised">
@@ -1215,7 +1209,7 @@ export function PitStrategySimulator({
                         "relative flex h-full items-center justify-center gap-1 overflow-hidden px-1 font-mono text-xs font-bold tabular-nums transition-all",
                         idx > 0 && "border-l-2 border-surface-sunken",
                       )}
-                      title={`Actual Stint ${idx + 1}: ${st.compound} L${st.startLap}–L${st.endLap} (${len}L)`}
+                      title={t("sim.actualStint", locale, { n: idx + 1, compound: st.compound, a: st.startLap, b: st.endLap, len })}
                     >
                       <span className="truncate">
                         {cStyle.short} · {len}L
@@ -1256,7 +1250,7 @@ export function PitStrategySimulator({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-zinc-100">
-                  Your Simulated Strategy
+                  {t("sim.yourStrategy", locale)}
                 </span>
                 <span
                   className={cn(
@@ -1269,8 +1263,8 @@ export function PitStrategySimulator({
                   )}
                 >
                   {isActualActive
-                    ? "Exact Actual Match (0.00s)"
-                    : `${fmtSignedSec(simResult.totalDeltaSec, 2)} vs Actual`}
+                    ? t("sim.exactMatch", locale, { v: formatNumber(0, 2, locale) })
+                    : t("sim.vsActual", locale, { v: fmtSignedSec(simResult.totalDeltaSec, 2, locale) })}
                 </span>
               </div>
               <div className="relative flex h-8 w-full overflow-hidden rounded-lg border border-white/15 bg-surface-raised shadow-inner">
@@ -1293,7 +1287,7 @@ export function PitStrategySimulator({
                         "relative flex h-full items-center justify-center gap-1 overflow-hidden px-1 font-mono text-xs font-bold tabular-nums transition-all duration-150",
                         idx > 0 && "border-l-2 border-surface-sunken",
                       )}
-                      title={`Simulated Stint ${idx + 1}: ${st.compound}${allocTag ? ` (${allocTag})` : ""} L${st.startLap}–L${st.endLap} (${len}L)`}
+                      title={t("sim.simStint", locale, { n: idx + 1, compound: st.compound, alloc: allocTag ? ` (${allocTag})` : "", a: st.startLap, b: st.endLap, len })}
                     >
                       <span className="truncate">
                         {cStyle.short}
@@ -1313,7 +1307,7 @@ export function PitStrategySimulator({
                       width: `${Math.max(2.2, (activeSimScEvent.durationLaps / Math.max(1, driverMaxLap)) * 100)}%`,
                     }}
                     className="pointer-events-none absolute inset-y-0 border-x-2 border-orange-300 bg-orange-500/35"
-                    title={`Simulated ${activeSimScEvent.type} @ L${activeSimScEvent.lap}–L${activeSimScEvent.lap + activeSimScEvent.durationLaps - 1}`}
+                    title={t("sim.simEvent", locale, { type: activeSimScEvent.type, a: activeSimScEvent.lap, b: activeSimScEvent.lap + activeSimScEvent.durationLaps - 1 })}
                   />
                 )}
               </div>
@@ -1349,7 +1343,7 @@ export function PitStrategySimulator({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span className="font-display text-xs font-semibold text-white">
-                          Stint {idx + 1}
+                          {t("sim.stint", locale, { n: idx + 1 })}
                         </span>
                         <span className="font-mono text-xs text-zinc-400 tabular-nums">
                           L{st.startLap}–L{st.endLap} ({stintLen}L)
@@ -1357,11 +1351,11 @@ export function PitStrategySimulator({
                       </div>
                       {exceedsCliff && (
                         <SimpleTooltip
-                          content={`Tyre reaches age L${endAge}, exceeding circuit cliff L${cliffAge} (+${paceModel.compounds[st.compound].cliffExtraSlope.toFixed(2)}s/lap extra drop-off).`}
+                          content={t("sim.cliffTip", locale, { age: endAge, cliff: cliffAge, v: formatNumber(paceModel.compounds[st.compound].cliffExtraSlope, 2, locale) })}
                         >
                           <span className="inline-flex items-center gap-0.5 rounded border border-rose-500/35 bg-rose-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-rose-300 cursor-help">
                             <Flame className="h-2.5 w-2.5" />
-                            CLIFF
+                            {t("sim.cliffBadge", locale)}
                           </span>
                         </SimpleTooltip>
                       )}
@@ -1419,7 +1413,7 @@ export function PitStrategySimulator({
                     <div className="space-y-2 border-t border-white/[0.06] pt-2.5">
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="text-xs font-semibold text-zinc-400">
-                          Box Stop {idx + 1}
+                          {t("sim.boxStop", locale, { n: idx + 1 })}
                         </span>
                         <div className="flex items-center gap-1">
                           {stopRejoin && (
@@ -1429,11 +1423,8 @@ export function PitStrategySimulator({
                                 getConditionPillStyle(stopRejoin.condition),
                               )}
                             >
-                              {stopRejoin.condition}{" "}
-                              {getPitLossForCondition(
-                                paceModel,
-                                stopRejoin.condition,
-                              ).toFixed(1)}
+                              {condName(stopRejoin.condition, locale)}{" "}
+                              {formatNumber(getPitLossForCondition(paceModel, stopRejoin.condition), 1, locale)}
                               s
                             </span>
                           )}
@@ -1477,7 +1468,7 @@ export function PitStrategySimulator({
                     </div>
                   ) : (
                     <div className="border-t border-white/[0.06] pt-2.5 font-mono text-xs text-zinc-500 tabular-nums">
-                      Runs to Chequered Flag (L{driverMaxLap})
+                      {t("sim.runsToEnd", locale, { n: driverMaxLap })}
                     </div>
                   )}
                 </div>
@@ -1496,12 +1487,12 @@ export function PitStrategySimulator({
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-zinc-500">
-                Time gained or lost
+                {t("sim.kpi.time", locale)}
               </span>
               {isDeltaFast ? (
                 <Badge variant="success" className="font-mono text-xs">
                   <TrendingDown className="h-3 w-3" />
-                  FASTER
+                  {t("sim.faster", locale)}
                 </Badge>
               ) : isDeltaSlow ? (
                 <Badge
@@ -1509,11 +1500,11 @@ export function PitStrategySimulator({
                   className="border-rose-500/35 bg-rose-500/15 font-mono text-xs text-rose-300"
                 >
                   <TrendingUp className="h-3 w-3" />
-                  SLOWER
+                  {t("sim.slower", locale)}
                 </Badge>
               ) : (
                 <Badge variant="mono" className="text-xs text-zinc-400">
-                  BASELINE
+                  {t("sim.baseline", locale)}
                 </Badge>
               )}
             </div>
@@ -1528,18 +1519,18 @@ export function PitStrategySimulator({
                     : "text-zinc-100",
               )}
             >
-              {fmtSignedSec(simResult.totalDeltaSec, 2)}
+              {fmtSignedSec(simResult.totalDeltaSec, 2, locale)}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 font-mono text-xs text-zinc-400 tabular-nums">
-              <span>Tyre {fmtSignedSec(simResult.tyrePaceDeltaSec, 2)}</span>
+              <span>{t("sim.kpi.tyre", locale, { v: fmtSignedSec(simResult.tyrePaceDeltaSec, 2, locale) })}</span>
               <span className="text-zinc-600">·</span>
-              <span>Pit {fmtSignedSec(simResult.pitLossDeltaSec, 2)}</span>
+              <span>{t("sim.kpi.pit", locale, { v: fmtSignedSec(simResult.pitLossDeltaSec, 2, locale) })}</span>
               {simResult.trafficPenaltySec > 0 && (
                 <>
                   <span className="text-zinc-600">·</span>
                   <span className="text-amber-300">
-                    Air +{simResult.trafficPenaltySec.toFixed(2)}s
+                    {t("sim.kpi.air", locale, { v: formatNumber(simResult.trafficPenaltySec, 2, locale) })}
                   </span>
                 </>
               )}
@@ -1552,22 +1543,22 @@ export function PitStrategySimulator({
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-zinc-500">
-                Predicted Finish
+                {t("sim.kpi.finish", locale)}
               </span>
               {simResult.positionsDelta > 0 ? (
                 <Badge variant="success" className="font-mono text-xs tabular-nums">
-                  +{simResult.positionsDelta} POS
+                  {t("sim.pos", locale, { v: `+${simResult.positionsDelta}` })}
                 </Badge>
               ) : simResult.positionsDelta < 0 ? (
                 <Badge
                   variant="primary"
                   className="border-rose-500/35 bg-rose-500/15 font-mono text-xs text-rose-300 tabular-nums"
                 >
-                  {simResult.positionsDelta} POS
+                  {t("sim.pos", locale, { v: simResult.positionsDelta })}
                 </Badge>
               ) : (
                 <Badge variant="mono" className="text-xs text-zinc-400">
-                  HOLD
+                  {t("sim.hold", locale)}
                 </Badge>
               )}
             </div>
@@ -1594,12 +1585,12 @@ export function PitStrategySimulator({
               <p className="inline-flex items-start gap-1 text-xs leading-snug text-amber-300/90">
                 <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                 <span>
-                  Late real SC neutralizes gaps — post-stop track position still key.
+                  {t("sim.lateSc", locale)}
                 </span>
               </p>
             ) : (
               <p className="font-mono text-xs text-zinc-400 tabular-nums">
-                Based on where rivals actually finished
+                {t("sim.rivals", locale)}
               </p>
             )}
           </CardContent>
@@ -1610,21 +1601,21 @@ export function PitStrategySimulator({
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-zinc-500">
-                Time lost in the pits
+                {t("sim.kpi.pitLoss", locale)}
               </span>
               <Badge variant="mono" className="text-xs text-zinc-300">
                 <Gauge className="h-2.5 w-2.5 text-zinc-400" />
-                Abr {paceModel.abrasionScale.toFixed(2)}×
+                {t("sim.abr", locale, { v: formatNumber(paceModel.abrasionScale, 2, locale) })}
               </Badge>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5">
               <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] px-2 py-1.5 text-center">
                 <div className="text-xs font-semibold text-emerald-400/90">
-                  Green
+                  {t("sim.green", locale)}
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
-                  {paceModel.pitLossNormal.toFixed(1)}s
+                  {formatNumber(paceModel.pitLossNormal, 1, locale)}s
                 </div>
               </div>
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1.5 text-center">
@@ -1632,7 +1623,7 @@ export function PitStrategySimulator({
                   VSC
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
-                  {paceModel.pitLossVSC.toFixed(1)}s
+                  {formatNumber(paceModel.pitLossVSC, 1, locale)}s
                 </div>
               </div>
               <div className="rounded-lg border border-orange-500/20 bg-orange-500/[0.06] px-2 py-1.5 text-center">
@@ -1640,15 +1631,13 @@ export function PitStrategySimulator({
                   SC
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
-                  {paceModel.pitLossSC.toFixed(1)}s
+                  {formatNumber(paceModel.pitLossSC, 1, locale)}s
                 </div>
               </div>
             </div>
 
             <div className="font-mono text-xs text-zinc-400 tabular-nums">
-              In/Out split: {Math.round(paceModel.pitInShare * 100)}% /{" "}
-              {Math.round((1 - paceModel.pitInShare) * 100)}% · Median{" "}
-              {paceModel.medianGreenLapSec.toFixed(1)}s
+              {t("sim.split", locale, { a: Math.round(paceModel.pitInShare * 100), b: Math.round((1 - paceModel.pitInShare) * 100), v: formatNumber(paceModel.medianGreenLapSec, 1, locale) })}
             </div>
           </CardContent>
         </Card>
@@ -1658,15 +1647,14 @@ export function PitStrategySimulator({
           <CardContent className="flex h-full flex-col justify-between gap-2 p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-zinc-500">
-                Rejoin Traffic ({simResult.rejoins.length}{" "}
-                {simResult.rejoins.length === 1 ? "Stop" : "Stops"})
+                {t("sim.kpi.rejoin", locale, { n: simResult.rejoins.length, unit: t(simResult.rejoins.length === 1 ? "sim.stop1" : "sim.stopN", locale) })}
               </span>
               <Wind className="h-3.5 w-3.5 text-sky-400" />
             </div>
 
             {simResult.rejoins.length === 0 ? (
               <p className="font-mono text-xs text-zinc-400">
-                0-Stop — No pit-lane rejoin traffic
+                {t("sim.noRejoin", locale)}
               </p>
             ) : (
               <div className="space-y-1.5">
@@ -1693,7 +1681,7 @@ export function PitStrategySimulator({
                                 : "text-zinc-400",
                           )}
                         >
-                          ({r.condition})
+                          ({condName(r.condition, locale)})
                         </span>
                       </span>
                       <span className="font-bold text-white tabular-nums">
@@ -1704,24 +1692,24 @@ export function PitStrategySimulator({
                     <div className="mt-0.5 font-mono text-xs tabular-nums">
                       {r.inDirtyAirTraffic && r.carAheadCode && r.gapAheadSec != null ? (
                         <span className="text-amber-300">
-                          ⚠ Dirty Air · {r.gapAheadSec.toFixed(2)}s behind{" "}
+                          {t("sim.dirty", locale, { v: formatNumber(r.gapAheadSec, 2, locale) })}
                           <strong>{r.carAheadCode}</strong>
                         </span>
                       ) : r.carBehindCode && r.gapBehindSec != null ? (
                         <span className="text-emerald-300/95">
-                          +{r.gapBehindSec.toFixed(2)}s ahead of{" "}
+                          {t("sim.aheadOf", locale, { v: formatNumber(r.gapBehindSec, 2, locale) })}
                           <strong>{r.carBehindCode}</strong>
                           {r.carAheadCode && r.gapAheadSec != null
-                            ? ` · -${r.gapAheadSec.toFixed(1)}s ${r.carAheadCode}`
+                            ? ` · -${formatNumber(r.gapAheadSec, 1, locale)}s ${r.carAheadCode}`
                             : ""}
                         </span>
                       ) : r.carAheadCode && r.gapAheadSec != null ? (
                         <span className="text-zinc-300">
-                          {r.gapAheadSec.toFixed(2)}s behind{" "}
+                          {t("sim.behind", locale, { v: formatNumber(r.gapAheadSec, 2, locale) })}
                           <strong>{r.carAheadCode}</strong>
                         </span>
                       ) : (
-                        <span className="text-emerald-300">Clean air track</span>
+                        <span className="text-emerald-300">{t("sim.clean", locale)}</span>
                       )}
                     </div>
                   </div>
@@ -1742,15 +1730,14 @@ export function PitStrategySimulator({
             <div className="space-y-0.5">
               <CardTitle className="flex items-center gap-2">
                 <Timer className="h-4 w-4 text-emerald-400" />
-                Running time gain or loss and finishing position
+                {t("sim.chart1", locale)}
               </CardTitle>
               <CardDescription>
-                Lap-by-lap differential vs {effectiveDriver}&apos;s real race trace
-                (below 0.0s = net undercut/overcut gain)
+                {t("sim.chart1Desc", locale, { code: effectiveDriver })}
               </CardDescription>
             </div>
             <Badge variant="mono" className="text-xs">
-              {simResult.driverMaxLap} Laps
+              {t("sim.lapsCount", locale, { n: simResult.driverMaxLap })}
             </Badge>
           </CardHeader>
           <CardContent className="pt-2">
@@ -1760,7 +1747,7 @@ export function PitStrategySimulator({
                 style={{ height: isMobile ? 290 : 340 }}
               >
                 <p className="max-w-xs text-sm text-zinc-400">
-                  Move a pit stop or change a tyre to see the effect
+                  {t("sim.moveHint", locale)}
                 </p>
                 {optimalStrategies?.optimalOneStop && (
                   <Button
@@ -1770,7 +1757,7 @@ export function PitStrategySimulator({
                     onClick={handleApplyOptimalOneStop}
                   >
                     <Zap className="h-3 w-3 text-amber-400" />
-                    Try the optimal 1-stop
+                    {t("sim.tryOpt", locale)}
                   </Button>
                 )}
               </div>
@@ -1790,11 +1777,11 @@ export function PitStrategySimulator({
             <div className="space-y-0.5">
               <CardTitle className="flex items-center gap-2">
                 <Flame className="h-4 w-4 text-amber-400" />
-                How the tyres wear down
+                {t("sim.chart2", locale)}
               </CardTitle>
               <CardDescription>
                 <DataOriginBadge origin="estimated" className="mr-1.5" />
-                Estimated lap-time loss as each tyre compound ages (L1–L45)
+                {t("sim.chart2Desc", locale)}
               </CardDescription>
             </div>
           </CardHeader>
@@ -1826,18 +1813,18 @@ export function PitStrategySimulator({
                         {allocTag ? `·${allocTag}` : ""}
                       </span>
                       <span className="font-mono text-xs text-zinc-500 tabular-nums">
-                        {fmtSignedSec(cp.offsetSec, 2)}
+                        {fmtSignedSec(cp.offsetSec, 2, locale)}
                       </span>
                     </div>
                     <div className="mt-1 font-mono text-xs font-bold text-zinc-100 tabular-nums">
-                      +{cp.degSlopeSecPerLap.toFixed(3)}
+                      +{formatNumber(cp.degSlopeSecPerLap, 3, locale)}
                       <span className="text-xs font-normal text-zinc-400">
                         {" "}
-                        s/lap
+                        {t("sim.slope", locale)}
                       </span>
                     </div>
                     <div className="font-mono text-xs text-zinc-500 tabular-nums">
-                      Cliff L{cp.cliffAge} · {cp.sampleCount}L
+                      {t("sim.cliffSample", locale, { a: cp.cliffAge, n: cp.sampleCount })}
                     </div>
                   </div>
                 );

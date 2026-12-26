@@ -30,3 +30,4 @@ Keempat keputusan berasal dari bagian § Keputusan di PROGRESS-3D. Bagian itu ti
 | [DEC-004 · Bangunan sekitar trek adalah gambaran gaya](DEC-004-bangunan-gambaran-gaya.md) | Diterima (Accepted) | tanggal tidak tercatat |
 | [DEC-005 · Penurunan kualitas otomatis hanya membatasi sesi](DEC-005-penurunan-kualitas-sesi.md) | Diterima (Accepted) | 2026-12-25 |
 | [DEC-006 · Istilah F1 serapan tetap dalam bentuk Inggris di antarmuka Indonesia](DEC-006-istilah-f1-serapan-bahasa-indonesia.md) | Diterima (Accepted) | 2026-12-26 |
+| [DEC-007 · Waktu lap memakai koma desimal di antarmuka Indonesia](DEC-007-waktu-lap-koma-desimal.md) | Diterima (Accepted) | 2026-12-26 |

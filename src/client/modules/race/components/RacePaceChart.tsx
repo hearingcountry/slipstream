@@ -22,6 +22,7 @@ import { useIsMobile } from "@/hooks/useViewport";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { MAX_FOCUS_DRIVERS, useDriverFocus } from "@/hooks/useDriverFocus";
 import { cn, formatDelta, formatLapTime } from "@/lib/utils";
+import { compoundName, count, formatNumber, sessionTitle, t, type Locale } from "@/lib/i18n";
 import {
   buildCategoryMarkAreaData,
   computeBoxplotStats,
@@ -53,12 +54,12 @@ interface ProcessedLap extends ParsedLap {
   effectiveTime: number;
 }
 
-function formatLapTimeShort(seconds: number): string {
+function formatLapTimeShort(seconds: number, locale: Locale): string {
   if (!Number.isFinite(seconds) || seconds <= 0) return "—";
   const totalSec = Math.round(seconds * 10) / 10;
   const mins = Math.floor(totalSec / 60);
-  const rem = totalSec - mins * 60;
-  return mins > 0 ? `${mins}:${rem.toFixed(1).padStart(4, "0")}` : `${rem.toFixed(1)}s`;
+  const rem = formatNumber(totalSec - mins * 60, 1, locale);
+  return mins > 0 ? `${mins}:${rem.padStart(4, "0")}` : `${rem}s`;
 }
 
 function linearRegressionSlope(points: Array<{ x: number; y: number }>): number | null {
@@ -93,6 +94,7 @@ export function RacePaceChart({
   const isMobile = useIsMobile();
 
   const {
+    language: locale,
     fuelCorrected,
     cleanLapsOnly,
     setFuelCorrected,
@@ -285,7 +287,7 @@ export function RacePaceChart({
 
     const seriesList: Array<Record<string, unknown>> = [
       {
-        name: "Pace Distribution",
+        name: t("pace.series.dist", locale),
         type: "boxplot",
         xAxisIndex: 0,
         boxWidth: ["32%", "60%"],
@@ -296,7 +298,7 @@ export function RacePaceChart({
 
     if (showLapDots) {
       seriesList.push({
-        name: "Individual Laps",
+        name: t("pace.series.laps", locale),
         type: "scatter",
         xAxisIndex: 1,
         symbolSize: 4.5,
@@ -333,11 +335,11 @@ export function RacePaceChart({
                 <span>${entry.code}</span>
                 <span style="font-weight:400;color:#a1a1aa;">${entry.meta?.fullName ?? ""}</span>
               </div>
-              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Median${effectiveFuelCorrected ? " (Fuel-Adj)" : ""}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;">${formatLapTime(med)}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Mean</span><span style="font-family:'Chakra Petch',sans-serif;">${formatLapTime(entry.mean)}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Best Lap</span><span style="font-family:'Chakra Petch',sans-serif;color:#c084fc;">${formatLapTime(entry.best)}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">IQR Spread (Q3−Q1)</span><span style="font-family:'Chakra Petch',sans-serif;">${spread.toFixed(3)}s</span></div>
-              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Sample Size</span><span style="font-family:'Chakra Petch',sans-serif;">${entry.laps.length} laps</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("pace.tip.median", locale)}${effectiveFuelCorrected ? t("pace.tip.fuelAdj", locale) : ""}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;">${formatLapTime(med, locale)}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("pace.tip.mean", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${formatLapTime(entry.mean, locale)}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("pace.tip.best", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;color:#c084fc;">${formatLapTime(entry.best, locale)}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("pace.tip.iqr", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${formatNumber(spread, 3, locale)}s</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("pace.tip.sample", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${count("lap", entry.laps.length, locale)}</span></div>
             </div>`;
           }
           if (p.seriesType === "scatter" && p.data) {
@@ -345,12 +347,12 @@ export function RacePaceChart({
             const palette = COMPOUND_COLORS[d.compound] ?? COMPOUND_COLORS.UNKNOWN;
             return `<div style="min-width:170px;line-height:1.55;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-                <span style="font-weight:700;">${d.driverCode} · Lap ${d.lap}</span>
+                <span style="font-weight:700;">${d.driverCode} · ${t("pace.tip.lap", locale, { lap: d.lap })}</span>
                 <span style="padding:1px 5px;border-radius:4px;background:${palette.bg};color:${palette.text};font-family:'Chakra Petch',sans-serif;font-size:10px;font-weight:700;">${palette.short}</span>
               </div>
-              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Time</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;">${formatLapTime(d.value[1])}</span></div>
-              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Compound</span><span>${d.compound}</span></div>
-              ${d.tyreLife != null ? `<div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">Tyre Age</span><span style="font-family:'Chakra Petch',sans-serif;">${d.tyreLife}L</span></div>` : ""}
+              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("pace.tip.time", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;font-weight:700;">${formatLapTime(d.value[1], locale)}</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("pace.tip.compound", locale)}</span><span>${compoundName(d.compound, locale)}</span></div>
+              ${d.tyreLife != null ? `<div style="display:flex;justify-content:space-between;"><span style="color:#8b92a5;">${t("pace.tip.tyreAge", locale)}</span><span style="font-family:'Chakra Petch',sans-serif;">${d.tyreLife}L</span></div>` : ""}
             </div>`;
           }
           return "";
@@ -403,12 +405,12 @@ export function RacePaceChart({
           margin: isMobile ? 5 : 8,
           fontFamily: '"Chakra Petch", sans-serif',
           formatter: (v: number) =>
-            isMobile ? formatLapTimeShort(v) : formatLapTime(v),
+            isMobile ? formatLapTimeShort(v, locale) : formatLapTime(v, locale),
         },
       },
       series: seriesList,
     };
-  }, [boxplotData, effectiveSelected, effectiveFuelCorrected, showLapDots, isMobile]);
+  }, [boxplotData, effectiveSelected, effectiveFuelCorrected, showLapDots, isMobile, locale]);
 
   // ============================================================
   // 2. Full-Width Lap-by-Lap Pace & Stint Degradation
@@ -585,9 +587,9 @@ export function RacePaceChart({
                   <span style="padding:0 4px;border-radius:3px;background:${palette.bg};color:${palette.text};font-family:'Chakra Petch',sans-serif;font-size:9px;font-weight:700;">${palette.short}</span>
                 </span>
                 <span style="font-family:'Chakra Petch',sans-serif;">
-                  ${formatLapTime(val)}
+                  ${formatLapTime(val, locale)}
                   <span style="color:${delta === 0 ? "#22c55e" : "#8b92a5"};margin-left:5px;font-size:10px;">
-                    ${delta === 0 ? "BEST" : formatDelta(delta)}
+                    ${delta === 0 ? t("pace.tip.best2", locale) : formatDelta(delta, 3, locale)}
                   </span>
                 </span>
               </div>`;
@@ -596,7 +598,7 @@ export function RacePaceChart({
 
           return `<div style="min-width:225px;">
             <div style="font-weight:600;margin-bottom:5px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,0.1);font-family:'Chakra Petch',sans-serif;">
-              Lap ${valid[0].axisValueLabel}${effectiveFuelCorrected ? " · Fuel-Corrected" : ""}
+              ${effectiveFuelCorrected ? t("pace.tip.lapFuel", locale, { lap: valid[0].axisValueLabel ?? "" }) : t("pace.tip.lap", locale, { lap: valid[0].axisValueLabel ?? "" })}
             </div>
             ${rows}
           </div>`;
@@ -633,7 +635,7 @@ export function RacePaceChart({
           margin: isMobile ? 5 : 8,
           fontFamily: '"Chakra Petch", sans-serif',
           formatter: (v: number) =>
-            isMobile ? formatLapTimeShort(v) : formatLapTime(v),
+            isMobile ? formatLapTimeShort(v, locale) : formatLapTime(v, locale),
         },
       },
       series,
@@ -648,6 +650,7 @@ export function RacePaceChart({
     driverMap,
     effectiveFuelCorrected,
     isMobile,
+    locale,
   ]);
 
   // ============================================================
@@ -787,9 +790,9 @@ export function RacePaceChart({
           formatter:
             gapReference === "__LEADER__"
               ? useRaceCumulative
-                ? "Leader (0.0s)"
-                : "Baseline (0.0s)"
-              : `${gapReference} (0.0s)`,
+                ? t("pace.zeroLeader", locale)
+                : t("pace.zeroBaseline", locale)
+              : t("pace.zeroRef", locale, { ref: gapReference }),
           color: "#a1a1aa",
           fontSize: 10,
           fontFamily: '"Chakra Petch", sans-serif',
@@ -810,8 +813,8 @@ export function RacePaceChart({
             show: true,
             position: "insideEndTop",
             formatter: isMobile
-              ? `Green −${pitLossNormal.toFixed(1)}s`
-              : `Green Pit Window (−${pitLossNormal.toFixed(1)}s)`,
+              ? t("pace.greenShort", locale, { v: formatNumber(pitLossNormal, 1, locale) })
+              : t("pace.greenLong", locale, { v: formatNumber(pitLossNormal, 1, locale) }),
             color: "#4ade80",
             fontSize: isMobile ? 9 : 10,
             fontWeight: 700,
@@ -832,8 +835,8 @@ export function RacePaceChart({
             show: true,
             position: "insideEndTop",
             formatter: isMobile
-              ? `SC −${pitLossSc.toFixed(1)}s`
-              : `SC Pit Window (−${pitLossSc.toFixed(1)}s)`,
+              ? t("pace.scShort", locale, { v: formatNumber(pitLossSc, 1, locale) })
+              : t("pace.scLong", locale, { v: formatNumber(pitLossSc, 1, locale) }),
             color: "#fbbf24",
             fontSize: isMobile ? 9 : 10,
             fontWeight: 700,
@@ -947,8 +950,8 @@ export function RacePaceChart({
           const refLabel =
             gapReference === "__LEADER__"
               ? useRaceCumulative
-                ? "Leader"
-                : "Baseline"
+                ? t("pace.leader", locale)
+                : t("pace.baseline", locale)
               : gapReference;
           const rows = valid
             .map((p) => {
@@ -961,7 +964,7 @@ export function RacePaceChart({
                   <span style="font-family:'Chakra Petch',sans-serif;font-weight:700;">${p.seriesName}</span>
                 </span>
                 <span style="font-family:'Chakra Petch',sans-serif;color:${gapColor};">
-                  ${Math.abs(v) < 0.001 ? "0.000s" : formatDelta(v, 3)}
+                  ${Math.abs(v) < 0.001 ? `${formatNumber(0, 3, locale)}s` : formatDelta(v, 3, locale)}
                 </span>
               </div>`;
             })
@@ -969,7 +972,7 @@ export function RacePaceChart({
 
           return `<div style="min-width:196px;">
             <div style="font-weight:600;margin-bottom:5px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,0.1);font-family:'Chakra Petch',sans-serif;">
-              Lap ${valid[0].axisValueLabel} · Gap vs ${refLabel}
+              ${t("pace.tip.gapVs", locale, { lap: valid[0].axisValueLabel ?? "", ref: refLabel })}
             </div>
             ${rows}
           </div>`;
@@ -1008,7 +1011,7 @@ export function RacePaceChart({
           formatter: (v: number) =>
             Math.abs(v) < 0.005
               ? "0s"
-              : `${v > 0 ? "+" : ""}${v.toFixed(yDecimals)}s`,
+              : `${v > 0 ? "+" : ""}${formatNumber(v, yDecimals, locale)}s`,
         },
       },
       series,
@@ -1028,13 +1031,14 @@ export function RacePaceChart({
     pitLossNormal,
     pitLossSc,
     isMobile,
+    locale,
   ]);
 
   const refOptions = useMemo(
     () => [
       {
         value: "__LEADER__",
-        label: isRaceLike ? "Race Leader (Dynamic)" : "Session Best Baseline",
+        label: isRaceLike ? t("pace.ref.leader", locale) : t("pace.ref.best", locale),
       },
       ...orderedDrivers.map((code) => {
         const meta = driverMap.get(code);
@@ -1045,7 +1049,7 @@ export function RacePaceChart({
         };
       }),
     ],
-    [orderedDrivers, driverMap, isRaceLike],
+    [orderedDrivers, driverMap, isRaceLike, locale],
   );
 
   const activeLegendCodes = traceView === "gap" ? gapPlottedCodes : effectiveSelected;
@@ -1053,14 +1057,14 @@ export function RacePaceChart({
   return (
     <div className="space-y-5">
       {/* Compact Interactive Pace Control Bar */}
-      <MobileFold label="Choose drivers and lap filters">
+      <MobileFold label={t("pace.mobileFold", locale)}>
       <Card>
         <CardContent className="space-y-3 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4">
               <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-red-400" />
-                Pace Controls
+                {t("pace.controls", locale)}
               </div>
 
               <div className="inline-flex items-center gap-1.5">
@@ -1068,19 +1072,19 @@ export function RacePaceChart({
                   checked={effectiveFuelCorrected}
                   onCheckedChange={setFuelCorrected}
                   disabled={!isRaceLike}
-                  label="Fuel-Corrected"
+                  label={t("pace.fuelCorrected", locale)}
                 />
                 {!isRaceLike ? (
                   <span className="rounded border border-white/[0.08] bg-surface-raised px-1.5 py-0.5 font-mono text-xs text-zinc-500">
-                    Race / Sprint only
+                    {t("pace.raceOnly", locale)}
                   </span>
                 ) : (
                   <SimpleTooltip
-                    content={`Adjusts lap time by −0.03s per kg of remaining fuel (${activeSession === "Sprint" ? "30 kg" : "100 kg"} initial load decaying linearly across ${totalLaps} laps).`}
+                    content={t("pace.fuelTip", locale, { kg: activeSession === "Sprint" ? 30 : 100, laps: totalLaps })}
                   >
                     <button
                       type="button"
-                      aria-label="Fuel correction formula"
+                      aria-label={t("pace.fuelAria", locale)}
                       className="text-zinc-500 hover:text-zinc-300 cursor-pointer"
                     >
                       <Info className="h-3.5 w-3.5" />
@@ -1093,12 +1097,12 @@ export function RacePaceChart({
                 <Switch
                   checked={cleanLapsOnly}
                   onCheckedChange={setCleanLapsOnly}
-                  label="Clean Laps Only"
+                  label={t("pace.clean", locale)}
                 />
-                <SimpleTooltip content="Excludes standing-start Lap 1, pit in/out laps, SC/VSC/Red Flag laps, deleted laps, and >107% outliers.">
+                <SimpleTooltip content={t("pace.cleanTip", locale)}>
                   <button
                     type="button"
-                    aria-label="Clean laps criteria"
+                    aria-label={t("pace.cleanAria", locale)}
                     className="text-zinc-500 hover:text-zinc-300 cursor-pointer"
                   >
                     <Info className="h-3.5 w-3.5" />
@@ -1109,7 +1113,7 @@ export function RacePaceChart({
 
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge variant="mono" className="text-xs">
-                {processedLaps.length} Laps
+                {t("pace.lapsCount", locale, { n: processedLaps.length })}
               </Badge>
               <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs">
                 <button
@@ -1117,14 +1121,14 @@ export function RacePaceChart({
                   onClick={() => setSelectedRaceDrivers(orderedDrivers.slice(0, 3))}
                   className="rounded-md px-2 py-0.5 text-zinc-400 transition hover:bg-surface-elevated hover:text-white cursor-pointer"
                 >
-                  Top 3
+                  {t("pace.top3", locale)}
                 </button>
                 <button
                   type="button"
                   onClick={() => setSelectedRaceDrivers(orderedDrivers.slice(0, 6))}
                   className="rounded-md px-2 py-0.5 text-zinc-400 transition hover:bg-surface-elevated hover:text-white cursor-pointer"
                 >
-                  Top 6
+                  {t("pace.top6", locale)}
                 </button>
               </div>
             </div>
@@ -1133,7 +1137,7 @@ export function RacePaceChart({
           {/* Driver Filter Pills (up to 6 drivers) */}
           <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2.5">
             <span className="mr-1 text-xs text-zinc-500">
-              Drivers ({effectiveSelected.length}/{MAX_COMPARE_DRIVERS}):
+              {t("pace.drivers", locale, { n: effectiveSelected.length, max: MAX_COMPARE_DRIVERS })}
             </span>
             {orderedDrivers.filter((code) => showAllDrivers || effectiveSelected.includes(code)).map((code) => {
               const meta = driverMap.get(code);
@@ -1169,7 +1173,7 @@ export function RacePaceChart({
                 aria-expanded={showAllDrivers}
                 className="inline-flex min-h-8 items-center rounded-md px-2.5 text-xs font-medium text-zinc-300 underline decoration-white/25 underline-offset-4 hover:text-white"
               >
-                {showAllDrivers ? "Hide other drivers" : `Add or remove drivers (${orderedDrivers.length})`}
+                {showAllDrivers ? t("pace.hideOthers", locale) : t("pace.addRemove", locale, { n: orderedDrivers.length })}
               </button>
             )}
           </div>
@@ -1183,12 +1187,12 @@ export function RacePaceChart({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <Timer className="h-4 w-4 text-red-400" />
-              <CardTitle>Pace Distribution</CardTitle>
-              {effectiveFuelCorrected && <Badge variant="primary">Fuel-Corrected</Badge>}
-              {cleanLapsOnly && <Badge variant="success">Clean Laps</Badge>}
+              <CardTitle>{t("pace.title", locale)}</CardTitle>
+              {effectiveFuelCorrected && <Badge variant="primary">{t("pace.fuelCorrected", locale)}</Badge>}
+              {cleanLapsOnly && <Badge variant="success">{t("pace.badgeClean", locale)}</Badge>}
             </div>
             <CardDescription>
-              Each box shows a driver’s typical lap times, fastest on the left. Dots are individual laps.
+              {t("pace.distDesc", locale)}
             </CardDescription>
           </div>
 
@@ -1209,7 +1213,7 @@ export function RacePaceChart({
                       >
                         {palette.short}
                       </span>
-                      <span className="capitalize">{comp.toLowerCase()}</span>
+                      <span className="capitalize">{compoundName(comp, locale).toLowerCase()}</span>
                     </span>
                   );
                 })}
@@ -1226,7 +1230,7 @@ export function RacePaceChart({
                   : "border-white/[0.08] bg-surface-sunken text-zinc-400 hover:text-zinc-200",
               )}
             >
-              Show Lap Dots
+              {t("pace.showDots", locale)}
             </button>
 
             <div className="inline-flex items-center rounded-lg border border-white/[0.08] bg-surface-sunken p-0.5 text-xs">
@@ -1240,7 +1244,7 @@ export function RacePaceChart({
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
-                Full Grid
+                {t("pace.fullGrid", locale)}
               </button>
               <button
                 type="button"
@@ -1252,7 +1256,7 @@ export function RacePaceChart({
                     : "text-zinc-400 hover:text-zinc-200",
                 )}
               >
-                Selected ({effectiveSelected.length})
+                {t("pace.selected", locale, { n: effectiveSelected.length })}
               </button>
             </div>
           </div>
@@ -1261,7 +1265,7 @@ export function RacePaceChart({
         <CardContent>
           {!loading && boxplotData.length === 0 ? (
             <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
-              No valid lap times match the current filter settings. Try turning off &ldquo;Clean Laps Only&rdquo;.
+              {t("pace.noValid", locale)}
             </div>
           ) : (
             <EChartBox
@@ -1286,18 +1290,18 @@ export function RacePaceChart({
               )}
               <CardTitle>
                 {traceView === "pace"
-                  ? "Lap-by-Lap Pace & Stint Degradation"
+                  ? t("pace.t2.pace", locale)
                   : isRaceLike
-                    ? "Gap to Reference & Pit-Window Undercut Analysis"
-                    : "Lap Delta vs Baseline"}
+                    ? t("pace.t2.gapRace", locale)
+                    : t("pace.t2.gapOther", locale)}
               </CardTitle>
             </div>
             <CardDescription>
               {traceView === "pace"
-                ? "How lap times changed through the race, with tyre type and the wear trend of each stint."
+                ? t("pace.d2.pace", locale)
                 : isRaceLike
-                  ? "Cumulative on-track gap (higher = ahead). Dashed Green / SC Pit Window lines show exactly where the reference driver rejoins traffic."
-                  : "Per-lap time delta against selected baseline in seconds (positive = faster than baseline)."}
+                  ? t("pace.d2.gapRace", locale)
+                  : t("pace.d2.gapOther", locale)}
             </CardDescription>
           </div>
 
@@ -1315,8 +1319,8 @@ export function RacePaceChart({
                 )}
               >
                 <Flame className="h-3.5 w-3.5 shrink-0 text-orange-400" />
-                <span className="sm:hidden">Lap Pace</span>
-                <span className="hidden sm:inline">Lap Pace &amp; Degradation</span>
+                <span className="sm:hidden">{t("pace.tabPaceShort", locale)}</span>
+                <span className="hidden sm:inline">{t("pace.tabPaceLong", locale)}</span>
               </button>
               <button
                 type="button"
@@ -1329,8 +1333,8 @@ export function RacePaceChart({
                 )}
               >
                 <GitCompareArrows className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                <span className="sm:hidden">Gap &amp; Pit Window</span>
-                <span className="hidden sm:inline">Gap to Reference &amp; Pit Window</span>
+                <span className="sm:hidden">{t("pace.tabGapShort", locale)}</span>
+                <span className="hidden sm:inline">{t("pace.tabGapLong", locale)}</span>
               </button>
             </div>
           </div>
@@ -1379,7 +1383,7 @@ export function RacePaceChart({
                     <Switch
                       checked={showPitWindow}
                       onCheckedChange={setShowPitWindow}
-                      label="Pit Window"
+                      label={t("pace.pitWindow", locale)}
                     />
                     {showPitWindow && (
                       <div className="hidden items-center gap-1.5 sm:flex">
@@ -1389,7 +1393,7 @@ export function RacePaceChart({
                             className="border-emerald-500/35 bg-emerald-500/10 py-0 font-mono text-xs text-emerald-300"
                           >
                             <Wrench className="h-2.5 w-2.5" />
-                            Green −{pitLossNormal.toFixed(1)}s
+                            {t("pace.greenShort", locale, { v: formatNumber(pitLossNormal, 1, locale) })}
                           </Badge>
                         )}
                         {pitLossSc != null && (
@@ -1397,7 +1401,7 @@ export function RacePaceChart({
                             variant="outline"
                             className="border-amber-500/35 bg-amber-500/10 py-0 font-mono text-xs text-amber-300"
                           >
-                            SC −{pitLossSc.toFixed(1)}s
+                            {t("pace.scShort", locale, { v: formatNumber(pitLossSc, 1, locale) })}
                           </Badge>
                         )}
                         {pitLossVsc != null && (
@@ -1405,7 +1409,7 @@ export function RacePaceChart({
                             variant="outline"
                             className="border-yellow-500/30 bg-yellow-500/10 py-0 font-mono text-xs text-yellow-200"
                           >
-                            VSC −{pitLossVsc.toFixed(1)}s
+                            {t("pace.vscShort", locale, { v: formatNumber(pitLossVsc, 1, locale) })}
                           </Badge>
                         )}
                       </div>
@@ -1414,7 +1418,7 @@ export function RacePaceChart({
                 )}
 
                 <ReuiSelect
-                  ariaLabel="Select reference driver"
+                  ariaLabel={t("pace.refAria", locale)}
                   value={gapReference}
                   onValueChange={setGapReference}
                   options={refOptions}
@@ -1428,7 +1432,7 @@ export function RacePaceChart({
             <>
               {!loading && Object.keys(paceLineOption).length === 0 ? (
                 <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
-                  No lap pace data available for the selected drivers.
+                  {t("pace.noPace", locale)}
                 </div>
               ) : (
                 <EChartBox
@@ -1443,7 +1447,7 @@ export function RacePaceChart({
                 <div className="space-y-1.5 border-t border-white/[0.06] pt-3">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500">
                     <Gauge className="h-3 w-3" />
-                    Primary Stint Degradation Slope ({effectiveFuelCorrected ? "Fuel-Adjusted" : "Raw"}, regressed vs Lap #)
+                    {t("pace.slope", locale, { mode: effectiveFuelCorrected ? t("pace.slopeAdj", locale) : t("pace.slopeRaw", locale) })}
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {degradationChips.map((chip) => {
@@ -1472,7 +1476,7 @@ export function RacePaceChart({
                           </span>
                           <span className={cn("tabular-nums", slopeColor)}>
                             {chip.slope >= 0 ? "+" : ""}
-                            {chip.slope.toFixed(3)}s/L
+                            {formatNumber(chip.slope, 3, locale)}s/L
                           </span>
                           <span className="text-xs text-zinc-500">({chip.stintLaps}L)</span>
                         </div>
@@ -1484,7 +1488,7 @@ export function RacePaceChart({
             </>
           ) : !loading && Object.keys(gapOption).length === 0 ? (
             <div className="rounded-xl border border-dashed border-white/10 bg-surface-sunken py-12 text-center text-xs text-zinc-500">
-              Insufficient timing data to compute gap trace for {activeSession}.
+              {t("pace.noGap", locale, { session: sessionTitle(activeSession, locale) })}
             </div>
           ) : (
             <EChartBox

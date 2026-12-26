@@ -22,6 +22,11 @@ for (const key of keys) {
 // No Indonesian key without an English twin.
 for (const key of Object.keys(MESSAGES.id)) assert.ok(key in en, `id key ${key} exists in en`);
 
+// The speed chart heading and tabs are translated; "Speed trap" stays a loanword in id (it names the tab, the line under the heading explains it).
+assert.notEqual(MESSAGES.id["speed.title"], en["speed.title"], "speed chart heading is translated");
+assert.notEqual(MESSAGES.id["speed.vst.desc"], en["speed.vst.desc"], "speed trap explanation is translated");
+assert.equal(MESSAGES.id["speed.vst"], "Speed trap");
+
 // Default is English, and t() without a locale gives English.
 assert.equal(DEFAULT_LOCALE, "en");
 assert.equal(t("race.round", undefined, { round: 3, year: 2026 }), "Round 3 · 2026");

@@ -4,15 +4,19 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 import { makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { createTowers, planBox, planRound } from "./nightflight-buildings";
 import { fbm, smooth } from "./nightflight-noise";
+import { makeHoardingTex } from "./nightflight-barriers";
 
 // ============================================================================
 // Lusail International Circuit, Qatar. Night race (19:00 local), so this is a night-only build.
-// What makes it Lusail: flat desert with no hills, a floodlit lap on tall masts, and the new city to the north: a
-// stadium bowl under a ring roof far off, and glass towers closer in around a plaza.
+// Signature features (corner = nearest corner of the 2026 layout, our placement, not checked against the real site):
+// 1. Permanent floodlight masts on both sides of the lap, lit since 2007 for night racing. Lap-wide, lit straight towards corner 1.
+// 2. Glass towers of the new city, north of the lap. Nearest corner 4, about 660 m off.
+// 3. The stadium, in the city of Lusail. Nearest corner 4, about 1 km off. Its roof and distance are our design.
+// Not built: the artificial grass verge that holds back the sand (Wikipedia). Layout and grandstand design are ours.
+// Sources: en.wikipedia.org/wiki/Lusail_International_Circuit (16 turns, 5.419 km, lights from 2007, "just outside the
+// city of Lusail, north of Doha"); en.wikipedia.org/wiki/Lusail_Stadium (about 20 km north of Doha, in Lusail city).
 // Layout 2026: read from kit.circuit. Nothing is in fixed world coordinates: the city sits relative to the lap's centre
 // and radius. "North" is world -z, the same axis marina-bay's telemetry map uses; true north is not verified.
-// Sources: F1 coverage of Lusail (layout unchanged 2021-2025, 16 turns, about 5.4 km), architects' pages on Lusail
-// Stadium and Lusail Towers (roof ring, four-tower plaza). The building shapes and names are our own.
 // ============================================================================
 
 const memo = new WeakMap<BuiltCircuit3D, number>();
@@ -160,6 +164,38 @@ function buildLusail(kit: VenueKit): ReturnType<Venue["build"]> {
   claim(cityX, cityZ, 300);
   towers.flush(arch);
 
+  // --- Night light, recipe I level 1: a pool every 20 m along the road, so the asphalt is bright and even at midnight ---
+  const spotTex = keep(makeCanvasTex(128, 128, (ctx) => {
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, "#fff"); g.addColorStop(0.35, "#8a8a8a"); g.addColorStop(0.7, "#222"); g.addColorStop(1, "#000");
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  }));
+  const roadPool = new THREE.MeshBasicMaterial({ map: spotTex, color: "#000000", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const roadPools: THREE.Matrix4[] = [];
+  for (let s = 0; s < circuit.totalLengthM; s += 20) {
+    const f = sampleFrame(circuit.frames, s / circuit.totalLengthM), along = new THREE.Vector3(...f.tangent), across = new THREE.Vector3(...f.right);
+    roadPools.push(new THREE.Matrix4().makeBasis(across, new THREE.Vector3().crossVectors(across, along), along.clone().negate()).setPosition(f.pos[0], f.pos[1] + 0.12, f.pos[2]));
+  }
+  instance(new THREE.PlaneGeometry(44, 44).rotateX(-Math.PI / 2), roadPool, roadPools, arch);
+
+  // --- Our own boards on posts 4 m behind the barrier, one per 500 m step, so that no step of the lap is bare (recipe E) ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
+  const boardPlane = (w: number, h: number, count: number) => {
+    const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
+    for (let q = 0; q < a.count; q++) a.setX(q, a.getX(q) * (count / 8));
+    return g;
+  };
+  const boards: THREE.Matrix4[] = [];
+  for (let b = 0; b < circuit.totalLengthM; b += 500) { // one board in the middle of each 500 m step; the last, short step gets one near its end
+    const s = Math.min(b + 250, circuit.totalLengthM - 40), i = Math.round((s / circuit.totalLengthM) * n) % n, f = circuit.frames[i];
+    for (const k of [0, 1] as const) {
+      const sd = k ? 1 : -1, off = sides[k].wall[i] + 4, x = f.pos[0] + f.right[0] * sd * off, z = f.pos[2] + f.right[2] * sd * off;
+      if (clear(x, z, 2, 6)) { boards.push(facing(x, ground(x, z).h, z, -f.right[0] * sd, -f.right[2] * sd)); break; }
+    }
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, boards, arch);
+  instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, boards, arch);
+
   // A soft fill with no shadows, as wide as the lamps; off by day
   const fill = new THREE.HemisphereLight(0xfff1dc, 0x8a7a62, 0);
   group.add(fill);
@@ -174,6 +210,7 @@ function buildLusail(kit: VenueKit): ReturnType<Venue["build"]> {
       towers.setNight(night);
       paddock?.setNight(night);
       poolMat.color.setScalar(0.36 * night);
+      roadPool.color.set("#ffe2b8").multiplyScalar(0.16 * night);
       roofLit.color.set("#ffe9c4").multiplyScalar(0.35 + 0.65 * night);
     },
   };

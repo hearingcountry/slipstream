@@ -32,6 +32,7 @@ import { OvertakesPanel } from "@/modules/race/components/OvertakesPanel";
 import { PitStopsPanel } from "@/modules/race/components/PitStopsPanel";
 import { ClassificationPanel } from "@/modules/race/components/ClassificationPanel";
 import { RaceStory } from "@/modules/race/components/RaceStory";
+import { RaceGuess } from "@/modules/race/components/RaceGuess";
 import { RaceControlPanel } from "@/modules/race/components/RaceControlPanel";
 import { TeamRadioPanel } from "@/modules/race/components/TeamRadioPanel";
 // Heavy tab bodies (about 140 KB of source) load only when their tab is opened.
@@ -643,6 +644,15 @@ export function RaceExplorerPage() {
 
         {/* Tab 3: 2D Animated Full-Race Replay Console */}
         <TabsContent value="replay">
+          <RaceGuess
+            year={year}
+            round={round}
+            activeSession={activeSession}
+            raceDetail={raceDetail}
+            parsedLaps={parsedLaps}
+            trackStatusBands={trackStatusBands}
+            weatherSummary={weatherSummary}
+          >
           <Suspense fallback={tabFallback}>
           <RaceReplayConsole
             raceDetail={raceDetail}
@@ -662,6 +672,7 @@ export function RaceExplorerPage() {
             onJumpToRace={() => handleSessionChange("Race")}
           />
           </Suspense>
+          </RaceGuess>
         </TabsContent>
 
         {/* Tab 2: Pace & Gaps (Full-Width Boxplot + Segmented Pace / Gap & Pit Window) */}

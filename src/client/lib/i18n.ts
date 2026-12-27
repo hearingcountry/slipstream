@@ -6,6 +6,7 @@ import { compareEn, compareId } from "./i18n-compare";
 import { hudEn, hudId } from "./i18n-hud";
 import { dossierEn, dossierId } from "./i18n-dossier";
 import { ctorEn, ctorId } from "./i18n-constructors";
+import { radioEn, radioId } from "./i18n-radio";
 
 export const LOCALES = ["en", "id"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -1185,6 +1186,7 @@ const en = {
   ...hudEn,
   ...dossierEn,
   ...ctorEn,
+  ...radioEn,
 };
 
 export type MessageKey = keyof typeof en;
@@ -2362,6 +2364,7 @@ const id: Record<MessageKey, string> = {
   ...hudId,
   ...dossierId,
   ...ctorId,
+  ...radioId,
 };
 
 export type MessageTable = Record<Locale, Partial<Record<MessageKey, string>>>;

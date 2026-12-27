@@ -5,7 +5,7 @@ import { hasLapData } from "@shared/f1-constants";
 import type { SeasonOverviewResponse } from "@shared/types";
 import { t, type MessageKey } from "@/lib/i18n";
 import { latestResultRound } from "@/lib/spoiler-free";
-import { RevealButton } from "@/components/ui/reveal-gate";
+import { RevealButton, RevealGate } from "@/components/ui/reveal-gate";
 import { useRoundReveal } from "@/store/useRoundReveal";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { buildConstructorAssetMap } from "./season-helpers";
@@ -131,6 +131,7 @@ export function SeasonKpiStrip({
             label: t("season.kpi.mostPoles", locale),
             value: poles ? formatInteger.format(poles.poles) : "—",
             note: poles ? <Link className="rounded-md hover:text-white hover:underline" to={`/drivers/${poles.driverId}`}>{poles.name}</Link> : t("season.kpi.noQuali", locale),
+            gated: true,
           },
           ...middleTiles,
           {
@@ -141,8 +142,11 @@ export function SeasonKpiStrip({
         ].map((stat) => (
           <div key={stat.label} className="min-w-0 p-4 sm:p-5">
             <dt className="text-sm text-zinc-400">{stat.label}</dt>
-            <dd className="mt-1.5 text-2xl font-semibold tabular-nums text-white">{stat.value}</dd>
-            <dd className="mt-1 truncate text-sm text-zinc-400">{stat.note}</dd>
+            {/* Only the value and note wait for the latest round; the label stays visible. */}
+            <RevealGate year={season.year} round={stat.gated ? latestRound : null}>
+              <dd className="mt-1.5 text-2xl font-semibold tabular-nums text-white">{stat.value}</dd>
+              <dd className="mt-1 truncate text-sm text-zinc-400">{stat.note}</dd>
+            </RevealGate>
           </div>
         ))}
       </dl>

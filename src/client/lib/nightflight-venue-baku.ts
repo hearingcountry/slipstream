@@ -10,15 +10,21 @@ import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Baku City Circuit, Azerbaijan. The race starts at 15:00, so this is a daylight build only.
-// What makes it Baku: a street circuit along the Caspian with the walled Old City (Icherisheher) on the land side.
-// The Castle section (turns 8-12) runs along the old stone walls, the Old City rises behind them, the Maiden Tower
-// stands at the walls' end, the Flame Towers sit on the hill beyond. The houses and streets are the real ones (OpenStreetMap).
-// Layout 2026: corners are read from kit.circuit by number, so nothing is in fixed world coordinates.
-// Sources (checked 2026): formula1.com circuit guide; Honda and Mercedes previews (Castle section, Turn 8 at 7.6 m
-// wide); Red Bull circuit guide (Turns 1 and 3 are 90° left-handers at the end of the DRS zones); bakucitycircuit.com
-// track changes (2025 barrier moves at Turns 1, 2, 3, 5, 8, 15); Icherisheher and landmark guides (Maiden Tower in the
-// south-east corner of the walls; Flame Towers 2007-2012 on the hillside above the Old City). I could not verify the
-// 2026 corner positions against the walls turn by turn, so the wall run is placed by the Turn 7 to 12 span.
+// Signature features (2026 layout; corners are read from kit.circuit by number, nothing is in fixed world coordinates):
+// 1. The Old City walls on the land side, turns 7 to 12. BUILT: stone wall run with merlons and round bastions (custom).
+//    Sources: UNESCO, Walled City of Baku (https://es.unesco.org/silkroad/node/236): the walled Old City is listed.
+//    The match of turns 7 to 12 to the walls is ours. Not sourced: which turn sits at which wall.
+// 2. The Maiden Tower at the south-east end of the walls. BUILT: flared stone cylinder with a cone cap (custom).
+//    Sources: UNESCO (link above) names the Maiden Tower with the walled city. Position at the walls' end: ours.
+// 3. The Flame Towers on the hill above the Old City. BUILT: three glass blades, each a turned profile (custom).
+//    Sources: Wikipedia, Flame Towers (https://en.wikipedia.org/wiki/Flame_Towers): construction 2007 to 2012,
+//    heights 182, 165 and 161 m. HOK project page (https://hok.com/projects/view/baku-flame-towers): on a hill over the
+//    Caspian and the old city. Sources differ on the finish year (2012 or 2013). Our blades are 192 m tall: ours.
+// 4. The Caspian seafront. BUILT: promenade rail on the sea side (custom). The circuit runs beside Baku Boulevard
+//    (summary of a search result; the page was not opened). Which corners border the boulevard: ours.
+// Not signature, ours: Government House, Fountain Square, the Caspian mast and the Old City domes. Placed by corner number.
+// The houses and streets are the real ones (OpenStreetMap, recipe L). The walls and the 2026 corner positions were not
+// checked against a track map, so the wall run is placed only by the Turn 7 to 12 span.
 // ============================================================================
 
 /** Caspian Sea direction from the circuit centre (waterDeg 90 in scenery.ts). Keep the two in step. */

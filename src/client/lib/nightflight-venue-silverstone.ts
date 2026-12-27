@@ -231,7 +231,7 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
     const hangarGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2);
     const hangars: Array<[number, number]> = [[0.22, 70], [0.4, 56], [0.58, 70], [0.78, 56]]; // [progress along the straight, length in metres]
     for (const [q, length] of hangars) {
-      const f = sampleFrame(circuit.frames, wrapped(from + span * q)), off = hw + 64;
+      const f = sampleFrame(circuit.frames, wrapped(from + span * q)), off = hw + 36; // near enough for the helicopter frame (about 35 m)
       const x = f.pos[0] + f.right[0] * side * off, z = f.pos[2] + f.right[2] * side * off;
       instance(hangarGeo.clone(), hangarMat, [facing(x, ground(x, z).h - 0.1, z, f.tangent[0], f.tangent[2], 14, 13, length)], arch);
       claim(x, z, 22);

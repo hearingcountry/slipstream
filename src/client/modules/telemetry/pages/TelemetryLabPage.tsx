@@ -77,6 +77,7 @@ import {
   DriverTelemetryKpiCards,
 } from "@/modules/telemetry/components/CornerAnalysisTable";
 import { Card, CardContent } from "@/components/ui/card";
+import { RevealGate } from "@/components/ui/reveal-gate";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
@@ -639,7 +640,7 @@ export function TelemetryLabPage() {
       .filter((g) => g.fastestLap?.lapTimeSec != null)
       .slice()
       .sort((a, b) => (a.fastestLap?.lapTimeSec ?? 0) - (b.fastestLap?.lapTimeSec ?? 0));
-    const list: Array<{ id: string; label: string; hint: string; codes: [string, string] }> = [];
+    const list: Array<{ id: string; label: string; hint: string; codes: [string, string]; resultBased?: boolean }> = [];
     if (ranked.length >= 2) {
       list.push({
         id: "fastest",
@@ -683,11 +684,13 @@ export function TelemetryLabPage() {
             null,
           );
         if (front && mid) {
+          // Finishing order: the hint names the winner, so it waits for Reveal.
           list.push({
             id: "midfield",
             label: t("lab.page.matchup.midfield", locale),
             hint: `${front.g.driverCode} vs ${mid.g.driverCode}`,
             codes: [front.g.driverCode, mid.g.driverCode],
+            resultBased: true,
           });
         }
       } else {
@@ -2135,17 +2138,26 @@ export function TelemetryLabPage() {
       {viewMode === "story" && matchups.length > 0 && (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("lab.page.matchup.aria", locale)}>
           <span className="text-sm text-zinc-400">{t("lab.page.matchup.try", locale)}</span>
-          {matchups.map((matchup) => (
-            <button
-              key={matchup.id}
-              type="button"
-              onClick={() => applyMatchup(matchup.codes)}
-              className="min-h-9 rounded-lg border border-border bg-surface-raised px-3 text-sm text-zinc-200 transition-colors hover:border-white/25 hover:text-white sm:min-h-8"
-            >
-              {matchup.label}
-              <span className="ml-1.5 text-zinc-400">{matchup.hint}</span>
-            </button>
-          ))}
+          {matchups.map((matchup) => {
+            const chip = (
+              <button
+                key={matchup.id}
+                type="button"
+                onClick={() => applyMatchup(matchup.codes)}
+                className="min-h-9 rounded-lg border border-border bg-surface-raised px-3 text-sm text-zinc-200 transition-colors hover:border-white/25 hover:text-white sm:min-h-8"
+              >
+                {matchup.label}
+                <span className="ml-1.5 text-zinc-400">{matchup.hint}</span>
+              </button>
+            );
+            return matchup.resultBased ? (
+              <RevealGate key={matchup.id} year={year} round={round}>
+                {chip}
+              </RevealGate>
+            ) : (
+              chip
+            );
+          })}
         </div>
       )}
       {viewMode === "story" && <TelemetryStory story={lapStory} loading={sessionLoading || anyTelemetryLoading} />}

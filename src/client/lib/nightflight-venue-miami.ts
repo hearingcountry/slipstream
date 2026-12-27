@@ -6,18 +6,20 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 import { buildMarina, type Pier } from "./nightflight-boats";
 
 // ============================================================================
-// Miami International Autodrome, Miami Gardens, Florida. The race starts at 13:00, so this is a daylight build only.
-// What makes it Miami: a flat site laid out over the car parks of Hard Rock Stadium, the stadium's bowl with its white
-// canopy ring beside the pit straight, a long pit building with a three-storey office block on top, grandstands on the
-// far side of the longest straight, and Snake Creek, a canal that runs along that straight behind the grandstands.
-// Also: a marina basin with a quay, pontoons, yachts and sail-roof pavilions on the infield of turn 8 (the real one is a
-// fake harbour in the paddock), an oval stadium with colour-banded tiers, a pitch and light towers, and stands at turns 11-13.
-// Palms come from the generic scatter. Nothing is in fixed world coordinates.
-// Layout 2026: the corners are read from kit.circuit by number (turns 1 and 17 here). The 2022-2024 layouts were
-// reworked (esses at turns 4-7, turns 14-15 chicane), and no 2026 change turned up in search, so the 2026 data decides.
-// Sources: Autosport and Motorsport.com (2022 build, Snake Creek, Turn 17 at the end of the longest straight),
-// Thornton Tomasetti (pit building about 1,000 ft long with a three-storey office tower), Red Bull Racing track guide
-// (pit straight along the north-east side of the stadium). The stadium size is an estimate, not a survey.
+// Miami International Autodrome, Miami Gardens, Florida. Race start 13:00, so this is a daylight build only.
+// Layout: 2026 round 4 data (19 turns, 5.328 km). Corners are read from kit.circuit by number.
+// Signature features, with what is sourced and what is ours:
+// 1. Back straight, turn 16 to turn 17: 1,172 m, the longest straight in the 2026 data. Grandstands on one side, a canal
+//    on the other. Sourced: the straight is about 1.2-1.3 km and turn 17 is a left hairpin at its end (Motorsport.com,
+//    Red Bull Racing track guide, via search). Snake Creek running beside it: one source only (Motorsport.com). Ours: canal and stand sizes.
+// 2. Pit and paddock building along the pit straight: about 1,000 ft long with a three-storey office tower on top.
+//    Sourced: Thornton Tomasetti (structural design). Ours: garage modules and their placement.
+// 3. Marina basin with dry-docked yachts on the infield of turns 6 to 8. Sourced: Motorsport.com and f1miamigp.com,
+//    which disagree on the span. Ours: we place it on the infield of turn 8.
+// 4. Hard Rock Stadium: the circuit is built around its car parks. Sourced: Motorsport.com. Ours: the bowl, canopy ring,
+//    tiers and light towers. The size is an estimate, not a survey.
+// Also ours: stands at turns 1, 11, 13 and 17, light towers, and palms from the generic scatter. Nothing is in fixed world coordinates.
+// The 2027 paddock extension (turn 1) is not built: it is not in the 2026 layout.
 // ============================================================================
 
 type Side = -1 | 1; // the frame's right vector: -1 left, 1 right
@@ -34,8 +36,9 @@ const memo = new WeakMap<BuiltCircuit3D, Anchors>();
 function anchors(circuit: BuiltCircuit3D): Anchors {
   const hit = memo.get(circuit);
   if (hit) return hit;
-  const longest = circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((best, z) => (!best || z.lengthM > best.lengthM ? z : best), null);
-  const straight: [number, number] = longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN];
+  // The back straight runs from the exit of turn 16 to the entry of turn 17 (1,172 m). straightZones picks the turn 8-11 run instead.
+  const [c16, c17] = [16, 17].map((n) => circuit.corners.find((k) => k.number === n && !k.letter));
+  const straight: [number, number] = c16 && c17 ? [c16.exitProgress, c17.progress] : [NaN, NaN];
   const pit = circuit.pitLanePoints;
   let pitSide: Side = 1;
   if (pit.length > 2 && Number.isFinite(straight[0])) {

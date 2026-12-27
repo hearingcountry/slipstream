@@ -5,12 +5,25 @@ import { computeCircuitMetrics, makeBox, makeCanvasTex, mergeGeometries, sampleF
 import { smooth } from "./nightflight-noise";
 
 // ============================================================================
-// Shanghai International Circuit, daylight race. Built on this season's lap:
-// the pit straight (corner 16 to corner 1) has the pit building on one side and
-// the main grandstand across it, with two gantries bridging the track between
-// them. The infield is a lake, with paddock pavilions on stilts. Everything is
-// anchored to corner progress and metres from the centreline, because the lap
-// is rebuilt from each season's telemetry.
+// Shanghai International Circuit, 2026 round 2 (Chinese GP, 15 March 2026), daylight race.
+// Signature features, with sources. Anything not listed is "ours".
+// 1. Pit straight (corners 16 to 1): pit building on one side, main grandstand across,
+//    two gantries bridging the track between them. Built: pit building, grandstand, gantries.
+//    Source: Motorsport Magazine circuit database, "A vast main grandstand and pit building
+//    are connected by impressive gantries at either end."
+// 2. First "snail", corners 1 to 4 (corner complexes beyond 180 degrees). Built: a wave-roofed
+//    stand outside corners 1 and 2. The second snail (corners 11 to 13) is not built.
+//    Sources: Wikipedia "Shanghai International Circuit" (turns 1 to 4 and 11 to 13);
+//    McLaren Chinese GP handbook ("two 'snail' sections ... beyond 180 degrees").
+// 3. Infield lake with one pavilion per team, after Yu Garden. Built: five paddock pavilions
+//    in the lake. Sources: Wikipedia ("each of the F1 teams had its own building, arranged
+//    like pavilions in a lake", "to resemble the ancient Yu Garden"); Motorsport Magazine
+//    ("a lake with individual buildings for each team"). The stilts are ours.
+// 4. Layout resembles the Chinese character 上 ("shang", upwards). Source: Formula 1 circuit
+//    guide. A fact only, nothing built.
+// Ours: the control tower, the sheds, the towers at the edge of the scenery.
+// Built on this season's lap: everything is anchored to corner progress and metres from the
+// centreline, because the lap is rebuilt from each season's telemetry.
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -152,7 +165,7 @@ function buildShanghai(kit: VenueKit): ReturnType<Venue["build"]> {
     const out: Side = c1.direction === "Left" ? 1 : -1, from = c1.progress - 12 / L, to = Math.max(c1.progress, c2.progress) + 40 / L;
     const bays: THREE.Matrix4[] = [], roofs: THREE.Matrix4[] = [], lanterns: THREE.Matrix4[] = [];
     for (let p = from, k = 0; p <= to; p += 22 / L, k++) {
-      const a = at(p, out, sides[out > 0 ? 1 : 0].wall[index(p)] + 14), y = ground(a.x, a.z).h - 1.5;
+      const a = at(p, out, sides[out > 0 ? 1 : 0].wall[index(p)] + 24), y = ground(a.x, a.z).h - 1.5;
       if (!clear(a.x, a.z, 4, 20)) continue;
       const lift = 1.5 + 1.5 * Math.sin(k * 0.9);
       bays.push(facing(a.x, y, a.z, a.inX, a.inZ));

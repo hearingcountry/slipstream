@@ -321,3 +321,11 @@ Pelajaran dari foto:
 - Satu lari `measure` bisa berbeda dari lari lain pada kode yang sama (Hungaroring 154 lawan 274 draw call), jadi catat angka dari lari terakhir dan sebut variasinya.
 - Isi PR S06 harus lengkap sebelum digabung: Madring dan Sepang masuk `main` tanpa angka `measure` dan foto di isi PR.
 - Batch kedua belum menyentuh: shanghai, baku (hanya kota asli dari peta), catalunya, montreal, suzuka, silverstone, miami, mexico-city. Sirkuit dengan entri lama di log ini (Spa, Monaco, Marina Bay, Las Vegas) belum dicocokkan ulang ke standar ketat. Kriteria S06.1 sampai S06.3 tetap tidak tercentang.
+
+## Efek mobil saat rem: pegas pitch dan bodi (27 Desember 2026, cabang `feat/s08-brake-pitch-bounce`, S08)
+
+- Sudah ada sebelumnya: hidung turun saat rem dari `longitudinalG` (`-lonG * 0,0085`, dibatasi -0,028 sampai 0,042 rad), tetapi memakai redaman orde pertama (`damp`, λ 14), jadi tidak pernah memantul. Glow rem hanya lampu.
+- Sekarang: dua pegas teredam (`stepSpring`, ω 8,5 rad/s, ζ 0,25) untuk pitch dan ketinggian pivot bodi (turun hingga 0,0035 m per 1 g rem, dibatasi 5 g). Saat rem dilepas bodi naik melewati posisi netral lalu tenang. Reset kecepatan pegas saat lompat (`jumped`).
+- Tidak mengubah geometri, jumlah draw call, aset, jalan, kamera, atau data lap. Tidak diukur dengan `measure` karena tidak ada objek baru. Pemeriksaan: `check:car-spring` (overshoot sekitar 44 %, dering dua kali, pantulan di bawah netral setelah lepas rem, stabil pada 0,05 s). Ditambahkan ke `check:3d`.
+- Belum: dilihat di browser (gerak mobil tidak ditangkap), GPU nyata, HP, Safari. Efek mengikuti kualitas tidak diperlukan karena biayanya hanya dua pembaruan transform per bingkai.
+- Yang belum dikerjakan dari daftar optimasi: asap volumetrik, bekas ban dinamis, LOD, dan BatchedMesh.

@@ -3,17 +3,22 @@ import type { BuiltCircuit3D, CircuitCorner3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { densifyCircuit, makeBox, makeCanvasTex, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
+import { makeHoardingTex } from "./nightflight-barriers";
 
 // ============================================================================
-// Silverstone Circuit, Northamptonshire. Race starts at 15:00, so this is a daylight build only.
-// What makes it Silverstone: a flat former RAF bomber station (opened 1943, closed 1946) with its concrete
-// hardstands and hangars beside the long Hangar Straight, the Stowe and Copse grandstands on the outside of their
-// corners, a control tower on the pit side, and farmland edged by broken tree belts and few conifers.
-// Layout 2026: corners are read from kit.circuit by number and the longest straight by its zone. Nothing sits in
-// fixed world coordinates. No 2022-2026 change to Abbey, Village or Wellington Straight was found in public sources.
-// Sources: formula1.com corner-name feature, Wikipedia (RAF Silverstone; Silverstone Circuit), Motorsport.com
-// (10 things), Northamptonshire HER record for the airfield. Turn numbers 9 (Copse) and 15 (Stowe) are assumed from
-// the usual 18-turn lap and have not been checked against the 2026 corner data.
+// Silverstone Circuit, Northamptonshire. 2026 round 9 (5 July). Race starts at 15:00: daylight build only.
+// Corner numbers are from the 2026 lap data (18 corners, 5,812 m), read by number, not fixed coordinates.
+// Signature features (sourced facts first; "ours" = our placement or design, not from a source):
+// 1. Hangar Straight, turns 14 to 15, the long straight into Stowe. Sourced: 770 m (Wikipedia), named for the two large
+//    hangars on the airfield (formula1.com). Hangars and the apron beside it: ours. The 2026 data gives 860 m for the zone.
+// 2. Copse, turn 9, a fast right-hander (Wikipedia). Stand on its outside, and the field of tents beyond it: ours.
+// 3. Stowe, turn 15, a sixth-gear right-hander with a downhill exit (Wikipedia). Stand on its outside: ours.
+// 4. Former RAF Silverstone bomber station, 1943 to 1946, three runways inside the track outline (Wikipedia). The flat
+//    land and the pit-side Wing and control tower: ours, not sourced.
+// 5. Farmland with tree belts and hedgerows (ours). Boards behind the barrier at 600, 1200, 1750, 2350, 2800 and 5650 m
+//    fill the gaps of card 7: ours.
+// Sources: https://en.wikipedia.org/wiki/Silverstone_Circuit ; https://www.formula1.com/en/latest/features/2015/7/what_s-in-a-name--the-history-behind-silverstones-iconic-corners.html
+// Turn 9 (Copse) and turn 15 (Stowe) confirmed against the 2026 corner data (both right-handers, as in the sources).
 // ============================================================================
 
 type Side = -1 | 1; // -1 left, +1 right of the direction of travel
@@ -259,6 +264,23 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
   for (const num of [3, 5]) { const c = L.corner(num); if (c) field(c.progress, (c.direction === "Right" ? -1 : 1) as Side, 210, 7, 26); }
   if (L.straight) field(wrapped(L.straight[0] + wrapped(L.straight[1] - L.straight[0]) * 0.5), hangarSide, 240, 7, 34);
   if (tentAt.length) instance(tentGeo, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), tentAt, arch, tentCol);
+
+  // --- Card 7: our boards behind the barrier (recipe E), one per gap, metres along the 5,812 m lap ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8a9196, roughness: 0.5, metalness: 0.6 });
+  const boardPlane = (w: number, h: number, count: number) => {
+    const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
+    for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (count / 8));
+    return g;
+  };
+  const boards: THREE.Matrix4[] = [];
+  for (const metres of [600, 1200, 1750, 2350, 2800, 5650]) {
+    const i = Math.round((metres / circuit.totalLengthM) * n) % n, f = fine.frames[i];
+    const g = front[1][i] + 2, x = f.pos[0] + f.right[0] * g, z = f.pos[2] + f.right[2] * g;
+    if (clear(x, z, 2, 6)) boards.push(facing(x, ground(x, z).h, z, -f.right[0], -f.right[2]));
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, boards, arch);
+  instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, boards, arch);
 
   return { skip: ["stands", "pit"] };
 }

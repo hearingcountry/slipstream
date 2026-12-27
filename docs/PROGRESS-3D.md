@@ -321,3 +321,18 @@ Pelajaran dari foto:
 - Satu lari `measure` bisa berbeda dari lari lain pada kode yang sama (Hungaroring 154 lawan 274 draw call), jadi catat angka dari lari terakhir dan sebut variasinya.
 - Isi PR S06 harus lengkap sebelum digabung: Madring dan Sepang masuk `main` tanpa angka `measure` dan foto di isi PR.
 - Batch kedua belum menyentuh: shanghai, baku (hanya kota asli dari peta), catalunya, montreal, suzuka, silverstone, miami, mexico-city. Sirkuit dengan entri lama di log ini (Spa, Monaco, Marina Bay, Las Vegas) belum dicocokkan ulang ke standar ketat. Kriteria S06.1 sampai S06.3 tetap tidak tercentang.
+
+## Ukur draw call dan segitiga sebelum LOD atau BatchedMesh (27 Desember 2026, cabang `feat/s08-tyre-marks`)
+
+- Tujuan: menentukan apakah LOD (`THREE.LOD`) atau BatchedMesh perlu sebelum diimplementasikan. Tanpa perubahan kode 3D; hanya pengukuran pada cabang yang sudah berisi S08 (pegas rem, asap, bekas ban). Ketiganya tidak menambah geometri statis.
+- Cara: `scripts/circuit-3d.mjs measure <season/race/round>` dengan `pnpm exec vite --port 5210` dan `CHANNEL=chromium`, 60 momen per kamera Heli dan Chase. Angka dari GPU perangkat lunak (headless), jadi hanya draw call dan segitiga yang berarti, bukan waktu.
+
+| Sirkuit | Draw call (batas 450) | Segitiga (target 1,2 juta) | Mobil tertutup dari Heli |
+|---|---|---|---|
+| Monaco 2026 R6 | 221 | 1,18 juta | 1 dari 60 (25,8 detik, Hairpin, batu kapur) |
+| Sepang 2026 R16 | 169 | 1,33 juta | 0 dari 60 |
+
+- Catatan: sebelumnya Sepang tercatat 296 draw call dan 2,00 juta segitiga (lihat batch kedua). Penyebab selisih belum diketahui. Belum diperiksa apakah dari kode yang berbeda atau dari variasi antar-lari (Hungaroring pernah 154 lawan 274 pada kode yang sama).
+- Kesimpulan: draw call tidak menjadi batas (jauh di bawah 450), jadi BatchedMesh tidak memberi manfaat terukur sekarang. Segitiga di Sepang sedikit di atas target 1,2 juta; LOD untuk tribun dan pohon jauh adalah satu-satunya yang bisa menurunkannya. Belum diukur berapa penurunannya.
+- LOD menyentuh `nightflight-scenery.ts` dan `nightflight-vegetation.ts`, yang dipakai semua sirkuit, bukan file venue. Perlu persetujuan pemilik.
+- Belum: GPU nyata, HP, Safari. Dampak frame time belum diketahui. Keputusan LOD ditunda sampai ada angka dari perangkat nyata.

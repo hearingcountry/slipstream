@@ -14,9 +14,14 @@ import { fbm, smooth } from "./nightflight-noise";
 // Sources: formula1.com corner-name feature, Wikipedia (RAF Silverstone; Silverstone Circuit), Motorsport.com
 // (10 things), Northamptonshire HER records for the airfield. Turn numbers checked against Wikipedia's lap walkthrough
 // and the 2026 corner data: 1 Abbey right, 9 Copse right, 15 Stowe right, 16 Vale left, 17-18 Club (chicane, right).
-// Not confirmed by any source read here: the four hangars on Hangar Straight (the HER says most airfield hangars were
-// demolished by 1963 and one survives on the western margin) and the tower at the Club end (the HER says it survives
-// as BRDC offices). Both are placed by eye and need the owner's decision.
+// Sourced features, each next to its named corner: Abbey (1), Copse (9), Maggotts, Becketts, Chapel (10-13), Stowe (15),
+// Vale (16), Club (18), and the Hangar Straight (770 m, Wikipedia). The Club stand is new in this pass and is placed
+// by the turn number above.
+// UNCONFIRMED, placed by eye: the four hangars on Hangar Straight (the HER says most airfield hangars were demolished
+// by 1963 and one survives on the western margin), the tower at the Club end (the HER says it survives as BRDC
+// offices), and the Wing on the pit side (no source read here). Kept by the owner's decision, not source-checked.
+// The walkway and tree row on the side away from the pit are filler, not a feature. They make every 500 m of the lap
+// hold a stand, a walkway or trees (card 7).
 // ============================================================================
 
 type Side = -1 | 1; // -1 left, +1 right of the direction of travel
@@ -163,8 +168,26 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
   };
   stand(STOWE, 12, 8, true);
   stand(COPSE, 10, 7, false);
-  // Maggotts, Becketts and Chapel: the fast sweeps have a long bank of stands on the outside; Abbey (1) and Vale (16) one each
+  // Maggotts, Becketts and Chapel: the fast sweeps have a long bank of stands on the outside; Abbey (1), Vale (16) and Club (18) one each
   stand(10, 9, 6, false, 0.008); stand(11, 12, 7, true, 0.009); stand(13, 9, 6, false, 0.007); stand(1, 10, 6, false, 0.008); stand(16, 10, 6, true, 0.008);
+  stand(18, 9, 6, false, 0.008);
+
+  // --- Behind the barrier on the side away from the pit: a paved walkway all round the lap, and a row of trees 10 m back.
+  // Stands and claimed ground are skipped, so the row fills the bare farmland between the corners.
+  const spectator = -L.pitSide as Side, walkFront = (i: number) => front[spectator < 0 ? 0 : 1][i];
+  ribbon(0, n, spectator, (i) => walkFront(i) + 0.6, [[0, 0.1], [3.8, 0.1]], apron);
+  const trunk = new THREE.CylinderGeometry(0.25, 0.35, 3, 6).translate(0, 1.5, 0), crown = new THREE.ConeGeometry(2.4, 6, 7).translate(0, 6, 0);
+  const trunkAt: THREE.Matrix4[] = [], crownAt: THREE.Matrix4[] = [];
+  for (let i = 0; i < n; i += 4) {
+    if (rand() < 0.2) continue;
+    const f = fine.frames[i], dist = walkFront(i) + 10 + rand() * 3;
+    const x = f.pos[0] + f.right[0] * spectator * dist, z = f.pos[2] + f.right[2] * spectator * dist;
+    if (!clear(x, z, 3)) continue;
+    const s = 0.9 + rand() * 0.5, at = facing(x, ground(x, z).h - 0.05, z, 0, 1, s, s, s);
+    trunkAt.push(at); crownAt.push(at.clone());
+  }
+  instance(trunk, new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 0.9 }), trunkAt, arch);
+  instance(crown, new THREE.MeshStandardMaterial({ color: 0x3f6b3a, roughness: 0.85, flatShading: true }), crownAt, arch);
 
   // --- The pit side: the Wing, a long silver building whose roof sweeps up and out over the lane like an aerofoil ---
   const lap = fine.frames;

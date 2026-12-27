@@ -15,8 +15,11 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // the 2026 corner data decides. Wikipedia "Suzuka Circuit" (read 27 Dec 2026) confirms the figure-of-eight layout, the
 // overpass that carries the lap over itself, Degner (turns 8-9), Dunlop (turn 7), 130R (turn 15 in its diagram), and
 // the Casio triangle chicane as the last corner before the pit straight.
-// NOT confirmed by that article: the Ferris wheel on the real circuit (it only mentions one in a video game), the
-// main grandstand and the pit building. Those are placed by eye and need the owner's decision.
+// Sourced features, each next to its named corner: the overpass (turns 1-18, figure-eight), Degner (8-9), Hairpin (11),
+// Spoon (13-14), Dunlop (7), 130R (15), and the Casio triangle (16-18, the last corner before the pit straight). The
+// stands on Dunlop, 130R and the Casio triangle are new in this pass; the source names the corner, not the stand.
+// UNCONFIRMED, placed by eye: the Ferris wheel (the Wikipedia article mentions one only in a video game), the main
+// grandstand and the pit building. Kept by the owner's decision, not source-checked.
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -228,6 +231,14 @@ function buildSuzuka(kit: VenueKit): ReturnType<Venue["build"]> {
   if (Number.isFinite(A.spoon[0]) && spoonSide) stand(wrap((A.spoon[0] + A.spoon[1]) / 2), spoonSide, 20, 60, 9, blue, true);
   const degnerSide = outside(8);
   if (Number.isFinite(A.degner[0]) && degnerSide) stand(wrap((A.degner[0] + A.degner[1]) / 2), degnerSide, 18, 46, 6, grey, false);
+
+  // --- Dunlop (turn 7), 130R (turn 15) and the Casio triangle (turn 18): one stand on the outside of each named corner ---
+  const progressOf = (num: number) => circuit.corners.find((k) => k.number === num && !k.letter)?.progress;
+  const dunlopSide = outside(7), r130Side = outside(15), casioSide = outside(18);
+  const dunlopP = progressOf(7), r130P = progressOf(15), casioP = progressOf(18);
+  if (dunlopP !== undefined && dunlopSide) stand(wrap(dunlopP), dunlopSide, 18, 46, 6, grey, false);
+  if (r130P !== undefined && r130Side) stand(wrap(r130P), r130Side, 20, 60, 8, blue, true);
+  if (casioP !== undefined && casioSide) stand(wrap(casioP), casioSide, 18, 40, 5, grey, false);
 
   // --- The lap crosses itself: the upper lap runs on a deck, the lower one passes beneath it ---
   if (A.crossing) {

@@ -25,6 +25,7 @@ export interface F1CarVisual {
   group: THREE.Group;
   trailMesh: THREE.Mesh;
   sparksPoints: THREE.Points;
+  smokeMesh: THREE.Mesh;
   update: (params: F1CarUpdateParams) => void;
   resetTrail: () => void;
   setVisible: (v: boolean) => void;
@@ -88,6 +89,20 @@ export const stepSpring = (s: Spring, target: number, omega: number, zeta: numbe
   s.v += (omega * omega * (target - s.x) - 2 * zeta * omega * s.v) * dt;
   s.x += s.v * dt;
 };
+
+/** Tyre smoke strength 0..1 from hard braking or a slide; 0 below the thresholds. */
+export const smokeStrength = (brake: number, lateralG: number, speedKph: number): number => {
+  if (speedKph < 50) return 0;
+  const b = clamp((brake - 55) / 35, 0, 1), s = clamp((Math.abs(lateralG) - 2.4) / 1.6, 0, 1);
+  return Math.max(b, s);
+};
+/** Puff opacity: fades in quickly, out over its life; 0 at spawn and at death. */
+export const smokeAlpha = (age: number, life: number, strength: number): number => {
+  const t = age / life;
+  return t <= 0 || t >= 1 ? 0 : clamp(age / 0.12, 0, 1) * (1 - t) * (1 - t) * 0.42 * strength;
+};
+/** Puff diameter in metres: grows over its life. */
+export const smokeSize = (age: number, life: number): number => 0.9 + 2.4 * clamp(age / life, 0, 1);
 const getModelUrl = (year: number): string => (year >= 2026 ? MODEL_URL_2026 : MODEL_URL_2022);
 const isCarbonName = (name: string): boolean =>
   name.startsWith("Carbon") || name === "livery-satin" || name === "material_0";
@@ -117,6 +132,7 @@ function drawCarNumber(ctx: CanvasRenderingContext2D, text: string | null, trim:
 let sharedCarbonTex: THREE.CanvasTexture | null | undefined;
 let sharedSlipstreamTex: THREE.CanvasTexture | null | undefined;
 let sharedSparkTex: THREE.CanvasTexture | null | undefined;
+let sharedSmokeTex: THREE.CanvasTexture | null | undefined;
 let sharedContactTex: THREE.CanvasTexture | null | undefined;
 
 function buildCanvasTexture(
@@ -204,6 +220,18 @@ function getContactTexture(): THREE.CanvasTexture | null {
     ctx.fillStyle = "rgba(0,0,0,.85)";
     ctx.fillRect(38, 44, 52, 168);
     for (const x of [16, 90]) { ctx.fillRect(x, 34, 22, 36); ctx.fillRect(x, 176, 22, 40); }
+  }));
+}
+
+function getSmokeTexture(): THREE.CanvasTexture | null {
+  if (sharedSmokeTex !== undefined) return sharedSmokeTex;
+  return (sharedSmokeTex = buildCanvasTexture(64, 64, (ctx) => {
+    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0.0, "rgba(255, 255, 255, 0.9)");
+    grad.addColorStop(0.45, "rgba(255, 255, 255, 0.4)");
+    grad.addColorStop(1.0, "rgba(255, 255, 255, 0.0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 64);
   }));
 }
 
@@ -632,6 +660,58 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
   sparksPoints.frustumCulled = false;
   sparksPoints.name = "F1TitaniumSparks";
 
+  // --- Tyre smoke behind the rear wheels: 36 billboard puffs in one mesh (one draw call) ---
+  const SMOKE_COUNT = 36, SMOKE_VERTS = SMOKE_COUNT * 6;
+  const smokeCorner = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+  const smokePos = new Float32Array(SMOKE_VERTS * 3), smokeUv = new Float32Array(SMOKE_VERTS * 2);
+  const smokeCenter = new Float32Array(SMOKE_VERTS * 3), smokeSizeArr = new Float32Array(SMOKE_VERTS), smokeAlphaArr = new Float32Array(SMOKE_VERTS);
+  for (let i = 0; i < SMOKE_VERTS; i++) {
+    const c = smokeCorner[i % 6];
+    smokePos[i * 3] = c[0]; smokePos[i * 3 + 1] = c[1];
+    smokeUv[i * 2] = c[0] + 0.5; smokeUv[i * 2 + 1] = c[1] + 0.5;
+  }
+  type Puff = { alive: boolean; age: number; life: number; strength: number; px: number; py: number; pz: number; vx: number; vy: number; vz: number };
+  const puffs: Puff[] = Array.from({ length: SMOKE_COUNT }, () => ({ alive: false, age: 0, life: 1, strength: 0, px: 0, py: 0, pz: 0, vx: 0, vy: 0, vz: 0 }));
+  let smokeCursor = 0, smokeAccum = 0, smokeHadLive = false;
+
+  const smokeGeo = new THREE.BufferGeometry();
+  smokeGeo.setAttribute("position", new THREE.BufferAttribute(smokePos, 3));
+  smokeGeo.setAttribute("uv", new THREE.BufferAttribute(smokeUv, 2));
+  const smokeCenterAttr = new THREE.BufferAttribute(smokeCenter, 3).setUsage(THREE.DynamicDrawUsage);
+  const smokeSizeAttr = new THREE.BufferAttribute(smokeSizeArr, 1).setUsage(THREE.DynamicDrawUsage);
+  const smokeAlphaAttr = new THREE.BufferAttribute(smokeAlphaArr, 1).setUsage(THREE.DynamicDrawUsage);
+  smokeGeo.setAttribute("center", smokeCenterAttr);
+  smokeGeo.setAttribute("size", smokeSizeAttr);
+  smokeGeo.setAttribute("alpha", smokeAlphaAttr);
+  ownedGeos.push(smokeGeo);
+
+  const smokeMat = new THREE.ShaderMaterial({
+    uniforms: { map: { value: getSmokeTexture() }, color: { value: new THREE.Color(0.62, 0.64, 0.68) } },
+    vertexShader: `
+      attribute vec3 center; attribute float size; attribute float alpha;
+      varying vec2 vUv; varying float vAlpha;
+      void main() {
+        vUv = uv; vAlpha = alpha;
+        vec4 mv = modelViewMatrix * vec4(center, 1.0);
+        mv.xy += position.xy * size;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform sampler2D map; uniform vec3 color;
+      varying vec2 vUv; varying float vAlpha;
+      void main() {
+        float a = texture2D(map, vUv).a * vAlpha;
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(color, a);
+      }`,
+    transparent: true, depthWrite: false,
+  });
+  ownedMats.push(smokeMat);
+
+  const smokeMesh = new THREE.Mesh(smokeGeo, smokeMat);
+  smokeMesh.frustumCulled = false;
+  smokeMesh.name = "F1TyreSmoke";
+
   // --- Zero-GC Scratch Math & State ---
   const vPos = new THREE.Vector3(), vFwd = new THREE.Vector3(), vUp = new THREE.Vector3();
   const vLeft = new THREE.Vector3(), vOrthoUp = new THREE.Vector3();
@@ -652,6 +732,13 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
       sparkCol[i * 3] = sparkCol[i * 3 + 1] = sparkCol[i * 3 + 2] = 0;
     }
     sparkPosAttr.needsUpdate = sparkColAttr.needsUpdate = true;
+  };
+
+  const clearSmoke = (): void => {
+    for (const p of puffs) p.alive = false;
+    smokeSizeArr.fill(0); smokeAlphaArr.fill(0);
+    smokeSizeAttr.needsUpdate = smokeAlphaAttr.needsUpdate = true;
+    smokeHadLive = false;
   };
 
   const spawnSpark = (speedMps: number, lateralG: number): void => {
@@ -743,7 +830,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     curBrakeGlow = damp(curBrakeGlow, brakeTarget, 18, dt);
     mats.rainLight.emissiveIntensity = lerp(0.25, 1.6, curBrakeGlow);
 
-    if (jumped) clearSparks();
+    if (jumped) { clearSparks(); clearSmoke(); }
     if (showTrail && carVisible) updateTrail(params.speedKph);
     dashSpeed = Math.round(params.speedKph);
 
@@ -776,12 +863,57 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
       sparkCol[i * 3] = fade; sparkCol[i * 3 + 1] = lerp(0.42, 0.78, fade) * fade; sparkCol[i * 3 + 2] = 0.14 * fade * fade;
     }
     if (dirty) sparkPosAttr.needsUpdate = sparkColAttr.needsUpdate = true;
+
+    // Smoke: emit from both rear tyres while braking hard or sliding, then drift up and back
+    const strength = carVisible ? smokeStrength(params.brake, params.lateralG, params.speedKph) : 0;
+    if (strength > 0 && dt > 0) {
+      smokeAccum += (18 + 26 * strength) * dt;
+      while (smokeAccum >= 1) {
+        smokeAccum -= 1;
+        const p = puffs[smokeCursor];
+        smokeCursor = (smokeCursor + 1) % SMOKE_COUNT;
+        const side = Math.random() < 0.5 ? -0.8 : 0.8, back = 0.5 + Math.random() * 1.5;
+        p.alive = true; p.age = 0; p.life = 1.4 + Math.random() * 0.8; p.strength = strength;
+        p.px = vPos.x - vFwd.x * (rearX - 0.55) + vOrthoUp.x * 0.18 + vLeft.x * side;
+        p.py = vPos.y - vFwd.y * (rearX - 0.55) + vOrthoUp.y * 0.18 + vLeft.y * side;
+        p.pz = vPos.z - vFwd.z * (rearX - 0.55) + vOrthoUp.z * 0.18 + vLeft.z * side;
+        p.vx = -vFwd.x * back + vOrthoUp.x * (0.6 + Math.random() * 0.8) + vLeft.x * (Math.random() - 0.5) * 0.8;
+        p.vy = -vFwd.y * back + vOrthoUp.y * (0.6 + Math.random() * 0.8) + vLeft.y * (Math.random() - 0.5) * 0.8;
+        p.vz = -vFwd.z * back + vOrthoUp.z * (0.6 + Math.random() * 0.8) + vLeft.z * (Math.random() - 0.5) * 0.8;
+      }
+    } else {
+      smokeAccum = 0;
+    }
+    let smokeLive = false;
+    for (let i = 0; i < SMOKE_COUNT; i++) {
+      const p = puffs[i];
+      if (p.alive) {
+        p.age += dt;
+        if (p.age >= p.life) p.alive = false;
+        else {
+          const drag = Math.exp(-1.2 * dt);
+          p.vx *= drag; p.vz *= drag; p.vy = p.vy * drag + 0.35 * dt;
+          p.px += p.vx * dt; p.py += p.vy * dt; p.pz += p.vz * dt;
+        }
+      }
+      const a = p.alive ? smokeAlpha(p.age, p.life, p.strength) : 0, sz = p.alive ? smokeSize(p.age, p.life) : 0;
+      if (a > 0) smokeLive = true;
+      for (let k = 0; k < 6; k++) {
+        const v = i * 6 + k;
+        smokeCenter[v * 3] = p.px; smokeCenter[v * 3 + 1] = p.py; smokeCenter[v * 3 + 2] = p.pz;
+        smokeSizeArr[v] = sz; smokeAlphaArr[v] = a;
+      }
+    }
+    if (smokeLive || smokeHadLive) {
+      smokeCenterAttr.needsUpdate = smokeSizeAttr.needsUpdate = smokeAlphaAttr.needsUpdate = true;
+      smokeHadLive = smokeLive;
+    }
   };
 
   return {
-    group, trailMesh, sparksPoints, update,
-    resetTrail: () => { clearTrail(); clearSparks(); },
-    setVisible: (v: boolean) => { carVisible = v; group.visible = v; sparksPoints.visible = v; trailMesh.visible = v && showTrail; },
+    group, trailMesh, sparksPoints, smokeMesh, update,
+    resetTrail: () => { clearTrail(); clearSparks(); clearSmoke(); },
+    setVisible: (v: boolean) => { carVisible = v; group.visible = v; sparksPoints.visible = v; smokeMesh.visible = v; trailMesh.visible = v && showTrail; },
     setShowTrail: (v: boolean) => { if (v && !showTrail) clearTrail(); showTrail = v; trailMesh.visible = carVisible && showTrail; },
     setLivery: (hex, compound, driverNumber) => {
       const color = normalizeTeamColor(hex);

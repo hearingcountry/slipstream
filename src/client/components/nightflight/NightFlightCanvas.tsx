@@ -1013,7 +1013,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
       visual = v;
       const s = stateRef.current, showTrail = s.layers.racingLine || s.cameraMode === "orbit";
       v.setShowTrail(showTrail);
-      rt.carsRoot.add(v.group, v.trailMesh, v.sparksPoints);
+      rt.carsRoot.add(v.group, v.trailMesh, v.sparksPoints, v.smokeMesh);
       // Without a lap yet, the next frame paints and places it
       rt.car = { visual: v, lap: null, lastProgress: -1, lastSpeedKph: null, smoothLongG: 0, showTrail };
       rt.requestFrame();
@@ -1022,7 +1022,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     return () => {
       cancelled = true;
       rt.car = null;
-      if (visual) { rt.carsRoot.remove(visual.group, visual.trailMesh, visual.sparksPoints); visual.dispose(); }
+      if (visual) { rt.carsRoot.remove(visual.group, visual.trailMesh, visual.sparksPoints, visual.smokeMesh); visual.dispose(); }
     };
   }, [activeSeason]);
 

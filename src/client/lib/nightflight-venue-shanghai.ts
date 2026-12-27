@@ -18,8 +18,12 @@ import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 // 2. Second snail, turns 11 to 13: the same stand on the outside of the chicane and turn 13 (Wikipedia: "the second" snail = turns 11 to 13)
 // 3. Main grandstand, pit building and two gantries on the pit straight, turns 16 to 1 (Wikipedia: grandstand with ~30,000 seats, "wing-like viewing platforms" across both ends of the complex)
 // 4. Paddock pavilions on stilts in the lake, styled after Yu Garden (Wikipedia)
-// 5. Grandstand K, terraces on the outside of the long straight facing the turn 14 to 15 hairpin. UNVERIFIED: the placement came from a fan guide snippet ("Grandstand K ... overlooking the Turn 14-15 hairpin"); formula1.com's Shanghai guide does not mention it. Confirm before merge.
 // Surroundings: a tree belt on the outside of the lap (design, not a sourced fact; Wikipedia says the site was swampland and rice paddies) and three boards on the long straight with allowed words only.
+// Grandstand K was dropped: no source confirms it (guide rule 7).
+// Known shared fault, NOT in this file: SlipstreamTrackGroup verge at 918 m, 4 spots beside the road, up to 0.32 m high, 20.3 m left of the middle.
+//   It fails the same way on origin/main. The clearance check fails only on this fault.
+// Barrier app names: the shared barriers show ERA COMPARE, TELEMETRY LAB and WORLD ATLAS on boards at every circuit. They are app names already on main and are left as they are.
+//   The boards in this file use only SLIPSTREAM, PIT WALL and NIGHT FLIGHT.
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -181,22 +185,6 @@ function buildShanghai(kit: VenueKit): ReturnType<Venue["build"]> {
   };
   snail(1, 2);
   snail(11, 13);
-
-  // Grandstand K: open terraces at the end of the long straight, turned to the turn 14 to 15 hairpin (source unverified, see the header)
-  const k14 = circuit.corners.find((c) => c.number === 14 && !c.letter)?.progress, k15 = circuit.corners.find((c) => c.number === 15 && !c.letter)?.progress;
-  if (k14 !== undefined && k15 !== undefined) {
-    const pc = k14 - 0.03, hm = sampleFrame(circuit.frames, (k14 + k15) / 2).pos, kOff = (s: Side) => wallMax(s, pc - 0.008, pc + 0.008) + 12;
-    const near = (s: Side) => { const a = at(pc, s, kOff(s)); return Math.hypot(a.x - hm[0], a.z - hm[2]); };
-    const ks: Side = near(1) > near(-1) ? 1 : -1; // the far side: the hairpin's exit leg runs on the near side and the rows would stand in it
-    for (let p = pc - 0.008; p <= pc + 0.008; p += 0.004) claim(at(p, ks, kOff(ks)).x, at(p, ks, kOff(ks)).z, 12);
-    const k = at(pc, ks, kOff(ks)), kAt = facing(k.x, ground(k.x, k.z).h - 1, k.z, k.inX, k.inZ), kLen = 0.016 * L;
-    const rows: THREE.BufferGeometry[] = [], kRoof: THREE.BufferGeometry[] = [];
-    for (let r = 0; r < 4; r++) rows.push(makeBox(kLen, 4 * (r + 1) + 3, 5.5, 0, (4 * (r + 1) - 3) / 2, -5.5 * r - 2.75));
-    kRoof.push(makeBox(kLen, 0.8, 9, 0, 15, -4));
-    for (let x = -kLen / 2 + 6; x < kLen / 2; x += 30) kRoof.push(makeBox(1, 15, 1, x, 7.5, -8));
-    instance(mergeGeometries(rows), std(0xffffff, 0.8, { map: seats }), [kAt], arch);
-    instance(mergeGeometries(kRoof), std(0xe9ebe6, 0.55), [kAt], arch);
-  }
 
   // Behind the barrier on the outside of the lap: a belt of broadleaf trees every 15 m where the ground is free
   const outS: Side = -inside as Side, treeSpots: TreeSpot[] = [];

@@ -20,8 +20,10 @@ import { buildMapTown } from "./nightflight-town";
 // south-east corner of the walls; Flame Towers 2007-2012 on the hillside above the Old City). I could not verify the
 // 2026 corner positions against the walls turn by turn, so the wall run is placed by the Turn 7 to 12 span.
 // Source check (formula1.com Baku guide): it confirms the castle section and the medieval walls, and places the Old Town
-// complex at Turns 8 and 9. It does not mention the Maiden Tower, Fountain Square, Government House or the Flame Towers,
-// so their positions stay UNVERIFIED (questions for the owner). Boards on the sea side (about 2,800 to 3,300 m) are design, allowed words only.
+// complex at Turns 8 and 9. It does not mention the Maiden Tower, Fountain Square, Government House or the Flame Towers.
+// Those four placements were already on main and are left as they are. They are UNVERIFIED.
+// Boards on the sea side (about 2,800 to 3,300 m) are design, allowed words only (SLIPSTREAM, PIT WALL, NIGHT FLIGHT).
+// Barrier app names: the shared barriers show ERA COMPARE, TELEMETRY LAB and WORLD ATLAS on boards. They are app names already on main and are left as they are.
 // ============================================================================
 
 /** Caspian Sea direction from the circuit centre (waterDeg 90 in scenery.ts). Keep the two in step. */

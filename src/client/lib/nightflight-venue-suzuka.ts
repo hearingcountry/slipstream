@@ -5,10 +5,18 @@ import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Suzuka International Racing Course, Mie, Japan. The race starts at 14:00, so this is a daylight build only.
-// What makes it Suzuka: an 18-turn figure-eight in hilly forest, a bridge where the lap crosses itself, the Degner
-// curves (turns 8-9), the Hairpin (turn 11), Spoon Curve (turns 13-14), the Casio Triangle chicane (turns 16-18),
-// a long main straight with grandstands on one side and a pit building on the other.
+// Suzuka International Racing Course, Mie, Japan. 2026 round 3 (Japanese GP). Start 05:00 UTC = 14:00 local, so this
+// is a daylight build only (source: /api/v1/seasons/2026/races, field "time").
+// Signature features (built, with the corner they sit at):
+//  1. Figure-eight layout; the back straight runs over the front section on an overpass. The deck and piers are built
+//     at the crossing. Source: Wikiwand "Suzuka Circuit"; formula1.com circuit guide ("figure-of-eight").
+//  2. Degner 1 and 2 (turns 8-9): grandstand on the outside of the pair. Source: global.honda.com Suzuka page.
+//  3. Hairpin (turn 11, left): grandstand on the outside. Source: Motorsport Magazine, "F1 drivers' favourite circuit".
+//  4. Spoon Curve (turns 13-14): grandstand on the outside. Source: autosport.com/location/suzuka.
+//  5. Ferris wheel of the Motopia amusement park, behind the main grandstand. Source for the park: Mie prefecture
+//     tourism page (pref.mie.lg.jp, MICE). The wheel's exact spot behind the straight: ours.
+// Not built yet: the Casio Triangle chicane (turns 16-18, source autosport.com). Ours, not sourced: the pit building,
+// the main straight grandstands, the forest of cedar and cypress, the hilly ground.
 // Layout 2026: the corners are read from kit.circuit by number, the way marina-bay reads its corners. Nothing is in
 // fixed world coordinates, so each season's telemetry moves the scenery with the track.
 // Turn numbers come from public sources (Wikipedia, formula1.com, F1Chronicle). Sources disagree on Spoon's numbers;

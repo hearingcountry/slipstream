@@ -234,6 +234,10 @@ function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
+  // The town would stand 11 m from the middle of the road just before turn 2 (check-3d-clearance on main): keep that ground free
+  const t2 = corner(2);
+  if (Number.isFinite(t2)) { const q = sampleFrame(frames, t2 - 26 / L); claim(q.pos[0] + q.right[0] * 11.3, q.pos[2] + q.right[2] * 11.3, 14); }
+
   // --- The real town, from OpenStreetMap: it fills whatever the landmarks above have left free ---
   const town = buildMapTown(kit, { id: "baku" });
   if (town) buildPeople(kit, town.people, arch);

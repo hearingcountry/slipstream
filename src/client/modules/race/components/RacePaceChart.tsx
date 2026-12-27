@@ -1293,7 +1293,7 @@ export function RacePaceChart({
                 {traceView === "pace"
                   ? t("pace.t2.pace", locale)
                   : isRaceLike
-                    ? <>{t("pace.t2.gapRaceA", locale)}<GlossaryTerm term="Undercut" />{t("pace.t2.gapRaceB", locale)}</>
+                    ? <>{t("pace.t2.gapRaceA", locale)}<GlossaryTerm term="Undercut">{t("pace.t2.undercutWord", locale)}</GlossaryTerm>{t("pace.t2.gapRaceB", locale)}</>
                     : t("pace.t2.gapOther", locale)}
               </CardTitle>
             </div>

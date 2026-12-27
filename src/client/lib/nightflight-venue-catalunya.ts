@@ -5,14 +5,22 @@ import { densifyCircuit, makeCanvasTex, sampleFrame } from "./nightflight-scene-
 import { fbm, smooth } from "./nightflight-noise";
 
 // ============================================================================
-// Circuit de Barcelona-Catalunya, Montmeló, in the hills north-east of Barcelona. The race starts at 15:00, so this
-// is a daylight build only.
-// What makes it Catalunya: a long main straight with a concrete main grandstand on one side and a long pit building
-// on the other, the wide Turn 3 and Turn 9 with open run-off (Turn 3 gets a small stand, Turn 9 an earth bank), and
-// Aleppo pine over dry scrub that thins out towards the car parks.
+// Circuit de Barcelona-Catalunya, Montmeló, north-east of Barcelona. 2026 round 7 (14 June), race 13:00 UTC = 15:00
+// local, so this is a daylight build only. 14 turns, 4.657 km (formula1.com circuit guide; Wikipedia).
+// Signature features, each with its corner:
+// 1. Turn 1, right at the end of the main straight: the main passing spot. Stand, 220 m long, with a roof. Source: formula1.com
+//    circuit guide ("Turn 1 pretty much the only spot you can pass at"). Built by cornerStand(1).
+// 2. Turns 3 and 9, long right-handers with wide open run-off. Turn 3 gets a small stand, Turn 9 an earth bank. Source:
+//    formula1.com circuit guide (long corners through Turns 3 to 4 and Turn 9); Pirelli (Turn 3 long right-hander).
+// 3. Turn 10, the overtaking point with a stand. Source: Red Bull 2026 circuit guide (Turn 1 or Turn 10 for watching
+//    passes). Built by cornerStand(10).
+// 4. Main grandstand across from the pit lane, on the start/finish straight, with a long white roof. Pit hall (430 m)
+//    and start gantry. Source: Sky Sports circuit guide ("the main grandstand is instantly recognisable"; older 16-turn
+//    layout, so only the grandstand is taken from it). Pit hall, gantry, sign: ours.
+// Not sourced, so ours: the Aleppo pine over dry scrub, the ridge behind the car parks, and the tones of the buildings.
+// Turns 4 and 5 are a downhill braking zone (formula1.com): the height comes from the telemetry, not a built feature.
 // Layout 2026: corners and the longest straight are read from kit.circuit by number and progress. Nothing sits at a
 // fixed world coordinate, so each season's telemetry moves the scenery with the track.
-// Turn 10 was reprofiled for 2021 (a gentler left into Turn 11). The corner data decides the rest.
 // ============================================================================
 
 type Side = -1 | 1; // -1 left, +1 right of the direction of travel
@@ -136,7 +144,7 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
   const teal = new THREE.MeshStandardMaterial({ color: 0x1f7a78, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
   const steel = new THREE.MeshStandardMaterial({ color: 0x586068, roughness: 0.5, metalness: 0.6 });
   const sign = new THREE.MeshStandardMaterial({
-    map: keep(makeCanvasTex(512, 64, (ctx) => { ctx.fillStyle = "#13353a"; ctx.fillRect(0, 0, 512, 64); ctx.fillStyle = "#f3efe4"; ctx.font = "700 34px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("GRAN PREMI \u00b7 SOLANA ENERGIA", 256, 34); })),
+    map: keep(makeCanvasTex(512, 64, (ctx) => { ctx.fillStyle = "#13353a"; ctx.fillRect(0, 0, 512, 64); ctx.fillStyle = "#f3efe4"; ctx.font = "700 34px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("SLIPSTREAM \u00b7 PIT WALL", 256, 34); })),
     roughness: 0.6,
   });
   const SEAT = ["#a8362c", "#c9a470", "#2f4a5e", "#d9d6cc"];
@@ -214,7 +222,7 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
     }
 
     // The gantry over the start line: two legs, a deep beam and a sign with an invented sponsor name
-    const sf = fine.frames[near], wid = Math.max(laneAt(near) + 8, hw + 12) + 4, inner = hw + 6, top = sf.pos[1] + 9.2, yaw = Math.atan2(sf.tangent[0], sf.tangent[2]);
+    const sf = fine.frames[near], wid = Math.max(laneAt(near) + 8, hw + 12) + 4, inner = hw + 14, top = sf.pos[1] + 9.2, yaw = Math.atan2(sf.tangent[0], sf.tangent[2]);
     const at = (u: number) => [sf.pos[0] + sf.right[0] * u, sf.pos[2] + sf.right[2] * u] as const; // u metres to the right of the centreline
     const beam = (u: number, y: number, w: number, h: number, d: number, mat: THREE.Material) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), [x, z] = at(u);

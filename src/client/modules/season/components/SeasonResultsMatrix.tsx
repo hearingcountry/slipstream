@@ -4,6 +4,7 @@ import { ArrowUpRight, Grid3X3 } from "@/components/ui/icons";
 import type { EntrantInfo, RaceSummary, SeasonMatrixDriver } from "@shared/types";
 import { getConstructorColor, hasLapData } from "@shared/f1-constants";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { localizeReason } from "@/lib/retirement-reason";
@@ -344,6 +345,7 @@ export function SeasonResultsMatrix({
             <h2 className="font-display text-base font-bold tracking-tight text-white">
               {t("matrix.title", locale)}
             </h2>
+            <DataOriginBadge origin="official" />
           </div>
           <p className="text-xs text-zinc-400">
             {t("matrix.subA", locale)} <GlossaryTerm term="WDC" /> {t("matrix.subB", locale)}

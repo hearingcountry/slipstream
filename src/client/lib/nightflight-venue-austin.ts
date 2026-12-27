@@ -19,9 +19,6 @@ import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 //    barrier. Source: the same NASCAR page (the esses start at Turn 3) and the F1 circuit guide (formula1.com, Turns 3-6).
 // 4. Back straight, Turn 11 to Turn 12 (about 2510 to 3694 m, 1184 m of road): a recipe G row of trees on the left.
 //    Source: the F1 circuit guide and Racefans track data place the longest straight there (search snippets).
-//    Turn 11, "Bobby Pin" (a left-hander at the foot of a downhill; the hairpin is from a search snippet, not read in full): a low
-//    cream block 22 m behind the barrier on its outside. UNVERIFIED: the side, the spot and the block's size are ours. Source for the building: COTA's own turn page
-//    (circuitoftheamericas.com/?p=14277), which names the T11 Car Condos building at Turn 11 (we do not copy its name).
 //    Turn 12, the slow left-hander at the end of the straight: an open stand on its outside, 16 m behind the barrier.
 //    Source: the same COTA page, "The stands at Turn 12 provide great views of the overtakes into Turn 12".
 // 5. Carousel, Turns 16 to 18 (about 4390 to 4660 m): recipe A open stand on the outside of Turn 16 (F1 guide: stands near
@@ -200,15 +197,9 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
   const turn16 = outside(16);
   if (Number.isFinite(A.t16) && turn16) stand(wrap(A.t16), turn16, 24, 36, 8, false);
 
-  // Turn 12 (header, feature 4): an open stand on its outside. Turn 11, Bobby Pin: one low block on its outside (placement UNVERIFIED)
+  // Turn 12 (header, feature 4): an open stand on its outside. Turn 11 block left out: its placement is unverified (guide rule 7)
   const turn12 = outside(12);
   if (Number.isFinite(A.t12) && turn12) stand(A.t12, turn12, 16, 40, 6, false);
-  const turn11 = outside(11);
-  if (Number.isFinite(A.t11) && turn11) {
-    const s = spot(A.t11, turn11, 22), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
-    claim(s.x, s.z, 9);
-    put(std(0xe2dcd0, 0.8), makeBox(24, 9, 12, 0, 4.5, 0), at);
-  }
 
   // Recipe E: our own boards on the whole lap, every 250 m, so that no 500 m stretch stands bare. The side with room wins.
   const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });

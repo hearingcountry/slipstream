@@ -5,18 +5,25 @@ import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Autódromo Hermanos Rodríguez, Mexico City. The race starts at 14:00 local, so this is a daylight build only.
-// What makes it Mexico City: the track runs through the Foro Sol, an old baseball stadium (1993) whose bleachers and
-// concrete rim close around the stadium section; a long covered main grandstand on the straight with the pit garages
-// across the lane; the flat, dusty basin of Magdalena Mixhuca park, with bare earth patches and open stands of trees;
-// low concrete housing blocks with black water tanks on the roofs, and a distant city of towers beyond them.
-// Layout 2026: the stadium section runs between corners 12 and 16 and the longest straight is read from kit.circuit
-// by number and progress. Nothing is in fixed world coordinates.
-// Sources (search snippets, not read in full): formula1.com circuit guide for Mexico City; Wikipedia, Autódromo
-// Hermanos Rodríguez and Foro Sol (1993); Atlas Obscura, Foro Sol; F1 Experiences, Foro Sol grandstands. The sources
-// disagree on the stadium's turn numbers (12-16 in one, 13-15 in another), so the 2026 corner data decides. Tree
-// species and dust at Mixhuca were not found; tree and earth choices are stylised, not surveyed. Grandstand
-// capacities are not used.
+// Autódromo Hermanos Rodríguez, Mexico City. 2026 round 19 (1 Nov, race at 14:00 local): daylight build only.
+// Corners are read from the 2026 data (kit.circuit); nothing is in fixed world coordinates.
+// Signature features (sourced ones named, the rest "ours"):
+// 1. Foro Sol stadium, corners 12 to 16: bleachers and a concrete rim close both sides of the loop. Sourced: the
+//    stadium is a 1993 baseball park inside the circuit (Wikipedia, Foro Sol). Sources disagree on 12-16 or 13-16;
+//    the 2026 data (12 to 16) decides. Bay layout, rim and seats: ours.
+// 2. Peraltada remnant, corner 17 (outside): a covered grandstand on the outside of the last corner. Sourced: the
+//    Foro Sol route bypasses part of the old Peraltada (Pirelli, "Five fast facts"). Which turn carries the name
+//    differs between sources. Banking, stand and rim: ours.
+// 3. Main start/finish straight, 0 to 1090 m: covered grandstand on the side away from the pit lane. Sourced: a long
+//    start/finish straight with a Straight Mode zone (F1 circuit guide). Stand and pit garages: ours.
+// 4. Magdalena Mixhuca park, built 1959: the track sits in a public park (F1 circuit guide). Dust patches, the
+//    lagoon, the housing blocks and the stand rows in the park: ours.
+// Not built: the altitude of over 2,200 m (F1 circuit guide). Not a picture feature.
+// Ours, and not sourced: floodlight masts, housing blocks with tanks, the far skyline, four stands at 1.5-3.5 km
+// (card 7: behind-barrier coverage).
+// Sources: https://www.formula1.com/en/latest/article/circuit-guide-everything-you-need-to-know-about-the-autodromo-hermanos-rodriguez.4D4Jzu2UDBia3HHmFa50zv ;
+// https://pirelli.com/global/en-ww/race/racingspot/formula-1/five-fast-facts-about-the-mexican-grand-prix-102731 ;
+// https://wikipedia.com/wiki/Foro_Sol
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -198,6 +205,9 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(14, 7, 11, 0, 3.5, 0), white, hall, arch);
   instance(makeBox(14.6, 0.5, 11.6, 0, 7.25, 0), dark, hall, arch);
   instance(makeBox(9, 3.4, 0.3, 0, 1.7, 5.7), dark, hall, arch);
+
+  // --- Gap fill (card 7): one stand in each 500 m window with nothing behind the barrier, 1.5 to 3.5 km. Ours.
+  for (const [p, len] of [[0.4134, 90], [0.5315, 80], [0.6496, 90], [0.7675, 90]] as const) stand(p, grandSide, 14, len, 10, seatBlue, false);
 
   // --- Peralta: the banked last corner leads onto the straight under a big curved grandstand on its outside
   const outside = (num: number): Side | null => {

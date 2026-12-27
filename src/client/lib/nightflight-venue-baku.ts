@@ -19,6 +19,9 @@ import { buildMapTown } from "./nightflight-town";
 // track changes (2025 barrier moves at Turns 1, 2, 3, 5, 8, 15); Icherisheher and landmark guides (Maiden Tower in the
 // south-east corner of the walls; Flame Towers 2007-2012 on the hillside above the Old City). I could not verify the
 // 2026 corner positions against the walls turn by turn, so the wall run is placed by the Turn 7 to 12 span.
+// Source check (formula1.com Baku guide): it confirms the castle section and the medieval walls, and places the Old Town
+// complex at Turns 8 and 9. It does not mention the Maiden Tower, Fountain Square, Government House or the Flame Towers,
+// so their positions stay UNVERIFIED (questions for the owner). Boards on the sea side (about 2,800 to 3,300 m) are design, allowed words only.
 // ============================================================================
 
 /** Caspian Sea direction from the circuit centre (waterDeg 90 in scenery.ts). Keep the two in step. */
@@ -233,6 +236,29 @@ function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
   towers.flush(arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
+
+  // --- Boards on the sea side of the castle section, where the ground is bare (about 2,800 to 3,300 m). Allowed words only ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeCanvasTex(1536, 128, (ctx) => {
+    ctx.fillStyle = "#1d2b3a"; ctx.fillRect(0, 0, 1536, 128);
+    ctx.fillStyle = "#f2f2ee"; ctx.font = "bold 48px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("SLIPSTREAM  ·  PIT WALL  ·  NIGHT FLIGHT", 768, 66);
+  }, true)), roughness: 0.6 });
+  const boardSigns: THREE.Matrix4[] = [];
+  for (let p = 0.47; p <= 0.56; p += 0.006) {
+    const { f, dir, seaSide } = inland(circuit, p), off = sides[seaSide].wall[idx(p)] + 4;
+    const x = f.pos[0] - dir[0] * off, z = f.pos[2] - dir[1] * off;
+    if (!clear(x, z, 2, 6)) continue;
+    boardSigns.push(facing(x, ground(x, z).h, z, dir[0], dir[1]));
+    claim(x, z, 2);
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.5, metalness: 0.4 }), boardSigns, arch);
+  instance(new THREE.PlaneGeometry(14.6, 1.2).translate(0, 2.6, 0), boardMat, boardSigns, arch);
+
+  // The town's facade stood on the verge near 604 m (clearance check): keep houses off that strip
+  for (let p = 0.096; p <= 0.112; p += 0.004) {
+    const f = sampleFrame(circuit.frames, p), len = Math.hypot(f.right[0], f.right[2]) || 1;
+    for (const off of [4, 9, 13]) claim(f.pos[0] + (f.right[0] / len) * off, f.pos[2] + (f.right[2] / len) * off, 5);
+  }
 
   // --- The real town, from OpenStreetMap: it fills whatever the landmarks above have left free ---
   const town = buildMapTown(kit, { id: "baku" });

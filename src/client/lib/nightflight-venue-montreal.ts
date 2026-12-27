@@ -1,17 +1,27 @@
 import * as THREE from "three";
 import { makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Circuit Gilles-Villeneuve, Montreal. Notre-Dame island in the Saint Lawrence, inside Parc Jean-Drapeau.
-// What makes it Montreal: a loop round the flat rowing lake built for 1976, concrete walls with no run-off, the
-// slow hairpin (L'Epingle) on the far side, the last chicane with the Wall of Champions and its "Bienvenue au Quebec"
-// slogan, the Biosphere dome on the island to the west, and downtown towers across the river.
-// Daylight only (16:00 start): no night lamps are built.
-// Layout 2026: corners and straights come from kit.circuit. The hairpin is the slowest apex, the Wall the last chicane
-// before the line. Nothing is in fixed world coordinates. Sources: see the report.
+// Circuit Gilles-Villeneuve, Montreal (2026 round 5). Notre-Dame island, built up for Expo 67, in Parc Jean-Drapeau.
+// Signature features (sourced: en.wikipedia.org/wiki/Circuit_Gilles_Villeneuve unless marked):
+// 1. Wall of Champions: outside wall at the exit of the final chicane, Turn 14, with Turns 12 and 13 before it, just
+//    before the start/finish straight. Named after the 1999 race, when three former world champions hit it.
+//    Ours: the concrete wall and its stripe panel, 2.4 m behind the barrier. No text on it: no source for any slogan.
+// 2. L'Epingle: Turn 10, a 180-degree hairpin, the slowest corner (apex speed 60 km/h in the 2026 data, ours to check).
+//    Ours: the stand on the outside of the hairpin.
+// 3. Bassin Olympique: rectangular basin built for the 1976 Olympic rowing and canoeing; the track runs alongside it
+//    from the hairpin until past the pit area. Ours: the water sheet inside the loop, dug 1.6 m below the track.
+// 4. Biosphere: geodesic dome, 76 m across and 62 m high, three-quarter sphere, built as the US pavilion for Expo 67,
+//    now on Saint Helen's Island (en.wikipedia.org/wiki/Montreal_Biosphere). Ours: its place to the west, across the water.
+// Context: downtown skyline about 3 km to the west (ours, not sourced).
+// Daylight only: no night lamps are built (ours).
+// Layout 2026: corners and straights come from kit.circuit. Nothing is in fixed world coordinates.
+// Behind the barrier every 500 m: stand at Turn 2, trees along Turns 3 to 12, the stand at the hairpin, the straight stands,
+// the Wall and the pit garages (ours). Pictures: see the PR.
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -89,7 +99,7 @@ export const montreal: Venue = {
 };
 
 function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, sides, cx, cz, arch, group, ground, claim, facing, instance, keep, rand, settle } = kit;
+  const { circuit, sides, cx, cz, arch, group, ground, claim, taken, facing, instance, keep, rand, settle } = kit;
   const A = anchors(circuit), f = circuit.frames, n = f.length, L = circuit.totalLengthM, pit = circuit.pitLanePoints;
   const { poly, level } = lakeOf(circuit);
   const frame = (p: number) => sampleFrame(f, wrap(p));
@@ -113,7 +123,7 @@ function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
   };
 
   const std = (color: number | string, roughness = 0.8, more: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more });
-  const concrete = std(0xaaa9a4, 0.95), steel = std(0x5a6168, 0.5, { metalness: 0.5 }), white = std(0xe6e7e4, 0.6), dark = std(0x2a2e33, 0.7);
+  const concrete = std(0xaaa9a4, 0.95), steel = std(0x5a6168, 0.5, { metalness: 0.5 }), white = std(0xe6e7e4, 0.6), dark = std(0x2a2e33, 0.7), navy = std(0x1f3a6e, 0.7);
   const seats = std(0x2f5b8c, 0.7), glass = std(0x3b4d5a, 0.2, { metalness: 0.4 });
   const shirts = ["#a8322f", "#d6d4cf", "#c8742c", "#2f4c7c", "#1c1d20", "#c4ab4c", "#e07a1f", "#56694a", "#9ea3aa"], skin = ["#e9c09a", "#d3a078", "#9c6a45", "#6b4529"];
   const any = (list: string[]) => list[Math.floor(rand() * list.length)];
@@ -189,15 +199,26 @@ function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
   // --- Hairpin: a small stand on the outside of L'Epingle ---
   if (Number.isFinite(A.hairpin)) stand(A.hairpin, outward(A.hairpin), 18, 50, 8, false);
 
-  // --- Wall of Champions: a painted panel on the wall at the exit of the last chicane, on its outside ---
+  // --- Turn 2: a small stand on its outside, so the start area behind the barrier is not empty ---
+  const turn2 = circuit.corners.find((c) => c.direction !== "Chicane" && Math.abs(c.progress - 0.074) < 0.01);
+  if (turn2) stand(turn2.progress, outward(turn2.progress), 16, 70, 10, false);
+
+  // --- Trees: one broken row on the outside of the loop, 8 m behind the barrier, from Turn 3 to Turn 12 ---
+  const grove: TreeSpot[] = [];
+  for (const p of along(0.1, 0.6, 12)) {
+    const s = spot(p, outward(p), 8);
+    if (taken(s.x, s.z)) continue;
+    grove.push({ kind: rand() < 0.7 ? "broadleaf" : "conifer", x: s.x, y: ground(s.x, s.z).h - 0.15, z: s.z, height: 9 + rand() * 3, open: false });
+    claim(s.x, s.z, 4);
+  }
+  group.add(buildForest(grove, rand, keep));
+
+  // --- Wall of Champions: a concrete wall 1.2 m behind the barrier at the exit of the last chicane, with a stripe panel ---
   if (Number.isFinite(A.chicane)) {
-    const s = spot(A.chicane, outward(A.chicane), -0.08), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
-    const slogan = std(0xffffff, 0.8, { map: keep(makeCanvasTex(512, 48, (ctx) => {
-      ctx.fillStyle = "#1f3a6e"; ctx.fillRect(0, 0, 512, 48);
-      ctx.fillStyle = "#f2f2f0"; ctx.font = "bold 30px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("BIENVENUE AU QUÉBEC", 256, 25);
-    })) });
-    put(slogan, new THREE.PlaneGeometry(15, 1.4).translate(0, 0.95, 0), at);
+    const s = spot(A.chicane, outward(A.chicane), 2.4), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
+    put(concrete, makeBox(30, 1.2, 0.8, 0, 0.6, 0), at);
+    put(navy, makeBox(30, 0.3, 0.9, 0, 1.25, 0), at);
+    put(white, makeBox(30, 0.08, 0.9, 0, 0.9, 0), at);
   }
 
   // --- The skyline across the river: downtown lies to the west-south-west, about 3 km off ---
@@ -217,13 +238,13 @@ function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
   const [wx, wz] = bearing(255);
   for (let r = 300; r < 3000; r += 20) {
     const x = cx + wx * r, z = cz + wz * r, g = ground(x, z);
-    if (inside(poly, x, z) || g.h < level + 2 || g.d < 60) continue; // the shell is 36 m in radius
-    // A geodesic three-quarter sphere: a pale glass shell with a white steel lattice, and a solid pavilion inside; the lower
-    // quarter is sunk into the ground
-    const dome = new THREE.Group(), cy = g.h + 14;
+    if (inside(poly, x, z) || g.h < level + 2 || g.d < 60) continue; // the shell is 38 m in radius
+    // A geodesic three-quarter sphere, 76 m across and 62 m high: a pale glass shell with a white steel lattice, and a solid
+    // pavilion inside. The bottom of the sphere is cut 2.9 m under the ground (theta 0.75 pi), so the cut edge is hidden.
+    const dome = new THREE.Group(), cy = g.h + 24;
     dome.name = "Biosphere";
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(36, 40, 24), new THREE.MeshStandardMaterial({ color: 0xcfdde4, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }));
-    const lattice = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(36.2, 3), 1), new THREE.LineBasicMaterial({ color: 0xf4f6f7 }));
+    const shell = new THREE.Mesh(new THREE.SphereGeometry(38, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.75), new THREE.MeshStandardMaterial({ color: 0xcfdde4, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }));
+    const lattice = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(38.2, 3), 1), new THREE.LineBasicMaterial({ color: 0xf4f6f7 }));
     const core = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, 26, 20), std(0xe7e8e4, 0.8));
     core.position.y = -6;
     dome.add(shell, lattice, core);

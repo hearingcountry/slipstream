@@ -210,7 +210,9 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
   }
   // Floodlight towers of the stadium: lattice masts behind the rim with lamp banks facing the track
   if (Number.isFinite(A.stadium[0])) for (const p of along(A.stadium[0], A.stadium[1], 70)) for (const side of [-1, 1] as const) {
-    const s = spot(p, side, 34), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
+    const s = spot(p, side, 34);
+    if (!clear(s.x, s.z, 6)) continue; // the stadium loop folds back: a mast can stand on another stretch of the track
+    const at = facing(s.x, s.y, s.z, s.inX, s.inZ);
     put(steel, makeBox(1.4, 46, 1.4, 0, 23, 0), at);
     put(white, makeBox(9, 5, 1, 0, 46, 0), at);
     put(dark, makeBox(8.2, 4.2, 0.3, 0, 46, 0.6), at);

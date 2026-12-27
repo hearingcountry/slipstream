@@ -26,6 +26,7 @@ export interface F1CarVisual {
   trailMesh: THREE.Mesh;
   sparksPoints: THREE.Points;
   smokeMesh: THREE.Mesh;
+  marksMesh: THREE.Mesh;
   update: (params: F1CarUpdateParams) => void;
   resetTrail: () => void;
   setVisible: (v: boolean) => void;
@@ -103,6 +104,12 @@ export const smokeAlpha = (age: number, life: number, strength: number): number 
 };
 /** Puff diameter in metres: grows over its life. */
 export const smokeSize = (age: number, life: number): number => 0.9 + 2.4 * clamp(age / life, 0, 1);
+
+/** Rear tyres leave a mark at speed when sliding or braking hard. */
+export const tyreMarkOn = (brake: number, lateralG: number, speedKph: number): boolean =>
+  speedKph >= 60 && (Math.abs(lateralG) >= 1.6 || brake >= 70);
+/** Mark opacity: full when laid, fading to 0 over its life. */
+export const tyreMarkAlpha = (age: number, life: number): number => (age >= life ? 0 : 0.6 * Math.pow(1 - age / life, 1.5));
 const getModelUrl = (year: number): string => (year >= 2026 ? MODEL_URL_2026 : MODEL_URL_2022);
 const isCarbonName = (name: string): boolean =>
   name.startsWith("Carbon") || name === "livery-satin" || name === "material_0";
@@ -712,6 +719,31 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
   smokeMesh.frustumCulled = false;
   smokeMesh.name = "F1TyreSmoke";
 
+  // --- Tyre marks: rear tyres lay dark ribbon segments on the road, 30 per second per side, each fading over 6 s ---
+  const MARK_SEGS = 180, MARK_LIFE = 6, MARK_HALF_W = 0.17, MARK_STEP_S = 1 / 30;
+  const MARK_VERTS = 2 * MARK_SEGS * 6;
+  const markPos = new Float32Array(MARK_VERTS * 3), markCol = new Float32Array(MARK_VERTS * 4);
+  for (let i = 0; i < MARK_VERTS; i++) { markCol[i * 4] = 0.05; markCol[i * 4 + 1] = 0.05; markCol[i * 4 + 2] = 0.055; }
+  const markAge = new Float32Array(2 * MARK_SEGS).fill(-1); // -1 = empty slot
+  const markCursor = [0, 0], markPrevOk = [false, false];
+  const markPrevC = [new THREE.Vector3(), new THREE.Vector3()], markPrevL = [new THREE.Vector3(), new THREE.Vector3()];
+  let markAccum = 0, markHadLive = false;
+  const vMarkC = new THREE.Vector3();
+
+  const markGeo = new THREE.BufferGeometry();
+  const markPosAttr = new THREE.BufferAttribute(markPos, 3).setUsage(THREE.DynamicDrawUsage);
+  const markColAttr = new THREE.BufferAttribute(markCol, 4).setUsage(THREE.DynamicDrawUsage);
+  markGeo.setAttribute("position", markPosAttr);
+  markGeo.setAttribute("color", markColAttr);
+  ownedGeos.push(markGeo);
+  const markMat = new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+  });
+  ownedMats.push(markMat);
+  const marksMesh = new THREE.Mesh(markGeo, markMat);
+  marksMesh.frustumCulled = false;
+  marksMesh.name = "F1TyreMarks";
+
   // --- Zero-GC Scratch Math & State ---
   const vPos = new THREE.Vector3(), vFwd = new THREE.Vector3(), vUp = new THREE.Vector3();
   const vLeft = new THREE.Vector3(), vOrthoUp = new THREE.Vector3();
@@ -739,6 +771,13 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     smokeSizeArr.fill(0); smokeAlphaArr.fill(0);
     smokeSizeAttr.needsUpdate = smokeAlphaAttr.needsUpdate = true;
     smokeHadLive = false;
+  };
+
+  const clearMarks = (): void => {
+    markAge.fill(-1); markPrevOk[0] = markPrevOk[1] = false;
+    for (let i = 0; i < MARK_VERTS; i++) markCol[i * 4 + 3] = 0;
+    markColAttr.needsUpdate = true;
+    markHadLive = false;
   };
 
   const spawnSpark = (speedMps: number, lateralG: number): void => {
@@ -830,7 +869,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     curBrakeGlow = damp(curBrakeGlow, brakeTarget, 18, dt);
     mats.rainLight.emissiveIntensity = lerp(0.25, 1.6, curBrakeGlow);
 
-    if (jumped) { clearSparks(); clearSmoke(); }
+    if (jumped) { clearSparks(); clearSmoke(); clearMarks(); }
     if (showTrail && carVisible) updateTrail(params.speedKph);
     dashSpeed = Math.round(params.speedKph);
 
@@ -908,12 +947,61 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
       smokeCenterAttr.needsUpdate = smokeSizeAttr.needsUpdate = smokeAlphaAttr.needsUpdate = true;
       smokeHadLive = smokeLive;
     }
+
+    // Tyre marks: sample the rear contact patches every 1/30 s; each side links to its previous sample
+    let markPosDirty = false;
+    markAccum += dt;
+    if (carVisible && dt > 0 && markAccum >= MARK_STEP_S) {
+      markAccum = 0;
+      const on = tyreMarkOn(params.brake, params.lateralG, params.speedKph);
+      for (let s = 0; s < 2; s++) {
+        if (!on) { markPrevOk[s] = false; continue; }
+        const side = s === 0 ? -0.8 : 0.8;
+        const c = vMarkC.set(
+          vPos.x - vFwd.x * (rearX - 0.55) + vLeft.x * side,
+          vPos.y + 0.02,
+          vPos.z - vFwd.z * (rearX - 0.55) + vLeft.z * side,
+        );
+        if (markPrevOk[s]) {
+          const seg = s * MARK_SEGS + markCursor[s];
+          markCursor[s] = (markCursor[s] + 1) % MARK_SEGS;
+          const p0 = markPrevC[s], l0 = markPrevL[s], p1 = c, l1 = vLeft;
+          const ax0 = p0.x - l0.x * MARK_HALF_W, ay0 = p0.y - l0.y * MARK_HALF_W, az0 = p0.z - l0.z * MARK_HALF_W;
+          const bx0 = p0.x + l0.x * MARK_HALF_W, by0 = p0.y + l0.y * MARK_HALF_W, bz0 = p0.z + l0.z * MARK_HALF_W;
+          const ax1 = p1.x - l1.x * MARK_HALF_W, ay1 = p1.y - l1.y * MARK_HALF_W, az1 = p1.z - l1.z * MARK_HALF_W;
+          const bx1 = p1.x + l1.x * MARK_HALF_W, by1 = p1.y + l1.y * MARK_HALF_W, bz1 = p1.z + l1.z * MARK_HALF_W;
+          // two triangles: a0 b0 a1, b0 b1 a1
+          const v = seg * 6, o = v * 3;
+          const tri = [ax0, ay0, az0, bx0, by0, bz0, ax1, ay1, az1, bx0, by0, bz0, bx1, by1, bz1, ax1, ay1, az1];
+          for (let k = 0; k < 18; k++) markPos[o + k] = tri[k];
+          markAge[seg] = 0;
+          markPosDirty = true;
+        }
+        markPrevC[s].copy(c); markPrevL[s].copy(vLeft); markPrevOk[s] = true;
+      }
+    }
+
+    let markLive = false;
+    for (let i = 0; i < 2 * MARK_SEGS; i++) {
+      if (markAge[i] >= 0) {
+        markAge[i] += dt;
+        if (markAge[i] >= MARK_LIFE) markAge[i] = -1;
+      }
+      const a = markAge[i] >= 0 ? tyreMarkAlpha(markAge[i], MARK_LIFE) : 0;
+      if (a > 0) markLive = true;
+      for (let k = 0; k < 6; k++) markCol[(i * 6 + k) * 4 + 3] = a;
+    }
+    if (markPosDirty) markPosAttr.needsUpdate = true;
+    if (markLive || markHadLive || markPosDirty) {
+      markColAttr.needsUpdate = true;
+      markHadLive = markLive;
+    }
   };
 
   return {
-    group, trailMesh, sparksPoints, smokeMesh, update,
-    resetTrail: () => { clearTrail(); clearSparks(); clearSmoke(); },
-    setVisible: (v: boolean) => { carVisible = v; group.visible = v; sparksPoints.visible = v; smokeMesh.visible = v; trailMesh.visible = v && showTrail; },
+    group, trailMesh, sparksPoints, smokeMesh, marksMesh, update,
+    resetTrail: () => { clearTrail(); clearSparks(); clearSmoke(); clearMarks(); },
+    setVisible: (v: boolean) => { carVisible = v; group.visible = v; sparksPoints.visible = v; smokeMesh.visible = v; marksMesh.visible = v; trailMesh.visible = v && showTrail; },
     setShowTrail: (v: boolean) => { if (v && !showTrail) clearTrail(); showTrail = v; trailMesh.visible = carVisible && showTrail; },
     setLivery: (hex, compound, driverNumber) => {
       const color = normalizeTeamColor(hex);

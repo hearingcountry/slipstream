@@ -12,7 +12,7 @@
 | Verifikasi | 21 |
 | Selesai | 10 |
 
-Kriteria selesai: **65/85** (76%).
+Kriteria selesai: **65/86** (76%).
 
 ## Fase
 
@@ -20,7 +20,7 @@ Kriteria selesai: **65/85** (76%).
 |---|---:|---:|
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 22/23 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 16/22 |
-| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 8 | 8/18 |
+| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 8 | 8/19 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 15/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 4/7 |
 
@@ -63,7 +63,7 @@ Kriteria selesai: **65/85** (76%).
 | [S05](docs/roadmap/03-sirkuit.md) | Verifikasi | Circuit DNA | 1/1 |
 | [S06](docs/roadmap/03-sirkuit.md) | Lanjutan | Tingkat detail dan landmark | 0/3 |
 | [S07](docs/roadmap/03-sirkuit.md) | Verifikasi | Pemuatan aset bertahap | 2/2 |
-| [S08](docs/roadmap/03-sirkuit.md) | Lanjutan | Efek mobil saat rem | 0/3 |
+| [S08](docs/roadmap/03-sirkuit.md) | Lanjutan | Efek mobil saat rem | 0/4 |
 
 ## 4 · Eksplorasi
 

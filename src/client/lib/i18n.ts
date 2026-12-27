@@ -184,6 +184,7 @@ const en = {
   "story.fastest": "Fastest lap: {name}, {time}.",
   "story.wet": "Wet {noun}: rain in {pct}% of the weather readings.",
   "story.points": "Points: {list}.",
+  "story.strategy": "Strategy: {name}, {count}.",
 
   "unit.lap.one": "{n} lap",
   "unit.lap.other": "{n} laps",
@@ -193,6 +194,8 @@ const en = {
   "unit.safetyCar.other": "{n} safety cars",
   "unit.vsc.one": "{n} VSC",
   "unit.vsc.other": "{n} VSCs",
+  "unit.stop.one": "{n} pit stop",
+  "unit.stop.other": "{n} pit stops",
   "unit.redFlag.one": "{n} red flag",
   "unit.redFlag.other": "{n} red flags",
   "nav.season": "Season",
@@ -1355,6 +1358,7 @@ const id: Record<MessageKey, string> = {
   "story.fastest": "Lap tercepat: {name}, {time}.",
   "story.wet": "Kondisi basah saat {noun}: hujan pada {pct}% pembacaan cuaca.",
   "story.points": "Poin: {list}.",
+  "story.strategy": "Strategi: {name}, {count}.",
 
   "unit.lap.one": "{n} lap",
   "unit.lap.other": "{n} lap",
@@ -1364,6 +1368,8 @@ const id: Record<MessageKey, string> = {
   "unit.safetyCar.other": "{n} safety car",
   "unit.vsc.one": "{n} VSC",
   "unit.vsc.other": "{n} VSC",
+  "unit.stop.one": "{n} pit stop",
+  "unit.stop.other": "{n} pit stop",
   "unit.redFlag.one": "{n} bendera merah",
   "unit.redFlag.other": "{n} bendera merah",
   "nav.season": "Musim",
@@ -2387,7 +2393,7 @@ export function compoundName(compound: string, locale: Locale = DEFAULT_LOCALE):
   return key in en ? t(key as MessageKey, locale) : compound;
 }
 
-export type CountUnit = "lap" | "place" | "safetyCar" | "vsc" | "redFlag";
+export type CountUnit = "lap" | "place" | "safetyCar" | "vsc" | "redFlag" | "stop";
 
 /** "1 lap", "2 laps": English adds an s, Indonesian keeps the word. */
 export function count(unit: CountUnit, n: number, locale: Locale = DEFAULT_LOCALE): string {

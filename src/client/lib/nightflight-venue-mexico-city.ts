@@ -3,6 +3,7 @@ import { makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightfli
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 
 // ============================================================================
 // Autódromo Hermanos Rodríguez, Mexico City. The race starts at 14:00 local, so this is a daylight build only.
@@ -12,6 +13,9 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // low concrete housing blocks with black water tanks on the roofs, and a distant city of towers beyond them.
 // Layout 2026: the stadium section runs between corners 12 and 16 and the longest straight is read from kit.circuit
 // by number and progress. Nothing is in fixed world coordinates.
+// Not used: the OpenStreetMap town (circuit-3d.mjs map mexico-city writes public/3d/mexico-city.bin). buildMapTown
+// throws inside the vendored riviera city builder on this map (src/client/vendor/riviera/world/city.js:295), so the
+// stylised blocks above stay. shortcut: blocks instead of real houses, upgrade when the vendored builder is fixed.
 // Sources (search snippets, not read in full): formula1.com circuit guide for Mexico City; Wikipedia, Autódromo
 // Hermanos Rodríguez and Foro Sol (1993); Atlas Obscura, Foro Sol; F1 Experiences, Foro Sol grandstands. The sources
 // disagree on the stadium's turn numbers (12-16 in one, 13-15 in another), so the 2026 corner data decides. Tree
@@ -94,7 +98,7 @@ export const mexicoCity: Venue = {
 };
 
 function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
-  const { circuit, sides, arch, claim, clear, ground, facing, instance, keep, rand, cx, cz, radius, settle } = kit;
+  const { circuit, sides, arch, group, claim, clear, ground, facing, instance, keep, rand, cx, cz, radius, settle } = kit;
   const n = circuit.frames.length, A = anchors(circuit), pit = circuit.pitLanePoints;
   const frame = (p: number) => sampleFrame(circuit.frames, p);
   const wrapP = wrap;
@@ -211,11 +215,23 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
   // Floodlight towers of the stadium: lattice masts behind the rim with lamp banks facing the track
   if (Number.isFinite(A.stadium[0])) for (const p of along(A.stadium[0], A.stadium[1], 70)) for (const side of [-1, 1] as const) {
     const s = spot(p, side, 34), at = facing(s.x, s.y, s.z, s.inX, s.inZ);
+    if (!clear(s.x, s.z, 6)) continue; // where the track curls back, 34 m behind the wall lands in the verge
     put(steel, makeBox(1.4, 46, 1.4, 0, 23, 0), at);
     put(white, makeBox(9, 5, 1, 0, 46, 0), at);
     put(dark, makeBox(8.2, 4.2, 0.3, 0, 46, 0.6), at);
     claim(s.x, s.z, 6);
   }
+
+  // --- Tree line behind the barrier all round the lap (the first renders had bare earth from the track to the horizon).
+  // Every 18 m round the lap, both sides, 8 m beyond the wall; a spot that touches the claimed road or pit is skipped.
+  const trees: TreeSpot[] = [];
+  for (const p of along(0.005, 0.995, 18)) for (const side of [-1, 1] as const) {
+    const s = spot(p, side, 8);
+    if (!clear(s.x, s.z, 4)) continue;
+    trees.push({ kind: "broadleaf", x: s.x, y: s.y - 0.15, z: s.z, height: 9 + rand() * 3, open: true });
+    claim(s.x, s.z, 4);
+  }
+  group.add(buildForest(trees, rand, keep));
 
   // --- Lagoon in the infield: still water in the basin the shape cut, with a pale rim
   if (A.lake) {

@@ -1,20 +1,20 @@
 # Kemajuan: halaman 3D circuit
 
-Terakhir diperbarui: 22 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
+Terakhir diperbarui: 27 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
 
 ## Status
 
 | | |
 |---|---|
-| Branch / PR | `feat/3d-realistic`, [PR #10](https://github.com/hearingcountry/slipstream/pull/10), belum di-merge |
-| Versi live | `bea5c4c8`, sama dengan commit `6dd3ce7` |
-| Kembali ke versi lama | `npx wrangler rollback 2169c12b-c0c3-44c5-ba7a-dcf16ed10e7d` |
+| Branch / PR | `feat/3d-realistic`, [PR #10](https://github.com/hearingcountry/slipstream/pull/10), digabung ke `main` di `e37feb2`. Entri terbaru ada di bagian bawah |
+| Versi live | Worker `5b00c78a-020c-4520-85e0-d3b25cec9802` (deploy 2026-12-27, memuat semuanya sampai PR #67; `main` di `05e67f9`) |
+| Kembali ke versi lama | `npx wrangler rollback aaa14590-8baf-4b6a-b1c5-141141b56f7d` (deploy 2026-12-26, memuat sampai PR #53). Sebelumnya `68fc1966-cbe0-4164-9abf-5f11351b9961` (sampai PR #49) |
 
 ## Belum selesai
 
 Urut dari yang paling penting.
 
-- [ ] **Merge PR #10.** Selama belum, deploy dari `main` akan mengembalikan versi lama.
+- [x] **Merge PR #10.** Digabung di `e37feb2`.
 - [ ] **Detail 20 sirkuit lain di musim 2026.** Sekarang memakai pemandangan umum. Satu berkas `nightflight-venue-<nama>.ts` per sirkuit, contohnya Spa, Monaco, dan Singapura. Kerjakan tiga sekaligus.
 - [x] **Raidillon di Spa**: tampilan Circuit kini mulai dari kamera rendah di belakang T2 menghadap tanjakan (`orbit` di tabel `nightflight-scenery.ts`, dicek 23 Desember, dev server). Biara La Source, perkemahan, halte Bus Stop, bendera di puncak, dan blok busa di Pouhon/Blanchimont ditambahkan tetapi belum dilihat dari dekat.
 - [x] **Penonton Monaco**: tribun dipadatkan (satu figur tiap 8 px), penonton di balkon Casino, payung dan tiang bendera di quay Rascasse, yacht diberi tenda, bendera buritan, dan tender (dicek 23 Desember; balkon Casino belum terlihat dari dekat).
@@ -278,3 +278,46 @@ Diukur dengan `EXT_disjoint_timer_query_webgl2` di sekitar `composer.render` (ho
 
 - Tanpa perubahan kode 3D. Angka dan langkah ada di [bukti/qa-sweep-2026-12-26.md](roadmap/bukti/qa-sweep-2026-12-26.md): F06 0 bingkai diam (15 dtk), seek, main, seret dan `document.hidden` ditiru 0 bingkai; F07 `loseContext`, Retry, `restoreContext` dan Back to 2D map; F08 cache dingin dengan jaringan diperlambat dan Retry Load.
 - Belum diverifikasi: tab tersembunyi sungguhan, kehilangan konteks GPU sungguhan, HP, Safari.
+
+## Sirkuit S06 batch pertama (26 Desember 2026, PR #39 sampai PR #44, S06)
+
+Enam sirkuit dipoles ke standar ketat kartu 3D: fitur khas dengan sumber dan sudut (header berkas venue), papan atau pohon di belakang pagar tiap 500 m (kartu 7), `check-3d-clearance`, `measure` dan foto kamera Circuit, Chase dan Heli (kartu 8). Jalan, kerb, pagar, kamera, `SCENERY` dan `RACE_LIGHT` tidak diubah; tiap PR hanya menyentuh satu atau dua berkas venue. Digabung ke `main` dan ikut deploy 2026-12-26 `aaa14590`.
+
+| Sirkuit (PR, merge) | Fitur yang dibangun | draw call (batas 450) / segitiga / mobil tertutup (batas 3 dari 60) | Belum terpenuhi |
+|---|---|---|---|
+| Lusail (#39, `88d34fd`), malam | Tiang lampu, menara kaca, stadion (sudah ada, kini tercatat dengan tikungan dan sumber); BARU 11 papan 500 m dan genangan cahaya jalan tiap 20 m | tidak selesai diukur (116 menit, dihentikan) | Rumput buatan di tepi pasir tidak dibangun; tribun utama dan paddock tanpa sumber; kamera Heli tampak seperti Chase; ukuran resmi tidak ada; clearance hanya sebelum papan dan lampu malam |
+| Jeddah (#39), malam | Air mancur King Fahd, masjid Al-Rahma, Corniche (sudah ada, kini tercatat); BARU 13 papan dan genangan cahaya jalan | tidak dijalankan sampai selesai (dua percobaan kena batas waktu) | Sisi darat 1500 sampai 3000 m hanya papan; menara darat dan spire tanpa sumber; ukuran resmi tidak ada. Jeddah tidak ada di kalender 2026, dipakai 2025 ronde 5 |
+| Austin (#40, `c57120d`) | Tanjakan T1 dan tribun, tribun utama, Esses T3-T6 (44 pohon), pohon back straight T11-T12, tribun T16 dan Observation Tower, papan tiap 250 m (2 per jendela 500 m, 11 dari 11) | ≤ 250 / 0,54 juta / 0 dari 60 | Tulisan papan tidak terbaca di foto, tampak sebagai panel gelap; 1500 sampai 2500 m hanya semak; bentuk tribun dan menara bergaya; 2025 ronde 19 tidak dilihat |
+| Melbourne (#41, `951921e`) | Danau Albert Park dengan dermaga, dua perahu dan rumah perahu, lima tribun, 36 menara kota sebagai latar, pohon dan papan per jendela 500 m (16 sampai 37 objek) | 355 / 0,59 juta / 1 dari 60 (45,1 detik, ditutup `CircuitArchitectureProps`, bukan benda sendiri) | Tepi danau ≥ 40 m dari jalan, bukan di pagar seperti aslinya; dermaga, rumah perahu dan menara tidak terlihat di foto Heli; strip kosong di keluar T3-T4; arah dan jarak latar kota asumsi |
+| Monza (#42, `3646b32`) | Tribun lurus utama dengan penonton resep A, tanggul oval lama di belakang keluar T11, hutan ek Lesmo (T6-T7), pohon Ascari dan tribun (T8-T10), sabuk pohon 475 batang antara semua pasangan tikungan | 361 / 0,89 juta / 2 dari 60 (8,9 dan 49,8 detik, props putih gedung) | Tanggul adalah geometri sendiri, bukan tempelan resep; penonton hanya 160 m di sekitar garis; tribun lama T3, T11 luar, T4-T5 tanpa sumber dan tidak diubah; kamera Circuit hanya memperlihatkan 1 dari 4 fitur; tanggul T3 dibuang karena tanpa sumber |
+| Zandvoort (#43, `d5a133a`) | Tribun Tarzan, tribun T14 (BARU), tribun lurus utama, lima sabuk pinus resep G, bukit pasir dan laut, papan di T12 | 245 / 0,47 juta / 0 dari 60 | Tribun Hugenholtz (T3) dibuang, tidak ada ruang; pasir terbuka luas di dalam T12 dan di sisi laut T14; orang di tribun baru terisi setelah sekitar 90 detik; garis dasar biaya cabang lama tidak diukur |
+
+Catatan umum:
+
+- Semua angka `measure` datang dari salinan skrip dengan `view.seek` (lihat di bawah), GPU perangkat lunak, jadi hanya draw call, segitiga dan uji sinar yang berarti, bukan waktu. Belum ada GPU nyata, HP atau Safari. Foto hanya satu saat per titik dan tidak masuk repo.
+- Sebagian sumber fakta hanya ringkasan hasil pencarian, bukan dibaca penuh (Austin, Lusail, Jeddah). Posisi tempat khas terhadap lokasi nyata tidak diverifikasi; yang tidak punya sumber ditandai milik sendiri di header venue.
+- **`measure` di `scripts/circuit-3d.mjs` tidak selesai di `main` sebelum PR #44.** Dua sebab. (1) Database D1 lokal kosong, jadi `/api` menjawab 500 dan `data` serta `measure` berhenti di "no 3D view" untuk semua sirkuit; diperbaiki dengan merutekan `/api/**` ke Worker live (`LIVE_API` menimpa), commit `6e43d1e`. (2) Sejak jeda 3D (F06) kanvas hanya menggambar saat ada perubahan, jadi pada halaman diam `onAfterRender` tidak pernah jalan: `while (!info) await frame()` berputar tanpa batas (agen menunggu 25 sampai 116 menit tanpa keluaran), dan sesudah `info.reset()` tidak ada render sehingga angka terbaca 0 draw call dan 0 segitiga. Perbaikan: `view.seek(...)` sebelum menunggu dan sebelum tiap `await frame()` dalam satu sampel, commit `dc985a4`. Keduanya masuk lewat PR #44 (`8a59918`); isi PR #44 hanya menyebut rute API. Cabang S06 batch pertama dibuat sebelum perbaikan seek masuk, jadi angkanya memakai salinan yang setara dan belum diulang dengan skrip `main`.
+
+## Sirkuit S06 batch kedua (26 Desember 2026, PR #60 sampai PR #67, S06)
+
+Enam sirkuit lagi, standar dan batasan sama dengan batch pertama (satu berkas venue per PR, jalan, kerb, pagar dan kamera tidak diubah). Digabung ke `main` pada 26 Desember malam dan ikut deploy 2026-12-27 `5b00c78a`. Angka dari isi PR masing-masing; di semua PR, foto hanya dilihat penulisnya dan tidak masuk repo.
+
+| Sirkuit (PR, merge, ronde yang dipakai) | Fitur yang dibangun | draw call (batas 450) / segitiga / mobil tertutup (batas 3 dari 60) | Belum terpenuhi |
+|---|---|---|---|
+| Interlagos (#60, `cef41e9`, 2026 R20) | Arquibancadas T15, tribun tanjakan Tribunas T15 ke T1 dengan concourse dan aula pit, tribun baja S do Senna, danau Descida do Lago dengan cincin pohon dan rumah danau, palem dan papan Reta Oposta | 261 / 0,57 juta / 0 dari 60 | Papan kecil di Circuit dan Chase (jelas hanya di Heli); Chase tidak pernah memperlihatkan danau dan tribun T4, T7, T12 (di balik kerikil lebar); tribun T4, T7, T12, Senna, bangunan T10 dan T13, aula pit dan rumah sendiri, tanpa sumber; penonton baru terisi sekitar 90 detik |
+| Hungaroring (#62, `ee234d0`, 2026 R11) | Tribun utama tertutup dan tiang tiga warna di lurus start, tribun T1, lima tanggul rumput dengan tenda di T2, T5, T10, T11, T13, dua tribun di keluar T14, sabuk pohon dan papan | 274 / 0,50 juta / 0 dari 60 (lari sebelumnya 154 / 0,33 juta, jadi angka berubah antar-lari) | Tenda dan tanggul T2, T5, T10, T11 hanya terlihat sebagai bintik; rumput kosong besar di dalam T4 sampai T8 dan T12 sampai T13; desa Mogyoród tidak muncul di foto manapun; ukuran, atap dan teks papan sendiri |
+| Yas Marina (#64, `04fdb37`, 2026 R23) | Hotel tempat lap lewat di bawahnya (dua sayap, dek baja, kanopi rusuk baja, kulit LED menyala saat senja), marina dengan dermaga, kapal dan bianglala, tiang lampu tiap 110 m dan genangan cahaya tiap 20 m, lima tribun T5, palem dan papan di lurus belakang | ≤ 282 / ≤ 0,47 juta / 0 dari 60 | Terowongan keluar pit di bawah T1 tidak dibangun (data lap tidak memuatnya, jalan tidak boleh diubah); tikungan hotel, bianglala dan paviliun sendiri; hanya senja yang dilihat, tidak ada peta cahaya tingkat 2 seperti Marina Bay; marina dan bianglala tidak ada di foto Heli; bagian foto tidak dilihat |
+| Spielberg (#65, `397d257`, 2026 R8) | Tribun dan concourse T1 (Niki Lauda), tribun T3 dengan banteng baja di atas plinth dan chalet, deretan cemara di tanjakan dan turunan, tribun T4 dan T9, chalet T5, T7 dan T10, cekungan gunung dengan gereja dan rumah tani | 301 / 0,50 juta / 0 dari 60 | Chalet T7 dan tribun T4 hanya terlihat di Circuit, tidak di Chase atau Heli; Rindt Turn tidak dibangun (sumber berbeda, T8 atau T9); panjang lap 4,326 km (formula1.com) lawan 4.291 m (telemetri) tidak direkonsiliasi; satu pose Circuit saja |
+| Madring (#66, `b450e48`) | Dari pesan commit: ditempatkan dari geometri telemetri, cincin La Monumental, lurus start tertutup, tribun di lurus panjang, dek jalan tol, blok bangunan dalam tikungan sebagai menara, aula pameran polos, header bersumber | tidak tercatat: isi PR hanya berisi "work in progress" | Isi PR tidak memuat angka `measure`, clearance maupun jawaban foto, jadi hasil pengecekan dan foto tidak bisa dipastikan dari PR |
+| Sepang (#67, `7bb186c`, 2026 R16, di data tertulis GP Bahrain) | Tribun utama berdepan dua (220 m, kanopi daun palem dan menara, concourse), lurus belakang dan hairpin T15 dengan palem dan tribun, tribun T1 dan T2, kebun sawit berbaris dan hutan sekunder, papan tiap 250 m, bangunan servis kecil | `measure` tidak tercatat: isi PR masih berisi tempat kosong (`MEASURE_PLACEHOLDER`) | Foto dan bagian "unmet" PR juga masih tempat kosong; `check-3d-clearance` lulus (0 titik di jalan, tanpa baris `no room`); data 2026 tidak punya daftar tikungan Sepang, jadi tikungan dan lurus dicari dari geometri jalan; "Tulip" dan "lotus" tidak ada di sumber manapun, tidak diklaim |
+
+Perbaikan lama yang ikut: Interlagos gagal `check-3d-clearance` di `main` (314 titik di dekat jalan pada sekitar 2225 m; plot aula pit di lurus pit berjarak 33 m dari jalan dalam, kini plot dalam 42 m dari jalan lain dilewati). Yas Marina gagal di `main` (12 titik; sayap hotel di bahu jalan, kini 8 m di belakang pagar) dan kanopi tertutup menyembunyikan mobil dari helikopter (kini rusuk). Hungaroring dan Spielberg memakai lurus terpanjang untuk tribun utama, padahal lurus terpanjang bukan lurus start (di Hungaroring lurus start melewati garis, jadi titik tengahnya salah; di Spielberg lurus terpanjang adalah tanjakan T2-T3); kini memakai lurus yang memuat garis start.
+
+Pelajaran dari foto:
+
+- **Bingkai Heli sekitar 35 m**: fitur yang berdiri jauh dari jalan (marina dan bianglala Yas Marina, tanggul dan tenda Hungaroring) tidak masuk bingkai Heli. Letakkan fitur khas dalam jangkauan Heli atau Chase, atau catat bahwa hanya terlihat di Circuit.
+- **Kamera Circuit terlalu jauh** untuk menilai benda kecil (tribun, papan, tenda): Spielberg (chalet T7, tribun T4), Hungaroring (tanggul, tenda) dan Monza (1 dari 4 fitur) hanya terlihat sebagai bintik atau tidak terlihat di Circuit. Foto yang menjadi bukti fitur harus dari Chase atau Heli yang dekat.
+- Penonton dan tekstur ramai baru terisi sekitar 60 sampai 90 detik setelah muat di GPU perangkat lunak; foto sebelum itu tampak kosong. Tunggu sebelum menilai.
+- Satu lari `measure` bisa berbeda dari lari lain pada kode yang sama (Hungaroring 154 lawan 274 draw call), jadi catat angka dari lari terakhir dan sebut variasinya.
+- Isi PR S06 harus lengkap sebelum digabung: Madring dan Sepang masuk `main` tanpa angka `measure` dan foto di isi PR.
+- Batch kedua belum menyentuh: shanghai, baku (hanya kota asli dari peta), catalunya, montreal, suzuka, silverstone, miami, mexico-city. Sirkuit dengan entri lama di log ini (Spa, Monaco, Marina Bay, Las Vegas) belum dicocokkan ulang ke standar ketat. Kriteria S06.1 sampai S06.3 tetap tidak tercentang.

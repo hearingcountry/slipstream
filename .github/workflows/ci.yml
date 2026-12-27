@@ -31,4 +31,8 @@ jobs:
       - run: pnpm check:historic
       - run: pnpm check:radio
       - run: pnpm check:boundaries
+      - run: pnpm check:share
+      - run: pnpm check:spoiler
+      - run: pnpm check:i18n
+      - run: pnpm check:story
       - run: pnpm build

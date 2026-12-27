@@ -14,6 +14,7 @@ import { COMPOUND_COLORS } from "@shared/f1-constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { MobileFold } from "@/components/ui/mobile-fold";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { Switch } from "@/components/ui/switch";
 import { ReuiSelect } from "@/components/ui/select";
 import { SimpleTooltip } from "@/components/ui/tooltip";
@@ -1292,7 +1293,7 @@ export function RacePaceChart({
                 {traceView === "pace"
                   ? t("pace.t2.pace", locale)
                   : isRaceLike
-                    ? t("pace.t2.gapRace", locale)
+                    ? <>{t("pace.t2.gapRaceA", locale)}<GlossaryTerm term="Undercut">{t("pace.t2.undercutWord", locale)}</GlossaryTerm>{t("pace.t2.gapRaceB", locale)}</>
                     : t("pace.t2.gapOther", locale)}
               </CardTitle>
             </div>

@@ -348,6 +348,9 @@ export function SeasonResultsMatrix({
           <p className="text-xs text-zinc-400">
             {t("matrix.subA", locale)} <GlossaryTerm term="WDC" /> {t("matrix.subB", locale)}
           </p>
+          <p className="text-xs text-zinc-500">
+            {t("matrix.legend", locale)} <GlossaryTerm term="DSQ" /> · <GlossaryTerm term="DNS" />
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

@@ -33,6 +33,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { drawCanvasWatermark } from "@/lib/watermark";
 import { cn } from "@/lib/utils";
@@ -1646,7 +1647,7 @@ export function RaceReplayConsole({
                   {model.scBandsFraction.some((b) => b.status === "6") && (
                     <span className="inline-flex items-center gap-1 text-amber-300/90">
                       <span className="h-1.5 w-2.5 rounded-xs bg-amber-500" />
-                      VSC
+                      <GlossaryTerm term="VSC" />
                     </span>
                   )}
                   {model.scBandsFraction.some((b) => b.status === "5") && (

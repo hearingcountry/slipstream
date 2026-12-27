@@ -12,8 +12,11 @@ import { fbm, smooth } from "./nightflight-noise";
 // Layout 2026: corners are read from kit.circuit by number and the longest straight by its zone. Nothing sits in
 // fixed world coordinates. No 2022-2026 change to Abbey, Village or Wellington Straight was found in public sources.
 // Sources: formula1.com corner-name feature, Wikipedia (RAF Silverstone; Silverstone Circuit), Motorsport.com
-// (10 things), Northamptonshire HER record for the airfield. Turn numbers 9 (Copse) and 15 (Stowe) are assumed from
-// the usual 18-turn lap and have not been checked against the 2026 corner data.
+// (10 things), Northamptonshire HER records for the airfield. Turn numbers checked against Wikipedia's lap walkthrough
+// and the 2026 corner data: 1 Abbey right, 9 Copse right, 15 Stowe right, 16 Vale left, 17-18 Club (chicane, right).
+// Not confirmed by any source read here: the four hangars on Hangar Straight (the HER says most airfield hangars were
+// demolished by 1963 and one survives on the western margin) and the tower at the Club end (the HER says it survives
+// as BRDC offices). Both are placed by eye and need the owner's decision.
 // ============================================================================
 
 type Side = -1 | 1; // -1 left, +1 right of the direction of travel
@@ -160,7 +163,7 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
   };
   stand(STOWE, 12, 8, true);
   stand(COPSE, 10, 7, false);
-  // Maggotts, Becketts and Chapel: the fast sweeps have a long bank of stands on the outside, Abbey and Club one each
+  // Maggotts, Becketts and Chapel: the fast sweeps have a long bank of stands on the outside; Abbey (1) and Vale (16) one each
   stand(10, 9, 6, false, 0.008); stand(11, 12, 7, true, 0.009); stand(13, 9, 6, false, 0.007); stand(1, 10, 6, false, 0.008); stand(16, 10, 6, true, 0.008);
 
   // --- The pit side: the Wing, a long silver building whose roof sweeps up and out over the lane like an aerofoil ---

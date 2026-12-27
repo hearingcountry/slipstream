@@ -12,7 +12,11 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // Layout 2026: the corners are read from kit.circuit by number, the way marina-bay reads its corners. Nothing is in
 // fixed world coordinates, so each season's telemetry moves the scenery with the track.
 // Turn numbers come from public sources (Wikipedia, formula1.com, F1Chronicle). Sources disagree on Spoon's numbers;
-// the 2026 corner data decides.
+// the 2026 corner data decides. Wikipedia "Suzuka Circuit" (read 27 Dec 2026) confirms the figure-of-eight layout, the
+// overpass that carries the lap over itself, Degner (turns 8-9), Dunlop (turn 7), 130R (turn 15 in its diagram), and
+// the Casio triangle chicane as the last corner before the pit straight.
+// NOT confirmed by that article: the Ferris wheel on the real circuit (it only mentions one in a video game), the
+// main grandstand and the pit building. Those are placed by eye and need the owner's decision.
 // ============================================================================
 
 type Side = -1 | 1; // left, right

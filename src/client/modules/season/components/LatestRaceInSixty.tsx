@@ -1,11 +1,10 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import { Activity, ArrowRight } from "@/components/ui/icons";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { Switch } from "@/components/ui/switch";
 import { getCircuitPhoto } from "@/lib/photos";
-import { isResultVisible } from "@/lib/spoiler-free";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { t } from "@/lib/i18n";
 import { LoanwordTerms } from "@/components/ui/glossary-term";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
@@ -35,17 +34,16 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
   const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const setSpoilerFree = useSlipstreamStore((s) => s.setSpoilerFree);
   const locale = useSlipstreamStore((s) => s.language);
-  const [revealedRound, setRevealedRound] = useState<number | null>(null);
   const completed = races.filter((race) => race.winnerDriverId != null);
   const race = completed.at(-1);
+  const { visible: resultVisible, reveal: revealRound } = useRoundReveal(season.year, race?.round ?? 0);
   if (!race) return null;
-  const resultVisible = isResultVisible({ spoilerFree, revealedRound, round: race.round });
   const reveal = (
     <span className="flex min-h-11 items-center gap-2 text-zinc-300 sm:min-h-0">
       {t("race.resultHidden", locale)} ·
       <button
         type="button"
-        onClick={() => setRevealedRound(race.round)}
+        onClick={revealRound}
         className="relative min-h-11 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none sm:min-h-0"
       >
         {t("race.reveal", locale)}

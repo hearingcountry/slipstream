@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { hasLapData } from "@shared/f1-constants";
 import { RACE_VIEWS, parseRaceView } from "@/lib/race-views";
 import { t } from "@/lib/i18n";
+import { isResultVisible } from "@/lib/spoiler-free";
 import { Switch } from "@/components/ui/switch";
 import { crossPageSearch } from "@/lib/cross-page-links";
 
@@ -45,7 +46,7 @@ export function AppShell({ children }: AppShellProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const mobileMenu = useRef<HTMLDialogElement>(null);
-  const { selectedSeason, selectedRound, selectedSession, language, setSeason, setRound, setLanguage } = useSlipstreamStore();
+  const { selectedSeason, selectedRound, selectedSession, language, spoilerFree, revealedRounds, setSeason, setRound, setLanguage } = useSlipstreamStore();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
@@ -97,7 +98,8 @@ export function AppShell({ children }: AppShellProps) {
       ? seasons.map((s) => ({
           value: String(s.year),
           label: t("season.yearLabel", language, { year: s.year }),
-          sublabel: `${s.totalRounds} rounds${s.championDriverName ? ` · ${s.championDriverName}` : ""}`,
+          // A champion is the result of the season's last round (P06).
+          sublabel: `${s.totalRounds} rounds${s.championDriverName && isResultVisible({ spoilerFree, revealed: revealedRounds, year: s.year, round: s.totalRounds }) ? ` · ${s.championDriverName}` : ""}`,
           keywords: `${Math.floor(s.year / 10) * 10}s`,
         }))
       : [{ value: String(selectedSeason), label: t("season.yearLabel", language, { year: selectedSeason }) }];
@@ -106,7 +108,7 @@ export function AppShell({ children }: AppShellProps) {
     value: String(r.round),
     label: `R${String(r.round).padStart(2, "0")} · ${r.shortName.replace(/ Grand Prix$/i, "")}`,
     sublabel: r.date.slice(5),
-    dotColor: r.winnerTeamColor ?? undefined,
+    dotColor: isResultVisible({ spoilerFree, revealed: revealedRounds, year: r.seasonYear, round: r.round }) ? (r.winnerTeamColor ?? undefined) : undefined,
   }));
 
   // Round for links: the route's own, else the one picked this visit, else the latest with a winner.

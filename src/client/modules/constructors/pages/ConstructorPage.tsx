@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
+import { RevealGate } from "@/components/ui/reveal-gate";
+import { latestResultRound } from "@/lib/spoiler-free";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { ConstructorHistoryResponse, SeasonOverviewResponse, SeasonSummary } from "@shared/types";
@@ -112,6 +115,10 @@ export default function ConstructorPage() {
   const heroPhoto = heroTeam ? getTeamPhoto(year, heroTeam.constructorId) : null;
   const teamName = team?.teamName ?? standing?.teamName ?? "Constructor";
   const leaderPoints = standings[0]?.points || 1;
+  // Standings, points, wins and victories include the season's latest round, so spoiler-free mode holds them back (P06).
+  const latestRound = overview ? latestResultRound(overview.races) : null;
+  const { visible: latestVisible } = useRoundReveal(year, latestRound ?? 0);
+  const masked = latestRound != null && !latestVisible;
 
   return <div className="space-y-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -132,19 +139,19 @@ export default function ConstructorPage() {
       photo={heroPhoto}
       color={heroTeam?.teamColor ?? "#e10600"}
       car={heroTeam && <TeamCarRender year={year} teamName={heroTeam.teamName} carImagePath={heroTeam.carImagePath} width={1280} />}
-      backdrop={constructorId ? (standing ? `P${standing.position}` : String(year)) : String(year)}
+      backdrop={constructorId && !masked ? (standing ? `P${standing.position}` : String(year)) : String(year)}
       eyebrow={constructorId
         ? [`${year} championship`, formatCountryName(record?.countryId)].filter(Boolean).join(" · ")
         : `${year} championship`}
       title={constructorId ? teamName : "Constructors"}
-      summary={summary}
+      summary={masked ? null : summary}
       footer={constructorId
         ? (record === undefined || record?.history) && <AllTimeStrip name={teamName} history={record?.history ?? undefined} />
-        : standings.some((row) => row.points > 0) && <PointsSplit year={year} standings={standings} colorOf={(id) => teams.find((entry) => entry.constructorId === id)?.teamColor ?? "#71717a"} />}
+        : !masked && standings.some((row) => row.points > 0) && <PointsSplit year={year} standings={standings} colorOf={(id) => teams.find((entry) => entry.constructorId === id)?.teamColor ?? "#71717a"} />}
     />
     {loading && <p role="status" className="text-muted-foreground">Loading constructors…</p>}
     {error && <p role="alert" className="text-red-300">Could not load this season. Reload the page to try again.</p>}
-    {!loading && !error && !constructorId && <>
+    {!loading && !error && !constructorId && <RevealGate year={year} round={latestRound}>
       <label className="block max-w-md">
         <span className="sr-only">Search constructors</span>
         <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)}
@@ -178,9 +185,9 @@ export default function ConstructorPage() {
       {teams.length === 0 && <p className="text-muted-foreground">No constructors available for this season.</p>}
       {teams.length > 0 && visible.length === 0 && <p className="text-muted-foreground">No constructors match your search.</p>}
       {teams.some((entry) => getTeamPhoto(year, entry.constructorId)) && <p className="text-xs text-zinc-400">Team photos from Wikimedia Commons, cropped. Credits are on each team page and in <a className="underline" href="https://github.com/hearingcountry/slipstream/blob/main/NOTICE.md" target="_blank" rel="noreferrer">NOTICE.md</a>.</p>}
-    </>}
+    </RevealGate>}
     {!loading && !error && constructorId && !team && !standing && <p className="text-muted-foreground">This constructor has no data for {year}. Choose another season.</p>}
-    {!loading && !error && constructorId && (team || standing) && <>
+    {!loading && !error && constructorId && (team || standing) && <RevealGate year={year} round={latestRound}>
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="rounded-xl border border-border bg-card p-5">
           <h2 className="font-semibold text-white">Drivers</h2>
@@ -207,6 +214,6 @@ export default function ConstructorPage() {
         <h2 className="font-semibold text-white">Grand Prix victories</h2>
         {wins.length ? <ul className="mt-3 divide-y divide-border">{wins.map((race) => <li key={race.round}><Link to={`/${year}/race/${race.round}`} className="flex justify-between gap-3 py-3 text-sm hover:text-white"><span>{race.shortName}</span><span className="text-muted-foreground">{race.winnerDriverName}</span></Link></li>)}</ul> : <p className="mt-3 text-sm text-muted-foreground">No Grand Prix victories recorded this season.</p>}
       </section>
-    </>}
+    </RevealGate>}
   </div>;
 }

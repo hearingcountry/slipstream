@@ -4,6 +4,9 @@ import { HERO, heroBackground, seasonHeadline, tiAssetUrl } from "@shared/season
 import { hasLapData } from "@shared/f1-constants";
 import type { SeasonOverviewResponse } from "@shared/types";
 import { t, type MessageKey } from "@/lib/i18n";
+import { latestResultRound } from "@/lib/spoiler-free";
+import { RevealButton } from "@/components/ui/reveal-gate";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { buildConstructorAssetMap } from "./season-helpers";
 
@@ -15,6 +18,17 @@ function BannerImage({ src, className }: { src: string; className: string }) {
   return <img src={src} alt="" decoding="async" onError={() => setFailedSrc(src)} className={className} />;
 }
 
+/** Stands in for a champion banner while the season's latest round is hidden (P06). Same box, so nothing shifts on reveal. */
+function MaskedBanner({ round, onReveal }: { round: number; onReveal: () => void }) {
+  const locale = useSlipstreamStore((s) => s.language);
+  return (
+    <div role="status" className={`${HERO.banner} items-start justify-center border border-border bg-card`}>
+      <p className="max-w-sm text-sm text-zinc-300">{t("spoiler.gate", locale, { round })}</p>
+      <RevealButton onClick={onReveal} />
+    </div>
+  );
+}
+
 export function SeasonKpiStrip({
   overview,
 }: {
@@ -23,6 +37,10 @@ export function SeasonKpiStrip({
   const { season, kpis, races, entrants, reliability } = overview;
   const locale = useSlipstreamStore((s) => s.language);
   const { completed, title, meta, champion, constructor: team } = seasonHeadline(overview, (key, vars) => t(`headline.${key}` as MessageKey, locale, vars));
+  // Both banners and the winner count carry the latest round, so they wait for its reveal.
+  const latestRound = latestResultRound(races);
+  const { visible: latestVisible, reveal } = useRoundReveal(season.year, latestRound ?? 0);
+  const masked = latestRound != null && !latestVisible;
   const pit = kpis.fastestPitStop;
   const poles = kpis.mostPoles;
   const carImagePath = team ? buildConstructorAssetMap(entrants).get(team.constructorId)?.carImagePath : null;
@@ -47,7 +65,7 @@ export function SeasonKpiStrip({
         },
       ]
     : [
-        { label: t("season.kpi.differentWinners", locale), value: String(winners.length), note: t("season.kpi.inRaces", locale, { n: completed.length }) },
+        { label: t("season.kpi.differentWinners", locale), value: masked ? "—" : String(winners.length), note: t("season.kpi.inRaces", locale, { n: completed.length }) },
         { label: t("season.kpi.drivers", locale), value: String(new Set(entrants.map((e) => e.driverId)).size), note: t("season.kpi.forConstructors", locale, { n: new Set(entrants.map((e) => e.constructorId)).size }) },
       ];
 
@@ -60,7 +78,9 @@ export function SeasonKpiStrip({
       </div>
 
       <div className={team ? HERO.grid : HERO.gridSingle}>
-      {champion && (
+      {masked && champion && <MaskedBanner round={latestRound} onReveal={reveal} />}
+      {masked && team && <MaskedBanner round={latestRound} onReveal={reveal} />}
+      {!masked && champion && (
         <Link to={`/drivers/${champion.driverId}`} className={HERO.banner} style={{ background: heroBackground(champion.color) }}>
           {champion.number != null && <span aria-hidden="true" className={HERO.number}>{champion.number}</span>}
           {champion.image && <BannerImage src={champion.image.src} className={champion.image.cutout ? HERO.cutout : HERO.photo} />}
@@ -79,7 +99,7 @@ export function SeasonKpiStrip({
         </Link>
       )}
 
-      {team && (
+      {!masked && team && (
         <Link
           to={`/constructors/${encodeURIComponent(team.constructorId)}?year=${season.year}`}
           className={HERO.teamBanner}

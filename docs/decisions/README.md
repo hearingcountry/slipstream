@@ -32,3 +32,4 @@ Keempat keputusan berasal dari bagian § Keputusan di PROGRESS-3D. Bagian itu ti
 | [DEC-006 · Istilah F1 serapan tetap dalam bentuk Inggris di antarmuka Indonesia](DEC-006-istilah-f1-serapan-bahasa-indonesia.md) | Diterima (Accepted) | 2026-12-26 |
 | [DEC-007 · Waktu lap memakai koma desimal di antarmuka Indonesia](DEC-007-waktu-lap-koma-desimal.md) | Diterima (Accepted) | 2026-12-26 |
 | [DEC-008 · Nama ban diterjemahkan, nama negara dari data mengikuti bahasa, Driver of the Day tetap](DEC-008-nama-ban-negara-dan-driver-of-the-day.md) | Diterima (Accepted) | 2026-12-26 |
+| [DEC-009 · Satu status Reveal bersama untuk mode bebas spoiler](DEC-009-reveal-bersama-bebas-spoiler.md) | Diterima (Accepted) | 2026-12-26 |

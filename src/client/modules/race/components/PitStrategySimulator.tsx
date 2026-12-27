@@ -45,6 +45,8 @@ import { useIsMobile } from "@/hooks/useViewport";
 import { cn } from "@/lib/utils";
 import { compoundName, formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { useRoundReveal } from "@/store/useRoundReveal";
+import { RevealButton } from "@/components/ui/reveal-gate";
 import {
   buildCategoryMarkAreaData,
   isRaceLikeSession,
@@ -82,6 +84,7 @@ export interface PitStrategySimulatorProps {
   totalLaps: number;
   activeSession: string;
   year: number;
+  round: number;
   pirelliAllocation?: PirelliAllocationInfo | null;
   loading?: boolean;
   hasRaceSession?: boolean;
@@ -168,6 +171,7 @@ export function PitStrategySimulator({
   totalLaps,
   activeSession,
   year,
+  round,
   pirelliAllocation,
   loading = false,
   hasRaceSession = false,
@@ -176,6 +180,9 @@ export function PitStrategySimulator({
   const locale = useSlipstreamStore((s) => s.language);
   const isMobile = useIsMobile();
   const isRaceLike = isRaceLikeSession(activeSession);
+  // Finishing order is a result (P06): the driver list drops it, and the predicted finish waits for a reveal.
+  const { visible: finishVisible, reveal: revealFinish } = useRoundReveal(year, round);
+  const hideFinish = isRaceLike && !finishVisible;
 
   // Count completed laps per driver to pick an exciting non-DNF contender by default
   const driverMaxLapMap = useMemo(() => {
@@ -188,10 +195,11 @@ export function PitStrategySimulator({
   }, [laps]);
 
   // Eligible drivers (at least 6 laps recorded)
-  const eligibleDrivers = useMemo(
-    () => orderedDrivers.filter((code) => (driverMaxLapMap.get(code) ?? 0) >= 6),
-    [orderedDrivers, driverMaxLapMap],
-  );
+  const eligibleDrivers = useMemo(() => {
+    const eligible = orderedDrivers.filter((code) => (driverMaxLapMap.get(code) ?? 0) >= 6);
+    // orderedDrivers follows the finishing order, so a hidden result sorts by code instead.
+    return hideFinish ? eligible.sort() : eligible;
+  }, [orderedDrivers, driverMaxLapMap, hideFinish]);
 
   // Default to P2 or P3 finisher who completed >= 75% of race distance
   const defaultDriver = useMemo(() => {
@@ -202,8 +210,8 @@ export function PitStrategySimulator({
     );
     const pool = contenders.length > 0 ? contenders : eligibleDrivers;
     // Prefer P2 (index 1), then P3 (index 2), else P1 (index 0)
-    return pool[1] ?? pool[2] ?? pool[0] ?? "";
-  }, [eligibleDrivers, driverMaxLapMap, totalLaps]);
+    return (hideFinish ? pool[0] : pool[1] ?? pool[2] ?? pool[0]) ?? "";
+  }, [eligibleDrivers, driverMaxLapMap, totalLaps, hideFinish]);
 
   const [selectedDriver, setSelectedDriver] = useState<string>("");
   const [customStints, setCustomStints] = useState<StrategyStint[] | null>(null);
@@ -300,7 +308,7 @@ export function PitStrategySimulator({
   const driverSelectOptions = useMemo<SelectOption[]>(() => {
     return eligibleDrivers.map((code, idx) => {
       const meta = driverMap.get(code);
-      const posLabel =
+      const posLabel = hideFinish ? "" :
         meta?.finishPositionText && /^\d+$/.test(meta.finishPositionText)
           ? `P${meta.finishPositionText}`
           : meta?.finishPositionNumber != null
@@ -308,12 +316,12 @@ export function PitStrategySimulator({
             : `P${idx + 1}`;
       return {
         value: code,
-        label: `${posLabel} · ${code} — ${meta?.shortName ?? code}`,
+        label: `${posLabel ? `${posLabel} · ` : ""}${code} — ${meta?.shortName ?? code}`,
         sublabel: meta?.teamName,
         dotColor: meta?.teamColor ?? "#71717a",
       };
     });
-  }, [eligibleDrivers, driverMap]);
+  }, [eligibleDrivers, driverMap, hideFinish]);
 
   const selectedDriverMeta = effectiveDriver
     ? driverMap.get(effectiveDriver)
@@ -912,6 +920,8 @@ export function PitStrategySimulator({
         driverCode={effectiveDriver}
         actualStints={actualStints}
         driverMaxLap={driverMaxLap}
+        year={year}
+        round={round}
       />
       {/* ============================================================
           1. TOP CONTROL DECK
@@ -1545,7 +1555,7 @@ export function PitStrategySimulator({
               <span className="text-xs font-semibold text-zinc-500">
                 {t("sim.kpi.finish", locale)}
               </span>
-              {simResult.positionsDelta > 0 ? (
+              {hideFinish ? null : simResult.positionsDelta > 0 ? (
                 <Badge variant="success" className="font-mono text-xs tabular-nums">
                   {t("sim.pos", locale, { v: `+${simResult.positionsDelta}` })}
                 </Badge>
@@ -1563,6 +1573,12 @@ export function PitStrategySimulator({
               )}
             </div>
 
+            {hideFinish ? (
+              <div className="flex flex-wrap items-center gap-x-2 text-sm text-zinc-300">
+                {t("race.resultHidden", locale)} ·
+                <RevealButton onClick={revealFinish} />
+              </div>
+            ) : (
             <div className="flex items-baseline gap-2 font-mono text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">
               <span className="text-zinc-400">
                 P{simResult.actualFinishPosition ?? "—"}
@@ -1580,6 +1596,7 @@ export function PitStrategySimulator({
                 P{simResult.predictedFinishPosition ?? "—"}
               </span>
             </div>
+            )}
 
             {simResult.hasPostStopRealSC ? (
               <p className="inline-flex items-start gap-1 text-xs leading-snug text-amber-300/90">

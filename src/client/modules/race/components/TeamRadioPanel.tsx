@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { Link } from "react-router";
 import { Headphones, Loader2, Mic, Pause, Play, Volume2 } from "@/components/ui/icons";
 import type { TiSessionInfo, TiTeamRadioRaw } from "@shared/types";
@@ -23,6 +24,7 @@ interface TeamRadioPanelProps {
   sessionInfo: TiSessionInfo | null;
   parsedLaps: ParsedLap[];
   year: number;
+  round: number;
   eventName: string | null;
   activeSession: string;
   driverMap: Map<string, DriverMeta>;
@@ -52,6 +54,7 @@ export function TeamRadioPanel({
   sessionInfo,
   parsedLaps,
   year,
+  round,
   eventName,
   activeSession,
   driverMap,
@@ -59,6 +62,8 @@ export function TeamRadioPanel({
 }: TeamRadioPanelProps) {
   const locale = useSlipstreamStore((s) => s.language);
   const session = sessionTitle(activeSession, locale);
+  // After the flag the running position is the finishing order, so a hidden result drops it (P06).
+  const { visible: resultVisible } = useRoundReveal(year, round);
   const [selectedDriver, setSelectedDriver] = useState<string>("ALL");
   const [activeClipId, setActiveClipId] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -409,7 +414,7 @@ export function TeamRadioPanel({
                             </span>
                           ) : null}
 
-                          {clip.position != null && (
+                          {clip.position != null && (clip.phase !== "post" || resultVisible) && (
                             <span className="rounded border border-white/10 bg-surface-raised px-1.5 py-0 font-mono text-xs font-bold tabular-nums text-zinc-100">
                               P{clip.position}
                             </span>

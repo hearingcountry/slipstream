@@ -22,6 +22,7 @@ import { parseDriverFocus } from "@/hooks/useDriverFocus";
 import { crossPageSearch } from "@/lib/cross-page-links";
 import { hasLapData } from "@shared/f1-constants";
 import { DEFAULT_RACE_VIEW, parseRaceView, raceViewsFor } from "@/lib/race-views";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { t } from "@/lib/i18n";
 import type { RaceSummary } from "@shared/types";
@@ -150,7 +151,6 @@ export function Sidebar({
 }: SidebarProps) {
   const location = useLocation();
   const selectedSession = useSlipstreamStore((s) => s.selectedSession);
-  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const locale = useSlipstreamStore((s) => s.language);
   const path = location.pathname.replace(/\/+$/, "") || "/";
 
@@ -167,6 +167,7 @@ export function Sidebar({
   const latest = races
     .filter((race) => race.winnerDriverCode)
     .sort((a, b) => b.round - a.round)[0];
+  const { visible: winnerVisible } = useRoundReveal(year, latest?.round ?? 0);
 
   const raceBase = `/${year}/race/${round}`;
   const query = new URLSearchParams(location.search);
@@ -281,7 +282,7 @@ export function Sidebar({
           <p className="text-xs text-zinc-400">{t("nav.latestResult", locale, { round: latest.round })}</p>
           <p className="mt-1 truncate text-sm font-semibold text-white">{latest.shortName}</p>
           {/* The winner is a result: spoiler-free mode (P06) hides it, which also keeps the E07 guess honest. */}
-          {!spoilerFree && (
+          {winnerVisible && (
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-300">
               <span
                 className="size-2 rounded-full"

@@ -31,6 +31,8 @@ import { WeatherChart } from "@/modules/race/components/WeatherChart";
 import { OvertakesPanel } from "@/modules/race/components/OvertakesPanel";
 import { PitStopsPanel } from "@/modules/race/components/PitStopsPanel";
 import { ClassificationPanel } from "@/modules/race/components/ClassificationPanel";
+import { useRoundReveal } from "@/store/useRoundReveal";
+import { RevealGate } from "@/components/ui/reveal-gate";
 import { RaceStory } from "@/modules/race/components/RaceStory";
 import { RaceGuess } from "@/modules/race/components/RaceGuess";
 import { RaceControlPanel } from "@/modules/race/components/RaceControlPanel";
@@ -324,10 +326,12 @@ export function RaceExplorerPage() {
     [sessionBundle, driverMap],
   );
 
-  const orderedDrivers = useMemo(
-    () => getOrderedDriverCodes(parsedLaps, driverMap, activeSession),
-    [parsedLaps, driverMap, activeSession],
-  );
+  const { visible: finishVisible } = useRoundReveal(year, round);
+  // The driver order is the finishing order, so a hidden race result sorts by code instead (P06).
+  const orderedDrivers = useMemo(() => {
+    const ordered = getOrderedDriverCodes(parsedLaps, driverMap, activeSession);
+    return isRaceLikeSession(activeSession) && !finishVisible ? [...ordered].sort() : ordered;
+  }, [parsedLaps, driverMap, activeSession, finishVisible]);
 
   const totalLaps = useMemo(() => {
     const maxFromLaps = parsedLaps.reduce((m, l) => (l.lap > m ? l.lap : m), 0);
@@ -567,6 +571,8 @@ export function RaceExplorerPage() {
 
         {/* Result: classification, driver of the day, Race/Qualifying switch */}
         <TabsContent value="result">
+          {/* The story, table and fan poll name the winner and podium, so a hidden race result holds all three back (P06). */}
+          <RevealGate year={year} round={isRaceLike ? round : null}>
           <RaceStory activeSession={activeSession} raceDetail={raceDetail} parsedLaps={parsedLaps} trackStatusBands={trackStatusBands} weatherSummary={weatherSummary} />
           <ClassificationPanel
             year={year}
@@ -581,11 +587,13 @@ export function RaceExplorerPage() {
             driverOfTheDay={raceDetail.driverOfTheDay}
             activeSession={activeSession}
           />
+          </RevealGate>
         </TabsContent>
 
         {/* Tab 1: Strategy (Synced Position Trace + Tyre Strategy) */}
         <TabsContent value="strategy" className="space-y-5">
           {isRaceLike && (
+          <RevealGate year={year} round={round}>
           <PositionTraceChart
             laps={parsedLaps}
             orderedDrivers={orderedDrivers}
@@ -605,6 +613,7 @@ export function RaceExplorerPage() {
             onResetHighlight={handleResetStrategyHighlight}
             highlightedSet={strategyHighlightedSet}
           />
+          </RevealGate>
           )}
 
           <TyreStrategyChart
@@ -632,6 +641,7 @@ export function RaceExplorerPage() {
             totalLaps={totalLaps}
             activeSession={activeSession}
             year={year}
+            round={round}
             pirelliAllocation={raceDetail.pirelliAllocation}
             loading={sessionLoading}
             hasRaceSession={
@@ -748,6 +758,7 @@ export function RaceExplorerPage() {
               sessionInfo={sessionBundle?.sessionInfo ?? null}
               parsedLaps={parsedLaps}
               year={year}
+              round={round}
               eventName={eventNameForAssets}
               activeSession={activeSession}
               driverMap={driverMap}

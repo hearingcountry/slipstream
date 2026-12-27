@@ -3,6 +3,8 @@ import { useSearchParams } from "react-router";
 import { AlertCircle, GitCompareArrows, Loader2, RefreshCw, RotateCcw } from "@/components/ui/icons";
 import type { CrossSeasonCompareResponse } from "@shared/types";
 import { hasLapData } from "@shared/f1-constants";
+import { RevealGate } from "@/components/ui/reveal-gate";
+import { lastRound } from "@/lib/spoiler-free";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { localizeTimeText } from "@/lib/utils";
@@ -304,6 +306,9 @@ export function ComparePage() {
               : "space-y-4 sm:space-y-5 transition-opacity duration-200"
           }
         >
+          {/* Points, wins and positions of a season include its last round: spoiler-free mode holds them back until each season's last round is revealed (P06). */}
+          <RevealGate year={data.driverA.seasonYear} round={lastRound(data.driverA.progression)}>
+          <RevealGate year={data.driverB.seasonYear} round={lastRound(data.driverB.progression)}>
           {/* Head-to-Head Hero Duel Card */}
           <HeadToHeadHeroCard
             driverA={data.driverA}
@@ -330,6 +335,8 @@ export function ComparePage() {
             colorB={colors.colorB}
           />
           </MobileFold>
+          </RevealGate>
+          </RevealGate>
         </div>
       )}
     </div>

@@ -4,6 +4,7 @@ import type { SeasonOverviewResponse, SeasonSummary } from "@shared/types";
 import { api } from "@/lib/api";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { History } from "@/components/ui/icons";
 import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import { ReuiSelect, type SelectOption } from "@/components/ui/select";
@@ -34,12 +35,10 @@ const buttonClass =
  */
 export function TimeMachine({ overview, year }: { overview: SeasonOverviewResponse; year: number }) {
   const locale = useSlipstreamStore((s) => s.language);
-  const spoilerFree = useSlipstreamStore((s) => s.spoilerFree);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [seasons, setSeasons] = useState<SeasonSummary[]>([]);
   const [showAll, setShowAll] = useState(false);
-  const [revealedRound, setRevealedRound] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,7 +93,8 @@ export function TimeMachine({ overview, year }: { overview: SeasonOverviewRespon
   );
   const codeOf = new Map(rows.map((r) => [r.id, r]));
 
-  const hidden = spoilerFree && round === latest && revealedRound !== round;
+  const { visible: roundVisible, reveal } = useRoundReveal(year, round);
+  const hidden = round === latest && !roundVisible;
   const yearOptions: SelectOption[] = (seasons.length ? seasons.map((s) => s.year) : [year])
     .sort((a, b) => b - a)
     .map((y) => ({ value: String(y), label: String(y) }));
@@ -172,7 +172,7 @@ export function TimeMachine({ overview, year }: { overview: SeasonOverviewRespon
       {hidden ? (
         <div className="flex min-h-10 flex-wrap items-center gap-x-2 text-zinc-300">
           <span>{t("race.resultHidden", locale)} ·</span>
-          <button type="button" onClick={() => setRevealedRound(round)} className="min-h-10 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
+          <button type="button" onClick={reveal} className="min-h-10 rounded-md px-1 font-semibold text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
             {t("race.reveal", locale)}
           </button>
         </div>

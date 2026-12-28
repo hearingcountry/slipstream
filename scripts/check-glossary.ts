@@ -32,4 +32,20 @@ for (const term of ["Lap", "Grid", "Pit", "VSC", "DNF", "Safety Car"]) {
   assert.ok(id && id.length > 40 && id !== lookupGlossary(term), `${term} has an Indonesian explanation`);
 }
 
-console.log(`check-glossary: ${REQUIRED.length} required terms resolve in English and Indonesian, unknown terms return null`);
+// Season claims: each season-dependent term names its season fact (sourced in the PR) in both languages.
+// Sources: formula1.com qualifying history (knockout from 2006); formula1.com 2015 VSC; formula1.com weekend guide (sprint: one FP);
+// formula1.com points article (WDC discards until 1991).
+const SEASON_NOTES: Record<string, { en: string[]; id: string[] }> = {
+  "Pole position": { en: ["2006", "Sprint"], id: ["2006", "Sprint"] },
+  VSC: { en: ["2015"], id: ["2015"] },
+  FP: { en: ["three", "FP1"], id: ["tiga", "FP1"] },
+  WDC: { en: ["1950", "1991"], id: ["1950", "1991"] },
+};
+for (const [term, notes] of Object.entries(SEASON_NOTES)) {
+  const en = lookupGlossary(term) ?? "";
+  const id = lookupGlossary(term, "id") ?? "";
+  for (const anchor of notes.en) assert.ok(en.includes(anchor), `${term} English season note mentions ${anchor}`);
+  for (const anchor of notes.id) assert.ok(id.includes(anchor), `${term} Indonesian season note mentions ${anchor}`);
+}
+
+console.log(`check-glossary: ${REQUIRED.length} required terms resolve in English and Indonesian, unknown terms return null, ${Object.keys(SEASON_NOTES).length} season notes present`);

@@ -188,6 +188,11 @@ const en = {
   "story.fastest": "Fastest lap: {name}, {time}.",
   "story.wet": "Wet {noun}: rain in {pct}% of the weather readings.",
   "story.points": "Points: {list}.",
+  "story.champLead": "Championship: {name} leads by {gap}.",
+  "story.champTakes": "Championship: {name} takes the lead, ahead by {gap}.",
+  "story.champSame": "Championship: {name} leads by {gap}, unchanged.",
+  "story.champUp": "Championship: {name} leads by {gap}, up from {before}.",
+  "story.champDown": "Championship: {name} leads by {gap}, down from {before}.",
   "story.strategy": "Strategy: {name}, {count}.",
   "story.tyres": "Tyres: {order}.",
   "story.then": ", then ",
@@ -196,6 +201,8 @@ const en = {
   "unit.lap.other": "{n} laps",
   "unit.place.one": "{n} place",
   "unit.place.other": "{n} places",
+  "unit.point.one": "{n} point",
+  "unit.point.other": "{n} points",
   "unit.safetyCar.one": "{n} safety car",
   "unit.safetyCar.other": "{n} safety cars",
   "unit.vsc.one": "{n} VSC",
@@ -1368,6 +1375,11 @@ const id: Record<MessageKey, string> = {
   "story.fastest": "Lap tercepat: {name}, {time}.",
   "story.wet": "Kondisi basah saat {noun}: hujan pada {pct}% pembacaan cuaca.",
   "story.points": "Poin: {list}.",
+  "story.champLead": "Klasemen: {name} memimpin dengan selisih {gap}.",
+  "story.champTakes": "Klasemen: {name} merebut puncak, unggul {gap}.",
+  "story.champSame": "Klasemen: {name} memimpin dengan selisih {gap}, tidak berubah.",
+  "story.champUp": "Klasemen: {name} memimpin dengan selisih {gap}, naik dari {before}.",
+  "story.champDown": "Klasemen: {name} memimpin dengan selisih {gap}, turun dari {before}.",
   "story.strategy": "Strategi: {name}, {count}.",
   "story.tyres": "Ban: {order}.",
   "story.then": ", lalu ",
@@ -1376,6 +1388,8 @@ const id: Record<MessageKey, string> = {
   "unit.lap.other": "{n} lap",
   "unit.place.one": "{n} posisi",
   "unit.place.other": "{n} posisi",
+  "unit.point.one": "{n} poin",
+  "unit.point.other": "{n} poin",
   "unit.safetyCar.one": "{n} safety car",
   "unit.safetyCar.other": "{n} safety car",
   "unit.vsc.one": "{n} VSC",
@@ -2408,7 +2422,7 @@ export function compoundName(compound: string, locale: Locale = DEFAULT_LOCALE):
   return key in en ? t(key as MessageKey, locale) : compound;
 }
 
-export type CountUnit = "lap" | "place" | "safetyCar" | "vsc" | "redFlag" | "stop";
+export type CountUnit = "lap" | "place" | "point" | "safetyCar" | "vsc" | "redFlag" | "stop";
 
 /** "1 lap", "2 laps": English adds an s, Indonesian keeps the word. */
 export function count(unit: CountUnit, n: number, locale: Locale = DEFAULT_LOCALE): string {

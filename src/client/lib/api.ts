@@ -6,6 +6,7 @@ import type {
   CrossSeasonCompareResponse,
   DhlPitStopRow,
   DriverDossierResponse,
+  DriverStandingRound,
   RaceDetailResponse,
   RadioSearchResponse,
   SearchHit,
@@ -87,6 +88,9 @@ export const api = {
     fetchJson<{ seasonYear: number; races: RaceSummary[] }>(
       `/api/v1/seasons/${year}/races${includeSvg ? "" : "?includeSvg=0"}`,
     ),
+
+  getSeasonStandings: (year: number) =>
+    fetchJson<{ seasonYear: number; driverProgression: DriverStandingRound[] }>(`/api/v1/seasons/${year}/standings`),
 
   getSeasonPitStops: (year: number) =>
     fetchJson<{ seasonYear: number; dhlPitStops: DhlPitStopRow[] }>(`/api/v1/seasons/${year}/pitstops`),

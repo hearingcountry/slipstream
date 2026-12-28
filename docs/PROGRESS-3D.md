@@ -413,3 +413,23 @@ Salinan diagnostik lokal pemeriksa menguji `root.add(track.group)` dan `root.add
 - `CHANNEL=chromium node scripts/circuit-3d.mjs measure 2026/race/10` selesai dalam sekitar 13 menit di Chromium 1440×810 dengan GPU perangkat lunak. Puncak 193 draw call dan 0,44 juta segitiga. Mobil terhalang 0 dari 60 sampel Heli.
 - Foto lokal Heli dan Chase 2026 diperiksa pada detik 10, 30, 50, 70 dan empat waktu berjarak satu detik mulai 97,361 sampai 100,361. Mobil terlihat saat melewati Bus Stop. Foto tidak membuktikan bahwa seluruh bahu bebas. Belum ada pengukuran performa atau foto 2025, uji HP, GPU fisik atau Safari.
 - Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel. Data bawaan check:3d hanya mencakup Monaco, Marina Bay dan Zandvoort untuk clearance. Kedua kegagalan khusus Spa tetap terbuka.
+
+## Shanghai dua musim (28 Desember 2026, S06)
+
+Cabang `docs/s06-shanghai-verification`, pengujian pada `8d2ce20`. Kode Shanghai, pembangun lintasan dan pemeriksa clearance sama dengan `main` di `b65c66f`. Tidak ada perubahan aplikasi. Ulangi langkah Spa di atas dengan `2025/race/2` dan `2026/race/2`, masing-masing memakai `.cache/shanghai.json` sebelum mengambil musim berikutnya.
+
+- R2 2025 (5.352 m) lulus clearance. R2 2026 (5.412 m) gagal di empat sampel bahu kiri dekat T3. Tidak ada temuan di aspal. Pada 420 frame per musim, pemeriksaan lintasan sendiri memberi hasil yang sama dengan pemeriksaan lengkap. Lingkungan sendiri lulus untuk kedua musim.
+- Ringkasan pemeriksa hanya menampilkan lokasi terburuk tiap objek. Salinan diagnostik lokal mencatat setiap entri `hit` dan tinggi hasil interpolasi segitiga tepat di koordinat sampel. Keempat temuan berasal dari pemeriksaan permukaan curam dalam radius horizontal 0,5 m pada mesh `SlipstreamTrackGroup verge`. Ambang 0,30 m tetap berlaku.
+
+| Jarak putaran 2026 | Ke kiri dari tengah | Tinggi terdeteksi | Maksimum tepat di sampel |
+|---|---|---|---|
+| 881,44 m | 24,75 m | 31,08 cm | 13,81 cm |
+| 881,44 m | 24,00 m | 30,73 cm | 13,23 cm |
+| 881,44 m | 23,25 m | 30,01 cm | 12,66 cm |
+| 918,43 m | 20,25 m | 32,30 cm | 5,77 cm |
+
+Segitiga pemicu berasal dari rentang `aArcMeters` 877,33–879,39 m dan 910,41–912,45 m. Periksa lipatan bahu di dua rentang tersebut sebelum menilai apakah peringatan perlu ditangani di geometri atau pemeriksa.
+
+- `CHANNEL=chromium node scripts/circuit-3d.mjs measure 2026/race/2` pada Chromium 1440×810 dengan GPU perangkat lunak mencatat puncak 119 draw call dan 0,25 juta segitiga. Mobil terhalang 2 dari 60 sampel Heli (batas 3). Foto pada detik 0,7672 dan 3,836 mengonfirmasi jembatan putih di lurus start (`#dfe3e6`) menutupi mobil.
+- Pada 24 foto lain dari Heli dan Chase di detik 10, 14 sampai 21 setiap detik, 30, 50 dan 70, mobil terlihat. Belum mengukur atau memotret musim 2025, menguji GPU fisik, HP atau Safari.
+- Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel. Shanghai tidak termasuk data clearance bawaan check:3d.

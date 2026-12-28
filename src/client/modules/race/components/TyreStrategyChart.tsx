@@ -8,6 +8,7 @@ import { CircleDot, Layers } from "@/components/ui/icons";
 import { COMPOUND_COLORS } from "@shared/f1-constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import {
@@ -478,9 +479,15 @@ export function TyreStrategyChart({
             )}
           </div>
           <CardDescription>
-            {isRaceLike
-              ? t("race.stintDesc", locale)
-              : t("race.noStintDesc", locale)}
+            {isRaceLike ? (
+              <>
+                {t("race.stintDescA", locale)}
+                <GlossaryTerm term="Stint">{t("race.stintDescMid", locale)}</GlossaryTerm>
+                {t("race.stintDescB", locale)}
+              </>
+            ) : (
+              t("race.noStintDesc", locale)
+            )}
           </CardDescription>
         </div>
 

@@ -1,4 +1,5 @@
-import type { BuiltCircuit3D, CircuitCorner3D, SplineFrame3D } from "./nightflight-types";
+import { findBrakingPoint, type BrakingPoint } from "./nightflight-brake";
+import type { BuiltCircuit3D, CircuitCorner3D, SplineFrame3D, TelemetrySample3D } from "./nightflight-types";
 
 /** Circuits that have a guided tour. Monaco first; the tour picks its corners from the data, not from a list. */
 const TOUR_CIRCUIT_IDS: ReadonlySet<string> = new Set(["monaco"]);
@@ -22,6 +23,8 @@ export interface TourStop {
   exitSpeedKph: number | null;
   /** Why the corner is on the tour; the page turns it into words. */
   reason: TourReason;
+  /** Where the lap on screen first brakes for this corner; null when the lap has no braking zone or no samples. */
+  brakingPoint: BrakingPoint | null;
   camera: [number, number, number];
   target: [number, number, number];
   flightSec: number;
@@ -40,7 +43,7 @@ function frameAt(frames: SplineFrame3D[], totalLengthM: number, sM: number): Spl
   return frames[lo];
 }
 
-function stopFor(corner: CircuitCorner3D, reason: TourReason, circuit: BuiltCircuit3D): TourStop {
+function stopFor(corner: CircuitCorner3D, reason: TourReason, circuit: BuiltCircuit3D, samples: TelemetrySample3D[] | null): TourStop {
   const total = circuit.totalLengthM;
   const sApex = corner.progress * total;
   const approach = frameAt(circuit.frames, total, sApex - APPROACH_M);
@@ -58,6 +61,7 @@ function stopFor(corner: CircuitCorner3D, reason: TourReason, circuit: BuiltCirc
     entrySpeedKph: corner.entrySpeedKph,
     exitSpeedKph: corner.exitSpeedKph,
     reason,
+    brakingPoint: samples ? findBrakingPoint(samples, corner.progress, total) : null,
     camera,
     target: [corner.x, corner.y, corner.z],
     flightSec: FLIGHT_SEC,
@@ -68,8 +72,9 @@ function stopFor(corner: CircuitCorner3D, reason: TourReason, circuit: BuiltCirc
  * Three corners in driving order: the first corner after the line, the slowest apex and the biggest drop from entry to apex.
  * The braking pick uses the entry-to-apex drop, not the apex alone: a fast apex on a straight has no braking and is not a corner worth a stop.
  * Empty for circuits without a tour. Fewer than three when the data does not give three different corners.
+ * `samples` is the lap on screen; with it each stop gets its braking point, without it none does.
  */
-export function buildCircuitTour(circuit: BuiltCircuit3D, circuitId: string): TourStop[] {
+export function buildCircuitTour(circuit: BuiltCircuit3D, circuitId: string, samples: TelemetrySample3D[] | null = null): TourStop[] {
   if (!TOUR_CIRCUIT_IDS.has(circuitId) || circuit.corners.length === 0) return [];
   const picks: Array<{ corner: CircuitCorner3D; reason: TourReason }> = [];
   const taken = new Set<CircuitCorner3D>();
@@ -94,5 +99,5 @@ export function buildCircuitTour(circuit: BuiltCircuit3D, circuitId: string): To
 
   return picks
     .sort((a, b) => a.corner.progress - b.corner.progress)
-    .map(({ corner, reason }) => stopFor(corner, reason, circuit));
+    .map(({ corner, reason }) => stopFor(corner, reason, circuit, samples));
 }

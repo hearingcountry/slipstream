@@ -1,6 +1,6 @@
 # Kemajuan: halaman 3D circuit
 
-Terakhir diperbarui: 27 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
+Terakhir diperbarui: 28 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
 
 ## Status
 
@@ -15,7 +15,7 @@ Terakhir diperbarui: 27 Desember 2026. Cara kerja dan aturannya ada di [playbook
 Urut dari yang paling penting.
 
 - [x] **Merge PR #10.** Digabung di `e37feb2`.
-- [ ] **Detail 20 sirkuit lain di musim 2026.** Sekarang memakai pemandangan umum. Satu berkas `nightflight-venue-<nama>.ts` per sirkuit, contohnya Spa, Monaco, dan Singapura. Kerjakan tiga sekaligus.
+- [ ] **Uji visual dan clearance tiap sirkuit.** Lingkungan khusus tersedia untuk [24 entri registry](#inventaris-detail-s06-28-desember-2026). Verifikasi per sirkuit masih berjalan.
 - [x] **Raidillon di Spa**: tampilan Circuit kini mulai dari kamera rendah di belakang T2 menghadap tanjakan (`orbit` di tabel `nightflight-scenery.ts`, dicek 23 Desember, dev server). Biara La Source, perkemahan, halte Bus Stop, bendera di puncak, dan blok busa di Pouhon/Blanchimont ditambahkan tetapi belum dilihat dari dekat.
 - [x] **Penonton Monaco**: tribun dipadatkan (satu figur tiap 8 px), penonton di balkon Casino, payung dan tiang bendera di quay Rascasse, yacht diberi tenda, bendera buritan, dan tender (dicek 23 Desember; balkon Casino belum terlihat dari dekat).
 - [ ] **Dinding bunga Monaco**: daun dan bunga bulat kini tajam dari dekat (shader), tetapi belum dilihat dari kamera dekat.
@@ -332,3 +332,53 @@ Pelajaran dari foto:
 - Teks ERA COMPARE, WORLD ATLAS, TELEMETRY LAB, RACE RADIO di papan pagar bersama (`nightflight-barriers.ts`, `nightflight-scenery.ts`) masih tampil di semua sirkuit. Melanggar aturan papan panduan. Belum diubah karena kode bersama.
 - Belum terverifikasi: penempatan Mogyoród dan Miami (tinggi rumah ditebak skrip), landmark Baku, filler Las Vegas (belum terlihat di foto versi akhir), banteng dan stand T3 Spielberg (tidak terlihat di Chase atau Heli), `measure` untuk Spa dan Las Vegas (hang di sandbox). Monaco tidak diubah karena menjadi acuan.
 - Belum ada deploy untuk batch ini.
+
+## Inventaris detail S06 (28 Desember 2026)
+
+Audit pada `b65c66f` memakai 24 kunci `VENUES` di [registry](../src/client/lib/nightflight-venues.ts). Setiap kunci menunjuk pembangun lingkungan di berkas `nightflight-venue-*.ts`. Untuk Monaco dan Marina Bay, lihat juga studi [siang](3d-guide/en/08-monaco.md) dan [malam](3d-guide/en/09-marina-bay.md). Kelas ini menyatakan isi yang dibuat oleh kode. Akurasi lokasi, keterlihatan dari kamera dan kelulusan tes dinilai terpisah.
+
+- **Essential** untuk lintasan tanpa entri di registry. Lingkungan mengikuti pembangun umum. Tidak ada di antara 24 entri.
+- **Enhanced** untuk lingkungan yang menyesuaikan lanskap, tribun, vegetasi atau permukiman dengan lokasi.
+- **Signature** jika selain penyesuaian tersebut ada bangunan atau struktur khas yang dimodelkan khusus dan bisa disebutkan sebagai penanda lokasi. Papan, tribun biasa dan deretan rumah dari peta saja belum cukup.
+
+| Kunci | Kelas | Bukti di pembangun lingkungan |
+|---|---|---|
+| austin | Signature | Menara observasi di dekat carousel dan tribun T12 |
+| baku | Signature | Dinding kota tua, menara batu dan promenade |
+| catalunya | Enhanced | Tribun dua tingkat, tanggul T9 dan pinus |
+| hungaroring | Enhanced | Amfiteater alami, bukit tikungan terakhir dan Mogyoród dari peta |
+| interlagos | Enhanced | Tribun tanjakan, danau dan palem di Reta Oposta |
+| jeddah | Signature | Masjid di atas tiang dan air mancur di lepas pantai |
+| las-vegas | Signature | Kubah LED dan plaza air mancur di Strip |
+| lusail | Signature | Stadion bercincin dan deretan tiang lampu |
+| madring | Signature | Tribun melingkar La Monumental dan dek jalan layang |
+| marina-bay | Signature | Bianglala, jembatan dan peta cahaya malam |
+| melbourne | Enhanced | Danau, dermaga, rumah perahu dan pepohonan taman |
+| mexico-city | Signature | Stadion Foro Sol yang mengapit lintasan dan menara lampu |
+| miami | Signature | Stadion oval beratap cincin, kanal dan marina |
+| monaco | Signature | Kompleks kasino, pelabuhan dan kota dari peta |
+| montreal | Signature | Kubah geodesik Biosphere dan jembatan sebelum T8 |
+| monza | Signature | Tikungan beton miring lintasan lama di balik Parabolica dan taman |
+| sepang | Signature | Tribun dua muka berkanopi kembar dan kebun sawit |
+| shanghai | Signature | Paviliun di atas danau dan tribun beratap gelombang |
+| silverstone | Signature | Atap Wing, hanggar dan perkemahan |
+| spa-francorchamps | Signature | Bangunan biara La Source dan perkemahan Raidillon |
+| spielberg | Signature | Patung banteng di T3 dan lereng berhutan |
+| suzuka | Signature | Bianglala dan jembatan di persilangan lintasan |
+| yas-marina | Signature | Dua sayap hotel dengan kanopi di atas lintasan dan marina |
+| zandvoort | Enhanced | Bukit pasir, pinus dan tribun Tarzan |
+
+Prioritas pengujian berikutnya berdasarkan celah yang tercatat di batch sebelumnya:
+
+1. Shanghai dan Spa untuk memisahkan masalah bahu jalan bersama dari objek venue. Perbaikan lintasan perlu cakupan di luar kartu lingkungan.
+2. Las Vegas dan Spielberg untuk memeriksa bangunan pengisi serta patung T3 dari jarak dekat. Objek yang ada di kode bisa tetap luput dari kamera.
+3. Catalunya dan Hungaroring untuk meninjau ruang kosong di belakang pagar per 500 m serta keterlihatan desa. Di Zandvoort, periksa jalur pemuatan kota sebelum menambah aset.
+
+## Vegetasi Sepang (28 Desember 2026, S06)
+
+Di `perf/s06-sepang-trees`, commit `0c898aa`, tiap pelepah memakai empat segitiga dengan ujung runcing dan punggung melengkung. Batang di kebun dan hutan memakai empat sisi tanpa tutup. Tajuk hutan memakai ikosahedron dengan normal radial agar pencahayaannya halus. Palem tepi jalan, posisi pohon dan tribun tidak diubah.
+
+- Sepang 2026 R16, Chromium 1440×810 dengan GPU perangkat lunak, `node scripts/circuit-3d.mjs measure 2026/race/16`. Puncak pada `b65c66f` 1,33 juta segitiga per frame, sesudah perubahan 0,60 juta. Kedua versi mencapai 168 draw call dan mobil tertutup 0 dari 60 sampel Heli. Pengukuran sesudah perubahan diulang setelah perbaikan normal dengan hasil sama. Angka PR #67 berasal dari sesi berbeda.
+- Hitungan terpisah untuk semua instans vegetasi latar sebelum pemangkasan bidang pandang, 14.912 sawit dan 3.670 pohon hutan pada kedua versi. Total segitiga batang dan tajuk turun dari 2.350.064 ke 758.888.
+- Clearance Sepang 420 frame, nol titik tertutup di jalan maupun bahu. Typecheck, `check:3d`, `check:boundaries` dan build lulus. Build memperingatkan ukuran beberapa bundel.
+- Foto lokal Heli dan Chase pada detik 10, 30, 50 dan 70 diperiksa. Barisan sawit tampak dari Chase pada detik 70. Siluet tajuk hutan masih agak bersudut pada detik 30. Ada hamparan rumput di kanan lintasan pada Heli detik 30. Simulasi 360×800 pada detik 30 tanpa gulir horizontal di kedua kamera. Belum mengukur FPS GPU fisik, HP asli atau Safari.

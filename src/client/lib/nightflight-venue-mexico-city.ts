@@ -203,6 +203,9 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(14.6, 0.5, 11.6, 0, 7.25, 0), dark, hall, arch);
   instance(makeBox(9, 3.4, 0.3, 0, 1.7, 5.7), dark, hall, arch);
 
+  // --- Gap fill (card 7): one stand in each 500 m window with nothing behind the barrier, 1.5 to 3.5 km. Ours.
+  for (const [p, len] of [[0.4134, 90], [0.5315, 80], [0.6496, 90], [0.7675, 90]] as const) stand(p, grandSide, 14, len, 10, seatBlue, false);
+
   // --- Peralta: the banked last corner leads onto the straight under a big curved grandstand on its outside
   const outside = (num: number): Side | null => {
     const c = circuit.corners.find((k) => k.number === num && !k.letter);

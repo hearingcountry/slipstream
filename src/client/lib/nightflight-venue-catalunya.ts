@@ -3,6 +3,7 @@ import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { densifyCircuit, makeCanvasTex, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
+import { makeHoardingTex } from "./nightflight-barriers";
 
 // ============================================================================
 // Circuit de Barcelona-Catalunya, Montmeló, in the hills north-east of Barcelona. The race starts at 15:00, so this
@@ -15,7 +16,6 @@ import { fbm, smooth } from "./nightflight-noise";
 // No source yet for Aleppo pine, the Serralada de la Marina ridge, or the Turn 1 stand's span: questions for the owner.
 // Layout 2026: corners and the longest straight are read from kit.circuit by number and progress. Nothing sits at a
 // fixed world coordinate, so each season's telemetry moves the scenery with the track.
-// Turn 10 was reprofiled for 2021 (a gentler left into Turn 11). The corner data decides the rest.
 // ============================================================================
 
 type Side = -1 | 1; // -1 left, +1 right of the direction of travel
@@ -226,6 +226,12 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // Turn 9: the run-off is wide and runs up to a bank, so it gets a turf bank instead of seats
   if (Number.isFinite(t9)) ribbon(t9 - 0.012, t9 + 0.012, out9, (i) => front[out9 < 0 ? 0 : 1][i] + 2, [[0, 0], [6, 0.5], [10, 2.8], [14, 3.2], [20, 0]], turf);
+
+  // Card 7: the 500 m windows with only pine in them get a board fence 2.5 m behind the barrier, grandstand side
+  const boards = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6, side: THREE.DoubleSide });
+  const fence = flip(pitSide);
+  for (const [a, b] of [[0.11, 0.15], [0.265, 0.32], [0.35, 0.43], [0.44, 0.54], [0.545, 0.6], [0.975, 1]] as const)
+    ribbon(a, b, fence, (i) => front[fence < 0 ? 0 : 1][i] + 2.5, [[0, 0], [0, 2.4]], boards);
 
   return { skip: ["pit", "stands", "masts", "bridges"] };
 }

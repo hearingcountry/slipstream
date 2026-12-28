@@ -189,6 +189,8 @@ const en = {
   "story.wet": "Wet {noun}: rain in {pct}% of the weather readings.",
   "story.points": "Points: {list}.",
   "story.strategy": "Strategy: {name}, {count}.",
+  "story.tyres": "Tyres: {order}.",
+  "story.then": ", then ",
 
   "unit.lap.one": "{n} lap",
   "unit.lap.other": "{n} laps",
@@ -1367,6 +1369,8 @@ const id: Record<MessageKey, string> = {
   "story.wet": "Kondisi basah saat {noun}: hujan pada {pct}% pembacaan cuaca.",
   "story.points": "Poin: {list}.",
   "story.strategy": "Strategi: {name}, {count}.",
+  "story.tyres": "Ban: {order}.",
+  "story.then": ", lalu ",
 
   "unit.lap.one": "{n} lap",
   "unit.lap.other": "{n} lap",

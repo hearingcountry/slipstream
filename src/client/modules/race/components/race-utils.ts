@@ -1014,10 +1014,10 @@ export function computeBoxplotStats(
 // ============================================================
 
 export function buildDriverStints(
-  laps: ParsedLap[],
+  laps: Pick<ParsedLap, "driverCode" | "lap" | "stint" | "compound" | "tyreLife" | "fresh" | "isPitIn" | "isPitOut">[],
   orderedDriverCodes: string[],
 ): Map<string, DriverStint[]> {
-  const lapsByDriver = new Map<string, ParsedLap[]>();
+  const lapsByDriver = new Map<string, typeof laps>();
   for (const l of laps) {
     const arr = lapsByDriver.get(l.driverCode) ?? [];
     arr.push(l);

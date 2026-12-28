@@ -1,6 +1,6 @@
 import type { DhlPitStopRow, RaceResultRow } from "@shared/types";
-import type { ParsedLap, TrackStatusBand } from "@/modules/race/components/race-utils";
-import { count, DEFAULT_LOCALE, formatNumber, t, type Locale } from "@/lib/i18n";
+import { buildDriverStints, type ParsedLap, type TrackStatusBand } from "@/modules/race/components/race-utils";
+import { compoundName, count, DEFAULT_LOCALE, formatNumber, t, type Locale } from "@/lib/i18n";
 
 export interface StoryLine {
   key: string;
@@ -14,7 +14,7 @@ export interface RaceStoryInput {
   results: RaceResultRow[];
   /** Official DHL pit stops belong to the Grand Prix only, never the Sprint. */
   pitStops: Pick<DhlPitStopRow, "driverCode" | "driverSurname" | "lap" | "durationSec">[];
-  laps: Pick<ParsedLap, "driverCode" | "lap" | "position" | "timeSec">[];
+  laps: Pick<ParsedLap, "driverCode" | "lap" | "position" | "timeSec" | "stint" | "compound" | "tyreLife" | "fresh" | "isPitIn" | "isPitOut">[];
   bands: Pick<TrackStatusBand, "startLap" | "endLap" | "status">[];
   hasRain: boolean;
   rainShare: number;
@@ -113,6 +113,14 @@ export function buildRaceStory(input: RaceStoryInput, locale: Locale = DEFAULT_L
   if (session === "Race") {
     const stops = pitStops.filter((s) => s.driverCode === winner.driverCode).length;
     if (stops > 0) lines.push({ key: "strategy", text: t("story.strategy", locale, { name: surname(winner.driverName), count: count("stop", stops, locale) }), lap: null });
+  }
+
+  // Winner's tyre order from the lap data, only when the stints cover every lap with a known compound. Otherwise no line.
+  const stints = buildDriverStints(laps, [winner.driverCode]).get(winner.driverCode) ?? [];
+  const covered = stints.length > 0 && total > 0 && stints[0].startLap === 1 && stints[stints.length - 1].endLap === total;
+  if (covered && stints.every((s) => s.compound !== "UNKNOWN")) {
+    const order = stints.map((s) => compoundName(s.compound, locale)).join(t("story.then", locale));
+    lines.push({ key: "tyres", text: t("story.tyres", locale, { order }), lap: null });
   }
 
   // Fastest pit stop (Grand Prix only).

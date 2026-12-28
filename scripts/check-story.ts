@@ -12,7 +12,9 @@ const results = [
   row({ positionNumber: 3, driverCode: "HAM", driverName: "Lewis Hamilton", gridPosition: 9 }),
   row({ positionNumber: null, driverCode: "BOR", driverName: "Gabriel Bortoleto", gridPosition: 20 }),
 ];
-const lead = (codes: number[]) => codes.map((lap) => ({ driverCode: "VER", lap, position: 1, timeSec: null }));
+const lapRow = (o: { driverCode: string; lap: number; position?: number | null; timeSec?: number | null; stint?: number | null; compound?: string }) =>
+  ({ position: null, timeSec: null, stint: null, compound: "UNKNOWN", tyreLife: null, fresh: false, isPitIn: false, isPitOut: false, ...o });
+const lead = (codes: number[]) => codes.map((lap) => lapRow({ driverCode: "VER", lap, position: 1 }));
 const base = { session: "Race", results, pitStops: [], laps: [], bands: [], hasRain: false, rainShare: 0 };
 const text = (i: Parameters<typeof buildRaceStory>[0]) => buildRaceStory(i).map((l) => l.text);
 
@@ -65,9 +67,21 @@ assert.deepEqual(strategy({ ...base, pitStops: stops }), { key: "strategy", text
 assert.equal(strategy({ ...base, pitStops: [stops[2]] }), undefined, "winner with no listed stops: no line");
 assert.equal(strategy({ ...base, session: "Sprint", pitStops: stops }), undefined, "sprint: no strategy line");
 assert.equal(strategy({ ...base, pitStops: stops }, "id")?.text, "Strategi: Verstappen, 2 pit stop.", "id: strategy line");
-const fl = (laps: { driverCode: string; lap: number; position: number | null; timeSec: number | null }[]) => buildRaceStory({ ...base, laps }).find((l) => l.key === "fastest");
-assert.equal(fl([{ driverCode: "PIA", lap: 41, position: 2, timeSec: 87.335 }])?.lap, 41);
-assert.equal(fl([{ driverCode: "PIA", lap: 41, position: 2, timeSec: 88.1 }])?.lap, null);
+// Tyre order: the winner's stints must start at lap 1, reach the last lap and name a compound on every stint. Otherwise no line.
+const tyre = (i: Parameters<typeof buildRaceStory>[0], locale?: "en" | "id") => buildRaceStory(i, locale).find((l) => l.key === "tyres");
+const ver = (lap: number, stint: number, compound: string) => lapRow({ driverCode: "VER", lap, stint, compound });
+const twoStints = [ver(1, 1, "MEDIUM"), ver(2, 1, "MEDIUM"), ver(3, 2, "HARD")];
+assert.deepEqual(tyre({ ...base, laps: twoStints }), { key: "tyres", text: "Tyres: medium, then hard.", lap: null }, "two stints in order");
+assert.equal(tyre({ ...base, laps: twoStints }, "id")?.text, "Ban: sedang, lalu keras.", "id: tyre order");
+assert.equal(tyre({ ...base, session: "Sprint", laps: twoStints })?.text, "Tyres: medium, then hard.", "sprint tyre order too");
+assert.equal(tyre({ ...base, laps: [ver(2, 1, "MEDIUM"), ver(3, 2, "HARD")] }), undefined, "lap 1 has no data: no line");
+assert.equal(tyre({ ...base, laps: twoStints.slice(0, 2) }), undefined, "last lap has no data: no line");
+assert.equal(tyre({ ...base, laps: [ver(1, 1, "MEDIUM"), ver(2, 1, "MEDIUM"), ver(3, 2, "UNKNOWN")] }), undefined, "a stint with no known compound: no line");
+assert.equal(tyre(base), undefined, "no lap data, no line");
+
+const fl = (laps: Parameters<typeof buildRaceStory>[0]["laps"]) => buildRaceStory({ ...base, laps }).find((l) => l.key === "fastest");
+assert.equal(fl([lapRow({ driverCode: "PIA", lap: 41, position: 2, timeSec: 87.335 })])?.lap, 41);
+assert.equal(fl([lapRow({ driverCode: "PIA", lap: 41, position: 2, timeSec: 88.1 })])?.lap, null);
 assert.equal(fl([])?.text, "Fastest lap: Piastri, 1:27.335.");
 
 // Weather and the replay helper.

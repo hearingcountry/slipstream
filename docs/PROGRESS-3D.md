@@ -441,3 +441,11 @@ Segitiga pemicu berasal dari rentang `aArcMeters` 877,33â€“879,39 m dan 910,41â€
 - Tidak mengubah geometri, jumlah draw call, aset, jalan, kamera, atau data lap. Tidak diukur dengan `measure` karena tidak ada objek baru. Pemeriksaan: `check:car-spring` (overshoot sekitar 44 %, dering dua kali, pantulan di bawah netral setelah lepas rem, stabil pada 0,05 s). Ditambahkan ke `check:3d`.
 - Belum: dilihat di browser (gerak mobil tidak ditangkap), GPU nyata, HP, Safari. Efek mengikuti kualitas tidak diperlukan karena biayanya hanya dua pembaruan transform per bingkai.
 - Yang belum dikerjakan dari daftar optimasi: asap volumetrik, bekas ban dinamis, LOD, dan BatchedMesh.
+
+## Asap ban di belakang mobil (27 Desember 2026, cabang `feat/s08-tyre-smoke`, S08.3)
+
+- Sebelumnya tidak ada asap di belakang mobil. Kata "Smoke" di `nightflight-car.ts` hanya untuk kaca.
+- Pilihan: billboard lembut (bukan raymarching volumetrik, yang mahal bersama MSAA, bloom dan bayangan). 36 puff di satu mesh dengan shader sederhana, satu draw call. Puff keluar dari dua roda belakang saat rem 55 % ke atas atau slide di atas 2,4 g (di atas 50 km/h), memudar dalam 1,4 sampai 2,2 detik, dan membesar dari 0,9 m ke 3,3 m.
+- Mesh ditambahkan ke `carsRoot` di `NightFlightCanvas.tsx` (dua baris), dan ikut `setVisible`. Puff dibersihkan saat lompat dan saat `resetTrail`.
+- Tidak mengubah geometri jalan, kerb, pagar, kamera, atau file venue. Pemeriksaan: `check:car-smoke` (gerbang, kurva opasitas, ukuran), ditambahkan ke `check:3d`.
+- Belum: dilihat di browser, GPU nyata, HP, Safari. Tidak diukur dengan `measure`, karena hanya satu mesh tambahan dan tanpa objek baru. Belum ada pengurangan jumlah puff di tier Hemat.

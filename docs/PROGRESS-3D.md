@@ -433,3 +433,11 @@ Segitiga pemicu berasal dari rentang `aArcMeters` 877,33–879,39 m dan 910,41�
 - `CHANNEL=chromium node scripts/circuit-3d.mjs measure 2026/race/2` pada Chromium 1440×810 dengan GPU perangkat lunak mencatat puncak 119 draw call dan 0,25 juta segitiga. Mobil terhalang 2 dari 60 sampel Heli (batas 3). Foto pada detik 0,7672 dan 3,836 mengonfirmasi jembatan putih di lurus start (`#dfe3e6`) menutupi mobil.
 - Pada 24 foto lain dari Heli dan Chase di detik 10, 14 sampai 21 setiap detik, 30, 50 dan 70, mobil terlihat. Belum mengukur atau memotret musim 2025, menguji GPU fisik, HP atau Safari.
 - Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel. Shanghai tidak termasuk data clearance bawaan check:3d.
+
+## Efek mobil saat rem: pegas pitch dan bodi (27 Desember 2026, cabang `feat/s08-brake-pitch-bounce`, S08)
+
+- Sudah ada sebelumnya: hidung turun saat rem dari `longitudinalG` (`-lonG * 0,0085`, dibatasi -0,028 sampai 0,042 rad), tetapi memakai redaman orde pertama (`damp`, λ 14), jadi tidak pernah memantul. Glow rem hanya lampu.
+- Sekarang: dua pegas teredam (`stepSpring`, ω 8,5 rad/s, ζ 0,25) untuk pitch dan ketinggian pivot bodi (turun hingga 0,0035 m per 1 g rem, dibatasi 5 g). Saat rem dilepas bodi naik melewati posisi netral lalu tenang. Reset kecepatan pegas saat lompat (`jumped`).
+- Tidak mengubah geometri, jumlah draw call, aset, jalan, kamera, atau data lap. Tidak diukur dengan `measure` karena tidak ada objek baru. Pemeriksaan: `check:car-spring` (overshoot sekitar 44 %, dering dua kali, pantulan di bawah netral setelah lepas rem, stabil pada 0,05 s). Ditambahkan ke `check:3d`.
+- Belum: dilihat di browser (gerak mobil tidak ditangkap), GPU nyata, HP, Safari. Efek mengikuti kualitas tidak diperlukan karena biayanya hanya dua pembaruan transform per bingkai.
+- Yang belum dikerjakan dari daftar optimasi: asap volumetrik, bekas ban dinamis, LOD, dan BatchedMesh.

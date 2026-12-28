@@ -57,6 +57,9 @@ const TWO_PI = Math.PI * 2;
 const KPH_TO_MPS = 1 / 3.6;
 const GRAVITY = 9.81;
 const SUSPENSION_PIVOT_Y = 0.26;
+// Braking dive is a damped spring, so a hard stop overshoots and rings back (omega rad/s, zeta damping ratio).
+const BRAKE_SPRING_W = 8.5, BRAKE_SPRING_ZETA = 0.25;
+const BRAKE_HEAVE_M = 0.0035; // body drop per 1 g of braking
 const CARBON_TILES_PER_M = 8.0;
 
 const WHEEL_DEFS = [
@@ -79,6 +82,12 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const damp = (cur: number, target: number, lambda: number, dt: number): number =>
   lerp(cur, target, 1 - Math.exp(-lambda * dt));
+/** One semi-implicit Euler step of a damped spring pulled toward `target`; stable while omega * dt < 2. */
+export interface Spring { x: number; v: number }
+export const stepSpring = (s: Spring, target: number, omega: number, zeta: number, dt: number): void => {
+  s.v += (omega * omega * (target - s.x) - 2 * zeta * omega * s.v) * dt;
+  s.x += s.v * dt;
+};
 const getModelUrl = (year: number): string => (year >= 2026 ? MODEL_URL_2026 : MODEL_URL_2022);
 const isCarbonName = (name: string): boolean =>
   name.startsWith("Carbon") || name === "livery-satin" || name === "material_0";
@@ -628,7 +637,8 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
   const vLeft = new THREE.Vector3(), vOrthoUp = new THREE.Vector3();
   const vTail = new THREE.Vector3(), vSparkOrigin = new THREE.Vector3(), lastPos = new THREE.Vector3();
   const mBasis = new THREE.Matrix4(), qTarget = new THREE.Quaternion();
-  let curPitch = 0, curRoll = 0, curSteer = 0, curDrs = 0, curBrakeGlow = 0;
+  const pitchSpring: Spring = { x: 0, v: 0 }, heaveSpring: Spring = { x: 0, v: 0 };
+  let curRoll = 0, curSteer = 0, curDrs = 0, curBrakeGlow = 0;
   let sparkAccum = 0, sparkCursor = 0, carVisible = true, showTrail = true;
 
   const clearTrail = (): void => {
@@ -707,9 +717,12 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     group.position.copy(vPos);
     group.quaternion.copy(qTarget.setFromRotationMatrix(mBasis.makeBasis(vLeft, vOrthoUp, vFwd)));
 
-    curPitch = damp(curPitch, clamp(-params.longitudinalG * 0.0085, -0.028, 0.042), 14, dt);
+    if (jumped) { pitchSpring.v = 0; heaveSpring.v = 0; }
+    stepSpring(pitchSpring, clamp(-params.longitudinalG * 0.0085, -0.028, 0.042), BRAKE_SPRING_W, BRAKE_SPRING_ZETA, dt);
+    stepSpring(heaveSpring, -clamp(-params.longitudinalG, 0, 5) * BRAKE_HEAVE_M, BRAKE_SPRING_W, BRAKE_SPRING_ZETA, dt);
     curRoll = damp(curRoll, clamp(params.lateralG * 0.008, -0.036, 0.036), 13, dt);
-    chassisPivot.rotation.set(curPitch, 0, curRoll);
+    chassisPivot.rotation.set(pitchSpring.x, 0, curRoll);
+    chassisPivot.position.y = SUSPENSION_PIVOT_Y + heaveSpring.x;
 
     const speedMps = Math.max(0, params.speedKph * KPH_TO_MPS);
     curSteer = damp(curSteer, clamp(params.steerAngle, -0.48, 0.48), 18, dt);

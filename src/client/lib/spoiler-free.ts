@@ -1,7 +1,7 @@
 /**
  * Spoiler-free rules (P06), all pure so scripts/check-spoiler.ts can test them.
  * One shared set of revealed rounds ("year:round", kept in the store): revealing a round anywhere reveals it everywhere.
- * Lap-based reveal is not implemented.
+ * A replay also reveals its round once it reaches the final lap (P06.1), see isFinalLapReached.
  */
 
 /** Cap on stored reveals, so the local preference cannot grow forever. The oldest drop first. */
@@ -22,6 +22,11 @@ export function isResultVisible({
   round: number;
 }): boolean {
   return !spoilerFree || revealed.includes(roundKey(year, round));
+}
+
+/** A replay that reaches its final lap reveals the round. Lap 1 never does, so a replay opened at the start stays hidden. */
+export function isFinalLapReached(leaderLap: number, totalLaps: number): boolean {
+  return totalLaps > 1 && leaderLap >= totalLaps;
 }
 
 /** The revealed set after revealing one round. Same array when it was already in. */

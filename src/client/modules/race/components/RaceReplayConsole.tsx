@@ -39,6 +39,8 @@ import { drawCanvasWatermark } from "@/lib/watermark";
 import { cn } from "@/lib/utils";
 import { compoundName, formatNumber, rcmBadge, sessionTitle, t, type Locale } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
+import { useRoundReveal } from "@/store/useRoundReveal";
+import { isFinalLapReached } from "@/lib/spoiler-free";
 import {
   isRaceLikeSession,
   type DriverMeta,
@@ -884,6 +886,13 @@ export function RaceReplayConsole({
 
   const uiState =
     uiSnapshot && uiSnapshot.key === modelKey ? uiSnapshot.state : initialState;
+
+  // P06.1: reaching the final lap reveals a hidden round, as the Reveal button does (DEC-009). No-op when already visible.
+  const { visible: roundVisible, reveal: revealRound } = useRoundReveal(year, raceDetail.race.round);
+  const finalLapReached = uiState != null && isFinalLapReached(uiState.leaderLap, uiState.totalLaps);
+  useEffect(() => {
+    if (finalLapReached && !roundVisible) revealRound();
+  }, [finalLapReached, roundVisible, revealRound]);
 
   // Imperative 60fps refs (zero React re-renders per canvas frame, zero rAF restarts on toggle)
   const canvasWrapRef = useRef<HTMLDivElement | null>(null);

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {
   MAX_REVEALED,
+  isFinalLapReached,
   isResultVisible,
   lastRound,
   latestResultRound,
@@ -29,6 +30,13 @@ assert.equal(visible(true, ["2026:23"], 2026, 23), true, "a revealed round shows
 assert.equal(visible(true, ["2026:22"], 2026, 23), false, "a reveal covers one round only");
 assert.equal(visible(true, ["2025:23"], 2026, 23), false, "the same round of another season stays hidden");
 assert.equal(roundKey(2026, 5), "2026:5");
+
+// Replay (P06.1): the final lap reveals the round; lap 1 at load and a missing replay never do.
+assert.equal(isFinalLapReached(1, 57), false, "the start of a replay does not reveal");
+assert.equal(isFinalLapReached(56, 57), false, "one lap short of the end stays hidden");
+assert.equal(isFinalLapReached(57, 57), true, "reaching the final lap reveals");
+assert.equal(isFinalLapReached(1, 1), false, "a one-lap model still waits for Reveal");
+assert.equal(isFinalLapReached(1, 0), false, "no replay model, no reveal");
 
 // Reveal state: adding is idempotent and capped; stored text is cleaned.
 const once = withRevealed([], 2026, 23);

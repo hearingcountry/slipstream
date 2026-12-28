@@ -226,7 +226,7 @@ export function DriverDossierPage() {
       .catch((err: unknown) => {
         if (cancelled) return;
         const message =
-          err instanceof Error ? err.message : "Failed to load driver dossier.";
+          err instanceof Error ? err.message : t("dossier.error.fallback", locale);
         const notFound =
           message.includes("404") || message.toLowerCase().includes("not found");
         setIsNotFound(notFound);
@@ -721,7 +721,7 @@ export function DriverDossierPage() {
               <p className="max-w-md text-xs text-zinc-400">
                 {isNotFound
                   ? t("dossier.notFound.body", locale, { id: driverId })
-                  : error ?? t("dossier.error.body", locale)}
+                  : (locale === "en" ? error : null) ?? t("dossier.error.body", locale)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">

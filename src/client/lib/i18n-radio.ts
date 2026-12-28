@@ -1,4 +1,5 @@
 // Radio archive page messages for the P09.6 pass. Keys are prefixed "radio.archive." (the "radio.*" keys above belong to the Team Radio console) and merged into the main table in i18n.ts.
+// "radio.transcript.*" is the transcript credit line, shared by the archive and Team Radio.
 // Add a key to both objects; the id object is typed against the en object, so a missing Indonesian key fails typecheck.
 // Transcripts, driver and race names, and the suggested search phrases are source data and stay as they are.
 
@@ -30,6 +31,9 @@ export const radioEn = {
   "radio.archive.unknownDriver": "Unknown driver",
   "radio.archive.autoTranscript": "Auto transcript",
   "radio.archive.unavailable": "This recording is not available any more.",
+  "radio.transcript.lead": "Transcripts are automatic and can be wrong. Source:",
+  "radio.transcript.and": ", and ",
+  "radio.transcript.whisper": "Whisper, run by this project",
 };
 
 export const radioId: Record<keyof typeof radioEn, string> = {
@@ -60,4 +64,7 @@ export const radioId: Record<keyof typeof radioEn, string> = {
   "radio.archive.unknownDriver": "Pembalap tidak diketahui",
   "radio.archive.autoTranscript": "Transkrip otomatis",
   "radio.archive.unavailable": "Rekaman ini tidak tersedia lagi.",
+  "radio.transcript.lead": "Transkrip dibuat otomatis dan bisa keliru. Sumber:",
+  "radio.transcript.and": ", dan ",
+  "radio.transcript.whisper": "Whisper, dijalankan oleh proyek ini",
 };

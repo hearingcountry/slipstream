@@ -449,3 +449,13 @@ Segitiga pemicu berasal dari rentang `aArcMeters` 877,33â€“879,39 m dan 910,41â€
 - Mesh ditambahkan ke `carsRoot` di `NightFlightCanvas.tsx` (dua baris), dan ikut `setVisible`. Puff dibersihkan saat lompat dan saat `resetTrail`.
 - Tidak mengubah geometri jalan, kerb, pagar, kamera, atau file venue. Pemeriksaan: `check:car-smoke` (gerbang, kurva opasitas, ukuran), ditambahkan ke `check:3d`.
 - Belum: dilihat di browser, GPU nyata, HP, Safari. Tidak diukur dengan `measure`, karena hanya satu mesh tambahan dan tanpa objek baru. Belum ada pengurangan jumlah puff di tier Hemat.
+
+## Bekas ban dinamis di belakang mobil (27 Desember 2026, cabang `feat/s08-tyre-marks`, S08.4)
+
+- Sebelumnya bekas ban hanya statis di aspal (dicat saat pembuatan jalan), tanpa bekas ban dari mobil yang sedang berjalan.
+- Dua roda belakang meninggalkan pita gelap (0,34 m lebar) saat slide di atas 1,6 g atau rem di atas 70 %, dengan kecepatan minimal 60 km/h. Sampel tiap 1/30 detik per sisi, sehingga ada 30 segmen per detik per sisi. Ring buffer 180 segmen per sisi, memudar dalam 6 detik.
+- Satu mesh, satu draw call. Memakai alpha dari atribut warna 4 komponen (three.js r187 mendukungnya). Polygon offset mencegah z-fighting dengan aspal.
+- Mesh ditambahkan ke `carsRoot` di `NightFlightCanvas.tsx` (dua baris), dan ikut `setVisible`. Bekas ban dibersihkan saat lompat dan saat `resetTrail`.
+- Roda depan belum ikut. Bekas ban dari roda depan mungkin perlu jika ingin lebih terlihat saat understeer.
+- Tidak mengubah jalan, kerb, pagar, kamera, atau file venue. Pemeriksaan: `check:tyre-marks`, ditambahkan ke `check:3d`.
+- Belum: dilihat di browser, GPU nyata, HP, Safari. Tidak diukur dengan `measure`.

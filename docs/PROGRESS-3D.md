@@ -389,3 +389,10 @@ Di `fix/s06-vegas-spacing`, Las Vegas 2026 R21 memiliki lintasan 6.136 m dan 1.2
 
 - `node scripts/circuit-3d.mjs measure 2026/race/21` di Chromium 1440×810 dengan GPU perangkat lunak menghasilkan puncak 138 draw call dan 0,26 juta segitiga. Mobil terhalang 0 dari 60 sampel Heli. Clearance 420 frame tanpa titik tertutup di jalan atau bahu. Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel.
 - Foto Heli dan Chase detik 10, 30, 50 dan 70 diperiksa. Bangunan berjendela terang terlihat di kedua sisi pada Heli detik 30 dan di kanan Chase. Pada Heli detik 50, sisi lintasan masih tampak kosong. Aspal malam tampak gelap, terutama di Strip. Belum diuji pada GPU fisik, HP atau Safari.
+
+## Spielberg T3 (28 Desember 2026, S06)
+
+Pada `fix/s06-spielberg-t3`, pengambilan ulang Chase 2026 R8 detik 18 memperlihatkan tribun dan patung bahkan sebelum perubahan. Ini mengoreksi catatan batch ketiga. Posisi di luar T3 tetap interpretasi artistik. Patung dan alas diputar bersama 60° agar profil terlihat saat mobil menanjak. Tanduk mengarah ke luar dan kaki menyambung ke badan serta menyentuh alas. Batas bawah geometri patung berubah dari 71,396 m ke 70,826 m, sama dengan puncak alas.
+
+- Foto akhir Heli dan Chase pada detik 10, 17, 18, 19, 30, 50 dan 60 diperiksa. Profil patung dan tribun terlihat bersama di Chase detik 18. Heli detik 19 menampilkan tribun dan alas dengan bagian atas patung terpotong.
+- Chromium 1440×810, GPU perangkat lunak, `node scripts/circuit-3d.mjs measure 2026/race/8`. Puncak 245 draw call dan 0,41 juta segitiga. Mobil terhalang 0 dari 60 sampel Heli. Clearance Spielberg 420 frame tanpa titik tertutup di jalan atau bahu. Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel. Belum diuji pada HP, Safari atau GPU fisik.

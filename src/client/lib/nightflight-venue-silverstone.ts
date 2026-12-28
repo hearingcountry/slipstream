@@ -3,6 +3,7 @@ import type { BuiltCircuit3D, CircuitCorner3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { densifyCircuit, makeBox, makeCanvasTex, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
+import { makeHoardingTex } from "./nightflight-barriers";
 
 // ============================================================================
 // Silverstone Circuit, Northamptonshire. Race starts at 15:00, so this is a daylight build only.
@@ -252,7 +253,7 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
     const hangarGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true, Math.PI / 2, Math.PI).rotateX(Math.PI / 2);
     const hangars: Array<[number, number]> = [[0.22, 70], [0.4, 56], [0.58, 70], [0.78, 56]]; // [progress along the straight, length in metres]
     for (const [q, length] of hangars) {
-      const f = sampleFrame(circuit.frames, wrapped(from + span * q)), off = hw + 64;
+      const f = sampleFrame(circuit.frames, wrapped(from + span * q)), off = hw + 36; // near enough for the helicopter frame (about 35 m)
       const x = f.pos[0] + f.right[0] * side * off, z = f.pos[2] + f.right[2] * side * off;
       instance(hangarGeo.clone(), hangarMat, [facing(x, ground(x, z).h - 0.1, z, f.tangent[0], f.tangent[2], 14, 13, length)], arch);
       claim(x, z, 22);
@@ -285,6 +286,23 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
   for (const num of [3, 5]) { const c = L.corner(num); if (c) field(c.progress, (c.direction === "Right" ? -1 : 1) as Side, 210, 7, 26); }
   if (L.straight) field(wrapped(L.straight[0] + wrapped(L.straight[1] - L.straight[0]) * 0.5), hangarSide, 240, 7, 34);
   if (tentAt.length) instance(tentGeo, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), tentAt, arch, tentCol);
+
+  // --- Card 7: our boards behind the barrier (recipe E), one per gap, metres along the 5,812 m lap ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8a9196, roughness: 0.5, metalness: 0.6 });
+  const boardPlane = (w: number, h: number, count: number) => {
+    const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
+    for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (count / 8));
+    return g;
+  };
+  const boards: THREE.Matrix4[] = [];
+  for (const metres of [600, 1200, 1750, 2350, 2800, 5650]) {
+    const i = Math.round((metres / circuit.totalLengthM) * n) % n, f = fine.frames[i];
+    const g = front[1][i] + 2, x = f.pos[0] + f.right[0] * g, z = f.pos[2] + f.right[2] * g;
+    if (clear(x, z, 2, 6)) boards.push(facing(x, ground(x, z).h, z, -f.right[0], -f.right[2]));
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, boards, arch);
+  instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, boards, arch);
 
   return { skip: ["stands", "pit"] };
 }

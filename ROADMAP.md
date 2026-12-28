@@ -9,17 +9,17 @@
 | Rencana | 1 |
 | Lanjutan | 4 |
 | Periksa | 1 |
-| Verifikasi | 21 |
-| Selesai | 10 |
+| Verifikasi | 19 |
+| Selesai | 12 |
 
-Kriteria selesai: **67/86** (78%).
+Kriteria selesai: **70/86** (81%).
 
 ## Fase
 
 | Fase | ID | Kriteria selesai |
 |---|---:|---:|
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 9 | 22/23 |
-| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 16/22 |
+| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 9 | 19/22 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 8 | 10/19 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 7 | 15/15 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 4 | 4/7 |
@@ -42,15 +42,15 @@ Kriteria selesai: **67/86** (78%).
 
 | ID | Status | Pekerjaan | Kriteria |
 |---|---|---|---:|
-| [P01](docs/roadmap/02-pemula.md) | Verifikasi | Kamus ketuk | 1/2 |
+| [P01](docs/roadmap/02-pemula.md) | Selesai | Kamus ketuk | 2/2 |
 | [P02](docs/roadmap/02-pemula.md) | Verifikasi | Race in 60 Seconds | 2/3 |
 | [P03](docs/roadmap/02-pemula.md) | Selesai | Explain this chart | 2/2 |
 | [P04](docs/roadmap/02-pemula.md) | Selesai | Navigasi Race | 2/2 |
 | [P05](docs/roadmap/02-pemula.md) | Selesai | Grafik aksesibel | 1/1 |
-| [P06](docs/roadmap/02-pemula.md) | Verifikasi | Bebas spoiler | 0/2 |
+| [P06](docs/roadmap/02-pemula.md) | Verifikasi | Bebas spoiler | 1/2 |
 | [P07](docs/roadmap/02-pemula.md) | Selesai | Identitas pembalap dan tim | 2/2 |
 | [P08](docs/roadmap/02-pemula.md) | Verifikasi | Asal dan kepastian data | 1/2 |
-| [P09](docs/roadmap/02-pemula.md) | Verifikasi | Bahasa Indonesia | 5/6 |
+| [P09](docs/roadmap/02-pemula.md) | Selesai | Bahasa Indonesia | 6/6 |
 
 ## 3 · Sirkuit 3D
 

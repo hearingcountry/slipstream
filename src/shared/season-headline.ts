@@ -59,9 +59,14 @@ export type HeadlineText = (key: HeadlineKey, vars?: Record<string, string | num
 export const englishHeadlineText: HeadlineText = (key, vars) =>
   HEADLINE_EN[key].replace(/\{(\w+)\}/g, (match, name: string) => (vars && name in vars ? String(vars[name]) : match));
 
-/** Banner content shared by the React header and the Worker's static first paint, so both match. */
-export function seasonHeadline({ season, races, entrants, kpis, driverStandingsFinal }: SeasonOverviewResponse, text: HeadlineText = englishHeadlineText) {
-  const completed = races.filter((race) => race.winnerDriverId != null);
+/**
+ * Banner content shared by the React header and the Worker's static first paint, so both match.
+ * `hideLatest` leaves the latest round out while its result is hidden, so "Final" and the round count do not give it away.
+ */
+export function seasonHeadline({ season, races, entrants, kpis, driverStandingsFinal }: SeasonOverviewResponse, text: HeadlineText = englishHeadlineText, hideLatest = false) {
+  // Same rule as latestResultRound in client/lib/spoiler-free.ts; shared code cannot import from the client.
+  const latest = hideLatest ? Math.max(0, ...races.filter((race) => race.winnerDriverId != null).map((race) => race.round)) : -1;
+  const completed = races.filter((race) => race.winnerDriverId != null && race.round !== latest);
   const isComplete = season.totalRounds > 0 && completed.length >= season.totalRounds;
   const leader = kpis.wdcLeader;
   const runnerUp = driverStandingsFinal.slice().sort((x, y) => x.position - y.position)[1];

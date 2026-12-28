@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import { ReuiSelect } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { RevealGate } from "@/components/ui/reveal-gate";
 import { t, type MessageKey } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { RaceDetailResponse } from "@shared/types";
@@ -184,26 +185,31 @@ export function RaceGuess({ year, round, activeSession, raceDetail, parsedLaps, 
   const key = `${year}:${round}`;
   const saved = useSlipstreamStore((s) => s.raceGuesses[key]);
   const setRaceGuess = useSlipstreamStore((s) => s.setRaceGuess);
+  const revealRound = useSlipstreamStore((s) => s.revealRound);
   const view = useMemo(
     () => (activeSession === "Race" ? guessView(saved, raceDetail.entrants ?? [], raceDetail.raceResults) : null),
     [activeSession, saved, raceDetail],
   );
   if (!view || view.stage === "skipped") return <>{children}</>;
   if (view.stage === "guess") {
-    return <GuessForm options={view.options} onLock={(picks) => setRaceGuess(key, picks)} onSkip={() => setRaceGuess(key, [])} />;
+    // Locking the guess is the reveal (the intro says so), so the round opens on every surface, as with Reveal (DEC-009).
+    return <GuessForm options={view.options} onLock={(picks) => { setRaceGuess(key, picks); revealRound(year, round); }} onSkip={() => setRaceGuess(key, [])} />;
   }
   return (
     <>
-      <Revealed
-        view={view}
-        picks={saved ?? []}
-        options={guessOptions(raceDetail.entrants ?? [])}
-        raceDetail={raceDetail}
-        parsedLaps={parsedLaps}
-        trackStatusBands={trackStatusBands}
-        weatherSummary={weatherSummary}
-        onClear={() => setRaceGuess(key, null)}
-      />
+      {/* A guess saved before spoiler-free was switched on would otherwise show the podium again. */}
+      <RevealGate year={year} round={round}>
+        <Revealed
+          view={view}
+          picks={saved ?? []}
+          options={guessOptions(raceDetail.entrants ?? [])}
+          raceDetail={raceDetail}
+          parsedLaps={parsedLaps}
+          trackStatusBands={trackStatusBands}
+          weatherSummary={weatherSummary}
+          onClear={() => setRaceGuess(key, null)}
+        />
+      </RevealGate>
       {children}
     </>
   );

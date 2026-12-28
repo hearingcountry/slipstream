@@ -13,7 +13,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (ch) => ENTITIES
  * Placeholders mirror AppShell's sidebar, header and <main> so React replaces this without a shift.
  */
 export function renderFirstPaint(year: number, overview: SeasonOverviewResponse): string {
-  const { title, meta, champion, constructor: team } = seasonHeadline(overview);
+  const { title, meta, champion, constructor: team } = seasonHeadline(overview, undefined, true);
   if (!champion) return "";
   const box = (cls: string) => `<div class="${cls} border border-border bg-card"></div>`;
   return `<div class="lg:pl-[var(--sidebar-w,248px)]"><div class="h-14 border-b border-border"></div><div class="mx-auto w-full max-w-[1520px] px-3 py-4 sm:px-5 sm:py-5"><div id="first-paint" data-year="${year}" class="space-y-4"><div class="${HERO.header}"><h1 class="${HERO.title}">${escapeHtml(title)}</h1><p class="${HERO.meta}">${escapeHtml(meta)}</p></div><div class="${team ? HERO.grid : HERO.gridSingle}">${box(HERO.banner)}${team ? box(HERO.teamBanner) : ""}</div></div></div></div>`;

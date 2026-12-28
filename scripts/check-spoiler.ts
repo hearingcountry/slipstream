@@ -11,6 +11,7 @@ import {
   withoutResult,
 } from "../src/client/lib/spoiler-free";
 import { renderFirstPaint } from "../src/worker/modules/seasons/first-paint";
+import { seasonHeadline } from "../src/shared/season-headline";
 import type { SeasonOverviewResponse } from "../src/shared/types";
 
 // The store persists to localStorage; a memory stand-in keeps the run quiet and also proves the reveals are written.
@@ -86,7 +87,12 @@ const overview = {
   driverStandingsFinal: [{ position: 1, driverName: "Max Verstappen", points: 341 }, { position: 2, driverName: "Oscar Piastri", points: 240 }],
 } as unknown as SeasonOverviewResponse;
 const html = renderFirstPaint(2026, overview);
-assert.ok(html.includes("2026 season") && html.includes("Final after 3 rounds"), "title and meta stay");
+// The first paint cannot read the preference, so round 3 (its result) counts as hidden: 2 of 3 rounds, never "Final".
+assert.ok(html.includes("2026 season") && html.includes("After 2 of 3 rounds"), "title and meta stay");
+assert.equal(html.includes("Final"), false, "the first paint never says the season is final");
+assert.equal(seasonHeadline(overview).meta, "Final after 3 rounds", "React shows Final once the latest round is revealed or spoiler-free is off");
+assert.equal(seasonHeadline(overview, undefined, true).meta, "After 2 of 3 rounds", "hiding the latest round drops it from the count");
+assert.equal(seasonHeadline(overview, undefined, true).completed.length, 2, "the hidden round is not counted as completed");
 assert.equal(html.match(/Verstappen|Max|Piastri|Red Bull|341|240|600|VER|<img|1<\/span>/g), null, "no driver, team, points or portrait in the first paint");
 assert.equal(renderFirstPaint(2026, { ...overview, kpis: { ...overview.kpis, wdcLeader: null } } as unknown as SeasonOverviewResponse), "", "no banner data, no first paint");
 

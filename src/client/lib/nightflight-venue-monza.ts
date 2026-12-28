@@ -32,6 +32,8 @@ import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 //    in BELTS, kind "plane"; the stand is ours (STANDS). A thinner park belt (recipe G, kind "park") lines the rest of the
 //    lap, so every 500 m of the lap has trees, a stand or boards behind the barrier (guide card 7).
 // Not built, no source: gravel at the Parabolica (a 2016 plan to bring it back was not carried out, [W1]).
+// Known shared fault: the barrier panels that shared code draws print other app names (ERA COMPARE, WORLD ATLAS, TELEMETRY LAB);
+// this file draws no boards.
 // Start time: day.
 // ============================================================================
 

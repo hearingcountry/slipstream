@@ -5,22 +5,23 @@ import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Suzuka International Racing Course, Mie, Japan. 2026 round 3 (Japanese GP). Start 05:00 UTC = 14:00 local, so this
-// is a daylight build only (source: /api/v1/seasons/2026/races, field "time").
-// Signature features (built, with the corner they sit at):
-//  1. Figure-eight layout; the back straight runs over the front section on an overpass. The deck and piers are built
-//     at the crossing. Source: Wikiwand "Suzuka Circuit"; formula1.com circuit guide ("figure-of-eight").
-//  2. Degner 1 and 2 (turns 8-9): grandstand on the outside of the pair. Source: global.honda.com Suzuka page.
-//  3. Hairpin (turn 11, left): grandstand on the outside. Source: Motorsport Magazine, "F1 drivers' favourite circuit".
-//  4. Spoon Curve (turns 13-14): grandstand on the outside. Source: autosport.com/location/suzuka.
-//  5. Ferris wheel of the Motopia amusement park, behind the main grandstand. Source for the park: Mie prefecture
-//     tourism page (pref.mie.lg.jp, MICE). The wheel's exact spot behind the straight: ours.
-// Not built yet: the Casio Triangle chicane (turns 16-18, source autosport.com). Ours, not sourced: the pit building,
-// the main straight grandstands, the forest of cedar and cypress, the hilly ground.
+// Suzuka International Racing Course, Mie, Japan. The race starts at 14:00, so this is a daylight build only.
+// What makes it Suzuka: an 18-turn figure-eight in hilly forest, a bridge where the lap crosses itself, the Degner
+// curves (turns 8-9), the Hairpin (turn 11), Spoon Curve (turns 13-14), the Casio Triangle chicane (turns 16-18),
+// a long main straight with grandstands on one side and a pit building on the other.
 // Layout 2026: the corners are read from kit.circuit by number, the way marina-bay reads its corners. Nothing is in
 // fixed world coordinates, so each season's telemetry moves the scenery with the track.
 // Turn numbers come from public sources (Wikipedia, formula1.com, F1Chronicle). Sources disagree on Spoon's numbers;
-// the 2026 corner data decides.
+// the 2026 corner data decides. Wikipedia "Suzuka Circuit" (read 27 Dec 2026) confirms the figure-of-eight layout, the
+// overpass that carries the lap over itself, Degner (turns 8-9), Dunlop (turn 7), 130R (turn 15 in its diagram), and
+// the Casio triangle chicane as the last corner before the pit straight.
+// Sourced features, each next to its named corner: the overpass (turns 1-18, figure-eight), Degner (8-9), Hairpin (11),
+// Spoon (13-14), Dunlop (7), 130R (15), and the Casio triangle (16-18, the last corner before the pit straight). The
+// stands on Dunlop, 130R and the Casio triangle are new in this pass; the source names the corner, not the stand.
+// Additional references: global.honda.com (Degner), Motorsport Magazine (Hairpin),
+// autosport.com/location/suzuka (Spoon and Casio), pref.mie.lg.jp (Motopia park).
+// UNCONFIRMED, placed by eye: the Ferris wheel (the Wikipedia article mentions one only in a video game), the main
+// grandstand and the pit building. Kept by the owner's decision, not source-checked.
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -232,6 +233,14 @@ function buildSuzuka(kit: VenueKit): ReturnType<Venue["build"]> {
   if (Number.isFinite(A.spoon[0]) && spoonSide) stand(wrap((A.spoon[0] + A.spoon[1]) / 2), spoonSide, 20, 60, 9, blue, true);
   const degnerSide = outside(8);
   if (Number.isFinite(A.degner[0]) && degnerSide) stand(wrap((A.degner[0] + A.degner[1]) / 2), degnerSide, 18, 46, 6, grey, false);
+
+  // --- Dunlop (turn 7), 130R (turn 15) and the Casio triangle (turn 18): one stand on the outside of each named corner ---
+  const progressOf = (num: number) => circuit.corners.find((k) => k.number === num && !k.letter)?.progress;
+  const dunlopSide = outside(7), r130Side = outside(15), casioSide = outside(18);
+  const dunlopP = progressOf(7), r130P = progressOf(15), casioP = progressOf(18);
+  if (dunlopP !== undefined && dunlopSide) stand(wrap(dunlopP), dunlopSide, 18, 46, 6, grey, false);
+  if (r130P !== undefined && r130Side) stand(wrap(r130P), r130Side, 20, 60, 8, blue, true);
+  if (casioP !== undefined && casioSide) stand(wrap(casioP), casioSide, 18, 40, 5, grey, false);
 
   // --- The lap crosses itself: the upper lap runs on a deck, the lower one passes beneath it ---
   if (A.crossing) {

@@ -13,12 +13,15 @@ import {
   Route,
 } from "@/components/ui/icons";
 import { hasLapData } from "@shared/f1-constants";
-import type { CircuitAtlasResponse } from "@shared/types";
+import type { CircuitAtlasEntry, CircuitAtlasResponse } from "@shared/types";
 import { api } from "@/lib/api";
 import { formatNumber, intlLocale, t } from "@/lib/i18n";
+import { latestResultRound } from "@/lib/spoiler-free";
 import { cn } from "@/lib/utils";
+import { useRoundReveal } from "@/store/useRoundReveal";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { Badge } from "@/components/ui/badge";
+import { RevealGate } from "@/components/ui/reveal-gate";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,6 +38,24 @@ import {
 
 const EARTH_EQUATOR_KM = 40075;
 
+
+/** A circuit with the round's result removed: winner, pole, fastest lap, passes and that season's pole point (P06). */
+function withoutRoundResult(circuit: CircuitAtlasEntry, seasonYear: number): CircuitAtlasEntry {
+  return {
+    ...circuit,
+    winnerDriverCode: null,
+    winnerDriverName: null,
+    winnerTeamColor: null,
+    poleDriverCode: null,
+    fastestLapTime: null,
+    overtakesCount: null,
+    eraEvolution: (circuit.eraEvolution ?? []).map((pt) =>
+      pt.year === seasonYear && pt.round === circuit.round
+        ? { ...pt, poleMillis: null, poleText: null, poleDriverCode: null, poleTeamColor: null, winnerDriverCode: null, winnerTeamColor: null }
+        : pt,
+    ),
+  };
+}
 
 function AtlasKpiTile({
   accentColor,
@@ -201,11 +222,22 @@ export function WorldAtlasPage() {
     };
   }, [lapData]);
 
+  // The latest round's result waits for a reveal (P06, DEC-009). Everything below reads the masked copy.
+  const seasonYear = atlas?.seasonYear ?? year;
+  const latestRound = useMemo(
+    () => (atlas ? latestResultRound(atlas.circuits.map((c) => ({ round: c.round, winnerDriverId: c.winnerDriverCode }))) : null),
+    [atlas],
+  );
+  const { visible: latestVisible } = useRoundReveal(seasonYear, latestRound ?? 0);
+  const hiddenRound = latestRound != null && !latestVisible ? latestRound : null;
+
   // Keep selectedRound valid across season changes (preserving matching circuit venue when possible)
   const sortedCircuits = useMemo(() => {
     if (!atlas) return [];
-    return [...atlas.circuits].sort((a, b) => a.round - b.round);
-  }, [atlas]);
+    return [...atlas.circuits]
+      .sort((a, b) => a.round - b.round)
+      .map((c) => (c.round === hiddenRound ? withoutRoundResult(c, seasonYear) : c));
+  }, [atlas, hiddenRound, seasonYear]);
 
   useEffect(() => {
     if (sortedCircuits.length === 0) return;
@@ -563,6 +595,9 @@ export function WorldAtlasPage() {
           )}
         </section>
       </NumberFlowGroup>
+
+      {/* Gate for the hidden round's result; renders nothing once it is revealed */}
+      <RevealGate year={seasonYear} round={hiddenRound}>{null}</RevealGate>
 
       {/* Main Split Workspace (Map + Timeline on Left, Sticky Circuit Dossier on Right) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

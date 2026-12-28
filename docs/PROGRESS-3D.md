@@ -321,3 +321,14 @@ Pelajaran dari foto:
 - Satu lari `measure` bisa berbeda dari lari lain pada kode yang sama (Hungaroring 154 lawan 274 draw call), jadi catat angka dari lari terakhir dan sebut variasinya.
 - Isi PR S06 harus lengkap sebelum digabung: Madring dan Sepang masuk `main` tanpa angka `measure` dan foto di isi PR.
 - Batch kedua belum menyentuh: shanghai, baku (hanya kota asli dari peta), catalunya, montreal, suzuka, silverstone, miami, mexico-city. Sirkuit dengan entri lama di log ini (Spa, Monaco, Marina Bay, Las Vegas) belum dicocokkan ulang ke standar ketat. Kriteria S06.1 sampai S06.3 tetap tidak tercentang.
+
+## Sirkuit S06 batch ketiga: aspal dan detail per sirkuit (28 Desember 2026, PR #96 sampai #104, S06)
+
+- Aspal (PR #96, `5ba6d1f`): butir batu dan pasir halus di 30 m dari kamera. Simpangan kecerahan jalan Baku 2,87 → 3,32. Kecil, perlu dinilai di layar lebih besar.
+- Digabung ke `main` dengan CI lulus: #97 Suzuka dan Silverstone (`dcc5589`), #98 Catalunya dan Montreal (`da17935`), #99 Shanghai dan Baku (`734b85d`), #100 Miami dan Mexico City (`8284ddf`), #101 Zandvoort dan Hungaroring (`70262e5`), #102 Austin dan Interlagos (merge setelah `c8a634e`), #103 Spielberg dan Monza (merge setelah `54252fb`), #104 Spa dan Las Vegas (`a239b97`).
+- Ditambah dan diperbaiki: stand Suzuka di tikungan 7, 15, 18; stand Silverstone di tikungan 18; trotoar dan deretan pohon di belakang pagar Silverstone; stand dan jembatan Catalunya dan Montreal; Miami memakai kota OSM; Hungaroring memakai kota OSM Mogyoród menggantikan desa buatan; papan Spielberg dan Zandvoort tidak lagi memakai TELEMETRY LAB; stand Austin di tikungan 12.
+- Dihapus karena tidak bersumber: grandstand K Shanghai (PR #99), blok Turn 11 Austin (PR #102).
+- Kegagalan bersama di luar file venue, sudah ada di `main` dan tidak diperbaiki: verge track-group di Shanghai 918 m dan Spa 6711 m; `riviera/world/city.js` melempar error di Mexico City dan Zandvoort, sehingga kota OSM belum bisa dipakai di sana.
+- Teks ERA COMPARE, WORLD ATLAS, TELEMETRY LAB, RACE RADIO di papan pagar bersama (`nightflight-barriers.ts`, `nightflight-scenery.ts`) masih tampil di semua sirkuit. Melanggar aturan papan panduan. Belum diubah karena kode bersama.
+- Belum terverifikasi: penempatan Mogyoród dan Miami (tinggi rumah ditebak skrip), landmark Baku, filler Las Vegas (belum terlihat di foto versi akhir), banteng dan stand T3 Spielberg (tidak terlihat di Chase atau Heli), `measure` untuk Spa dan Las Vegas (hang di sandbox). Monaco tidak diubah karena menjadi acuan.
+- Belum ada deploy untuk batch ini.

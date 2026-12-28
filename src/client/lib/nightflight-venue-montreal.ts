@@ -1,27 +1,24 @@
 import * as THREE from "three";
-import { makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
+import { cutaway, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
 // ============================================================================
-// Circuit Gilles-Villeneuve, Montreal (2026 round 5). Notre-Dame island, built up for Expo 67, in Parc Jean-Drapeau.
-// Signature features (sourced: en.wikipedia.org/wiki/Circuit_Gilles_Villeneuve unless marked):
-// 1. Wall of Champions: outside wall at the exit of the final chicane, Turn 14, with Turns 12 and 13 before it, just
-//    before the start/finish straight. Named after the 1999 race, when three former world champions hit it.
-//    Ours: the concrete wall and its stripe panel, 2.4 m behind the barrier. No text on it: no source for any slogan.
-// 2. L'Epingle: Turn 10, a 180-degree hairpin, the slowest corner (apex speed 60 km/h in the 2026 data, ours to check).
-//    Ours: the stand on the outside of the hairpin.
-// 3. Bassin Olympique: rectangular basin built for the 1976 Olympic rowing and canoeing; the track runs alongside it
-//    from the hairpin until past the pit area. Ours: the water sheet inside the loop, dug 1.6 m below the track.
-// 4. Biosphere: geodesic dome, 76 m across and 62 m high, three-quarter sphere, built as the US pavilion for Expo 67,
-//    now on Saint Helen's Island (en.wikipedia.org/wiki/Montreal_Biosphere). Ours: its place to the west, across the water.
-// Context: downtown skyline about 3 km to the west (ours, not sourced).
-// Daylight only: no night lamps are built (ours).
-// Layout 2026: corners and straights come from kit.circuit. Nothing is in fixed world coordinates.
-// Behind the barrier every 500 m: stand at Turn 2, trees along Turns 3 to 12, the stand at the hairpin, the straight stands,
-// the Wall and the pit garages (ours). Pictures: see the PR.
+// Circuit Gilles-Villeneuve, Montreal. Notre-Dame island in the Saint Lawrence, inside Parc Jean-Drapeau.
+// What makes it Montreal: a loop round the flat rowing lake built for 1976, concrete walls with no run-off, the
+// slow hairpin (L'Epingle) on the far side, the last chicane with the Wall of Champions and its striped panel, the Biosphere dome on the island to the west, and downtown towers across the river.
+// Daylight only (16:00 start): no night lamps are built.
+// Layout 2026: corners and straights come from kit.circuit. The hairpin is the slowest apex, the Wall the last chicane
+// before the line. Nothing is in fixed world coordinates.
+// Sources: en.wikipedia.org/wiki/Circuit_Gilles_Villeneuve (read in part) and formula1.com/en/racing/2026/Canada.html.
+// Features and where they stand: Pont de la Concorde, a bridge the road runs under before Turn 8 (Wikipedia); L'Epingle,
+// the Turn 10 hairpin, with a grandstand on its outside (F1: grandstands 15, 21 and 24 surround the hairpin); the Olympic
+// Basin, the 1976 rowing basin alongside the track from the hairpin (Wikipedia), drawn as the lake; the Wall of Champions at
+// Turn 14 (both sources); the Biosphere, an Expo 67 remnant next to the circuit (Wikipedia; its exact spot is
+// the first land on that bearing, not a checked position); the downtown skyline is not sourced, so it is a question.
+// The 76 m diameter and 62 m height follow en.wikipedia.org/wiki/Montreal_Biosphere.
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -90,10 +87,10 @@ export const montreal: Venue = {
     }
     return h + (Math.min(h, flat) - h) * smooth(260, 900, d);
   },
-  // Young broadleaf and conifer strips round the island edge; the open ground by the track and the lake stay clear
+  // Leafy strips from about 14 m out from the centreline; the lake inside the loop stays clear. The lake shore inside the loop stays open grass: the engine keeps trees back from the waterDeg shore line
   woods: (x, z, d, circuit) => {
     if (inside(lakeOf(circuit).poly, x, z)) return { wood: 0, conifer: 0 };
-    return { wood: smooth(120, 240, d + (fbm(x / 140 + 5, z / 140) - 0.5) * 120), conifer: 0.3 };
+    return { wood: smooth(14, 50, d + (fbm(x / 140 + 5, z / 140) - 0.5) * 30), conifer: 0.3 }; // leafy right behind the barrier (F1: "leafy setting")
   },
   build: buildMontreal,
 };
@@ -195,6 +192,21 @@ function buildMontreal(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(12, 6.5, 9, 0, 3.25, 0), white, garages, arch);
   instance(makeBox(12.8, 0.6, 9.6, 0, 6.8, 0), dark, garages, arch);
   instance(makeBox(10, 3.2, 0.2, 0, 1.6, 4.52), steel, garages, arch);
+
+  // --- Pont de la Concorde: the road runs under a bridge just before Turn 8 (Wikipedia: Turn 8 is "after the bridge underpass") ---
+  {
+    const bu = 0.425, fr = frame(bu), i = Math.round(bu * n) % n, lw = sides[0].wall[i] + 1.6, rw = sides[1].wall[i] + 1.6;
+    const yaw = Math.atan2(fr.tangent[0], fr.tangent[2]), deckY = fr.pos[1] + 7.7;
+    const deckMat = cutaway(std(0xcfd2d5, 0.75)); // see-through when the helicopter flies over it
+    for (const s of [-lw, rw]) {
+      const x = fr.pos[0] + fr.right[0] * s, z = fr.pos[2] + fr.right[2] * s, base = ground(x, z).h - 0.5, top = deckY - 1.2;
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, top - base, 2.4), concrete);
+      pillar.position.set(x, (base + top) / 2, z); pillar.rotation.y = yaw; arch.add(pillar);
+    }
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(lw + rw + 1.6, 2.4, 2.4), deckMat);
+    deck.position.set(fr.pos[0] + fr.right[0] * (rw - lw) / 2, deckY, fr.pos[2] + fr.right[2] * (rw - lw) / 2);
+    deck.rotation.y = yaw; arch.add(deck);
+  }
 
   // --- Hairpin: a small stand on the outside of L'Epingle ---
   if (Number.isFinite(A.hairpin)) stand(A.hairpin, outward(A.hairpin), 18, 50, 8, false);

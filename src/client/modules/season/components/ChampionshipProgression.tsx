@@ -19,6 +19,7 @@ import type { ECharts, EChartsOption } from "@/lib/echarts";
 import { useIsMobile, usePrefersReducedMotion } from "@/hooks/useViewport";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataTable } from "@/components/ui/data-table";
+import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { explainDriverStandings } from "@/components/charts/chart-explain";
@@ -1742,6 +1743,8 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
               <h2 className="font-display text-base font-bold tracking-tight text-white">
                 {t("season.champ.title", locale)}
               </h2>
+              <DataOriginBadge origin="official" />
+              <DataOriginBadge origin="calculated" />
             </div>
             <p className="text-xs text-zinc-400">
               {isMobile

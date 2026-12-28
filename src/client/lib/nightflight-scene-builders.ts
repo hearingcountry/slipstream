@@ -672,6 +672,12 @@ export function buildTrackMeshes(circuit: BuiltCircuit3D, sc: Scenery): BuiltTra
       rough = 0.95 - 0.14 * rubber;
       bump = a1 * 0.007 * (1.0 - smoothstep(8.0, 45.0, dist));
 
+      // Near the camera the aggregate shows: fine stones and sand grain, gone by 30 m so the far road stays calm
+      float near = 1.0 - smoothstep(6.0, 30.0, dist);
+      float grain = texture2D(tNoise, p / 0.42).r - 0.5, stone = texture2D(tNoise, p / 0.17 + 0.21).g - 0.5;
+      col *= 1.0 + near * (0.32 * grain + 0.22 * stone) * (1.0 - 0.5 * rubber);
+      rough += near * 0.06 * stone;
+
       float sg = s > uLen * 0.5 ? s - uLen : s, wear = 0.5 + 0.5 * smoothstep(0.3, 0.62, a1 * 0.4 + mid.g * 0.6 + 0.1 - 0.35 * rubber), paint = 0.0; // metres past the line
       if (uStreet > 0.5) {
         float hm = floor(s / 27.0), m1 = hash21(vec2(hm, 6.1)), m2 = hash21(vec2(hm, 9.4)), rd = length(vec2(s - (hm + 0.3 + 0.4 * m1) * 27.0, l - (m2 - 0.5) * uHalf * 1.35)), lidOn = step(0.62, hash21(vec2(hm, 2.2)));

@@ -18,6 +18,8 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // Sourced features, each next to its named corner: the overpass (turns 1-18, figure-eight), Degner (8-9), Hairpin (11),
 // Spoon (13-14), Dunlop (7), 130R (15), and the Casio triangle (16-18, the last corner before the pit straight). The
 // stands on Dunlop, 130R and the Casio triangle are new in this pass; the source names the corner, not the stand.
+// Additional references: global.honda.com (Degner), Motorsport Magazine (Hairpin),
+// autosport.com/location/suzuka (Spoon and Casio), pref.mie.lg.jp (Motopia park).
 // UNCONFIRMED, placed by eye: the Ferris wheel (the Wikipedia article mentions one only in a video game), the main
 // grandstand and the pit building. Kept by the owner's decision, not source-checked.
 // ============================================================================

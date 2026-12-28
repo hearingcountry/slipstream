@@ -315,6 +315,7 @@ export function SeasonOverviewPage() {
 
         {/* Tab 2: Teammate H2H + 100% Reliability + Power Unit Battle */}
         <TabsContent value="teams" className="space-y-8">
+          <RevealGate year={activeYear} round={latestRound}>
           <TeammateH2HSection
             year={activeYear}
             teammateH2H={overview.teammateH2H}
@@ -322,10 +323,12 @@ export function SeasonOverviewPage() {
             entrants={overview.entrants}
           />
           <PowerUnitBattlePanel overview={overview} />
+          </RevealGate>
         </TabsContent>
 
         {/* Tab 3: DHL Pit Stop Lab */}
         <TabsContent value="pitstops">
+          <RevealGate year={activeYear} round={latestRound}>
           <DhlPitStopAnalytics
             year={activeYear}
             races={overview.races}
@@ -334,6 +337,7 @@ export function SeasonOverviewPage() {
             dhlPitStops={dhlPitStops}
             pitStopsLoading={pitStopsLoading}
           />
+          </RevealGate>
         </TabsContent>
 
         {/* Tab 4: Calendar & Circuit Blueprints */}

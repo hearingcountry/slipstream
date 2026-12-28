@@ -30,6 +30,7 @@ import type {
 import { getConstructorColor, hasLapData, MINI_SECTOR_COLORS } from "@shared/f1-constants";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DataOriginBadge } from "@/components/ui/data-origin-badge";
 import { DataTable } from "@/components/ui/data-table";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -915,6 +916,7 @@ export function ClassificationPanel({
             <div className="flex flex-wrap items-center gap-2">
               <Trophy className="h-4 w-4 text-amber-400" />
               <CardTitle>{t("race.officialWeekend", locale)}</CardTitle>
+              <DataOriginBadge origin="official" />
               {hasAnyMiniSectors && (
                 <Badge
                   variant="outline"
@@ -923,6 +925,7 @@ export function ClassificationPanel({
                   {t("race.bestIn24", locale)}
                 </Badge>
               )}
+              {(hasAnyMiniSectors || hasAnyIdealLap) && <DataOriginBadge origin="calculated" />}
             </div>
             <CardDescription>
               {t("race.officialResults", locale)}{hasLapData(year) && t("race.stripNote", locale)}

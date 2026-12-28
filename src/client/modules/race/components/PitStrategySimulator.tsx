@@ -40,6 +40,7 @@ import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
 import { SimpleTooltip } from "@/components/ui/tooltip";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
 import { cn } from "@/lib/utils";
@@ -1353,7 +1354,7 @@ export function PitStrategySimulator({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         <span className="font-display text-xs font-semibold text-white">
-                          {t("sim.stint", locale, { n: idx + 1 })}
+                          <GlossaryTerm term="Stint">{t("sim.stint", locale, { n: idx + 1 })}</GlossaryTerm>
                         </span>
                         <span className="font-mono text-xs text-zinc-400 tabular-nums">
                           L{st.startLap}–L{st.endLap} ({stintLen}L)
@@ -1637,7 +1638,7 @@ export function PitStrategySimulator({
               </div>
               <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.06] px-2 py-1.5 text-center">
                 <div className="text-xs font-semibold text-amber-300">
-                  VSC
+                  <GlossaryTerm term="VSC" />
                 </div>
                 <div className="font-mono text-sm font-bold text-white tabular-nums">
                   {formatNumber(paceModel.pitLossVSC, 1, locale)}s

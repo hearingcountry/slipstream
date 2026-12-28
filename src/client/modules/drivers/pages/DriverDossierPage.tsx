@@ -46,6 +46,7 @@ import { Combobox } from "@/components/ui/combobox";
 import type { SelectOption } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { formatNumber, intlLocale, t, type Locale, type MessageKey } from "@/lib/i18n";
 import {
   escapeHtml,
   formatCountryName,
@@ -112,6 +113,7 @@ function CareerStatTile({
   decimals = 0,
   highlight = false,
   accentColor,
+  locale,
 }: {
   label: string;
   value: number | null;
@@ -119,6 +121,7 @@ function CareerStatTile({
   decimals?: number;
   highlight?: boolean;
   accentColor?: string;
+  locale: Locale;
 }) {
   return (
     <div
@@ -147,7 +150,7 @@ function CareerStatTile({
         {value != null && Number.isFinite(value) ? (
           <NumberFlow
             value={value}
-            locales="en-US"
+            locales={intlLocale(locale)}
             prefix={prefix}
             format={{
               maximumFractionDigits: decimals,
@@ -172,6 +175,7 @@ export function DriverDossierPage() {
   const selectedSeason = useSlipstreamStore((s) => s.selectedSeason);
   const setSeason = useSlipstreamStore((s) => s.setSeason);
   const setRound = useSlipstreamStore((s) => s.setRound);
+  const locale = useSlipstreamStore((s) => s.language);
 
   const [dossier, setDossier] = useState<DriverDossierResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -367,7 +371,7 @@ export function DriverDossierPage() {
             <div style="min-width:215px">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(255,255,255,0.08);">
                 <span style="font-family:'Chakra Petch',sans-serif;font-size:12px;font-weight:700;color:#fff;">
-                  ${s.seasonYear} Season
+                  ${t("dossier.season", locale, { year: s.seasonYear })}
                 </span>
                 <span style="font-family:'Chakra Petch',sans-serif;font-size:11px;font-weight:700;color:${s.finalPosition === 1 ? "#FACC15" : col};">
                   WDC ${rankLabel}
@@ -378,14 +382,14 @@ export function DriverDossierPage() {
                 <span>${escapeHtml(s.teamName)}</span>
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-family:'Chakra Petch',sans-serif;font-size:11px;font-variant-numeric:tabular-nums;">
-                <span style="color:#94a3b8;">Points</span>
-                <span style="text-align:right;font-weight:700;color:#fff;">${formatPointsValue(s.points)}</span>
-                <span style="color:#94a3b8;">Wins / Podiums</span>
+                <span style="color:#94a3b8;">${t("dossier.stat.points", locale)}</span>
+                <span style="text-align:right;font-weight:700;color:#fff;">${formatPointsValue(s.points, locale)}</span>
+                <span style="color:#94a3b8;">${t("dossier.tip.wins", locale)}</span>
                 <span style="text-align:right;color:#e4e4e7;">${s.wins} / ${s.podiums}</span>
-                <span style="color:#94a3b8;">Poles / FL</span>
+                <span style="color:#94a3b8;">${t("dossier.tip.poles", locale)}</span>
                 <span style="text-align:right;color:#e4e4e7;">${s.poles} / ${s.fastestLaps}</span>
-                <span style="color:#94a3b8;">Avg Quali / Fin</span>
-                <span style="text-align:right;color:#e4e4e7;">${s.avgQualiPos != null ? `P${s.avgQualiPos.toFixed(1)}` : "—"} / ${s.avgFinishPos != null ? `P${s.avgFinishPos.toFixed(1)}` : "—"}</span>
+                <span style="color:#94a3b8;">${t("dossier.tip.avg", locale)}</span>
+                <span style="text-align:right;color:#e4e4e7;">${s.avgQualiPos != null ? `P${formatNumber(s.avgQualiPos, 1, locale)}` : "—"} / ${s.avgFinishPos != null ? `P${formatNumber(s.avgFinishPos, 1, locale)}` : "—"}</span>
               </div>
             </div>
           `;
@@ -404,7 +408,7 @@ export function DriverDossierPage() {
       yAxis: [
         {
           type: "value",
-          name: "Points",
+          name: t("dossier.trajectory.axisPoints", locale),
           min: 0,
           nameTextStyle: {
             color: "#8b93a7",
@@ -415,7 +419,7 @@ export function DriverDossierPage() {
         },
         {
           type: "value",
-          name: "WDC Pos",
+          name: t("dossier.trajectory.axisWdc", locale),
           inverse: true,
           min: 1,
           max: posAxisMax,
@@ -456,7 +460,7 @@ export function DriverDossierPage() {
             fontSize: 10,
             fontWeight: 700,
             formatter: (p: { value?: unknown }) =>
-              typeof p.value === "number" && p.value > 0 ? formatPointsValue(p.value) : "",
+              typeof p.value === "number" && p.value > 0 ? formatPointsValue(p.value, locale) : "",
           },
         },
         {
@@ -493,7 +497,7 @@ export function DriverDossierPage() {
         },
       ],
     };
-  }, [isMobile, prefersReducedMotion, seasonsAsc]);
+  }, [isMobile, locale, prefersReducedMotion, seasonsAsc]);
 
   const filteredCircuits = useMemo<CircuitMasteryRow[]>(() => {
     const all = [...(dossier?.circuitStats ?? [])].sort((a, b) => b.totalPoints - a.totalPoints);
@@ -530,7 +534,7 @@ export function DriverDossierPage() {
       {
         id: "circuitName",
         accessorKey: "circuitName",
-        header: "Circuit",
+        header: t("dossier.col.circuit", locale),
         cell: ({ row }) => {
           const c = row.original;
           return (
@@ -539,7 +543,7 @@ export function DriverDossierPage() {
                 {c.circuitName}
               </div>
               <div className="font-mono text-xs text-zinc-500">
-                Latest: {c.latestYear} R{String(c.latestRound).padStart(2, "0")}
+                {t("dossier.col.latest", locale, { year: c.latestYear, round: String(c.latestRound).padStart(2, "0") })}
               </div>
             </div>
           );
@@ -548,7 +552,7 @@ export function DriverDossierPage() {
       {
         id: "starts",
         accessorKey: "starts",
-        header: "Starts",
+        header: t("dossier.stat.starts", locale),
         cell: ({ row }) => (
           <span className="font-mono tabular-nums text-zinc-300">
             {row.original.starts}
@@ -558,7 +562,7 @@ export function DriverDossierPage() {
       {
         id: "wins",
         accessorKey: "wins",
-        header: "Wins",
+        header: t("dossier.stat.wins", locale),
         cell: ({ row }) => {
           const w = row.original.wins;
           return w > 0 ? (
@@ -574,7 +578,7 @@ export function DriverDossierPage() {
       {
         id: "podiums",
         accessorKey: "podiums",
-        header: "Podiums",
+        header: t("dossier.stat.podiums", locale),
         cell: ({ row }) => {
           const p = row.original.podiums;
           return (
@@ -592,7 +596,7 @@ export function DriverDossierPage() {
       {
         id: "poles",
         accessorKey: "poles",
-        header: "Poles",
+        header: t("dossier.stat.poles", locale),
         cell: ({ row }) => {
           const p = row.original.poles;
           return p > 0 ? (
@@ -607,7 +611,7 @@ export function DriverDossierPage() {
       {
         id: "bestFinish",
         accessorFn: (row) => row.bestFinish ?? 999,
-        header: "Best Finish",
+        header: t("dossier.col.bestFinish", locale),
         cell: ({ row }) => {
           const bf = row.original.bestFinish;
           if (bf == null) return <span className="font-mono text-zinc-600">—</span>;
@@ -626,12 +630,12 @@ export function DriverDossierPage() {
       {
         id: "avgFinish",
         accessorFn: (row) => row.avgFinish ?? 999,
-        header: "Avg Finish",
+        header: t("dossier.col.avgFinish", locale),
         cell: ({ row }) => {
           const af = row.original.avgFinish;
           return af != null ? (
             <span className="font-mono tabular-nums text-zinc-200">
-              P{af.toFixed(2)}
+              P{formatNumber(af, 2, locale)}
             </span>
           ) : (
             <span className="font-mono text-zinc-600">—</span>
@@ -641,7 +645,7 @@ export function DriverDossierPage() {
       {
         id: "totalPoints",
         accessorKey: "totalPoints",
-        header: "Total Points",
+        header: t("dossier.col.totalPoints", locale),
         cell: ({ row }) => {
           const pts = row.original.totalPoints;
           const pct =
@@ -651,7 +655,7 @@ export function DriverDossierPage() {
           return (
             <div className="flex items-center gap-2.5 min-w-[110px]">
               <span className="w-11 font-mono font-bold tabular-nums text-white">
-                {formatPointsValue(pts)}
+                {formatPointsValue(pts, locale)}
               </span>
               <div className="hidden h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.06] sm:block">
                 <div
@@ -680,7 +684,7 @@ export function DriverDossierPage() {
         ),
       },
     ],
-    [accentColor, maxCircuitPoints],
+    [accentColor, locale, maxCircuitPoints],
   );
 
   // Loading state
@@ -712,12 +716,12 @@ export function DriverDossierPage() {
             </div>
             <div className="space-y-1.5">
               <h1 className="font-display text-xl font-bold text-white">
-                {isNotFound ? "Driver Dossier Not Found" : "Unable to Load Driver Dossier"}
+                {isNotFound ? t("dossier.notFound.title", locale) : t("dossier.error.title", locale)}
               </h1>
               <p className="max-w-md text-xs text-zinc-400">
                 {isNotFound
-                  ? `There is no driver with the ID "${driverId}".`
-                  : error ?? "An unexpected error occurred while fetching driver career statistics."}
+                  ? t("dossier.notFound.body", locale, { id: driverId })
+                  : error ?? t("dossier.error.body", locale)}
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -729,7 +733,7 @@ export function DriverDossierPage() {
                   onClick={() => setRetryCount((c) => c + 1)}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Retry
+                  {t("dossier.retry", locale)}
                 </Button>
               )}
               <Link
@@ -737,14 +741,14 @@ export function DriverDossierPage() {
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/12 bg-surface-raised px-3 text-xs font-medium text-zinc-200 transition hover:border-white/25 hover:text-white"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                {selectedSeason} Season
+                {t("dossier.season", locale, { year: selectedSeason })}
               </Link>
               <Link
                 to="/compare"
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand px-3 text-xs font-medium text-white transition hover:bg-[#ff1e17]"
               >
                 <GitCompareArrows className="h-3.5 w-3.5" />
-                Open Era Compare
+                {t("dossier.eraCompare", locale)}
               </Link>
             </div>
           </CardContent>
@@ -754,35 +758,46 @@ export function DriverDossierPage() {
   }
 
   const { driver, careerTotals } = dossier;
-  const countryName = formatCountryName(driver.nationalityCountryId);
-  const dobInfo = formatDateOfBirth(driver.dateOfBirth);
+  const countryName = formatCountryName(driver.nationalityCountryId, locale);
+  const dobInfo = formatDateOfBirth(driver.dateOfBirth, locale);
   const isCurrent = latestSeason != null && latestSeason.seasonYear >= new Date().getUTCFullYear();
   const firstYear = seasonsAsc[0]?.seasonYear;
   const lastYear = latestSeason?.seasonYear;
   const careerTotalsLabel =
     firstYear != null && lastYear != null
       ? firstYear === lastYear
-        ? `Career totals (${firstYear} season)`
-        : `Career totals (${firstYear}–${lastYear})`
-      : "Career totals";
-  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+        ? t("dossier.totals.single", locale, { year: firstYear })
+        : t("dossier.totals.range", locale, { from: firstYear, to: lastYear })
+      : t("dossier.totals", locale);
+  const plural = (n: number, key: string) => t(`${key}.${n === 1 ? "one" : "other"}` as MessageKey, locale, { n });
   const careerSummary = (() => {
     const first = driver.fullName.split(" ").slice(-1)[0];
     const parts: string[] = [];
     if (careerTotals.championships > 0)
-      parts.push(plural(careerTotals.championships, "world title"));
-    parts.push(plural(careerTotals.wins, "win"));
-    parts.push(plural(careerTotals.podiums, "podium"));
+      parts.push(plural(careerTotals.championships, "dossier.summary.titles"));
+    parts.push(plural(careerTotals.wins, "dossier.summary.wins"));
+    parts.push(plural(careerTotals.podiums, "dossier.summary.podiums"));
     const span =
       careerTotals.seasonsSynced === 1
-        ? "in the one season we have"
-        : `across the ${careerTotals.seasonsSynced} seasons we have`;
+        ? t("dossier.summary.span.one", locale)
+        : t("dossier.summary.span.other", locale, { n: careerTotals.seasonsSynced });
     const now = latestSeason
-      ? ` In ${latestSeason.seasonYear} ${first} ${isCurrent ? "drives" : "drove"} for ${latestSeason.teamName}${
-          latestSeason.finalPosition ? ` and finished P${latestSeason.finalPosition} in the championship` : ""
-        }.`
+      ? t(isCurrent ? "dossier.summary.now.current" : "dossier.summary.now.past", locale, {
+          year: latestSeason.seasonYear,
+          name: first,
+          team: latestSeason.teamName,
+          finish: latestSeason.finalPosition ? t("dossier.summary.finish", locale, { pos: latestSeason.finalPosition }) : "",
+        })
       : "";
-    return `${first} has ${parts.slice(0, -1).join(", ")}${parts.length > 1 ? " and " : ""}${parts[parts.length - 1]} from ${plural(careerTotals.starts, "start")} ${span}.${now}`;
+    const list = parts.length > 1
+      ? `${parts.slice(0, -1).join(", ")}${t("dossier.summary.and", locale)}${parts[parts.length - 1]}`
+      : parts[0];
+    return t("dossier.summary.intro", locale, {
+      name: first,
+      stats: list,
+      starts: plural(careerTotals.starts, "dossier.summary.starts"),
+      span,
+    }) + now;
   })();
   const circuitsWonCount = dossier.circuitStats.filter((c) => c.wins > 0).length;
 
@@ -811,19 +826,19 @@ export function DriverDossierPage() {
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-surface-raised px-2.5 py-1 text-zinc-300 transition hover:border-white/20 hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>{latestSeason?.seasonYear ?? selectedSeason} Season</span>
+            <span>{t("dossier.season", locale, { year: latestSeason?.seasonYear ?? selectedSeason })}</span>
           </Link>
           <span className="text-zinc-600">/</span>
           <span className="font-mono text-xs text-zinc-400">
-            Driver profile · {driver.code}
+            {t("dossier.profile", locale, { code: driver.code })}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {driverSwitchOptions.length > 0 && (
             <Combobox
-              ariaLabel="Switch driver dossier"
-              searchPlaceholder="Search drivers"
+              ariaLabel={t("dossier.switch", locale)}
+              searchPlaceholder={t("dossier.searchDrivers", locale)}
               value={driver.driverId}
               onValueChange={handleQuickSwitchDriver}
               options={driverSwitchOptions}
@@ -833,7 +848,7 @@ export function DriverDossierPage() {
           {firstYear != null && lastYear != null && (
             <Badge variant="mono" className="text-xs">
               {firstYear === lastYear ? firstYear : `${firstYear}–${lastYear}`} ·{" "}
-              {plural(careerTotals.seasonsSynced, "season")}
+              {plural(careerTotals.seasonsSynced, "dossier.seasonCount")}
             </Badge>
           )}
         </div>
@@ -858,7 +873,7 @@ export function DriverDossierPage() {
 
         {teamPhoto && latestSeason && (
           <img src={teamPhoto.large} srcSet={`${teamPhoto.small} 640w, ${teamPhoto.large} 1280w`} sizes="100vw"
-            alt={`${latestSeason.teamName}, ${latestSeason.seasonYear} season`} className="aspect-video w-full object-cover sm:aspect-auto sm:h-64" />
+            alt={t("dossier.photo.alt", locale, { team: latestSeason.teamName, year: latestSeason.seasonYear })} className="aspect-video w-full object-cover sm:aspect-auto sm:h-64" />
         )}
 
         <CardContent className="relative space-y-5 p-4 sm:p-6">
@@ -880,7 +895,7 @@ export function DriverDossierPage() {
                 />
                 {careerTotals.championships > 0 && (
                   <span
-                    title={`${careerTotals.championships}x World Drivers' Champion (seasons in our data)`}
+                    title={t("dossier.champion.title", locale, { n: careerTotals.championships })}
                     className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full border border-amber-400/50 bg-[#15120a] text-amber-400 shadow-lg"
                   >
                     <Crown className="h-3.5 w-3.5" />
@@ -932,7 +947,7 @@ export function DriverDossierPage() {
                     <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums">
                       <Calendar className="h-3.5 w-3.5 text-zinc-500" />
                       {dobInfo.formatted}
-                      {isCurrent && dobInfo.age != null ? ` (Age ${dobInfo.age})` : ""}
+                      {isCurrent && dobInfo.age != null ? t("dossier.age", locale, { n: dobInfo.age }) : ""}
                     </span>
                   )}
                 </div>
@@ -965,7 +980,7 @@ export function DriverDossierPage() {
               >
                 <GitCompareArrows className="h-4 w-4" />
                 <span>
-                  {seasonsAsc.length >= 2 ? "Compare Seasons" : "Compare Driver"}
+                  {seasonsAsc.length >= 2 ? t("dossier.compareSeasons", locale) : t("dossier.compareDriver", locale)}
                 </span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
@@ -975,7 +990,7 @@ export function DriverDossierPage() {
                   className="inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-white/15 bg-surface-raised px-4 text-xs font-semibold text-zinc-100 hover:border-white/30 hover:text-white"
                 >
                   <Radio className="h-4 w-4" />
-                  Team radio
+                  {t("dossier.radio", locale)}
                 </Link>
               )}
               <FollowDriverButton driverId={driver.driverId} />
@@ -992,27 +1007,31 @@ export function DriverDossierPage() {
             <NumberFlowGroup>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
                 <CareerStatTile
-                  label="Championships"
+                  label={t("dossier.stat.titles", locale)}
+                  locale={locale}
                   value={careerTotals.championships}
                   highlight={careerTotals.championships > 0}
                   accentColor="#FACC15"
                 />
                 <CareerStatTile
-                  label="Wins"
+                  label={t("dossier.stat.wins", locale)}
+                  locale={locale}
                   value={careerTotals.wins}
                   highlight={careerTotals.wins > 0}
                   accentColor={accentColor}
                 />
-                <CareerStatTile label="Podiums" value={careerTotals.podiums} />
-                <CareerStatTile label="Poles" value={careerTotals.poles} />
+                <CareerStatTile label={t("dossier.stat.podiums", locale)} locale={locale} value={careerTotals.podiums} />
+                <CareerStatTile label={t("dossier.stat.poles", locale)} locale={locale} value={careerTotals.poles} />
                 <CareerStatTile
-                  label="Points"
+                  label={t("dossier.stat.points", locale)}
+                  locale={locale}
                   value={careerTotals.points}
                   decimals={1}
                 />
-                <CareerStatTile label="Starts" value={careerTotals.starts} />
+                <CareerStatTile label={t("dossier.stat.starts", locale)} locale={locale} value={careerTotals.starts} />
                 <CareerStatTile
-                  label="Best WDC"
+                  label={t("dossier.stat.bestWdc", locale)}
+                  locale={locale}
                   value={careerTotals.bestChampionshipPos}
                   prefix="P"
                   highlight={careerTotals.bestChampionshipPos === 1}
@@ -1025,30 +1044,30 @@ export function DriverDossierPage() {
           {/* Compact Secondary Telemetry Averages */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-white/[0.06] pt-3 font-mono text-xs tabular-nums text-zinc-400">
             <span>
-              Fastest Laps:{" "}
+              {t("dossier.tel.fastestLaps", locale)}{" "}
               <strong className="text-zinc-200">{careerTotals.fastestLaps}</strong>
             </span>
             <span className="text-zinc-700">·</span>
             <span>
-              Avg Quali:{" "}
+              {t("dossier.tel.avgQuali", locale)}{" "}
               <strong className="text-zinc-200">
                 {careerTotals.avgQuali != null
-                  ? `P${careerTotals.avgQuali.toFixed(2)}`
+                  ? `P${formatNumber(careerTotals.avgQuali, 2, locale)}`
                   : "—"}
               </strong>
             </span>
             <span className="text-zinc-700">·</span>
             <span>
-              Avg Finish:{" "}
+              {t("dossier.tel.avgFinish", locale)}{" "}
               <strong className="text-zinc-200">
                 {careerTotals.avgFinish != null
-                  ? `P${careerTotals.avgFinish.toFixed(2)}`
+                  ? `P${formatNumber(careerTotals.avgFinish, 2, locale)}`
                   : "—"}
               </strong>
             </span>
             <span className="text-zinc-700">·</span>
             <span>
-              DNFs:{" "}
+              {t("dossier.tel.dnfs", locale)}{" "}
               <strong className="text-zinc-200">{careerTotals.dnfs}</strong>
             </span>
           </div>
@@ -1063,17 +1082,17 @@ export function DriverDossierPage() {
           <div className="flex items-center gap-2">
             <Award className="h-4 w-4 text-red-400" />
             <h2 className="font-display text-sm font-semibold tracking-tight text-zinc-100">
-              Career, season by season
+              {t("dossier.career.title", locale)}
             </h2>
           </div>
           <span className="font-mono text-xs text-zinc-500">
-            Open a season card to see that year’s championship
+            {t("dossier.career.hint", locale)}
           </span>
         </div>
 
         {hiddenSeasons > 0 && (
           <Button variant="secondary" className="min-h-12 w-full" onClick={() => setShowAllSeasons(true)}>
-            Show {hiddenSeasons} earlier seasons
+            {t("dossier.showEarlier", locale, { n: hiddenSeasons })}
           </Button>
         )}
         <div className={cn("grid gap-3", timelineGridClass)}>
@@ -1112,7 +1131,7 @@ export function DriverDossierPage() {
                           {s.seasonYear}
                         </div>
                         <div className="mt-0.5 text-xs text-zinc-500">
-                          {getEraLabel(s.seasonYear)}
+                          {getEraLabel(s.seasonYear, locale)}
                         </div>
                       </div>
                       {s.finalPosition != null && (
@@ -1147,7 +1166,7 @@ export function DriverDossierPage() {
                         </div>
                         <div className="font-mono text-xs text-zinc-500 tabular-nums">
                           {s.driverNumber != null ? `#${s.driverNumber} · ` : ""}
-                          {s.starts} starts
+                          {t("dossier.card.starts", locale, { n: s.starts })}
                         </div>
                       </div>
                     </div>
@@ -1175,9 +1194,9 @@ export function DriverDossierPage() {
                   <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-white/[0.06] pt-2.5 text-center font-mono tabular-nums">
                     <div>
                       <div className="text-xs font-bold text-white">
-                        {formatPointsValue(s.points)}
+                        {formatPointsValue(s.points, locale)}
                       </div>
-                      <div className="text-xs text-zinc-500">Pts</div>
+                      <div className="text-xs text-zinc-500">{t("dossier.card.pts", locale)}</div>
                     </div>
                     <div>
                       <div
@@ -1188,7 +1207,7 @@ export function DriverDossierPage() {
                       >
                         {s.wins}
                       </div>
-                      <div className="text-xs text-zinc-500">Wins</div>
+                      <div className="text-xs text-zinc-500">{t("dossier.stat.wins", locale)}</div>
                     </div>
                     <div>
                       <div
@@ -1199,7 +1218,7 @@ export function DriverDossierPage() {
                       >
                         {s.poles}
                       </div>
-                      <div className="text-xs text-zinc-500">Poles</div>
+                      <div className="text-xs text-zinc-500">{t("dossier.stat.poles", locale)}</div>
                     </div>
                   </div>
                 </Link>
@@ -1211,14 +1230,14 @@ export function DriverDossierPage() {
                     onClick={() => setSeason(s.seasonYear)}
                     className="inline-flex items-center gap-1 text-zinc-400 hover:text-white"
                   >
-                    <span>Season</span>
+                    <span>{t("dossier.card.season", locale)}</span>
                     <ArrowUpRight className="h-3 w-3" />
                   </Link>
                   {canQuickCompare && latestSeason && (
                     <Link
                       to={`/compare?driverA=${encodeURIComponent(driver.driverId)}&yearA=${s.seasonYear}&driverB=${encodeURIComponent(driver.driverId)}&yearB=${latestSeason.seasonYear}`}
                       className="inline-flex items-center gap-1 text-zinc-500 hover:text-red-300"
-                      title={`Compare ${s.seasonYear} vs ${latestSeason.seasonYear}`}
+                      title={t("dossier.card.compare", locale, { a: s.seasonYear, b: latestSeason.seasonYear })}
                     >
                       <GitCompareArrows className="h-3 w-3" />
                       <span>vs &apos;{String(latestSeason.seasonYear).slice(-2)}</span>
@@ -1238,10 +1257,10 @@ export function DriverDossierPage() {
           <div className="space-y-0.5">
             <CardTitle className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-400" />
-              Points and championship finish by season
+              {t("dossier.trajectory.title", locale)}
             </CardTitle>
             <CardDescription>
-              Bars show points scored each season. The line shows where they finished in the championship, so higher is better.
+              {t("dossier.trajectory.desc", locale)}
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 font-mono text-xs">
@@ -1250,11 +1269,11 @@ export function DriverDossierPage() {
                 className="inline-block h-2.5 w-2.5 rounded-sm"
                 style={{ backgroundColor: accentColor }}
               />
-              Points
+              {t("dossier.trajectory.points", locale)}
             </span>
             <span className="inline-flex items-center gap-1.5 text-amber-300">
               <span className="inline-block h-[2.5px] w-3.5 rounded-full bg-amber-400" />
-              Championship finish
+              {t("dossier.trajectory.finish", locale)}
             </span>
           </div>
         </CardHeader>
@@ -1267,7 +1286,7 @@ export function DriverDossierPage() {
             />
           ) : (
             <div className="flex h-[260px] items-center justify-center font-mono text-xs text-zinc-500">
-              No season trajectory records available.
+              {t("dossier.trajectory.empty", locale)}
             </div>
           )}
         </CardContent>
@@ -1279,18 +1298,18 @@ export function DriverDossierPage() {
           <div className="space-y-0.5">
             <CardTitle className="flex items-center gap-2">
               <MapPin className="h-4 w-4 text-red-400" />
-              Best and worst circuits
+              {t("dossier.circuits.title", locale)}
             </CardTitle>
             <CardDescription>
-              Career results by circuit, ranked by total points. Select a row to open their latest race there.
+              {t("dossier.circuits.desc", locale)}
             </CardDescription>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="mono" className="text-xs">
               <Flag className="h-3 w-3 text-zinc-400" />
-              {dossier.circuitStats.length} Circuits
-              {circuitsWonCount > 0 ? ` · ${circuitsWonCount} Won` : ""}
+              {t("dossier.circuits.count", locale, { n: dossier.circuitStats.length })}
+              {circuitsWonCount > 0 ? t("dossier.circuits.won", locale, { n: circuitsWonCount }) : ""}
             </Badge>
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
@@ -1298,8 +1317,8 @@ export function DriverDossierPage() {
                 type="search"
                 value={circuitFilter}
                 onChange={(e) => setCircuitFilter(e.target.value)}
-                placeholder="Filter circuit..."
-                aria-label="Filter circuits"
+                placeholder={t("dossier.circuits.filter", locale)}
+                aria-label={t("dossier.circuits.filterAria", locale)}
                 className="h-8 w-44 rounded-lg border border-white/10 bg-surface-raised pl-8 pr-2.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-red-500/45 focus:outline-none"
               />
             </div>
@@ -1315,14 +1334,16 @@ export function DriverDossierPage() {
             onRowClick={handleCircuitRowClick}
             emptyMessage={
               circuitFilter
-                ? `No circuits matching "${circuitFilter}".`
-                : "No circuit results recorded for this driver."
+                ? t("dossier.circuits.noMatch", locale, { q: circuitFilter })
+                : t("dossier.circuits.none", locale)
             }
           />
           {!circuitFilter.trim() && dossier.circuitStats.length > CIRCUITS_COLLAPSED && (
             <div className="mt-3 flex justify-center">
               <Button variant="secondary" size="sm" onClick={() => setShowAllCircuits((v) => !v)} aria-expanded={showAllCircuits}>
-                {showAllCircuits ? `Show top ${CIRCUITS_COLLAPSED} circuits` : `Show all ${dossier.circuitStats.length} circuits`}
+                {showAllCircuits
+                  ? t("dossier.circuits.showTop", locale, { n: CIRCUITS_COLLAPSED })
+                  : t("dossier.circuits.showAll", locale, { n: dossier.circuitStats.length })}
               </Button>
             </div>
           )}

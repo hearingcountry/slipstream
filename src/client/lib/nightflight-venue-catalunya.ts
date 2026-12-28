@@ -8,8 +8,11 @@ import { fbm, smooth } from "./nightflight-noise";
 // Circuit de Barcelona-Catalunya, Montmeló, in the hills north-east of Barcelona. The race starts at 15:00, so this
 // is a daylight build only.
 // What makes it Catalunya: a long main straight with a concrete main grandstand on one side and a long pit building
-// on the other, the wide Turn 3 and Turn 9 with open run-off (Turn 3 gets a small stand, Turn 9 an earth bank), and
+// on the other, the wide Turn 3 and Turn 9 with open run-off (Turn 3 gets a small stand, Turn 9 a turf bank), and
 // Aleppo pine over dry scrub that thins out towards the car parks.
+// Sources (en.wikipedia.org/wiki/Circuit_de_Barcelona-Catalunya, read in part): the pit straight of about 1,047 m into Turn 1 (stand, pit hall),
+// Turn 9 with its steep uphill approach and turf run-off (turf bank), the Turn 10 hairpin (stand), Turns 13-14 as a double right (stands), the start/finish line after Turns 13-14.
+// No source yet for Aleppo pine, the Serralada de la Marina ridge, or the Turn 1 stand's span: questions for the owner.
 // Layout 2026: corners and the longest straight are read from kit.circuit by number and progress. Nothing sits at a
 // fixed world coordinate, so each season's telemetry moves the scenery with the track.
 // Turn 10 was reprofiled for 2021 (a gentler left into Turn 11). The corner data decides the rest.
@@ -132,13 +135,8 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
   const concrete = new THREE.MeshStandardMaterial({ color: 0xb8b3a6, roughness: 0.92, side: THREE.DoubleSide });
   const white = new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide });
   const glass = new THREE.MeshStandardMaterial({ color: 0x2c4550, roughness: 0.15, metalness: 0.5, side: THREE.DoubleSide });
-  const earth = new THREE.MeshStandardMaterial({ color: 0x8f8457, roughness: 1, side: THREE.DoubleSide });
+  const turf = new THREE.MeshStandardMaterial({ color: 0x4a7f3a, roughness: 1, side: THREE.DoubleSide }); // artificial turf run-off, per Wikipedia
   const teal = new THREE.MeshStandardMaterial({ color: 0x1f7a78, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
-  const steel = new THREE.MeshStandardMaterial({ color: 0x586068, roughness: 0.5, metalness: 0.6 });
-  const sign = new THREE.MeshStandardMaterial({
-    map: keep(makeCanvasTex(512, 64, (ctx) => { ctx.fillStyle = "#13353a"; ctx.fillRect(0, 0, 512, 64); ctx.fillStyle = "#f3efe4"; ctx.font = "700 34px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("GRAN PREMI \u00b7 SOLANA ENERGIA", 256, 34); })),
-    roughness: 0.6,
-  });
   const SEAT = ["#a8362c", "#c9a470", "#2f4a5e", "#d9d6cc"];
   const seats = new THREE.MeshStandardMaterial({
     map: keep(makeCanvasTex(64, 256, (ctx) => {
@@ -213,21 +211,7 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
       claim(f.pos[0] + f.right[0] * pitSide * g, f.pos[2] + f.right[2] * pitSide * g, 9);
     }
 
-    // The gantry over the start line: two legs, a deep beam and a sign with an invented sponsor name
-    const sf = fine.frames[near], wid = Math.max(laneAt(near) + 8, hw + 12) + 4, inner = hw + 6, top = sf.pos[1] + 9.2, yaw = Math.atan2(sf.tangent[0], sf.tangent[2]);
-    const at = (u: number) => [sf.pos[0] + sf.right[0] * u, sf.pos[2] + sf.right[2] * u] as const; // u metres to the right of the centreline
-    const beam = (u: number, y: number, w: number, h: number, d: number, mat: THREE.Material) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat), [x, z] = at(u);
-      m.position.set(x, y, z); m.rotation.y = yaw; m.castShadow = true; arch.add(m);
-    };
-    for (const u of [pitSide * wid, -pitSide * inner]) {
-      const [x, z] = at(u), gy = ground(x, z).h;
-      beam(u, (gy + top) / 2, 1.4, top - gy, 1.4, steel);
-      claim(x, z, 4);
-    }
-    const mid2 = (pitSide * (wid - inner)) / 2, len2 = wid + inner;
-    beam(mid2, top + 0.2, len2, 1.6, 1.2, steel);
-    beam(mid2, top + 0.2, len2 * 0.62, 1.2, 1.3, sign); // the sign sits proud of the beam on both faces
+    // No start-line gantry: its grandstand-side leg stood in the verge (check-3d-clearance) and nothing sourced it
   }
 
   // The big stands round the first and last corners: Turn 1 at the end of the straight, the hairpin, and the final chicane
@@ -240,8 +224,8 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
   // Turn 3: a small stand on the outside of the wide right-hander
   if (Number.isFinite(t3)) stand(t3 - 0.01, t3 + 0.01, out3, 7, 5, false);
 
-  // Turn 9: the run-off is wide, so it gets a grass-and-earth bank instead of seats
-  if (Number.isFinite(t9)) ribbon(t9 - 0.012, t9 + 0.012, out9, (i) => front[out9 < 0 ? 0 : 1][i] + 2, [[0, 0], [6, 0.5], [10, 2.8], [14, 3.2], [20, 0]], earth);
+  // Turn 9: the run-off is wide and runs up to a bank, so it gets a turf bank instead of seats
+  if (Number.isFinite(t9)) ribbon(t9 - 0.012, t9 + 0.012, out9, (i) => front[out9 < 0 ? 0 : 1][i] + 2, [[0, 0], [6, 0.5], [10, 2.8], [14, 3.2], [20, 0]], turf);
 
   return { skip: ["pit", "stands", "masts", "bridges"] };
 }

@@ -19,6 +19,8 @@ import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 //    barrier. Source: the same NASCAR page (the esses start at Turn 3) and the F1 circuit guide (formula1.com, Turns 3-6).
 // 4. Back straight, Turn 11 to Turn 12 (about 2510 to 3694 m, 1184 m of road): a recipe G row of trees on the left.
 //    Source: the F1 circuit guide and Racefans track data place the longest straight there (search snippets).
+//    Turn 12, the slow left-hander at the end of the straight: an open stand on its outside, 16 m behind the barrier.
+//    Source: the same COTA page, "The stands at Turn 12 provide great views of the overtakes into Turn 12".
 // 5. Carousel, Turns 16 to 18 (about 4390 to 4660 m): recipe A open stand on the outside of Turn 16 (F1 guide: stands near
 //    Turns 15/16), and the Observation Tower 40 m behind the barrier, 76 m tall, shaft #9c3a2e, deck #e4e6e5.
 //    Source for the tower: Archello and COTA's site (251 ft is per Archello).
@@ -194,6 +196,10 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
   // Turn 15/16 stadium-section stands: an open stand on the outside of Turn 16, facing the carousel (stylised, ours)
   const turn16 = outside(16);
   if (Number.isFinite(A.t16) && turn16) stand(wrap(A.t16), turn16, 24, 36, 8, false);
+
+  // Turn 12 (header, feature 4): an open stand on its outside. Turn 11 block left out: its placement is unverified (guide rule 7)
+  const turn12 = outside(12);
+  if (Number.isFinite(A.t12) && turn12) stand(A.t12, turn12, 16, 40, 6, false);
 
   // Recipe E: our own boards on the whole lap, every 250 m, so that no 500 m stretch stands bare. The side with room wins.
   const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });

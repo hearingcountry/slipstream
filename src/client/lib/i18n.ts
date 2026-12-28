@@ -4,6 +4,9 @@ import { labEn, labId } from "./i18n-lab";
 import { atlasEn, atlasId } from "./i18n-atlas";
 import { compareEn, compareId } from "./i18n-compare";
 import { hudEn, hudId } from "./i18n-hud";
+import { dossierEn, dossierId } from "./i18n-dossier";
+import { ctorEn, ctorId } from "./i18n-constructors";
+import { radioEn, radioId } from "./i18n-radio";
 
 export const LOCALES = ["en", "id"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -103,6 +106,7 @@ const en = {
   "tour.entry": "In {speed} km/h",
   "tour.exit": "Out {speed} km/h",
   "tour.noSpeeds": "No entry or exit speed on the pole lap",
+  "tour.braking": "Braking starts {m} m before the apex ({driver} lap {lap})",
   "tour.direction.Left": "Left",
   "tour.direction.Right": "Right",
   "tour.direction.Chicane": "Chicane",
@@ -151,6 +155,7 @@ const en = {
   "race.sprintPasses": "Sprint Passes",
   "race.raceOvertakes": "Race Overtakes",
   "race.session": "Session",
+  "race.fpHelp": "What is FP?",
   "race.syncing": "Syncing {session}…",
   "race.telemetryLab": "Telemetry Lab",
   "race.circuit3d": "3D Circuit",
@@ -183,6 +188,7 @@ const en = {
   "story.fastest": "Fastest lap: {name}, {time}.",
   "story.wet": "Wet {noun}: rain in {pct}% of the weather readings.",
   "story.points": "Points: {list}.",
+  "story.strategy": "Strategy: {name}, {count}.",
 
   "unit.lap.one": "{n} lap",
   "unit.lap.other": "{n} laps",
@@ -192,6 +198,8 @@ const en = {
   "unit.safetyCar.other": "{n} safety cars",
   "unit.vsc.one": "{n} VSC",
   "unit.vsc.other": "{n} VSCs",
+  "unit.stop.one": "{n} pit stop",
+  "unit.stop.other": "{n} pit stops",
   "unit.redFlag.one": "{n} red flag",
   "unit.redFlag.other": "{n} red flags",
   "nav.season": "Season",
@@ -381,7 +389,6 @@ const en = {
   "season.table.completion": "Completion",
   "season.table.finished": "Finished",
   "season.table.dnf": "DNF",
-  "season.table.dsqDns": "DSQ / DNS",
   "season.table.dsqDnsTitle": "Disqualified / did not start",
   "season.pu.title": "Power Unit Manufacturer Battle",
   "season.pu.enginesTitle": "Engine manufacturers",
@@ -468,7 +475,9 @@ const en = {
   "race.lapSpan": "Lap Span",
   "race.tyreLife": "Tyre Life",
   "race.setCondition": "Set Condition",
-  "race.stintDesc": "Each bar is a stint on one tyre, ordered by finishing position. Dashed bands mark safety-car laps.",
+  "race.stintDescA": "Each bar is a ",
+  "race.stintDescMid": "stint",
+  "race.stintDescB": " on one tyre, ordered by finishing position. Dashed bands mark safety-car laps.",
   "race.noStintDesc": "Tyre compound allocations and garage runs recorded across the session.",
   "race.tyreTitle": "Tyre Strategy & Stint Timeline",
   "race.posTitle": "Lap-by-Lap Position Trace",
@@ -702,6 +711,7 @@ const en = {
   "matrix.title": "Season Results Heatmap Matrix",
   "matrix.subA": "Race classifications sorted by",
   "matrix.subB": "rank · click any tile or round header to open the Race Weekend",
+  "matrix.legend": "Tile codes:",
   "matrix.top12": "Top 12",
   "matrix.allDrivers": "All drivers ({n})",
   "matrix.legend.podium": "Podium",
@@ -995,7 +1005,9 @@ const en = {
   "pace.selected": "Selected ({n})",
   "pace.noValid": "No valid lap times match the current filter settings. Try turning off “Clean Laps Only”.",
   "pace.t2.pace": "Lap-by-Lap Pace & Stint Degradation",
-  "pace.t2.gapRace": "Gap to Reference & Pit-Window Undercut Analysis",
+  "pace.t2.gapRaceA": "Gap to Reference & Pit-Window ",
+  "pace.t2.undercutWord": "Undercut",
+  "pace.t2.gapRaceB": " Analysis",
   "pace.t2.gapOther": "Lap Delta vs Baseline",
   "pace.d2.pace": "How lap times changed through the race, with tyre type and the wear trend of each stint.",
   "pace.d2.gapRace": "Cumulative on-track gap (higher = ahead). Dashed Green / SC Pit Window lines show exactly where the reference driver rejoins traffic.",
@@ -1172,6 +1184,9 @@ const en = {
   ...atlasEn,
   ...compareEn,
   ...hudEn,
+  ...dossierEn,
+  ...ctorEn,
+  ...radioEn,
 };
 
 export type MessageKey = keyof typeof en;
@@ -1269,6 +1284,7 @@ const id: Record<MessageKey, string> = {
   "tour.entry": "Masuk {speed} km/jam",
   "tour.exit": "Keluar {speed} km/jam",
   "tour.noSpeeds": "Tidak ada kecepatan masuk dan keluar di lap pole",
+  "tour.braking": "Pengereman mulai {m} m sebelum apex ({driver} lap {lap})",
   "tour.direction.Left": "Kiri",
   "tour.direction.Right": "Kanan",
   "tour.direction.Chicane": "Chicane",
@@ -1317,6 +1333,7 @@ const id: Record<MessageKey, string> = {
   "race.sprintPasses": "Penyalipan sprint",
   "race.raceOvertakes": "Penyalipan balapan",
   "race.session": "Sesi",
+  "race.fpHelp": "Apa itu FP?",
   "race.syncing": "Memuat {session}…",
   "race.telemetryLab": "Lab telemetri",
   "race.circuit3d": "Sirkuit 3D",
@@ -1349,6 +1366,7 @@ const id: Record<MessageKey, string> = {
   "story.fastest": "Lap tercepat: {name}, {time}.",
   "story.wet": "Kondisi basah saat {noun}: hujan pada {pct}% pembacaan cuaca.",
   "story.points": "Poin: {list}.",
+  "story.strategy": "Strategi: {name}, {count}.",
 
   "unit.lap.one": "{n} lap",
   "unit.lap.other": "{n} lap",
@@ -1358,6 +1376,8 @@ const id: Record<MessageKey, string> = {
   "unit.safetyCar.other": "{n} safety car",
   "unit.vsc.one": "{n} VSC",
   "unit.vsc.other": "{n} VSC",
+  "unit.stop.one": "{n} pit stop",
+  "unit.stop.other": "{n} pit stop",
   "unit.redFlag.one": "{n} bendera merah",
   "unit.redFlag.other": "{n} bendera merah",
   "nav.season": "Musim",
@@ -1547,7 +1567,6 @@ const id: Record<MessageKey, string> = {
   "season.table.completion": "Penyelesaian",
   "season.table.finished": "Finis",
   "season.table.dnf": "DNF",
-  "season.table.dsqDns": "DSQ / DNS",
   "season.table.dsqDnsTitle": "Didiskualifikasi / tidak start",
   "season.pu.title": "Duel pabrikan power unit",
   "season.pu.enginesTitle": "Pabrikan mesin",
@@ -1634,7 +1653,9 @@ const id: Record<MessageKey, string> = {
   "race.lapSpan": "Rentang lap",
   "race.tyreLife": "Umur ban",
   "race.setCondition": "Kondisi set",
-  "race.stintDesc": "Setiap batang adalah satu stint dengan satu jenis ban, diurutkan menurut posisi finis. Pita putus-putus menandai lap safety car.",
+  "race.stintDescA": "Setiap batang adalah satu ",
+  "race.stintDescMid": "stint",
+  "race.stintDescB": " dengan satu jenis ban, diurutkan menurut posisi finis. Pita putus-putus menandai lap safety car.",
   "race.noStintDesc": "Alokasi jenis ban dan putaran garasi yang tercatat sepanjang sesi.",
   "race.tyreTitle": "Strategi ban & linimasa stint",
   "race.posTitle": "Jejak posisi lap demi lap",
@@ -1868,6 +1889,7 @@ const id: Record<MessageKey, string> = {
   "matrix.title": "Peta hasil musim",
   "matrix.subA": "Hasil balapan diurutkan menurut peringkat",
   "matrix.subB": "· klik petak atau judul putaran untuk membuka Akhir Pekan Balapan",
+  "matrix.legend": "Kode petak:",
   "matrix.top12": "12 teratas",
   "matrix.allDrivers": "Semua pembalap ({n})",
   "matrix.legend.podium": "Podium",
@@ -2161,7 +2183,9 @@ const id: Record<MessageKey, string> = {
   "pace.selected": "Terpilih ({n})",
   "pace.noValid": "Tidak ada waktu lap valid untuk filter saat ini. Coba matikan “Hanya lap bersih”.",
   "pace.t2.pace": "Ritme per lap & degradasi stint",
-  "pace.t2.gapRace": "Selisih ke acuan & analisis undercut jendela pit",
+  "pace.t2.gapRaceA": "Selisih ke acuan & analisis ",
+  "pace.t2.undercutWord": "undercut",
+  "pace.t2.gapRaceB": " jendela pit",
   "pace.t2.gapOther": "Selisih lap vs acuan",
   "pace.d2.pace": "Perubahan waktu lap sepanjang balapan, lengkap dengan jenis ban dan tren keausan tiap stint.",
   "pace.d2.gapRace": "Selisih kumulatif di lintasan (lebih tinggi = di depan). Garis putus-putus jendela pit Hijau / SC menunjukkan di mana pembalap acuan kembali ke lalu lintas.",
@@ -2338,6 +2362,9 @@ const id: Record<MessageKey, string> = {
   ...atlasId,
   ...compareId,
   ...hudId,
+  ...dossierId,
+  ...ctorId,
+  ...radioId,
 };
 
 export type MessageTable = Record<Locale, Partial<Record<MessageKey, string>>>;
@@ -2377,7 +2404,7 @@ export function compoundName(compound: string, locale: Locale = DEFAULT_LOCALE):
   return key in en ? t(key as MessageKey, locale) : compound;
 }
 
-export type CountUnit = "lap" | "place" | "safetyCar" | "vsc" | "redFlag";
+export type CountUnit = "lap" | "place" | "safetyCar" | "vsc" | "redFlag" | "stop";
 
 /** "1 lap", "2 laps": English adds an s, Indonesian keeps the word. */
 export function count(unit: CountUnit, n: number, locale: Locale = DEFAULT_LOCALE): string {

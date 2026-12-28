@@ -4,6 +4,8 @@ import { fbm, smooth } from "./nightflight-noise";
 import { makeHoardingTex } from "./nightflight-barriers";
 import { buildPeople, type Person } from "./nightflight-people";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
+import { loadMap } from "./nightflight-map";
+import { buildMapTown } from "./nightflight-town";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
@@ -20,7 +22,12 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 //     ticket guides place a trackside stand at the exit of turn 14 with a higher one on the hill behind it. Built: both stands
 //     on the outside of turn 14 and the knoll under the upper one. The exact sizes and seat colours are ours.
 //  4. Dry, dusty ground: Wikipedia says midsummer is "extremely hot and dry" and the sandy soil makes the track dusty. This is
-//     the ochre ground in SCENERY, the stubble, and the hay bales; the bales and the Mogyoród village on the rim are ours.
+//     the ochre ground in SCENERY and the stubble. The hay bales are ours, placed by eye (UNVERIFIED).
+//  5. The town: Mogyoród, the village beside the circuit, is the real map from OpenStreetMap (recipe L, `loadMap`). Houses, streets
+//     and trees are real; the house heights are guessed by the script (UNVERIFIED). An earlier village of invented houses is gone.
+// Also ours, not signature features: Recipe G tree belts on the stretches the woods do not reach (670-900, 1300-1650, 1800-1990,
+// 2100-2450, 3200-3420, 3880-3990 m); Recipe E boards on posts at 540, 1500, 2230, 3290 and 3880 m. The board texture has eight
+// panels, and this file shows only NIGHT FLIGHT and SLIPSTREAM (TELEMETRY LAB is not an allowed name, so it is not shown).
 // Layout 2026: corners are read from kit.circuit, so nothing sits in world coordinates. Sources: formula1.com circuit guide,
 // en.wikipedia.org/wiki/Hungaroring, budapest.com/en/locations/hungaroring, mercedesamgf1.com ("why hungary is the best
 // grand prix on the f1 calendar"), Motorsport Magazine (the 2003 changes).
@@ -95,6 +102,7 @@ export const hungaroring: Venue = {
     const belt = smooth(0.54, 0.62, fbm(x / 190 + 21, z / 190 + 8)) * 0.9 + smooth(260, 700, d) * 0.12;
     return { wood: clamp01(smooth(open - 4, open + 10, d + rag) * belt), conifer: smooth(0.62, 0.7, fbm(x / 220 + 3, z / 220 + 60)) * 0.5 };
   },
+  load: () => loadMap("hungaroring"), // made by: node scripts/circuit-3d.mjs map hungaroring
   build: buildHungaroring,
 };
 
@@ -187,35 +195,6 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
     instance(new THREE.PlaneGeometry(3.6, 2.2).translate(-1.9, 9.8, 0), flag, poles, arch);
   }
 
-  // --- Mogyoród on the slope: a cluster of cream houses with orange-red tile roofs round a church, high up on the rim of the bowl ---
-  {
-    const c = circuit.corners.find((k) => k.number === 6 && !k.letter), f = frame(c?.progress ?? 0.4);
-    let bx = 0, bz = 0, bh = -Infinity;
-    for (let k = 0; k < 60; k++) {
-      const side: Side = k % 2 ? 1 : -1, off = 260 + (k >> 1) * 9, x = f.pos[0] + f.right[0] * side * off, z = f.pos[2] + f.right[2] * side * off, h = ground(x, z).h;
-      if (h > bh && clear(x, z, 30)) { bh = h; bx = x; bz = z; }
-    }
-    if (bh > -Infinity) {
-      const walls: THREE.Matrix4[] = [], roofs: THREE.Matrix4[] = [], wallCol: THREE.Color[] = [];
-      const wallPal = ["#efe6cf", "#e8d9a8", "#f4efe4", "#dcc79a", "#e9d0b8"];
-      for (let i = 0; i < 70 && walls.length < 26; i++) {
-        const a = rand() * Math.PI * 2, r = 12 + Math.sqrt(rand()) * 70, x = bx + Math.cos(a) * r, z = bz + Math.sin(a) * r;
-        if (!clear(x, z, 8)) continue;
-        const sc = 0.8 + rand() * 0.55, y = ground(x, z).h - 0.3, at = facing(x, y, z, f.pos[0] - x + (rand() - 0.5) * 120, f.pos[2] - z + (rand() - 0.5) * 120, sc, sc, sc);
-        walls.push(at); roofs.push(at); wallCol.push(new THREE.Color(wallPal[Math.floor(rand() * wallPal.length)]));
-        claim(x, z, 8);
-      }
-      instance(makeBox(9, 5, 11, 0, 2.5, 0), std(0xffffff, 0.9), walls, arch, wallCol);
-      instance(new THREE.ConeGeometry(7.6, 3.2, 4).rotateY(Math.PI / 4).scale(1, 1, 1.22).translate(0, 6.6, 0), std(0xb8532f, 0.8), roofs, arch);
-      const at = facing(bx, bh - 0.3, bz, f.pos[0] - bx, f.pos[2] - bz);
-      instance(makeBox(9, 8, 16, 0, 4, 0), std(0xf0e9d6, 0.9), [at], arch);
-      instance(new THREE.ConeGeometry(7.2, 4.4, 4).rotateY(Math.PI / 4).scale(1, 1, 1.8).translate(0, 10.2, 0), std(0x8c3a28, 0.8), [at], arch);
-      instance(makeBox(4.6, 17, 4.6, 0, 8.5, 9.5), std(0xf0e9d6, 0.9), [at], arch);
-      instance(new THREE.ConeGeometry(3.4, 9, 8).translate(0, 21.5, 9.5), std(0x5a6a60, 0.5, { metalness: 0.3 }), [at], arch);
-      claim(bx, bz, 20);
-    }
-  }
-
   // --- Round hay bales left on the stubble, in short lines, on the open slopes between the track and the woods ---
   {
     const bales: THREE.Matrix4[] = [], bale = new THREE.CylinderGeometry(0.85, 0.85, 1.2, 12).rotateZ(Math.PI / 2).translate(0, 0.85, 0);
@@ -256,10 +235,11 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // --- Our own boards on posts, on the run into turn 1 and at the corners where the lap is otherwise bare ---
   {
+    // The texture has eight panels; panels 2 and 3 are NIGHT FLIGHT and SLIPSTREAM, the only names we use (TELEMETRY LAB is panel 1, so it is skipped)
     const boardMat = std(0xffffff, 0.6, { map: keep(makeHoardingTex()) }), signs: THREE.Matrix4[] = [];
-    const board = (w: number, h: number, count: number) => {
+    const board = (w: number, h: number, first: number, count: number) => {
       const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (count / 8));
+      for (let i = 0; i < uv.count; i++) uv.setX(i, first / 8 + uv.getX(i) * (count / 8));
       return g;
     };
     for (const m of [540, 1500, 2230, 3290, 3880]) {
@@ -267,13 +247,13 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
       if (clear(t.x, t.z, 4, 8)) { signs.push(facing(t.x, t.y, t.z, t.inX, t.inZ)); claim(t.x, t.z, 8); }
     }
     instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, signs, arch);
-    instance(board(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
+    instance(board(14.6, 1.2, 2, 2).translate(0, 2.6, 0), boardMat, signs, arch);
   }
 
   // --- Recipe G: belts of tall broadleaf trees close behind the barrier on stretches the woods do not reach ---
   {
     const belt: TreeSpot[] = [];
-    for (const [from, to, side] of [[670, 900, -1], [1300, 1650, 1], [2100, 2450, -1], [3200, 3420, 1], [3880, 3990, 1]] as const) {
+    for (const [from, to, side] of [[670, 900, -1], [1300, 1650, 1], [1800, 1990, -1], [2100, 2450, -1], [3200, 3420, 1], [3880, 3990, 1]] as const) {
       for (let m = from; m < to; m += 11) {
         const t = spot(m / Lm, side, 11 + rand() * 5);
         if (clear(t.x, t.z, 4, 12)) belt.push({ kind: "broadleaf", x: t.x, y: t.y - 0.15, z: t.z, height: 9 + rand() * 4, open: true });
@@ -283,10 +263,14 @@ function buildHungaroring(kit: VenueKit): ReturnType<Venue["build"]> {
     arch.add(buildForest(belt, rand, keep));
   }
 
+  // --- Recipe L: the real town round the circuit (Mogyoród and its streets, from OpenStreetMap, the `load` above). Built last, so it keeps off what is claimed.
+  // The map has no heights: the script guesses them, so the house heights are not verified
+  const town = buildMapTown(kit, { id: "hungaroring" }); // null when the map could not be loaded
+  if (town) people.push(...town.people); // guests on the balconies, drawn with the crowd below
   buildPeople(kit, people, arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
-  // Daylight race: no floodlights, and no sponsor bridges over the track
-  return { skip: ["stands", "masts", "bridges"] };
+  // Daylight race: no floodlights, and no sponsor bridges over the track. A park circuit keeps its woods
+  return { skip: town ? ["stands", "masts", "bridges", "city"] : ["stands", "masts", "bridges"], update: town?.update, planHeli: !!town };
 }

@@ -54,9 +54,17 @@ assert.equal(sc?.lap, 12);
 assert.ok(text({ ...base, bands: [{ startLap: 2, endLap: 2, status: "5" }] }).includes("1 red flag (1 lap: 2)."));
 
 // Pit stops only for the Grand Prix, fastest lap number only when the time matches.
-const pits = [{ driverSurname: "Albon", lap: 15, durationSec: 1.95 }, { driverSurname: "Hamilton", lap: 36, durationSec: 2.08 }];
+const pits = [{ driverCode: "ALB", driverSurname: "Albon", lap: 15, durationSec: 1.95 }, { driverCode: "HAM", driverSurname: "Hamilton", lap: 36, durationSec: 2.08 }];
 assert.equal(buildRaceStory({ ...base, pitStops: pits }).find((l) => l.key === "pit")?.lap, 15);
 assert.equal(buildRaceStory({ ...base, session: "Sprint", pitStops: pits }).some((l) => l.key === "pit"), false, "sprint has no DHL pit stops");
+
+// Winner's stop count from the DHL list (lap null: never a guess-game event). No stops listed for the winner, no line.
+const stops = [{ driverCode: "VER", driverSurname: "Verstappen", lap: 15, durationSec: 2.1 }, { driverCode: "VER", driverSurname: "Verstappen", lap: 36, durationSec: 2.3 }, { driverCode: "HAM", driverSurname: "Hamilton", lap: 20, durationSec: 2.0 }];
+const strategy = (i: Parameters<typeof buildRaceStory>[0], locale?: "en" | "id") => buildRaceStory(i, locale).find((l) => l.key === "strategy");
+assert.deepEqual(strategy({ ...base, pitStops: stops }), { key: "strategy", text: "Strategy: Verstappen, 2 pit stops.", lap: null }, "winner's two stops");
+assert.equal(strategy({ ...base, pitStops: [stops[2]] }), undefined, "winner with no listed stops: no line");
+assert.equal(strategy({ ...base, session: "Sprint", pitStops: stops }), undefined, "sprint: no strategy line");
+assert.equal(strategy({ ...base, pitStops: stops }, "id")?.text, "Strategi: Verstappen, 2 pit stop.", "id: strategy line");
 const fl = (laps: { driverCode: string; lap: number; position: number | null; timeSec: number | null }[]) => buildRaceStory({ ...base, laps }).find((l) => l.key === "fastest");
 assert.equal(fl([{ driverCode: "PIA", lap: 41, position: 2, timeSec: 87.335 }])?.lap, 41);
 assert.equal(fl([{ driverCode: "PIA", lap: 41, position: 2, timeSec: 88.1 }])?.lap, null);

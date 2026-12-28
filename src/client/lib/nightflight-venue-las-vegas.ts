@@ -352,14 +352,20 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // --- Filler for the rest of the lap: low blocks on both sides every ~240 m, so no stretch of outside is bare desert.
   // Generic placeholders, not copies of any real building (see the header) ---
-  for (let i = 0; i < frames.length; i += 80) {
+  // Space plots by lap distance, including the gap across the finish line.
+  const plotCount = Math.max(1, Math.round(L / 240));
+  for (let plot = 0, i = 0; plot < plotCount; plot++) {
+    const target = plot * L / plotCount;
+    while (i + 1 < frames.length && frames[i].sMeters < target) i++;
     if (wrap1(frames[i].progress - s0) <= span) continue;
     for (const k of [0, 1] as Side[]) {
       const [x, z] = off(i, k, wallAt(i, k) + 26 + rand() * 10);
-      if (!clear(x, z, 14)) continue;
-      const y = ground(x, z).h, w = 30 + rand() * 14, d = 24 + rand() * 10;
+      const w = 30 + rand() * 14, d = 24 + rand() * 10;
+      const radius = Math.hypot(w, d) / 2;
+      if (!clear(x, z, radius)) continue;
+      const y = ground(x, z).h;
       towers.volume(planBox(x, z, w, d, rotAt(i)), y - 0.5, y + 10 + rand() * 16, "grid", { tint: "#8a8478", lit: 0.35 });
-      claim(x, z, 20);
+      claim(x, z, radius);
     }
   }
 

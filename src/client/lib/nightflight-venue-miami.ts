@@ -38,8 +38,10 @@ const memo = new WeakMap<BuiltCircuit3D, Anchors>();
 function anchors(circuit: BuiltCircuit3D): Anchors {
   const hit = memo.get(circuit);
   if (hit) return hit;
+  // The back straight runs from the exit of turn 16 to the entry of turn 17 (1,172 m). straightZones picks the turn 8-11 run instead.
+  const [c16, c17] = [16, 17].map((n) => circuit.corners.find((k) => k.number === n && !k.letter));
   const longest = circuit.straightZones.reduce<BuiltCircuit3D["straightZones"][number] | null>((best, z) => (!best || z.lengthM > best.lengthM ? z : best), null);
-  const straight: [number, number] = longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN];
+  const straight: [number, number] = c16 && c17 ? [c16.exitProgress, c17.progress] : longest ? [longest.startProgress, longest.endProgress] : [NaN, NaN];
   const pit = circuit.pitLanePoints;
   let pitSide: Side = 1;
   if (pit.length > 2 && Number.isFinite(straight[0])) {

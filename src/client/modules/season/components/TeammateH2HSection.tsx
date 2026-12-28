@@ -7,6 +7,7 @@ import type { EntrantInfo, SeasonOverviewResponse, TeammateH2H } from "@shared/t
 import { getConstructorColor } from "@shared/f1-constants";
 import { Badge } from "@/components/ui/badge";
 import { DriverAvatar, TeamCarRender } from "@/components/ui/driver-avatar";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { cn } from "@/lib/utils";
 import {
   buildConstructorAssetMap,
@@ -396,7 +397,7 @@ export function TeammateH2HSection({
                   <th scope="col" className="px-3 py-2 font-medium">{t("season.table.completion", locale)}</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">{t("season.table.finished", locale)}</th>
                   <th scope="col" className="px-3 py-2 text-right font-medium">{t("season.table.dnf", locale)}</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium" title={t("season.table.dsqDnsTitle", locale)}>{t("season.table.dsqDns", locale)}</th>
+                  <th scope="col" className="px-3 py-2 text-right font-medium" title={t("season.table.dsqDnsTitle", locale)}><GlossaryTerm term="DSQ" /> / <GlossaryTerm term="DNS" /></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.05] tabular-nums">

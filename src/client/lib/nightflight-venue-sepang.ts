@@ -354,8 +354,18 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   // Oil palm estate: a grey-brown ringed trunk and a crown of nine drooping fronds
   const palmTrunk: THREE.Matrix4[] = [], palmTop: THREE.Matrix4[] = [], palmTint: THREE.Color[] = [];
   const palmTints = ["#3f6b2a", "#4d7a31", "#56803a", "#355e25", "#6a8a3c"].map((c) => new THREE.Color(c));
-  const frond = (k: number) => new THREE.BoxGeometry(1.5, 0.12, 5.2).translate(0, 0, 2.6).rotateX(0.5).rotateY((k * Math.PI * 2) / 9);
-  const palmCrown = mergeGeometries([0, 1, 2, 3, 4, 5, 6, 7, 8].map(frond));
+  // Each frond bends over a broad shoulder and tapers to a point. Four triangles
+  // keep both the arch and the centre rib visible across thousands of palms.
+  const frond = (k: number) => {
+    const leaf = new THREE.BufferGeometry();
+    leaf.setAttribute("position", new THREE.Float32BufferAttribute([
+      0, 0, 0, -0.95, -0.35, 2, 0, 0.1, 2, 0.95, -0.35, 2, 0, -2.5, 4.6,
+    ], 3));
+    leaf.setIndex([0, 1, 2, 0, 2, 3, 1, 4, 2, 2, 4, 3]);
+    leaf.computeVertexNormals();
+    return leaf.rotateY((k * Math.PI * 2) / 9);
+  };
+  const palmCrown = mergeGeometries(Array.from({ length: 9 }, (_, k) => frond(k)));
   // Planted in straight rows 9 m apart and 11 m along each row, all on one slant, with a little jitter; thinned a little
   const rowTurn = 0.42, rc = Math.cos(rowTurn), rs = Math.sin(rowTurn), midX = (minX + maxX) / 2, midZ = (minZ + maxZ) / 2, reach = circuit.bounds.radius + 300;
   for (let v = -reach; v < reach; v += 9) for (let u = -reach; u < reach; u += 11) {
@@ -368,8 +378,9 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
     palmTop.push(facing(x, y + h, z, Math.cos(a), Math.sin(a), k, k, k));
     palmTint.push(palmTints[Math.floor(rand() * palmTints.length)]);
   }
-  instance(new THREE.CylinderGeometry(0.2, 0.3, 1, 6).translate(0, 0.5, 0), std(0x7a6a52, 0.9), palmTrunk, group);
-  instance(palmCrown, std(0xffffff, 0.8), palmTop, group, palmTint);
+  // Both ends of each trunk are buried in the ground or the crown.
+  instance(new THREE.CylinderGeometry(0.2, 0.3, 1, 4, 1, true).translate(0, 0.5, 0), std(0x7a6a52, 0.9), palmTrunk, group);
+  instance(palmCrown, std(0xffffff, 0.8, { side: THREE.DoubleSide }), palmTop, group, palmTint);
 
   // Secondary forest between the estates: broadleaf crowns on straight trunks, thinned so the ground shows through
   const treeTrunk: THREE.Matrix4[] = [], treeTop: THREE.Matrix4[] = [], treeTint: THREE.Color[] = [];
@@ -380,8 +391,12 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
     treeTop.push(facing(x, y + h * 0.8, z, Math.cos(a), Math.sin(a), r, r * 0.85, r));
     treeTint.push(forestTints[Math.floor(rand() * forestTints.length)]);
   });
-  instance(new THREE.CylinderGeometry(0.22, 0.32, 1, 6).translate(0, 0.5, 0), std(0x4a3b2a, 0.9), treeTrunk, group);
-  instance(new THREE.IcosahedronGeometry(1, 1), std(0xffffff, 0.95), treeTop, group, treeTint);
+  instance(new THREE.CylinderGeometry(0.22, 0.32, 1, 4, 1, true).translate(0, 0.5, 0), std(0x4a3b2a, 0.9), treeTrunk, group);
+  // The unit sphere's positions are radial normals. Keep the soft lighting of
+  // the subdivided crowns even though the base icosahedron has flat normals.
+  const crown = new THREE.IcosahedronGeometry(1, 0);
+  crown.setAttribute("normal", crown.getAttribute("position").clone());
+  instance(crown, std(0xffffff, 0.95), treeTop, group, treeTint);
 
   // Trees are placed here, so the generic ones stay off
   return { skip: ["pit", "stands", "masts", "bridges", "city", "trees"] };

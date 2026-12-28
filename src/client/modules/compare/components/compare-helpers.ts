@@ -1,6 +1,6 @@
 import type { DriverSeasonProfile, SharedCircuitDuel } from "@shared/types";
 import { getConstructorColor } from "@shared/f1-constants";
-import { DEFAULT_LOCALE, t, type Locale, type MessageKey } from "@/lib/i18n";
+import { DEFAULT_LOCALE, intlLocale, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { localizeCountry } from "@/lib/country-name";
 import { localizeTimeText } from "@/lib/utils";
 
@@ -263,14 +263,14 @@ export function formatCountryName(countryId: string | null | undefined, locale: 
   );
 }
 
-export function formatDateOfBirth(iso: string | null | undefined): {
+export function formatDateOfBirth(iso: string | null | undefined, locale: Locale = DEFAULT_LOCALE): {
   formatted: string;
   age: number | null;
 } | null {
   if (!iso) return null;
   const d = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return { formatted: iso, age: null };
-  const formatted = d.toLocaleDateString("en-US", {
+  const formatted = d.toLocaleDateString(intlLocale(locale), {
     month: "short",
     day: "numeric",
     year: "numeric",

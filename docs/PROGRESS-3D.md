@@ -1,6 +1,6 @@
 # Kemajuan: halaman 3D circuit
 
-Terakhir diperbarui: 27 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
+Terakhir diperbarui: 28 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
 
 ## Status
 
@@ -15,7 +15,7 @@ Terakhir diperbarui: 27 Desember 2026. Cara kerja dan aturannya ada di [playbook
 Urut dari yang paling penting.
 
 - [x] **Merge PR #10.** Digabung di `e37feb2`.
-- [ ] **Detail 20 sirkuit lain di musim 2026.** Sekarang memakai pemandangan umum. Satu berkas `nightflight-venue-<nama>.ts` per sirkuit, contohnya Spa, Monaco, dan Singapura. Kerjakan tiga sekaligus.
+- [ ] **Uji visual dan clearance tiap sirkuit.** Lingkungan khusus tersedia untuk [24 entri registry](#inventaris-detail-s06-28-desember-2026). Verifikasi per sirkuit masih berjalan.
 - [x] **Raidillon di Spa**: tampilan Circuit kini mulai dari kamera rendah di belakang T2 menghadap tanjakan (`orbit` di tabel `nightflight-scenery.ts`, dicek 23 Desember, dev server). Biara La Source, perkemahan, halte Bus Stop, bendera di puncak, dan blok busa di Pouhon/Blanchimont ditambahkan tetapi belum dilihat dari dekat.
 - [x] **Penonton Monaco**: tribun dipadatkan (satu figur tiap 8 px), penonton di balkon Casino, payung dan tiang bendera di quay Rascasse, yacht diberi tenda, bendera buritan, dan tender (dicek 23 Desember; balkon Casino belum terlihat dari dekat).
 - [ ] **Dinding bunga Monaco**: daun dan bunga bulat kini tajam dari dekat (shader), tetapi belum dilihat dari kamera dekat.
@@ -321,6 +321,118 @@ Pelajaran dari foto:
 - Satu lari `measure` bisa berbeda dari lari lain pada kode yang sama (Hungaroring 154 lawan 274 draw call), jadi catat angka dari lari terakhir dan sebut variasinya.
 - Isi PR S06 harus lengkap sebelum digabung: Madring dan Sepang masuk `main` tanpa angka `measure` dan foto di isi PR.
 - Batch kedua belum menyentuh: shanghai, baku (hanya kota asli dari peta), catalunya, montreal, suzuka, silverstone, miami, mexico-city. Sirkuit dengan entri lama di log ini (Spa, Monaco, Marina Bay, Las Vegas) belum dicocokkan ulang ke standar ketat. Kriteria S06.1 sampai S06.3 tetap tidak tercentang.
+
+## Sirkuit S06 batch ketiga: aspal dan detail per sirkuit (28 Desember 2026, PR #96 sampai #104, S06)
+
+- Aspal (PR #96, `5ba6d1f`): butir batu dan pasir halus di 30 m dari kamera. Simpangan kecerahan jalan Baku 2,87 → 3,32. Kecil, perlu dinilai di layar lebih besar.
+- Digabung ke `main` dengan CI lulus: #97 Suzuka dan Silverstone (`dcc5589`), #98 Catalunya dan Montreal (`da17935`), #99 Shanghai dan Baku (`734b85d`), #100 Miami dan Mexico City (`8284ddf`), #101 Zandvoort dan Hungaroring (`70262e5`), #102 Austin dan Interlagos (merge setelah `c8a634e`), #103 Spielberg dan Monza (merge setelah `54252fb`), #104 Spa dan Las Vegas (`a239b97`).
+- Ditambah dan diperbaiki: stand Suzuka di tikungan 7, 15, 18; stand Silverstone di tikungan 18; trotoar dan deretan pohon di belakang pagar Silverstone; stand dan jembatan Catalunya dan Montreal; Miami memakai kota OSM; Hungaroring memakai kota OSM Mogyoród menggantikan desa buatan; papan Spielberg dan Zandvoort tidak lagi memakai TELEMETRY LAB; stand Austin di tikungan 12.
+- Dihapus karena tidak bersumber: grandstand K Shanghai (PR #99), blok Turn 11 Austin (PR #102).
+- Kegagalan bersama di luar file venue, sudah ada di `main` dan tidak diperbaiki: verge track-group di Shanghai 918 m dan Spa 6711 m; `riviera/world/city.js` melempar error di Mexico City dan Zandvoort, sehingga kota OSM belum bisa dipakai di sana.
+- Teks ERA COMPARE, WORLD ATLAS, TELEMETRY LAB, RACE RADIO di papan pagar bersama (`nightflight-barriers.ts`, `nightflight-scenery.ts`) masih tampil di semua sirkuit. Melanggar aturan papan panduan. Belum diubah karena kode bersama.
+- Belum terverifikasi: penempatan Mogyoród dan Miami (tinggi rumah ditebak skrip), landmark Baku, filler Las Vegas (belum terlihat di foto versi akhir), banteng dan stand T3 Spielberg (tidak terlihat di Chase atau Heli), `measure` untuk Spa dan Las Vegas (hang di sandbox). Monaco tidak diubah karena menjadi acuan.
+- Belum ada deploy untuk batch ini.
+
+## Inventaris detail S06 (28 Desember 2026)
+
+Audit pada `b65c66f` memakai 24 kunci `VENUES` di [registry](../src/client/lib/nightflight-venues.ts). Setiap kunci menunjuk pembangun lingkungan di berkas `nightflight-venue-*.ts`. Untuk Monaco dan Marina Bay, lihat juga studi [siang](3d-guide/en/08-monaco.md) dan [malam](3d-guide/en/09-marina-bay.md). Kelas ini menyatakan isi yang dibuat oleh kode. Akurasi lokasi, keterlihatan dari kamera dan kelulusan tes dinilai terpisah.
+
+- **Essential** untuk lintasan tanpa entri di registry. Lingkungan mengikuti pembangun umum. Tidak ada di antara 24 entri.
+- **Enhanced** untuk lingkungan yang menyesuaikan lanskap, tribun, vegetasi atau permukiman dengan lokasi.
+- **Signature** jika selain penyesuaian tersebut ada bangunan atau struktur khas yang dimodelkan khusus dan bisa disebutkan sebagai penanda lokasi. Papan, tribun biasa dan deretan rumah dari peta saja belum cukup.
+
+| Kunci | Kelas | Bukti di pembangun lingkungan |
+|---|---|---|
+| austin | Signature | Menara observasi di dekat carousel dan tribun T12 |
+| baku | Signature | Dinding kota tua, menara batu dan promenade |
+| catalunya | Enhanced | Tribun dua tingkat, tanggul T9 dan pinus |
+| hungaroring | Enhanced | Amfiteater alami, bukit tikungan terakhir dan Mogyoród dari peta |
+| interlagos | Enhanced | Tribun tanjakan, danau dan palem di Reta Oposta |
+| jeddah | Signature | Masjid di atas tiang dan air mancur di lepas pantai |
+| las-vegas | Signature | Kubah LED dan plaza air mancur di Strip |
+| lusail | Signature | Stadion bercincin dan deretan tiang lampu |
+| madring | Signature | Tribun melingkar La Monumental dan dek jalan layang |
+| marina-bay | Signature | Bianglala, jembatan dan peta cahaya malam |
+| melbourne | Enhanced | Danau, dermaga, rumah perahu dan pepohonan taman |
+| mexico-city | Signature | Stadion Foro Sol yang mengapit lintasan dan menara lampu |
+| miami | Signature | Stadion oval beratap cincin, kanal dan marina |
+| monaco | Signature | Kompleks kasino, pelabuhan dan kota dari peta |
+| montreal | Signature | Kubah geodesik Biosphere dan jembatan sebelum T8 |
+| monza | Signature | Tikungan beton miring lintasan lama di balik Parabolica dan taman |
+| sepang | Signature | Tribun dua muka berkanopi kembar dan kebun sawit |
+| shanghai | Signature | Paviliun di atas danau dan tribun beratap gelombang |
+| silverstone | Signature | Atap Wing, hanggar dan perkemahan |
+| spa-francorchamps | Signature | Bangunan biara La Source dan perkemahan Raidillon |
+| spielberg | Signature | Patung banteng di T3 dan lereng berhutan |
+| suzuka | Signature | Bianglala dan jembatan di persilangan lintasan |
+| yas-marina | Signature | Dua sayap hotel dengan kanopi di atas lintasan dan marina |
+| zandvoort | Enhanced | Bukit pasir, pinus dan tribun Tarzan |
+
+Prioritas pengujian berikutnya berdasarkan celah yang tercatat di batch sebelumnya:
+
+1. Shanghai dan Spa untuk memisahkan masalah bahu jalan bersama dari objek venue. Perbaikan lintasan perlu cakupan di luar kartu lingkungan.
+2. Las Vegas dan Spielberg untuk memeriksa bangunan pengisi serta patung T3 dari jarak dekat. Objek yang ada di kode bisa tetap luput dari kamera.
+3. Catalunya dan Hungaroring untuk meninjau ruang kosong di belakang pagar per 500 m serta keterlihatan desa. Di Zandvoort, periksa jalur pemuatan kota sebelum menambah aset.
+
+## Vegetasi Sepang (28 Desember 2026, S06)
+
+Di `perf/s06-sepang-trees`, commit `0c898aa`, tiap pelepah memakai empat segitiga dengan ujung runcing dan punggung melengkung. Batang di kebun dan hutan memakai empat sisi tanpa tutup. Tajuk hutan memakai ikosahedron dengan normal radial agar pencahayaannya halus. Palem tepi jalan, posisi pohon dan tribun tidak diubah.
+
+- Sepang 2026 R16, Chromium 1440×810 dengan GPU perangkat lunak, `node scripts/circuit-3d.mjs measure 2026/race/16`. Puncak pada `b65c66f` 1,33 juta segitiga per frame, sesudah perubahan 0,60 juta. Kedua versi mencapai 168 draw call dan mobil tertutup 0 dari 60 sampel Heli. Pengukuran sesudah perubahan diulang setelah perbaikan normal dengan hasil sama. Angka PR #67 berasal dari sesi berbeda.
+- Hitungan terpisah untuk semua instans vegetasi latar sebelum pemangkasan bidang pandang, 14.912 sawit dan 3.670 pohon hutan pada kedua versi. Total segitiga batang dan tajuk turun dari 2.350.064 ke 758.888.
+- Clearance Sepang 420 frame, nol titik tertutup di jalan maupun bahu. Typecheck, `check:3d`, `check:boundaries` dan build lulus. Build memperingatkan ukuran beberapa bundel.
+- Foto lokal Heli dan Chase pada detik 10, 30, 50 dan 70 diperiksa. Barisan sawit tampak dari Chase pada detik 70. Siluet tajuk hutan masih agak bersudut pada detik 30. Ada hamparan rumput di kanan lintasan pada Heli detik 30. Simulasi 360×800 pada detik 30 tanpa gulir horizontal di kedua kamera. Belum mengukur FPS GPU fisik, HP asli atau Safari.
+
+## Las Vegas (28 Desember 2026, S06)
+
+Di `fix/s06-vegas-spacing`, Las Vegas 2026 R21 memiliki lintasan 6.136 m dan 1.260 sampel setelah pemadatan. Langkah 80 sampel sebelumnya setara rata-rata 390 m. Sekarang 26 posisi calon dibagi merata sepanjang putaran (236 m), lalu posisi di Strip dan lahan yang tidak aman dilewati. Radius pemeriksaan dan reservasi lahan mengikuti setengah diagonal gedung. Jumlah atap bangunan pengisi dengan warna `#8a8478` pada geometri akhir naik dari 24 ke 33.
+
+- `node scripts/circuit-3d.mjs measure 2026/race/21` di Chromium 1440×810 dengan GPU perangkat lunak menghasilkan puncak 138 draw call dan 0,26 juta segitiga. Mobil terhalang 0 dari 60 sampel Heli. Clearance 420 frame tanpa titik tertutup di jalan atau bahu. Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel.
+- Foto Heli dan Chase detik 10, 30, 50 dan 70 diperiksa. Bangunan berjendela terang terlihat di kedua sisi pada Heli detik 30 dan di kanan Chase. Pada Heli detik 50, sisi lintasan masih tampak kosong. Aspal malam tampak gelap, terutama di Strip. Belum diuji pada GPU fisik, HP atau Safari.
+
+## Spielberg T3 (28 Desember 2026, S06)
+
+Pada `fix/s06-spielberg-t3`, pengambilan ulang Chase 2026 R8 detik 18 memperlihatkan tribun dan patung bahkan sebelum perubahan. Ini mengoreksi catatan batch ketiga. Posisi di luar T3 tetap interpretasi artistik. Patung dan alas diputar bersama 60° agar profil terlihat saat mobil menanjak. Tanduk mengarah ke luar dan kaki menyambung ke badan serta menyentuh alas. Batas bawah geometri patung berubah dari 71,396 m ke 70,826 m, sama dengan puncak alas.
+
+- Foto akhir Heli dan Chase pada detik 10, 17, 18, 19, 30, 50 dan 60 diperiksa. Profil patung dan tribun terlihat bersama di Chase detik 18. Heli detik 19 menampilkan tribun dan alas dengan bagian atas patung terpotong.
+- Chromium 1440×810, GPU perangkat lunak, `node scripts/circuit-3d.mjs measure 2026/race/8`. Puncak 245 draw call dan 0,41 juta segitiga. Mobil terhalang 0 dari 60 sampel Heli. Clearance Spielberg 420 frame tanpa titik tertutup di jalan atau bahu. Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel. Belum diuji pada HP, Safari atau GPU fisik.
+
+## Spa dua musim (28 Desember 2026, S06)
+
+Verifikasi di `720f39c`, cabang `docs/s06-spa-verification`. Kode Spa, pembangun lintasan dan pemeriksa clearance sama dengan `main` di `b65c66f`. Tidak ada perubahan pada aplikasi.
+
+| Putaran | Titik di aspal | Titik di luar aspal | Hasil clearance lengkap |
+|---|---:|---:|---|
+| 2025 R13, 6.930 m | 0 | 1 | Gagal di 6.732 m. Pagar (`Barriers`) 10,5 m di kanan garis tengah, hingga 1,19 m di atas permukaan sampel. |
+| 2026 R10, 6.929 m | 0 | 2 | Gagal di 6.711 m, antara T18 dan T19. Bahu kiri (`SlipstreamTrackGroup verge`) 18,75 dan 19,50 m dari garis tengah, masing-masing 0,41 dan 0,48 m di atas permukaan sampel. |
+
+Untuk mengulang, jalankan `pnpm dev` lalu `CHANNEL=chromium node scripts/circuit-3d.mjs data 2026/race/10` dan `pnpm exec tsx --tsconfig tsconfig.app.json scripts/check-3d-clearance.ts .cache/spa-francorchamps.json`. Ulangi dengan `2025/race/13`. Periksa tiap musim sebelum mengambil data berikutnya karena nama berkas sama.
+
+Salinan diagnostik lokal pemeriksa menguji `root.add(track.group)` dan `root.add(env.group)` secara terpisah dengan ambang yang sama. Lintasan sendiri menghasilkan seluruh temuan di tabel. Lingkungan sendiri menghasilkan nol temuan pada kedua musim (420 frame per putaran). Pada 2026, atribut `aArcMeters` titik sudut segitiga bahu yang bertumpang tindih dengan sampel 6.711,11 m berkisar 6.718,47–6.723,36 m. Periksa pembentukan bahu di tikungan sempit dan jarak pagar pada 2025 dalam pekerjaan lintasan bersama.
+
+- `CHANNEL=chromium node scripts/circuit-3d.mjs measure 2026/race/10` selesai dalam sekitar 13 menit di Chromium 1440×810 dengan GPU perangkat lunak. Puncak 193 draw call dan 0,44 juta segitiga. Mobil terhalang 0 dari 60 sampel Heli.
+- Foto lokal Heli dan Chase 2026 diperiksa pada detik 10, 30, 50, 70 dan empat waktu berjarak satu detik mulai 97,361 sampai 100,361. Mobil terlihat saat melewati Bus Stop. Foto tidak membuktikan bahwa seluruh bahu bebas. Belum ada pengukuran performa atau foto 2025, uji HP, GPU fisik atau Safari.
+- Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel. Data bawaan check:3d hanya mencakup Monaco, Marina Bay dan Zandvoort untuk clearance. Kedua kegagalan khusus Spa tetap terbuka.
+
+## Shanghai dua musim (28 Desember 2026, S06)
+
+Cabang `docs/s06-shanghai-verification`, pengujian pada `8d2ce20`. Kode Shanghai, pembangun lintasan dan pemeriksa clearance sama dengan `main` di `b65c66f`. Tidak ada perubahan aplikasi. Ulangi langkah Spa di atas dengan `2025/race/2` dan `2026/race/2`, masing-masing memakai `.cache/shanghai.json` sebelum mengambil musim berikutnya.
+
+- R2 2025 (5.352 m) lulus clearance. R2 2026 (5.412 m) gagal di empat sampel bahu kiri dekat T3. Tidak ada temuan di aspal. Pada 420 frame per musim, pemeriksaan lintasan sendiri memberi hasil yang sama dengan pemeriksaan lengkap. Lingkungan sendiri lulus untuk kedua musim.
+- Ringkasan pemeriksa hanya menampilkan lokasi terburuk tiap objek. Salinan diagnostik lokal mencatat setiap entri `hit` dan tinggi hasil interpolasi segitiga tepat di koordinat sampel. Keempat temuan berasal dari pemeriksaan permukaan curam dalam radius horizontal 0,5 m pada mesh `SlipstreamTrackGroup verge`. Ambang 0,30 m tetap berlaku.
+
+| Jarak putaran 2026 | Ke kiri dari tengah | Tinggi terdeteksi | Maksimum tepat di sampel |
+|---|---|---|---|
+| 881,44 m | 24,75 m | 31,08 cm | 13,81 cm |
+| 881,44 m | 24,00 m | 30,73 cm | 13,23 cm |
+| 881,44 m | 23,25 m | 30,01 cm | 12,66 cm |
+| 918,43 m | 20,25 m | 32,30 cm | 5,77 cm |
+
+Segitiga pemicu berasal dari rentang `aArcMeters` 877,33–879,39 m dan 910,41–912,45 m. Periksa lipatan bahu di dua rentang tersebut sebelum menilai apakah peringatan perlu ditangani di geometri atau pemeriksa.
+
+- `CHANNEL=chromium node scripts/circuit-3d.mjs measure 2026/race/2` pada Chromium 1440×810 dengan GPU perangkat lunak mencatat puncak 119 draw call dan 0,25 juta segitiga. Mobil terhalang 2 dari 60 sampel Heli (batas 3). Foto pada detik 0,7672 dan 3,836 mengonfirmasi jembatan putih di lurus start (`#dfe3e6`) menutupi mobil.
+- Pada 24 foto lain dari Heli dan Chase di detik 10, 14 sampai 21 setiap detik, 30, 50 dan 70, mobil terlihat. Belum mengukur atau memotret musim 2025, menguji GPU fisik, HP atau Safari.
+- Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel. Shanghai tidak termasuk data clearance bawaan check:3d.
 
 ## Efek mobil saat rem: pegas pitch dan bodi (27 Desember 2026, cabang `feat/s08-brake-pitch-bounce`, S08)
 

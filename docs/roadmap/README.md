@@ -23,7 +23,7 @@ pnpm roadmap:test         # tes parser
 |---|---|---|
 | [1 · Fondasi](01-fondasi.md) | Cerita akurat, navigasi HP dan 3D stabil | F01–F09 |
 | [2 · F1 untuk pemula](02-pemula.md) | Pengguna memahami hasil dan grafik | P01–P09 |
-| [3 · Sirkuit 3D](03-sirkuit.md) | Belajar lintasan lewat tur dan perbandingan | S01–S07 |
+| [3 · Sirkuit 3D](03-sirkuit.md) | Belajar lintasan lewat tur dan perbandingan | S01–S08 |
 | [4 · Eksplorasi](04-eksplorasi.md) | Personalisasi, sejarah dan permainan strategi | E01–E07 |
 | [Pengujian dan arsitektur](validasi.md) | Target mobile, bukti dan perawatan kode | V01–V04 |
 

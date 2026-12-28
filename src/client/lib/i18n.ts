@@ -1794,7 +1794,7 @@ const id: Record<MessageKey, string> = {
   "share.saveHint": "Di HP, jika unduhan tidak mulai, pakai Buka gambar lalu tahan gambar untuk menyimpannya. Kartu dibuat di perangkat Anda.",
   "share.kind.label": "Jenis kartu",
   "share.kind.result": "Hasil balapan",
-  "share.kind.comeback": "Comeback",
+  "share.kind.comeback": "Bangkit",
   "share.kind.duel": "Duel",
   "share.kind.circuit": "Sirkuit",
   "share.format.label": "Format kartu",

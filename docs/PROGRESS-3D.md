@@ -396,3 +396,20 @@ Pada `fix/s06-spielberg-t3`, pengambilan ulang Chase 2026 R8 detik 18 memperliha
 
 - Foto akhir Heli dan Chase pada detik 10, 17, 18, 19, 30, 50 dan 60 diperiksa. Profil patung dan tribun terlihat bersama di Chase detik 18. Heli detik 19 menampilkan tribun dan alas dengan bagian atas patung terpotong.
 - Chromium 1440×810, GPU perangkat lunak, `node scripts/circuit-3d.mjs measure 2026/race/8`. Puncak 245 draw call dan 0,41 juta segitiga. Mobil terhalang 0 dari 60 sampel Heli. Clearance Spielberg 420 frame tanpa titik tertutup di jalan atau bahu. Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel. Belum diuji pada HP, Safari atau GPU fisik.
+
+## Spa dua musim (28 Desember 2026, S06)
+
+Verifikasi di `720f39c`, cabang `docs/s06-spa-verification`. Kode Spa, pembangun lintasan dan pemeriksa clearance sama dengan `main` di `b65c66f`. Tidak ada perubahan pada aplikasi.
+
+| Putaran | Titik di aspal | Titik di luar aspal | Hasil clearance lengkap |
+|---|---:|---:|---|
+| 2025 R13, 6.930 m | 0 | 1 | Gagal di 6.732 m. Pagar (`Barriers`) 10,5 m di kanan garis tengah, hingga 1,19 m di atas permukaan sampel. |
+| 2026 R10, 6.929 m | 0 | 2 | Gagal di 6.711 m, antara T18 dan T19. Bahu kiri (`SlipstreamTrackGroup verge`) 18,75 dan 19,50 m dari garis tengah, masing-masing 0,41 dan 0,48 m di atas permukaan sampel. |
+
+Untuk mengulang, jalankan `pnpm dev` lalu `CHANNEL=chromium node scripts/circuit-3d.mjs data 2026/race/10` dan `pnpm exec tsx --tsconfig tsconfig.app.json scripts/check-3d-clearance.ts .cache/spa-francorchamps.json`. Ulangi dengan `2025/race/13`. Periksa tiap musim sebelum mengambil data berikutnya karena nama berkas sama.
+
+Salinan diagnostik lokal pemeriksa menguji `root.add(track.group)` dan `root.add(env.group)` secara terpisah dengan ambang yang sama. Lintasan sendiri menghasilkan seluruh temuan di tabel. Lingkungan sendiri menghasilkan nol temuan pada kedua musim (420 frame per putaran). Pada 2026, atribut `aArcMeters` titik sudut segitiga bahu yang bertumpang tindih dengan sampel 6.711,11 m berkisar 6.718,47–6.723,36 m. Periksa pembentukan bahu di tikungan sempit dan jarak pagar pada 2025 dalam pekerjaan lintasan bersama.
+
+- `CHANNEL=chromium node scripts/circuit-3d.mjs measure 2026/race/10` selesai dalam sekitar 13 menit di Chromium 1440×810 dengan GPU perangkat lunak. Puncak 193 draw call dan 0,44 juta segitiga. Mobil terhalang 0 dari 60 sampel Heli.
+- Foto lokal Heli dan Chase 2026 diperiksa pada detik 10, 30, 50, 70 dan empat waktu berjarak satu detik mulai 97,361 sampai 100,361. Mobil terlihat saat melewati Bus Stop. Foto tidak membuktikan bahwa seluruh bahu bebas. Belum ada pengukuran performa atau foto 2025, uji HP, GPU fisik atau Safari.
+- Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel. Data bawaan check:3d hanya mencakup Monaco, Marina Bay dan Zandvoort untuk clearance. Kedua kegagalan khusus Spa tetap terbuka.

@@ -1,7 +1,7 @@
-// Self-check: the Monaco tour picks three corners in driving order, and each camera waits about 80 m before its apex.
+// Self-check: the Monaco tour picks three corners in driving order, each camera waits about 80 m before its apex, and a stop carries the braking point of the lap.
 import assert from "node:assert/strict";
 import { buildCircuitTour } from "../src/client/lib/nightflight-tour";
-import type { BuiltCircuit3D, CircuitCorner3D, SplineFrame3D } from "../src/client/lib/nightflight-types";
+import type { BuiltCircuit3D, CircuitCorner3D, SplineFrame3D, TelemetrySample3D } from "../src/client/lib/nightflight-types";
 
 // A closed circle of radius 100 m with one frame per metre, so the lap length is 2πr.
 const RADIUS = 100;
@@ -66,5 +66,18 @@ assert.ok(Math.abs(Math.hypot(first.camera[0], first.camera[2]) - RADIUS) < 1e-6
 assert.equal(buildCircuitTour(circuitWith([corner(1, 0.1, null)]), "monaco").length, 1, "one corner, one stop");
 assert.equal(buildCircuitTour(circuitWith([]), "monaco").length, 0, "no corners, no tour");
 assert.equal(buildCircuitTour(circuitWith([corner(2, 0.4, 90), corner(4, 0.7, 90)]), "monaco").length, 2, "equal speeds still give distinct corners");
+
+// Braking point: a lap that brakes from 120 m to 60 m before the apex at progress 0.5 (200 km/h down to 140 km/h).
+// The stop at that apex carries the onset, 120 m before it; the stop on the straight carries none; no lap means none.
+const lapBrakingAt = (apexProgress: number): TelemetrySample3D[] => frames.map((f) => {
+  const d = ((((apexProgress - f.progress) % 1) + 1) % 1) * TOTAL;
+  const braking = d >= 60 && d <= 120;
+  return { timeSec: f.sMeters / 50, progress: f.progress, x: 0, y: 0, z: 0, speed: braking ? 140 + (d - 60) : d < 60 ? 140 : 200, throttle: 0, brake: braking ? 100 : 0, gear: 5, rpm: 10000, drs: false, lateralM: 0 };
+});
+const braked = buildCircuitTour(circuitWith([corner(1, 0.02, 120), corner(3, 0.5, 210, 230)]), "monaco", lapBrakingAt(0.5));
+const brakingStop = braked.find((s) => s.label === "T3")!;
+assert.ok(brakingStop.brakingPoint && Math.abs(brakingStop.brakingPoint.distanceM - 120) < 2, `braking stop carries its point: ${brakingStop.brakingPoint?.distanceM}`);
+assert.equal(braked.find((s) => s.label === "T1")!.brakingPoint, null, "a stop on the straight has no braking point");
+assert.equal(buildCircuitTour(circuitWith([corner(3, 0.5, 210, 230)]), "monaco", []).at(0)?.brakingPoint, null, "an empty lap gives no braking point");
 
 console.log(`tour checks passed: ${tour.map((s) => `${s.label} (${s.reason})`).join(", ")}`);

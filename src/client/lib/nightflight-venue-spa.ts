@@ -8,6 +8,25 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // Spa-Francorchamps. The lap runs clockwise, so right is the inside of the loop.
 // Everything is anchored to lap progress (0 at the line) and metres from the
 // centreline, because the layout is rebuilt from each season's telemetry.
+// Layout: 2026 telemetry, 6.929 km, 19 corners. Wikipedia gives 7.004 km and 19 turns for the layout used since 2007.
+//
+// Signature features. Corner numbers are the 2026 telemetry's; matching a name to a number is by position, not from a source.
+// Source read (27 December 2026):
+// en.wikipedia.org/wiki/Circuit_de_Spa-Francorchamps (names only; it gives no corner numbers).
+//  1. La Source hairpin, corner 1, named by the article. The convent range above it and its slate roof are UNVERIFIED:
+//     the article does not mention a convent. The old pit lane beside the plunge is UNVERIFIED too.
+//  2. Eau Rouge and Raidillon, corners 2-3 and the climb after them. The article names the "Eau Rouge creek valley" and
+//     Raidillon. The cutting, the hillside and the terrace are shaped from the telemetry height. The campers on the
+//     hill above the plunge are UNVERIFIED.
+//  3. Kemmel, the long straight from 0.19 to 0.34 of the lap. The article names the Kemmel curves. The service road, gantries
+//     and marshal posts along it are generic.
+//  4. Blanchimont, corner 17, a fast left. The article names it. There is no stand here, only trees.
+//  5. Bus Stop chicane, corners 18-19. The article names it. The glass-bay shelter on the infield is UNVERIFIED: the article
+//     does not describe one. The flags along the climb are UNVERIFIED.
+// Named in the article but not modelled: Les Combes, Stavelot, Pouhon (Pouhon only from a summary of the article).
+//
+// Known shared fault, not in this file: "3D clearance" reports a SlipstreamTrackGroup verge at 6711 m (96.9%),
+// up to 0.48 m, 19.5 m from the middle on the left. origin/main fails the same way with this file unchanged.
 // ============================================================================
 
 type Side = -1 | 1; // left, right

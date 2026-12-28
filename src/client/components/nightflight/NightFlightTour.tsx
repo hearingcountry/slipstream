@@ -56,6 +56,11 @@ export function NightFlightTour({ stops, index, onStart, onGo, onExit, lap, brak
           {stop.label} · {t(`tour.direction.${stop.direction}`, locale)}
         </p>
         <p className="text-xs text-zinc-300">{t(`tour.reason.${stop.reason}`, locale)}</p>
+        {stop.brakingPoint && lap && (
+          <p className="text-xs text-zinc-300">
+            {t("tour.braking", locale, { m: formatNumber(stop.brakingPoint.distanceM, 0, locale), driver: lap.driverCode, lap: lap.lapNumber })}
+          </p>
+        )}
         <p className="mt-1 text-xs text-zinc-400">
           {speeds.length > 0 ? speeds.join(" · ") : t("tour.noSpeeds", locale)}
         </p>

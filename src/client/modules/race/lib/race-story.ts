@@ -13,7 +13,7 @@ export interface RaceStoryInput {
   session: string;
   results: RaceResultRow[];
   /** Official DHL pit stops belong to the Grand Prix only, never the Sprint. */
-  pitStops: Pick<DhlPitStopRow, "driverSurname" | "lap" | "durationSec">[];
+  pitStops: Pick<DhlPitStopRow, "driverCode" | "driverSurname" | "lap" | "durationSec">[];
   laps: Pick<ParsedLap, "driverCode" | "lap" | "position" | "timeSec">[];
   bands: Pick<TrackStatusBand, "startLap" | "endLap" | "status">[];
   hasRain: boolean;
@@ -106,6 +106,13 @@ export function buildRaceStory(input: RaceStoryInput, locale: Locale = DEFAULT_L
   if (parts.length > 0) {
     const first = [...sc, ...vsc, ...red].sort((a, b) => a.startLap - b.startLap)[0];
     lines.push({ key: "neutral", text: `${parts.join(", ")}.`, lap: first.startLap });
+  }
+
+  // Winner's stop count from the official DHL list, which holds every stop. No line when the list has none for them: that could mean missing data.
+  // lap stays null so the line never becomes a guess-game event.
+  if (session === "Race") {
+    const stops = pitStops.filter((s) => s.driverCode === winner.driverCode).length;
+    if (stops > 0) lines.push({ key: "strategy", text: t("story.strategy", locale, { name: surname(winner.driverName), count: count("stop", stops, locale) }), lap: null });
   }
 
   // Fastest pit stop (Grand Prix only).

@@ -22,6 +22,7 @@ import type { PirelliAllocationInfo, RaceResultRow, RaceSummary } from "@shared/
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DriverAvatar } from "@/components/ui/driver-avatar";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { PhotoCredit } from "@/components/ui/photo-credit";
 import { Switch } from "@/components/ui/switch";
 import { localizeCountry } from "@/lib/country-name";
@@ -414,6 +415,9 @@ export function RaceHeroHeader({
             <span className="mr-1 hidden sm:inline text-xs font-semibold text-zinc-500">
               {t("race.session", locale)}
             </span>
+            )}
+            {orderedSessions.some((sessionName) => sessionName.startsWith("Practice")) && (
+              <GlossaryTerm term="FP" className="text-xs text-zinc-400">{t("race.fpHelp", locale)}</GlossaryTerm>
             )}
             {orderedSessions.map((sessionName) => {
               const isActive = sessionName === activeSession;

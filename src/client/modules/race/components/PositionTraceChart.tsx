@@ -6,6 +6,7 @@ import { AlertTriangle, RotateCcw, TrendingUp } from "@/components/ui/icons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { GlossaryTerm } from "@/components/ui/glossary-term";
 import { MobileFold } from "@/components/ui/mobile-fold";
 import { EChartBox } from "@/components/charts/EChartBox";
 import { useIsMobile } from "@/hooks/useViewport";
@@ -530,7 +531,7 @@ export function PositionTraceChart({
                 variant="warning"
                 className="border-amber-500/35 bg-amber-500/15 py-0 text-xs text-amber-300"
               >
-                VSC
+                <GlossaryTerm term="VSC" />
               </Badge>
             )}
             {trackStatusBands.some((b) => b.status === "5") && (

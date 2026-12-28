@@ -1,4 +1,4 @@
-import type { DhlPitStopRow, RaceResultRow } from "@shared/types";
+import type { DhlPitStopRow, DriverStandingRound, RaceResultRow } from "@shared/types";
 import { buildDriverStints, type ParsedLap, type TrackStatusBand } from "@/modules/race/components/race-utils";
 import { compoundName, count, DEFAULT_LOCALE, formatNumber, t, type Locale } from "@/lib/i18n";
 
@@ -18,6 +18,42 @@ export interface RaceStoryInput {
   bands: Pick<TrackStatusBand, "startLap" | "endLap" | "status">[];
   hasRain: boolean;
   rainShare: number;
+  /** Round of this race, and the season's per-round driver standings (the championship line; omitted without them). */
+  round?: number;
+  standings?: Pick<DriverStandingRound, "round" | "position" | "driverId" | "driverName" | "points">[];
+}
+
+type StandingsRow = Pick<DriverStandingRound, "round" | "position" | "driverId" | "driverName" | "points">;
+
+/**
+ * Leader's points lead over second after `round`, from the official positions. Null when either row is missing or the top two are tied.
+ */
+function leadAfter(standings: readonly StandingsRow[], round: number): { lead: StandingsRow; gap: number } | null {
+  const rows = standings.filter((s) => s.round === round);
+  const lead = rows.find((s) => s.position === 1);
+  const next = rows.find((s) => s.position === 2);
+  if (!lead || !next) return null;
+  const gap = Math.round((lead.points - next.points) * 1000) / 1000;
+  return gap > 0 ? { lead, gap } : null;
+}
+
+/**
+ * Championship line for a Race: who leads after this round and by how much, and how that lead moved from the round before.
+ * The "from" part is left out when the round before has no standings (round 1, or a gap in the data).
+ */
+export function championshipLine(standings: readonly StandingsRow[], round: number, locale: Locale): StoryLine | null {
+  const now = leadAfter(standings, round);
+  if (!now) return null;
+  const before = leadAfter(standings, round - 1);
+  const name = surname(now.lead.driverName);
+  // shortcut: half points (1950s) are printed with a dot even in Indonesian, when the old seasons need a comma.
+  const gap = count("point", now.gap, locale);
+  let text: string;
+  if (!before) text = t("story.champLead", locale, { name, gap });
+  else if (before.lead.driverId !== now.lead.driverId) text = t("story.champTakes", locale, { name, gap });
+  else if (before.gap === now.gap) text = t("story.champSame", locale, { name, gap });
+  else text = t(now.gap > before.gap ? "story.champUp" : "story.champDown", locale, { name, gap, before: before.gap });
+  return { key: "championship", text, lap: null };
 }
 
 
@@ -153,6 +189,12 @@ export function buildRaceStory(input: RaceStoryInput, locale: Locale = DEFAULT_L
     .slice(0, 3);
   if (scorers.length > 0) {
     lines.push({ key: "points", text: t("story.points", locale, { list: scorers.map((r) => `${surname(r.driverName)} ${r.points}`).join(", ") }), lap: null });
+  }
+
+  // Race only: a round's standings include its sprint and its race, so a Sprint line would claim race points too.
+  if (session === "Race" && input.round != null && input.standings) {
+    const champ = championshipLine(input.standings, input.round, locale);
+    if (champ) lines.push(champ);
   }
   return lines;
 }

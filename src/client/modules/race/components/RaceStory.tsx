@@ -4,7 +4,7 @@ import { LoanwordTerms } from "@/components/ui/glossary-term";
 import { buildRaceStory } from "@/modules/race/lib/race-story";
 import { t } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
-import type { RaceDetailResponse } from "@shared/types";
+import type { DriverStandingRound, RaceDetailResponse } from "@shared/types";
 import type { ParsedLap, TrackStatusBand, WeatherSummary } from "./race-utils";
 import { ReplayLapLink } from "./ReplayLapLink";
 
@@ -17,10 +17,12 @@ interface RaceStoryProps {
   parsedLaps: ParsedLap[];
   trackStatusBands: TrackStatusBand[];
   weatherSummary: WeatherSummary;
+  /** The season's per-round driver standings; empty until loaded, which omits the championship line. */
+  standings: DriverStandingRound[];
 }
 
 /** The race in a few lines, at the top of the Result tab. Renders nothing outside Race and Sprint. */
-export function RaceStory({ activeSession, raceDetail, parsedLaps, trackStatusBands, weatherSummary }: RaceStoryProps) {
+export function RaceStory({ activeSession, raceDetail, parsedLaps, trackStatusBands, weatherSummary, standings }: RaceStoryProps) {
   const locale = useSlipstreamStore((s) => s.language);
   const lines = useMemo(
     () =>
@@ -32,8 +34,10 @@ export function RaceStory({ activeSession, raceDetail, parsedLaps, trackStatusBa
         bands: trackStatusBands,
         hasRain: weatherSummary.hasRain,
         rainShare: weatherSummary.rainShare,
+        round: raceDetail.race.round,
+        standings,
       }, locale),
-    [activeSession, raceDetail, parsedLaps, trackStatusBands, weatherSummary, locale],
+    [activeSession, raceDetail, parsedLaps, trackStatusBands, weatherSummary, standings, locale],
   );
   if (lines.length === 0) return null;
 

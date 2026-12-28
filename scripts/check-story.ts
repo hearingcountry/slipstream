@@ -1,6 +1,6 @@
 // Self-check: the Race Story only states what the data proves.
 import assert from "node:assert/strict";
-import { buildRaceStory } from "../src/client/modules/race/lib/race-story";
+import { buildRaceStory, championshipLine } from "../src/client/modules/race/lib/race-story";
 import { extractTrackStatusBands, type ParsedLap, type TrackStatusBand } from "../src/client/modules/race/components/race-utils";
 import type { RaceResultRow, TiSessionInfo } from "../src/shared/types";
 
@@ -107,6 +107,33 @@ assert.deepEqual(lastLine({ ...base, results: scored }), { key: "points", text: 
 assert.equal(lastLine({ ...base, results: scored, hasRain: true, rainShare: 0.2 }).key, "points", "points comes after the weather line");
 assert.equal(lastLine({ ...base, session: "Sprint", results: scored }).text, "Points: Verstappen 25, Piastri 18, Hamilton 15.", "sprint points use the sprint results");
 assert.equal(buildRaceStory(base).some((l) => l.key === "points"), false, "no points data, no points line");
+
+// Championship line: the leader's lead after this round, and how it moved from the round before (Race only; the rest of the story is unchanged).
+const srow = (round: number, position: number, driverId: string, driverName: string, points: number) => ({ round, position, driverId, driverName, points });
+const champ = (standings: ReturnType<typeof srow>[], round = 2, locale: "en" | "id" = "en") => championshipLine(standings, round, locale)?.text ?? null;
+const st1 = [srow(1, 1, "RUS", "George Russell", 25), srow(1, 2, "ANT", "Kimi Antonelli", 18)];
+const st2 = [srow(2, 1, "RUS", "George Russell", 51), srow(2, 2, "ANT", "Kimi Antonelli", 47)];
+assert.equal(champ([...st1, ...st2]), "Championship: Russell leads by 4 points, down from 7.", "lead shrinks from 7 to 4");
+assert.equal(champ([...st1, ...st2], 2, "id"), "Klasemen: Russell memimpin dengan selisih 4 poin, turun dari 7.", "id: lead shrinks");
+assert.equal(champ([...st1, srow(2, 1, "RUS", "George Russell", 60), srow(2, 2, "ANT", "Kimi Antonelli", 47)]), "Championship: Russell leads by 13 points, up from 7.", "lead grows");
+assert.equal(champ([...st1, srow(2, 1, "RUS", "George Russell", 44), srow(2, 2, "ANT", "Kimi Antonelli", 37)]), "Championship: Russell leads by 7 points, unchanged.", "lead unchanged");
+assert.equal(champ([...st1, srow(2, 1, "RUS", "George Russell", 44), srow(2, 2, "ANT", "Kimi Antonelli", 43)]), "Championship: Russell leads by 1 point, down from 7.", "one point is singular");
+assert.equal(champ([...st1, srow(2, 1, "ANT", "Kimi Antonelli", 44), srow(2, 2, "RUS", "George Russell", 42)]), "Championship: Antonelli takes the lead, ahead by 2 points.", "new leader");
+assert.equal(champ([...st1, srow(2, 1, "ANT", "Kimi Antonelli", 44), srow(2, 2, "RUS", "George Russell", 42)], 2, "id"), "Klasemen: Antonelli merebut puncak, unggul 2 poin.", "id: new leader");
+assert.equal(champ(st1, 1), "Championship: Russell leads by 7 points.", "round 1: no round before, so no 'from'");
+assert.equal(champ(st1, 1, "id"), "Klasemen: Russell memimpin dengan selisih 7 poin.", "id: round 1");
+assert.equal(champ(st2), "Championship: Russell leads by 4 points.", "round before missing from the data: no 'from'");
+assert.equal(champ([...st1, srow(2, 1, "RUS", "George Russell", 44), srow(2, 2, "ANT", "Kimi Antonelli", 44)]), null, "tie for the lead: no line");
+assert.equal(champ(st1), null, "round 2 missing: no line");
+assert.equal(champ([...st2].reverse().concat([...st1].reverse())), "Championship: Russell leads by 4 points, down from 7.", "row order does not matter");
+
+const withChamp = (extra: Partial<Parameters<typeof buildRaceStory>[0]> = {}) => buildRaceStory({ ...base, round: 2, standings: [...st1, ...st2], ...extra });
+assert.equal(withChamp().at(-1)?.key, "championship", "after points, last line");
+assert.equal(withChamp().at(-1)?.lap, null, "championship line is not a guess-game event");
+assert.equal(withChamp({ session: "Sprint" }).some((l) => l.key === "championship"), false, "sprint: the round standings include the race, so no line");
+assert.equal(withChamp({ standings: undefined }).some((l) => l.key === "championship"), false, "no standings, no line");
+assert.equal(withChamp({ standings: [] }).some((l) => l.key === "championship"), false, "empty standings, no line");
+assert.equal(withChamp({ round: undefined }).some((l) => l.key === "championship"), false, "no round, no line");
 
 // Track status bands: real 2026 timelines (raw track_status + each lap's end time), checked against the raw events by hand.
 // Format per band: status:startLap-endLap.

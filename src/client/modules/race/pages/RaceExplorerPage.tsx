@@ -2,6 +2,7 @@ import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useS
 import { Link, useParams, useSearchParams } from "react-router";
 import { AlertCircle, ArrowLeft, RefreshCw, Route } from "@/components/ui/icons";
 import type {
+  DriverStandingRound,
   RaceDetailResponse,
   SessionLapsBundleResponse,
   TiCornersRaw,
@@ -146,6 +147,24 @@ export function RaceExplorerPage() {
   // Shared Tab 1 Strategy Highlight State (synced across PositionTraceChart & TyreStrategyChart)
   const [strategyScope, setStrategyScope] = useState<StrategyScope>("top8");
   const { focus, toggleFocus, clearFocus } = useDriverFocus();
+
+  // Season driver standings for the race story's championship line: one request per season. A failed request leaves it empty, so the line is omitted.
+  const [driverStandings, setDriverStandings] = useState<DriverStandingRound[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    setDriverStandings([]);
+    api
+      .getSeasonStandings(year)
+      .then((res) => {
+        if (!cancelled) setDriverStandings(res.driverProgression);
+      })
+      .catch(() => {
+        // No championship line for this season; the rest of the story still shows.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [year]);
 
   // 1. Fetch Race Weekend Detail
   useEffect(() => {
@@ -573,7 +592,7 @@ export function RaceExplorerPage() {
         <TabsContent value="result">
           {/* The story, table and fan poll name the winner and podium, so a hidden race result holds all three back (P06). */}
           <RevealGate year={year} round={isRaceLike ? round : null}>
-          <RaceStory activeSession={activeSession} raceDetail={raceDetail} parsedLaps={parsedLaps} trackStatusBands={trackStatusBands} weatherSummary={weatherSummary} />
+          <RaceStory activeSession={activeSession} raceDetail={raceDetail} parsedLaps={parsedLaps} trackStatusBands={trackStatusBands} weatherSummary={weatherSummary} standings={driverStandings} />
           <ClassificationPanel
             year={year}
             round={round}

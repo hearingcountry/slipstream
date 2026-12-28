@@ -19,6 +19,8 @@ import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 // 3. Main grandstand, pit building and two gantries on the pit straight, turns 16 to 1 (Wikipedia: grandstand with ~30,000 seats, "wing-like viewing platforms" across both ends of the complex)
 // 4. Paddock pavilions on stilts in the lake, styled after Yu Garden (Wikipedia)
 // Surroundings: a tree belt on the outside of the lap (design, not a sourced fact; Wikipedia says the site was swampland and rice paddies) and three boards on the long straight with allowed words only.
+// Motorsport Magazine circuit database also describes the gantries connecting the pit building
+// and main grandstand. The control tower, sheds and outer towers are artistic details.
 // Grandstand K was dropped: no source confirms it (guide rule 7).
 // Known shared fault, NOT in this file: SlipstreamTrackGroup verge at 918 m, 4 spots beside the road, up to 0.32 m high, 20.3 m left of the middle.
 //   It fails the same way on origin/main. The clearance check fails only on this fault.

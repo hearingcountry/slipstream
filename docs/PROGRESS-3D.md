@@ -382,3 +382,10 @@ Di `perf/s06-sepang-trees`, commit `0c898aa`, tiap pelepah memakai empat segitig
 - Hitungan terpisah untuk semua instans vegetasi latar sebelum pemangkasan bidang pandang, 14.912 sawit dan 3.670 pohon hutan pada kedua versi. Total segitiga batang dan tajuk turun dari 2.350.064 ke 758.888.
 - Clearance Sepang 420 frame, nol titik tertutup di jalan maupun bahu. Typecheck, `check:3d`, `check:boundaries` dan build lulus. Build memperingatkan ukuran beberapa bundel.
 - Foto lokal Heli dan Chase pada detik 10, 30, 50 dan 70 diperiksa. Barisan sawit tampak dari Chase pada detik 70. Siluet tajuk hutan masih agak bersudut pada detik 30. Ada hamparan rumput di kanan lintasan pada Heli detik 30. Simulasi 360×800 pada detik 30 tanpa gulir horizontal di kedua kamera. Belum mengukur FPS GPU fisik, HP asli atau Safari.
+
+## Las Vegas (28 Desember 2026, S06)
+
+Di `fix/s06-vegas-spacing`, Las Vegas 2026 R21 memiliki lintasan 6.136 m dan 1.260 sampel setelah pemadatan. Langkah 80 sampel sebelumnya setara rata-rata 390 m. Sekarang 26 posisi calon dibagi merata sepanjang putaran (236 m), lalu posisi di Strip dan lahan yang tidak aman dilewati. Radius pemeriksaan dan reservasi lahan mengikuti setengah diagonal gedung. Jumlah atap bangunan pengisi dengan warna `#8a8478` pada geometri akhir naik dari 24 ke 33.
+
+- `node scripts/circuit-3d.mjs measure 2026/race/21` di Chromium 1440×810 dengan GPU perangkat lunak menghasilkan puncak 138 draw call dan 0,26 juta segitiga. Mobil terhalang 0 dari 60 sampel Heli. Clearance 420 frame tanpa titik tertutup di jalan atau bahu. Typecheck, check:3d, check:boundaries dan build lulus dengan peringatan ukuran bundel.
+- Foto Heli dan Chase detik 10, 30, 50 dan 70 diperiksa. Bangunan berjendela terang terlihat di kedua sisi pada Heli detik 30 dan di kanan Chase. Pada Heli detik 50, sisi lintasan masih tampak kosong. Aspal malam tampak gelap, terutama di Strip. Belum diuji pada GPU fisik, HP atau Safari.

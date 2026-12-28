@@ -6,13 +6,27 @@ import { createTowers, planBox, planRound } from "./nightflight-buildings";
 
 // ============================================================================
 // Las Vegas Strip, 20:00 start, dark for the whole race: night only, no daylight build.
-// Layout comes from the 2026 telemetry. The Strip is the longest straight (found by progress) and every hotel,
-// sign, walk and lamp hangs off the track's own edge lines. Hotel and sign names are invented.
-// Signature (what a fan recognises at a glance): the giant LED dome beside the infield loop (a Sphere-style orb whose
-// whole skin is an LED screen: spinning planet, an eye, neon waves), the Strip's themed hotels (a glass pyramid with a
-// sky beam, gold towers, a needle tower with a pod ring, an observation wheel), the dancing-fountain lake on the Strip
-// and the vertical neon blade signs. The dome hangs off corner 8 (the infield chicane) and the rest off arcs of the
-// longest straight, nothing is in fixed world coordinates. Sources: race coverage and aerial photos of the 2023-25 lap.
+// Layout comes from the 2026 telemetry: 17 corners, 6.136 km. The longest straight (1,734 m here) is found by progress;
+// every hotel, sign, walk and lamp hangs off the track's own edge lines. Hotel and sign names are invented.
+// Nothing is in fixed world coordinates.
+//
+// Signature features, each with its named source. Corner numbers are the 2026 telemetry's:
+//  1. The lap encircles the Sphere arena, after the first sections on Koval Lane. Source: Wikipedia "Las Vegas Strip Circuit".
+//     The LED dome (a Sphere-style orb with an LED skin: spinning planet, eye, neon waves) is placed by search beside the
+//     infield loop, off corner 8. Which corner it sits beside is UNVERIFIED.
+//  2. The 1.2 mi flat-out section starts at the Venetian; turn 13 is a slight sweeping left on it. Source: same article.
+//     No Venetian model: the Strip hotels are generic.
+//  3. Turns 14-16, a tight series of three slow corners onto Harmon Avenue at Planet Hollywood. Source: same article.
+//     The towers there are generic; no name is shown.
+//  4. Turns 10-11 on Sands Avenue are high-speed bends, turn 12 a slow left onto Las Vegas Boulevard, turn 17 a fast left.
+//     Source: same article.
+//  5. Hotels on both sides of the Strip with blade signs, a glass pyramid with a sky beam, gold towers, a needle tower with
+//     a pod ring, an observation wheel and a fountain lake. UNVERIFIED: placed by eye. The article names Caesars Palace,
+//     Bellagio, Flamingo, Paris and the Cosmopolitan on the southbound stretch, but shows none of them here.
+// Layout: telemetry 6.136 km, 1,734 m longest straight. Wikipedia gives 6.201 km, 17 corners and a 1.9 km straight.
+// Sources read (checked 27 December 2026): en.wikipedia.org/wiki/Las_Vegas_Grand_Prix (no Sphere, no corner numbers for landmarks) and en.wikipedia.org/wiki/Las_Vegas_Strip_Circuit (items 1-4).
+// Filler: low blocks with lit windows on both sides every ~240 m outside the Strip, so the outside is never bare desert. These are
+// generic placeholders, not copies of any real building. Their positions are UNVERIFIED.
 // ============================================================================
 
 type Side = 0 | 1; // 0 = left, 1 = right, the order computeTrackside returns them in
@@ -335,6 +349,19 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   }
   bladeAt.forEach((mats, j) => instance(new THREE.PlaneGeometry(6, 24), bladeMats[j], mats, arch));
   signAt.forEach((mats, j) => instance(new THREE.PlaneGeometry(SIGN_W, SIGN_H), signMats[j], mats, arch));
+
+  // --- Filler for the rest of the lap: low blocks on both sides every ~240 m, so no stretch of outside is bare desert.
+  // Generic placeholders, not copies of any real building (see the header) ---
+  for (let i = 0; i < frames.length; i += 80) {
+    if (wrap1(frames[i].progress - s0) <= span) continue;
+    for (const k of [0, 1] as Side[]) {
+      const [x, z] = off(i, k, wallAt(i, k) + 26 + rand() * 10);
+      if (!clear(x, z, 14)) continue;
+      const y = ground(x, z).h, w = 30 + rand() * 14, d = 24 + rand() * 10;
+      towers.volume(planBox(x, z, w, d, rotAt(i)), y - 0.5, y + 10 + rand() * 16, "grid", { tint: "#8a8478", lit: 0.35 });
+      claim(x, z, 20);
+    }
+  }
 
   // --- Night: the lamps and signs are the light; the hemisphere fill only lifts the asphalt a little ---
   const fill = new THREE.HemisphereLight(0xc7d3ff, 0x3a3440, 0);

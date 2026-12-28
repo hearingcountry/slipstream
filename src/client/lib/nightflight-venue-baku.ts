@@ -10,21 +10,23 @@ import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Baku City Circuit, Azerbaijan. The race starts at 15:00, so this is a daylight build only.
-// Signature features (2026 layout; corners are read from kit.circuit by number, nothing is in fixed world coordinates):
-// 1. The Old City walls on the land side, turns 7 to 12. BUILT: stone wall run with merlons and round bastions (custom).
-//    Sources: UNESCO, Walled City of Baku (https://es.unesco.org/silkroad/node/236): the walled Old City is listed.
-//    The match of turns 7 to 12 to the walls is ours. Not sourced: which turn sits at which wall.
-// 2. The Maiden Tower at the south-east end of the walls. BUILT: flared stone cylinder with a cone cap (custom).
-//    Sources: UNESCO (link above) names the Maiden Tower with the walled city. Position at the walls' end: ours.
-// 3. The Flame Towers on the hill above the Old City. BUILT: three glass blades, each a turned profile (custom).
-//    Sources: Wikipedia, Flame Towers (https://en.wikipedia.org/wiki/Flame_Towers): construction 2007 to 2012,
-//    heights 182, 165 and 161 m. HOK project page (https://hok.com/projects/view/baku-flame-towers): on a hill over the
-//    Caspian and the old city. Sources differ on the finish year (2012 or 2013). Our blades are 192 m tall: ours.
-// 4. The Caspian seafront. BUILT: promenade rail on the sea side (custom). The circuit runs beside Baku Boulevard
-//    (summary of a search result; the page was not opened). Which corners border the boulevard: ours.
-// Not signature, ours: Government House, Fountain Square, the Caspian mast and the Old City domes. Placed by corner number.
-// The houses and streets are the real ones (OpenStreetMap, recipe L). The walls and the 2026 corner positions were not
-// checked against a track map, so the wall run is placed only by the Turn 7 to 12 span.
+// UNESCO lists the walled city and Maiden Tower (https://es.unesco.org/silkroad/node/236).
+// The wall alignment at turns 7–12 is approximate. HOK places the Flame Towers on the hillside
+// above the old city (https://hok.com/projects/view/baku-flame-towers).
+// What makes it Baku: a street circuit along the Caspian with the walled Old City (Icherisheher) on the land side.
+// The Castle section (turns 8-12) runs along the old stone walls, the Old City rises behind them, the Maiden Tower
+// stands at the walls' end, the Flame Towers sit on the hill beyond. The houses and streets are the real ones (OpenStreetMap).
+// Layout 2026: corners are read from kit.circuit by number, so nothing is in fixed world coordinates.
+// Sources (checked 2026): formula1.com circuit guide; Honda and Mercedes previews (Castle section, Turn 8 at 7.6 m
+// wide); Red Bull circuit guide (Turns 1 and 3 are 90° left-handers at the end of the DRS zones); bakucitycircuit.com
+// track changes (2025 barrier moves at Turns 1, 2, 3, 5, 8, 15); Icherisheher and landmark guides (Maiden Tower in the
+// south-east corner of the walls; Flame Towers 2007-2012 on the hillside above the Old City). I could not verify the
+// 2026 corner positions against the walls turn by turn, so the wall run is placed by the Turn 7 to 12 span.
+// Source check (formula1.com Baku guide): it confirms the castle section and the medieval walls, and places the Old Town
+// complex at Turns 8 and 9. It does not mention the Maiden Tower, Fountain Square, Government House or the Flame Towers.
+// Those four placements were already on main and are left as they are. They are UNVERIFIED.
+// Boards on the sea side (about 2,800 to 3,300 m) are design, allowed words only (SLIPSTREAM, PIT WALL, NIGHT FLIGHT).
+// Barrier app names: the shared barriers show ERA COMPARE, TELEMETRY LAB and WORLD ATLAS on boards. They are app names already on main and are left as they are.
 // ============================================================================
 
 /** Caspian Sea direction from the circuit centre (waterDeg 90 in scenery.ts). Keep the two in step. */
@@ -240,9 +242,28 @@ function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
-  // The town would stand 11 m from the middle of the road just before turn 2 (check-3d-clearance on main): keep that ground free
-  const t2 = corner(2);
-  if (Number.isFinite(t2)) { const q = sampleFrame(frames, t2 - 26 / L); claim(q.pos[0] + q.right[0] * 11.3, q.pos[2] + q.right[2] * 11.3, 14); }
+  // --- Boards on the sea side of the castle section, where the ground is bare (about 2,800 to 3,300 m). Allowed words only ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeCanvasTex(1536, 128, (ctx) => {
+    ctx.fillStyle = "#1d2b3a"; ctx.fillRect(0, 0, 1536, 128);
+    ctx.fillStyle = "#f2f2ee"; ctx.font = "bold 48px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("SLIPSTREAM  ·  PIT WALL  ·  NIGHT FLIGHT", 768, 66);
+  }, true)), roughness: 0.6 });
+  const boardSigns: THREE.Matrix4[] = [];
+  for (let p = 0.47; p <= 0.56; p += 0.006) {
+    const { f, dir, seaSide } = inland(circuit, p), off = sides[seaSide].wall[idx(p)] + 4;
+    const x = f.pos[0] - dir[0] * off, z = f.pos[2] - dir[1] * off;
+    if (!clear(x, z, 2, 6)) continue;
+    boardSigns.push(facing(x, ground(x, z).h, z, dir[0], dir[1]));
+    claim(x, z, 2);
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.5, metalness: 0.4 }), boardSigns, arch);
+  instance(new THREE.PlaneGeometry(14.6, 1.2).translate(0, 2.6, 0), boardMat, boardSigns, arch);
+
+  // The town's facade stood on the verge near 604 m (clearance check): keep houses off that strip
+  for (let p = 0.096; p <= 0.112; p += 0.004) {
+    const f = sampleFrame(circuit.frames, p), len = Math.hypot(f.right[0], f.right[2]) || 1;
+    for (const off of [4, 9, 13]) claim(f.pos[0] + (f.right[0] / len) * off, f.pos[2] + (f.right[2] / len) * off, 5);
+  }
 
   // --- The real town, from OpenStreetMap: it fills whatever the landmarks above have left free ---
   const town = buildMapTown(kit, { id: "baku" });

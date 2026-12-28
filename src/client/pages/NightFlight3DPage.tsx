@@ -32,7 +32,7 @@ import {
   LINEUP_WORD, cameraParam, fitLapToCircuit, lapKey, orderSeasons, parseCameraParam, parseDriverParam, parseVsParam,
 } from "@/lib/nightflight-duel";
 import { lightFor } from "@/lib/nightflight-light";
-import { findBrakingPoint, type BrakingPoint } from "@/lib/nightflight-brake";
+import type { BrakingPoint } from "@/lib/nightflight-brake";
 import { buildCircuitTour } from "@/lib/nightflight-tour";
 import { prefersReducedMotion } from "@/lib/motion";
 import { QUALITY_LADDER, afterStep, newQualityBudget, pushFrameGap, RENDER_QUALITY, type QualityBudget, type RenderQuality } from "@/lib/nightflight-quality";
@@ -503,15 +503,15 @@ export function NightFlight3DPage() {
   // Without a car to follow only the overview makes sense
   const cameraMode: NightFlightCameraMode = activeLap ? cameraChoice : "orbit";
   // Guided tour of three corners on the overview; it ends when the circuit or the camera changes
-  const tourStops = useMemo(() => (circuit ? buildCircuitTour(circuit, raceDetail?.race.circuitId ?? "") : []), [circuit, raceDetail]);
+  // Each stop carries where the lap on screen first brakes for its corner (null when that lap cannot say); the brake challenge uses it too
+  const tourStops = useMemo(
+    () => (circuit ? buildCircuitTour(circuit, raceDetail?.race.circuitId ?? "", activeLap?.samples ?? null) : []),
+    [circuit, raceDetail, activeLap],
+  );
   const [tourIndex, setTourIndex] = useState<number | null>(null);
   useEffect(() => { setTourIndex(null); }, [circuit, cameraMode]);
   const tourStop = tourIndex != null ? tourStops[tourIndex] ?? null : null;
-  // Brake challenge: where the lap on screen first brakes for the stop's corner (null when its data cannot say)
-  const brakePoint = useMemo(
-    () => (tourStop && circuit && activeLap ? findBrakingPoint(activeLap.samples, tourStop.progress, circuit.totalLengthM) : null),
-    [tourStop, circuit, activeLap],
-  );
+  const brakePoint = tourStop?.brakingPoint ?? null;
   const [snapshotStore] = useState<SnapshotStore>(() => createStore(() => EMPTY_SNAPSHOT));
 
   // Loading, error & toast state

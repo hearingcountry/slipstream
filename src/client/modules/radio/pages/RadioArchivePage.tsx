@@ -9,31 +9,36 @@ import { ReuiSelect } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TranscriptCredit } from "@/components/ui/transcript-credit";
 import { api } from "@/lib/api";
+import { formatNumber, intlLocale, sessionTitle, t, type Locale } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { splitMatches } from "../lib/highlight";
 import { hasLapData } from "@shared/f1-constants";
 
+// Search phrases are matched against the English transcripts, so they stay in English.
 const SUGGESTIONS = ["box box", "world champion", "puncture", "no power", "blue flags", "are you okay", "safety car", "smooth operator"];
 
-const SESSION_OPTIONS = [
-  { value: "", label: "All sessions" },
-  { value: "Race", label: "Race" },
-  { value: "Qualifying", label: "Qualifying" },
-  { value: "Sprint", label: "Sprint" },
+const SESSION_NAMES = ["Race", "Qualifying", "Sprint"];
+
+const sessionOptions = (locale: Locale) => [
+  { value: "", label: t("radio.archive.allSessions", locale) },
+  ...SESSION_NAMES.map((name) => ({ value: name, label: sessionTitle(name, locale) })),
 ];
 
-const formatDate = (iso: string) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+// English keeps its en-GB date and "1,234" count; Indonesian uses its own day-first date and no thousands separator.
+const formatDate = (iso: string, locale: Locale) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale === "en" ? "en-GB" : intlLocale(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 type Playback = { id: string; state: "loading" | "playing" | "failed" } | null;
 
-function ClipRow({ clip, phrase, playback, onToggle }: {
+function ClipRow({ clip, phrase, playback, onToggle, locale }: {
   clip: RadioSearchClip;
   phrase: string;
   playback: Playback;
   onToggle: (clip: RadioSearchClip) => void;
+  locale: Locale;
 }) {
   const state = playback?.id === clip.id ? playback.state : null;
-  const who = clip.driverName ?? "Unknown driver";
+  const who = clip.driverName ?? t("radio.archive.unknownDriver", locale);
   const Icon = state === "loading" ? Loader2 : state === "playing" ? Pause : Play;
   return (
     <li className="flex gap-3 rounded-xl border border-l-4 border-border bg-card p-4" style={{ borderLeftColor: clip.teamColor ?? undefined }}>
@@ -41,7 +46,7 @@ function ClipRow({ clip, phrase, playback, onToggle }: {
         type="button"
         onClick={() => onToggle(clip)}
         disabled={!clip.audioPath}
-        aria-label={`${state === "playing" ? "Pause" : "Play"} ${who}, ${clip.raceName ?? ""} ${clip.seasonYear}`}
+        aria-label={`${t(state === "playing" ? "radio.archive.pause" : "radio.archive.play", locale)} ${who}, ${clip.raceName ?? ""} ${clip.seasonYear}`}
         className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-white/20 bg-surface-raised text-white hover:border-white/40 disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Icon aria-hidden="true" className={state === "loading" ? "size-4 animate-spin" : "size-4"} />
@@ -56,14 +61,14 @@ function ClipRow({ clip, phrase, playback, onToggle }: {
               {clip.raceName} {clip.seasonYear}
             </Link>
           )}
-          <span className="text-xs text-zinc-400">{clip.session}, {formatDate(clip.date)}</span>
-          {clip.source === "whisper" && <Badge variant="outline">Auto transcript</Badge>}
+          <span className="text-xs text-zinc-400">{sessionTitle(clip.session, locale)}, {formatDate(clip.date, locale)}</span>
+          {clip.source === "whisper" && <Badge variant="outline">{t("radio.archive.autoTranscript", locale)}</Badge>}
         </p>
         <p className="mt-1.5 break-words text-base leading-relaxed text-zinc-100">
           {splitMatches(clip.transcript, phrase).map((part, index) =>
             index % 2 ? <mark key={index} className="rounded-sm bg-amber-300/25 px-0.5 text-amber-100">{part}</mark> : part)}
         </p>
-        {state === "failed" && <p role="alert" className="mt-1.5 text-sm text-amber-300">This recording is not available any more.</p>}
+        {state === "failed" && <p role="alert" className="mt-1.5 text-sm text-amber-300">{t("radio.archive.unavailable", locale)}</p>}
       </div>
     </li>
   );
@@ -71,6 +76,7 @@ function ClipRow({ clip, phrase, playback, onToggle }: {
 
 export default function RadioArchivePage() {
   const [params, setParams] = useSearchParams();
+  const locale = useSlipstreamStore((state) => state.language);
   const phrase = params.get("q")?.trim() ?? "";
   const year = params.get("year") ?? "";
   const driver = params.get("driver") ?? "";
@@ -147,22 +153,23 @@ export default function RadioArchivePage() {
   };
 
   const seasonOptions = useMemo(
-    () => [{ value: "", label: "All seasons" }, ...seasons.map((season) => ({ value: String(season.year), label: String(season.year) }))],
-    [seasons],
+    () => [{ value: "", label: t("radio.archive.allSeasons", locale) }, ...seasons.map((season) => ({ value: String(season.year), label: String(season.year) }))],
+    [seasons, locale],
   );
   const driverOptions = useMemo(
-    () => [{ value: "", label: "All drivers" }, ...drivers.map((entry) => ({
+    () => [{ value: "", label: t("radio.archive.allDrivers", locale) }, ...drivers.map((entry) => ({
       value: entry.driverId, label: entry.driverName, sublabel: entry.driverCode, dotColor: entry.latestTeamColor,
     }))],
-    [drivers],
+    [drivers, locale],
   );
+  const countText = locale === "en" ? total?.toLocaleString("en-US") ?? "" : formatNumber(total ?? 0, 0, locale);
 
   return (
     <div className="space-y-5">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Radio archive</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">{t("radio.archive.title", locale)}</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground sm:text-base">
-          Search what drivers and engineers said in races, qualifying and sprints, then listen to the clip.
+          {t("radio.archive.intro", locale)}
         </p>
       </header>
 
@@ -172,20 +179,20 @@ export default function RadioArchivePage() {
         onSubmit={(event) => { event.preventDefault(); setFilter("q", draft.trim()); }}
       >
         <label className="min-w-0 flex-1">
-          <span className="sr-only">Search radio messages</span>
+          <span className="sr-only">{t("radio.archive.searchLabel", locale)}</span>
           <input type="search" value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)}
-            placeholder="Try “box box” or “puncture”"
+            placeholder={t("radio.archive.placeholder", locale)}
             className="min-h-11 w-full rounded-lg border border-input bg-popover px-3 text-base text-foreground placeholder:text-zinc-400 sm:text-sm" />
         </label>
         <div className="grid grid-cols-2 gap-2 sm:flex">
-          <ReuiSelect ariaLabel="Season" value={year} onValueChange={(value) => setFilter("year", value)} options={seasonOptions} className="min-h-11 flex-1 sm:w-36" />
-          <ReuiSelect ariaLabel="Session" value={session} onValueChange={(value) => setFilter("session", value)} options={SESSION_OPTIONS} className="min-h-11 flex-1 sm:w-36" />
-          <Combobox ariaLabel="Driver" value={driver} onValueChange={(value) => setFilter("driver", value)} options={driverOptions} searchPlaceholder="Find a driver" className="flex-1 sm:min-h-11 sm:w-48" />
-          <Button type="submit" className="min-h-11"><Search aria-hidden="true" className="size-4" />Search</Button>
+          <ReuiSelect ariaLabel={t("radio.archive.season", locale)} value={year} onValueChange={(value) => setFilter("year", value)} options={seasonOptions} className="min-h-11 flex-1 sm:w-36" />
+          <ReuiSelect ariaLabel={t("radio.archive.session", locale)} value={session} onValueChange={(value) => setFilter("session", value)} options={sessionOptions(locale)} className="min-h-11 flex-1 sm:w-36" />
+          <Combobox ariaLabel={t("radio.archive.driver", locale)} value={driver} onValueChange={(value) => setFilter("driver", value)} options={driverOptions} searchPlaceholder={t("radio.archive.findDriver", locale)} className="flex-1 sm:min-h-11 sm:w-48" />
+          <Button type="submit" className="min-h-11"><Search aria-hidden="true" className="size-4" />{t("radio.archive.search", locale)}</Button>
         </div>
       </form>
 
-      <ul aria-label="Suggested searches" className="flex flex-wrap gap-2">
+      <ul aria-label={t("radio.archive.suggestions", locale)} className="flex flex-wrap gap-2">
         {SUGGESTIONS.map((text) => (
           <li key={text}>
             <button type="button" aria-pressed={phrase === text} onClick={() => setFilter("q", phrase === text ? "" : text)}
@@ -202,18 +209,18 @@ export default function RadioArchivePage() {
         onError={() => setPlayback((now) => now && { ...now, state: "failed" })} />
 
       <p role="status" className="text-sm text-muted-foreground">
-        {error ? "" : total == null ? "Searching…" : total === 0 ? "No messages match. Try a shorter phrase or fewer filters."
-          : `${total.toLocaleString("en-US")} ${total === 1 ? "message" : "messages"}${phrase ? ` with “${phrase}”` : ""}, newest first`}
+        {error ? "" : total == null ? t("radio.archive.searching", locale) : total === 0 ? t("radio.archive.noMatch", locale)
+          : `${countText} ${t(total === 1 ? "radio.archive.count.one" : "radio.archive.count.other", locale)}${phrase ? t("radio.archive.withPhrase", locale, { phrase }) : ""}${t("radio.archive.newest", locale)}`}
       </p>
-      {error && <p role="alert" className="text-red-300">Could not load the radio archive. Reload the page to try again.</p>}
+      {error && <p role="alert" className="text-red-300">{t("radio.archive.loadError", locale)}</p>}
 
       <ul className="space-y-3">
-        {clips.map((clip) => <ClipRow key={clip.id} clip={clip} phrase={phrase} playback={playback} onToggle={toggle} />)}
+        {clips.map((clip) => <ClipRow key={clip.id} clip={clip} phrase={phrase} playback={playback} onToggle={toggle} locale={locale} />)}
         {loading && clips.length === 0 && Array.from({ length: 5 }, (_, index) => <li key={index}><Skeleton className="h-24 w-full rounded-xl" /></li>)}
       </ul>
       {total != null && clips.length < total && !error && (
         <Button type="button" variant="secondary" className="min-h-11 w-full sm:w-auto" disabled={loading} onClick={() => setPage(page + 1)}>
-          {loading ? "Loading…" : "Show more messages"}
+          {loading ? t("radio.archive.loading", locale) : t("radio.archive.more", locale)}
         </Button>
       )}
       <TranscriptCredit sources={["mikcil", "whisper"]} />

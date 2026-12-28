@@ -4,6 +4,9 @@ import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { buildMarina, type Pier } from "./nightflight-boats";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Miami International Autodrome, Miami Gardens, Florida. The race starts at 13:00, so this is a daylight build only.
@@ -18,6 +21,7 @@ import { buildMarina, type Pier } from "./nightflight-boats";
 // Sources: Autosport and Motorsport.com (2022 build, Snake Creek, Turn 17 at the end of the longest straight),
 // Thornton Tomasetti (pit building about 1,000 ft long with a three-storey office tower), Red Bull Racing track guide
 // (pit straight along the north-east side of the stadium). The stadium size is an estimate, not a survey.
+// The houses, streets and trees round the circuit are from OpenStreetMap (public/3d/miami.bin, made by circuit-3d.mjs map miami).
 // ============================================================================
 
 type Side = -1 | 1; // the frame's right vector: -1 left, 1 right
@@ -78,6 +82,7 @@ function bed(p: number, right: number, A: Anchors): number {
 }
 
 export const miami: Venue = {
+  load: () => loadMap("miami"), // made by: node scripts/circuit-3d.mjs map miami
   // Car parks at track level within a few hundred metres; the canal bed is cut into the flat ground
   shape: (x, z, h, d, circuit) => {
     const A = anchors(circuit), { progress: p, y, right } = trackside(circuit, x, z);
@@ -262,7 +267,11 @@ function buildMiami(kit: VenueKit): ReturnType<Venue["build"]> {
     }
   }
 
+  // --- The real town, from OpenStreetMap: houses, streets and trees fill whatever the landmarks above have left free ---
+  const town = buildMapTown(kit, { id: "miami" });
+  if (town) buildPeople(kit, town.people, arch);
+
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
-  return { skip: ["pit", "stands", "masts", "bridges", "city"] };
+  return { skip: ["pit", "stands", "masts", "bridges", "city"], update: town?.update, planHeli: !!town };
 }

@@ -24,7 +24,10 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 //   5. Sea side: the circuit is "near the North Sea coast line" (Wikipedia). BUILT: the sea to the west (waterDeg 270 in the
 //      scenery table) and a taller, closer wall of dune crests on that side (`duneLift`).
 // Hugenholtzbocht (turn 3, banked 19 degrees per Wikipedia) has no stand of its own: the main straight runs close outside it, so `settle` finds no room.
-// Also ours, not a signature feature: boards on posts on the outside of turn 12, 3,150 to 3,190 m (Recipe E).
+// Also ours, not a signature feature: boards on posts on the outside of turn 12, 3,150 to 3,190 m (Recipe E). They show only the
+// NIGHT FLIGHT and SLIPSTREAM panels: TELEMETRY LAB is in the shared texture but is not an allowed name, so it is not shown.
+// Not used: the real town of Zandvoort (OpenStreetMap, recipe L). Its build crashes in shared vendor code (`city`,
+// src/client/vendor/riviera/world/city.js:292, a building footprint with fewer points than its count), so it is left out.
 // Crowds use buildStandCrowd (the helper of Recipe A), called once for all stands; the stand body is our own, in-file.
 // Behind the barrier, per 500 m of the 4,206 m lap: 0-500 main stand to about 230 m, stand at Tarzan, pine belt from 420; 500-1000
 // pine belt to 780 and from 900; 1000-1500 belt to 1150, then the forest from about 1,200 m; 1500-2500
@@ -220,7 +223,8 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
     if (clear(p.x, p.z, 2, 6)) boards.push(facing(p.x, ground(p.x, p.z).h, p.z, p.inX, p.inZ));
   }
   const board = new THREE.PlaneGeometry(14.6, 1.2).translate(0, 2.6, 0), boardUv = board.attributes.uv;
-  for (let i = 0; i < boardUv.count; i++) boardUv.setX(i, boardUv.getX(i) * (3 / 8)); // three of the eight boards in the texture
+  // Panels 2 and 3 of the eight in the texture are NIGHT FLIGHT and SLIPSTREAM; panel 1 is TELEMETRY LAB, which is not an allowed name, so it is not shown
+  for (let i = 0; i < boardUv.count; i++) boardUv.setX(i, 2 / 8 + boardUv.getX(i) * (2 / 8));
   instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, boards, arch);
   instance(board, boardMat, boards, arch);
 

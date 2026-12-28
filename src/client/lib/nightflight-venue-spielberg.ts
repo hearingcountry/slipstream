@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { extrudeDualWallProfile, groundUniforms, surfaceMaterial, computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
-import { makeHoardingTex } from "./nightflight-barriers";
 import { createTowers, planBox } from "./nightflight-buildings";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import { fbm, smooth } from "./nightflight-noise";
@@ -26,7 +25,10 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 //     T7, from 31 m at T6). BUILT: a chalet and a stand beside it (ours), boards on the way up to T8.
 //  5. The natural bowl in the Styrian mountains (formula1.com). BUILT: banks that rise round the track, a grey ridge, spruce on the
 //     slopes, a village church on the rim and alpine farmsteads, all ours in detail.
-// Also ours: the pit building, boards every few hundred metres and the farmsteads. Not claimed: where Rindt Turn is (sources
+// Also ours: the pit building, boards every few hundred metres (own panels: SLIPSTREAM, PIT WALL, NIGHT FLIGHT only) and the
+// farmsteads. Known shared fault: the barrier panels that shared code draws print other app names (ERA COMPARE, WORLD ATLAS,
+// TELEMETRY LAB, RACE RADIO); this file does not draw them. The T3 stand and sculpture appear together in Chase at 18 s (2026 R8).
+// Not claimed: where Rindt Turn is (sources
 // give T8 or T9). The lap is 4.326 km by formula1.com; the 2026 telemetry gives 4291 m and nothing is placed at fixed coordinates.
 // Sources: https://www.formula1.com/en/racing/2026/austria
 //          https://www.redbullring.com/en/news/track-guide-to-the-red-bull-ring-pedal-to-metal-for-the-perfect-lap/
@@ -234,11 +236,15 @@ function buildSpielberg(kit: VenueKit): ReturnType<Venue["build"]> {
     const side = outside(3), c = circuit.corners.find((k) => k.number === 3 && !k.letter);
     if (side && c) {
       const s = spot(c.progress, side, 42), x = s.x, z = s.z, y = ground(x, z).h, at = facing(x, y - 0.5, z, s.inX, s.inZ, 3.8, 3.8, 3.8);
+      // Show the profile on the climb. Turn the plinth and sculpture together.
+      at.multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 3));
       claim(x, z, 14);
       const body = new THREE.SphereGeometry(1, 18, 12).scale(1.7, 1.05, 0.95).translate(0, 2.7, 0), hump = new THREE.SphereGeometry(1, 12, 10).scale(0.9, 0.75, 0.9).translate(0.9, 3.5, 0);
       const neck = new THREE.SphereGeometry(1, 12, 10).scale(0.9, 0.8, 0.75).translate(-1.5, 2.9, 0), head = new THREE.SphereGeometry(1, 12, 10).scale(0.75, 0.62, 0.55).translate(-2.3, 2.5, 0);
-      const legs = mergeGeometries([[-1, 0.62], [-1, -0.62], [1, 0.62], [1, -0.62]].map(([lx, lz]) => new THREE.CylinderGeometry(0.2, 0.15, 1.7, 8).translate(lx * 1.05, 1.0, lz)));
-      const horns = mergeGeometries([-1, 1].map((e) => new THREE.ConeGeometry(0.13, 1.2, 8).rotateZ(e * -1.1).rotateX(0).translate(-2.15, 3.0, e * 0.62)));
+      // Local y=0 rests on the plinth. The legs extend into the curved body.
+      const legHeight = 2.6;
+      const legs = mergeGeometries([[-1, 0.62], [-1, -0.62], [1, 0.62], [1, -0.62]].map(([lx, lz]) => new THREE.CylinderGeometry(0.2, 0.15, legHeight, 8).translate(lx * 1.05, legHeight / 2, lz)));
+      const horns = mergeGeometries([-1, 1].map((e) => new THREE.ConeGeometry(0.13, 1.2, 8).rotateX(e * 0.9).translate(-2.4, 3.1, e * 0.75)));
       instance(makeBox(3.4, 2.4, 5.6, 0, 1.2, 0), stone, [at], arch);
       instance(mergeGeometries([body, hump, neck, head, legs, new THREE.ConeGeometry(0.1, 1.5, 6).rotateZ(0.6).translate(1.9, 2.4, 0)].map((g) => g.translate(0, 2.4, 0))).rotateY(Math.PI / 2), bronze, [at], arch);
       instance(horns.translate(0, 2.4, 0).rotateY(Math.PI / 2), horn, [at], arch);
@@ -275,20 +281,21 @@ function buildSpielberg(kit: VenueKit): ReturnType<Venue["build"]> {
   walk.receiveShadow = true;
   arch.add(walk);
 
-  // --- Recipe E: our own boards on posts, one or two in every 500 m of the lap ---
-  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
-  const boardPlane = (w: number, h: number, count: number) => {
-    const g = new THREE.PlaneGeometry(w, h), a = g.attributes.uv;
-    for (let i = 0; i < a.count; i++) a.setX(i, a.getX(i) * (count / 8));
-    return g;
-  };
+  // --- Recipe E: our own boards on posts, one or two in every 500 m of the lap. Only SLIPSTREAM, PIT WALL and NIGHT FLIGHT
+  // read on them (the shared hoarding texture also prints other names, so it is not used here) ---
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeCanvasTex(1200, 100, (ctx) => {
+    [["SLIPSTREAM", "#c8141c", "#ffffff"], ["PIT WALL", "#0f3a31", "#efe6cf"], ["NIGHT FLIGHT", "#101f49", "#ffffff"], ["SLIPSTREAM", "#15171b", "#ffffff"]].forEach(([word, bg, fg], i) => {
+      ctx.fillStyle = bg; ctx.fillRect(i * 300, 0, 300, 100);
+      ctx.fillStyle = fg; ctx.font = "bold 34px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(word, i * 300 + 150, 52);
+    });
+  })), roughness: 0.6 });
   const signs: THREE.Matrix4[] = [];
   for (const [m, side] of [[150, 0], [330, 1], [620, 0], [800, 1], [980, 0], [1180, 1], [1300, 0], [1580, 1], [1760, 0], [1960, 1], [2120, 0], [2300, 1], [2540, 0], [2700, 1], [2900, 0], [3120, 1], [3300, 0], [3480, 1], [3640, 0], [3880, 1], [4060, 0], [4220, 1]] as Array<[number, 0 | 1]>) {
     const q = beside(m / L, side, 4);
     if (clear(q.x, q.z, 2, 6)) { signs.push(facing(q.x, q.y, q.z, -q.outX, -q.outZ)); claim(q.x, q.z, 4); }
   }
   instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, signs, arch);
-  instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
+  instance(new THREE.PlaneGeometry(14.6, 1.2).translate(0, 2.6, 0), boardMat, signs, arch);
 
   // --- Recipe G: spruce in rows beside the road: up the climb from T1 to T3, along the straight after it, and down the descent ---
   const firs: TreeSpot[] = [];

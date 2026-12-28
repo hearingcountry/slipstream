@@ -410,14 +410,14 @@ interface Design { name: string; line: string; bg: string; fg: string; accent: s
 const DESIGNS: Design[] = [
   { name: "SLIPSTREAM", line: "EVERY LAP SINCE 1950", bg: "#c8141c", fg: "#ffffff", accent: "#7d0b11", mark: "slip" },
   { name: "SLIPSTREAM", line: "EVERY LAP SINCE 1950", bg: "#15171b", fg: "#ffffff", accent: "#e10600", mark: "slip" },
-  { name: "ERA COMPARE", line: "THEN AND NOW", bg: "#2a2d33", fg: "#f1efe9", accent: "#e8832a", mark: "pair" },
+  { name: "PIT WALL", line: "THEN AND NOW", bg: "#2a2d33", fg: "#f1efe9", accent: "#e8832a", mark: "pair" },
   { name: "NIGHT FLIGHT", line: "THE LAP IN 3D", bg: "#101f49", fg: "#ffffff", accent: "#5fb4f0", mark: "moon" },
-  { name: "WORLD ATLAS", line: "EVERY CIRCUIT", bg: "#173fa6", fg: "#ffffff", accent: "#f4c62c", mark: "globe" },
+  { name: "SLIPSTREAM", line: "EVERY CIRCUIT", bg: "#173fa6", fg: "#ffffff", accent: "#f4c62c", mark: "globe" },
   { name: "PIT WALL", line: "LIVE TIMING", bg: "#0f3a31", fg: "#efe6cf", accent: "#c9a65a", mark: "wall", serif: true },
-  { name: "TELEMETRY LAB", line: "SPEED  BRAKE  GEAR", bg: "#0d5a5e", fg: "#ffffff", accent: "#7fe0d0", mark: "wave" },
-  { name: "RACE RADIO", line: "HEARD ON TRACK", bg: "#d9581c", fg: "#ffffff", accent: "#ffffff", mark: "radio" },
+  { name: "NIGHT FLIGHT", line: "SPEED  BRAKE  GEAR", bg: "#0d5a5e", fg: "#ffffff", accent: "#7fe0d0", mark: "wave" },
+  { name: "PIT WALL", line: "HEARD ON TRACK", bg: "#d9581c", fg: "#ffffff", accent: "#ffffff", mark: "radio" },
   { name: "SLIPSTREAM", line: "EVERY LAP SINCE 1950", bg: "#eeeeea", fg: "#c8141c", accent: "#c8141c", mark: "slip" },
-  { name: "TELEMETRY LAB", line: "SPEED  BRAKE  GEAR", bg: "#e9ebec", fg: "#15212e", accent: "#0f8a80", mark: "wave" },
+  { name: "NIGHT FLIGHT", line: "SPEED  BRAKE  GEAR", bg: "#e9ebec", fg: "#15212e", accent: "#0f8a80", mark: "wave" },
 ];
 
 function paintMark(ctx: CanvasRenderingContext2D, mark: Mark, x: number, y: number, r: number, fg: string, accent: string) {

@@ -5,6 +5,7 @@ import { formatDelta, formatLapTime, formatMillisLap, localizeTimeText } from ".
 import { readFileSync } from "node:fs";
 import { hasReasonTranslation, localizeReason } from "../src/client/lib/retirement-reason";
 import { localizeCountry } from "../src/client/lib/country-name";
+import { formatDateOfBirth } from "../src/client/modules/compare/components/compare-helpers";
 import { RACE_VIEWS } from "../src/client/lib/race-views";
 import { buildRaceStory } from "../src/client/modules/race/lib/race-story";
 import type { RaceResultRow } from "../src/shared/types";
@@ -53,6 +54,9 @@ assert.equal(formatNumber(1.95, 2), "1.95", "default locale is en");
 const march8 = new Date(Date.UTC(2026, 2, 8));
 assert.equal(formatMonthDay(march8, "id", "UTC"), "8 Mar");
 assert.equal(formatMonthDay(march8, "en", "UTC"), "Mar 8");
+// Driver date of birth: the dossier follows the reader's language; English keeps its text.
+assert.equal(formatDateOfBirth("1985-01-07", "en")?.formatted, "Jan 7, 1985");
+assert.equal(formatDateOfBirth("1985-01-07", "id")?.formatted, "7 Jan 1985");
 
 // Long text: the Indonesian tab labels are the longest UI strings in this batch. The tab bar scrolls sideways, so each must stay short enough to read on one line.
 const longestViewLabel = Math.max(...RACE_VIEWS.map((v) => t(v.label, "id").length));

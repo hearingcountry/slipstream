@@ -3,27 +3,29 @@ import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { computeCircuitMetrics, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { smooth } from "./nightflight-noise";
+import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 
 // ============================================================================
-// Shanghai International Circuit, 2026 round 2 (Chinese GP, 15 March 2026), daylight race.
-// Signature features, with sources. Anything not listed is "ours".
-// 1. Pit straight (corners 16 to 1): pit building on one side, main grandstand across,
-//    two gantries bridging the track between them. Built: pit building, grandstand, gantries.
-//    Source: Motorsport Magazine circuit database, "A vast main grandstand and pit building
-//    are connected by impressive gantries at either end."
-// 2. First "snail", corners 1 to 4 (corner complexes beyond 180 degrees). Built: a wave-roofed
-//    stand outside corners 1 and 2. The second snail (corners 11 to 13) is not built.
-//    Sources: Wikipedia "Shanghai International Circuit" (turns 1 to 4 and 11 to 13);
-//    McLaren Chinese GP handbook ("two 'snail' sections ... beyond 180 degrees").
-// 3. Infield lake with one pavilion per team, after Yu Garden. Built: five paddock pavilions
-//    in the lake. Sources: Wikipedia ("each of the F1 teams had its own building, arranged
-//    like pavilions in a lake", "to resemble the ancient Yu Garden"); Motorsport Magazine
-//    ("a lake with individual buildings for each team"). The stilts are ours.
-// 4. Layout resembles the Chinese character 上 ("shang", upwards). Source: Formula 1 circuit
-//    guide. A fact only, nothing built.
-// Ours: the control tower, the sheds, the towers at the edge of the scenery.
-// Built on this season's lap: everything is anchored to corner progress and metres from the
-// centreline, because the lap is rebuilt from each season's telemetry.
+// Shanghai International Circuit, daylight race. Built on this season's lap:
+// the pit straight (corner 16 to corner 1) has the pit building on one side and
+// the main grandstand across it, with two gantries bridging the track between
+// them. The infield is a lake, with paddock pavilions on stilts. Everything is
+// anchored to corner progress and metres from the centreline, because the lap
+// is rebuilt from each season's telemetry.
+//
+// Signature features (source: en.wikipedia.org/wiki/Shanghai_International_Circuit unless noted)
+// 1. Snail, turns 1 to 4: wave-roofed stand on the outside of turns 1 and 2, red lanterns on the roof lip (Wikipedia: "the first snail" = turns 1 to 4)
+// 2. Second snail, turns 11 to 13: the same stand on the outside of the chicane and turn 13 (Wikipedia: "the second" snail = turns 11 to 13)
+// 3. Main grandstand, pit building and two gantries on the pit straight, turns 16 to 1 (Wikipedia: grandstand with ~30,000 seats, "wing-like viewing platforms" across both ends of the complex)
+// 4. Paddock pavilions on stilts in the lake, styled after Yu Garden (Wikipedia)
+// Surroundings: a tree belt on the outside of the lap (design, not a sourced fact; Wikipedia says the site was swampland and rice paddies) and three boards on the long straight with allowed words only.
+// Motorsport Magazine circuit database also describes the gantries connecting the pit building
+// and main grandstand. The control tower, sheds and outer towers are artistic details.
+// Grandstand K was dropped: no source confirms it (guide rule 7).
+// Known shared fault, NOT in this file: SlipstreamTrackGroup verge at 918 m, 4 spots beside the road, up to 0.32 m high, 20.3 m left of the middle.
+//   It fails the same way on origin/main. The clearance check fails only on this fault.
+// Barrier app names: the shared barriers show ERA COMPARE, TELEMETRY LAB and WORLD ATLAS on boards at every circuit. They are app names already on main and are left as they are.
+//   The boards in this file use only SLIPSTREAM, PIT WALL and NIGHT FLIGHT.
 // ============================================================================
 
 type Side = -1 | 1; // left, right
@@ -63,7 +65,7 @@ export const shanghai: Venue = {
     const land = Math.max(h, water + 0.4);
     return land + (water - 1.6 - land) * lake;
   },
-  // No forest: flat farmland with a few sheds, the trees are left out
+  // No forest: flat farmland with a few sheds. The tree belt on the outside of the lap is placed in build()
   woods: () => ({ wood: 0, conifer: 0 }),
   build: buildShanghai,
 };
@@ -159,13 +161,14 @@ function buildShanghai(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(18.2, 5, 0.4, 0, 8.5, 5.6), std(0x2c3d48, 0.12, { metalness: 0.5 }), [towerAt], arch);
   instance(makeBox(20, 0.8, 14, 0, 13.4, 1), std(0xa8322c, 0.6), [towerAt], arch);
 
-  // The snail (turns 1 and 2): a wave-roofed stand wrapping the outside, red lanterns along the lip of the roof
-  const c1 = circuit.corners.find((c) => c.number === 1 && !c.letter), c2 = circuit.corners.find((c) => c.number === 2 && !c.letter);
+  // The snails (turns 1 to 4 and 11 to 13, per the Wikipedia layout section): wave-roofed stands wrapping the outside, red lanterns along the lip of the roof
+  const snail = (first: number, last: number) => {
+  const c1 = circuit.corners.find((c) => c.number === first && !c.letter), c2 = circuit.corners.find((c) => c.number === last && !c.letter);
   if (c1 && c2) {
-    const out: Side = c1.direction === "Left" ? 1 : -1, from = c1.progress - 12 / L, to = Math.max(c1.progress, c2.progress) + 40 / L;
+    const out: Side = c2.direction === "Left" ? 1 : -1, from = c1.progress - 12 / L, to = Math.max(c1.progress, c2.progress) + 40 / L;
     const bays: THREE.Matrix4[] = [], roofs: THREE.Matrix4[] = [], lanterns: THREE.Matrix4[] = [];
     for (let p = from, k = 0; p <= to; p += 22 / L, k++) {
-      const a = at(p, out, sides[out > 0 ? 1 : 0].wall[index(p)] + 24), y = ground(a.x, a.z).h - 1.5;
+      const a = at(p, out, sides[out > 0 ? 1 : 0].wall[index(p)] + 26), y = ground(a.x, a.z).h - 1.5;
       if (!clear(a.x, a.z, 4, 20)) continue;
       const lift = 1.5 + 1.5 * Math.sin(k * 0.9);
       bays.push(facing(a.x, y, a.z, a.inX, a.inZ));
@@ -181,6 +184,34 @@ function buildShanghai(kit: VenueKit): ReturnType<Venue["build"]> {
     instance(new THREE.CylinderGeometry(11, 11, 0.7, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).scale(1, 1, 1.0).translate(0, 19.5, -7), std(0xe9ebe6, 0.55, { side: THREE.DoubleSide }), roofs, arch);
     instance(new THREE.SphereGeometry(1.3, 8, 6).translate(0, 20.8, 4.2), std(0xc4201c, 0.5), lanterns, arch);
   }
+  };
+  snail(1, 2);
+  snail(11, 13);
+
+  // Behind the barrier on the outside of the lap: a belt of broadleaf trees every 15 m where the ground is free
+  const outS: Side = -inside as Side, treeSpots: TreeSpot[] = [];
+  for (let p = 0.12; p < 0.94; p += 15 / L) {
+    const a = at(p, outS, sides[outS > 0 ? 1 : 0].wall[index(p)] + 9);
+    if (!clear(a.x, a.z, 4, 12)) continue;
+    treeSpots.push({ kind: "broadleaf", x: a.x, y: ground(a.x, a.z).h - 0.15, z: a.z, height: 9 + rand() * 2, open: true });
+    claim(a.x, a.z, 4);
+  }
+  kit.group.add(buildForest(treeSpots, rand, keep));
+
+  // Three boards on the outside of the long straight, facing the track. Only the allowed words: SLIPSTREAM, PIT WALL, NIGHT FLIGHT
+  const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeCanvasTex(1536, 128, (ctx) => {
+    ctx.fillStyle = "#1d2b3a"; ctx.fillRect(0, 0, 1536, 128);
+    ctx.fillStyle = "#f2f2ee"; ctx.font = "bold 48px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("SLIPSTREAM  ·  PIT WALL  ·  NIGHT FLIGHT", 768, 66);
+  }, true)), roughness: 0.6 });
+  const boardPlane = new THREE.PlaneGeometry(14.6, 1.2).translate(0, 2.6, 0);
+  const signs: THREE.Matrix4[] = [];
+  for (const p of [0.845, 0.86, 0.875]) {
+    const a = at(p, outS, sides[outS > 0 ? 1 : 0].wall[index(p)] + 4);
+    if (clear(a.x, a.z, 2, 6)) signs.push(facing(a.x, ground(a.x, a.z).h, a.z, a.inX, a.inZ));
+  }
+  instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), std(0x9aa0a6, 0.5, { metalness: 0.4 }), signs, arch);
+  instance(boardPlane, boardMat, signs, arch);
 
   // Paddock pavilions standing in the lake: deck on stilts, two stepped tile roofs
   const pavilion = mergeGeometries([
@@ -215,7 +246,7 @@ function buildShanghai(kit: VenueKit): ReturnType<Venue["build"]> {
     const a = rand() * Math.PI * 2, r = 180 + rand() * (radius - 40), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
     const g = ground(x, z).h;
     const w = 16 + rand() * 26, d = 12 + rand() * 18, r2 = Math.hypot(w, d) / 2 + 2;
-    if (g < water + 1 || !clear(x, z, r2, r2 + 8)) continue;
+    if (g < water + 1 || !clear(x, z, r2 + 8, r2 + 16)) continue;
     const h = 6 + rand() * 12, t = rand() * Math.PI * 2;
     sheds.push(facing(x, g, z, Math.cos(t), Math.sin(t), w, h, d));
     shedTint.push(tints[Math.floor(rand() * tints.length)]);

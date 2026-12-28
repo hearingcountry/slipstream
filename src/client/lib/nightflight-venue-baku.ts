@@ -10,6 +10,9 @@ import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Baku City Circuit, Azerbaijan. The race starts at 15:00, so this is a daylight build only.
+// UNESCO lists the walled city and Maiden Tower (https://es.unesco.org/silkroad/node/236).
+// The wall alignment at turns 7–12 is approximate. HOK places the Flame Towers on the hillside
+// above the old city (https://hok.com/projects/view/baku-flame-towers).
 // What makes it Baku: a street circuit along the Caspian with the walled Old City (Icherisheher) on the land side.
 // The Castle section (turns 8-12) runs along the old stone walls, the Old City rises behind them, the Maiden Tower
 // stands at the walls' end, the Flame Towers sit on the hill beyond. The houses and streets are the real ones (OpenStreetMap).

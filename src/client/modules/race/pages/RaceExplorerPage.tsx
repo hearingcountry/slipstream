@@ -556,7 +556,7 @@ export function RaceExplorerPage() {
       {/* In-page tabs synced with ?tab=. From lg up the sidebar lists the same views, so the bar stays for phones and the collapsed rail. */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         {raceViews.length > 1 && (
-        <div className="sticky top-14 z-30 -mx-3 border-y border-white/[0.06] bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5 lg:in-data-[sidebar=open]:hidden">
+        <div data-sticky-tabbar className="sticky top-14 z-30 -mx-3 border-y border-white/[0.06] bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5 lg:in-data-[sidebar=open]:hidden">
           <div className="flex items-center">
             <div ref={tabScroller} className="flex min-w-0 flex-1 overflow-x-auto">
               <TabsList className="min-w-full shrink-0 flex-nowrap justify-start">

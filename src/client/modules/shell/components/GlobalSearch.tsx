@@ -105,8 +105,8 @@ export function GlobalSearch({ year }: { year: number }) {
   return <>
     <button type="button" onClick={() => { dialog.current?.showModal(); setOpen(true); }}
       className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-muted-foreground hover:text-white"
-      aria-label={t("search.label", locale)}>
-      <Search className="size-4" /><span className="hidden sm:inline">{t("search.button", locale)}</span><span className="hidden text-xs lg:inline">Ctrl K</span>
+      aria-label={`${t("search.button", locale)} Ctrl K: ${t("search.label", locale)}`}>
+      <Search className="size-4" /><span className="hidden sm:inline">{t("search.button", locale)}</span>{" "}<span className="hidden text-xs lg:inline">Ctrl K</span>
     </button>
     <dialog ref={dialog} onClose={() => { setOpen(false); setQuery(""); setCategory("all"); }}
       className="fixed inset-0 m-auto max-h-[min(80vh,700px)] w-[min(94vw,560px)] overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">

@@ -272,7 +272,7 @@ const MatrixDriverRow = memo(function MatrixDriverRow({
                 onClick={() => onCellClick(race.round)}
                 aria-label={`${driver.driverCode} R${race.round} ${race.shortName}: ${styled.statusLabel}`}
                 className={cn(
-                  "relative mx-auto flex h-6.5 w-8 cursor-pointer items-center justify-center rounded-[5px] font-mono text-xs tabular-nums transition-all hover:scale-105 hover:brightness-125 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/40",
+                  "relative mx-auto flex h-6.5 w-8 cursor-pointer items-center justify-center rounded-[5px] font-mono text-xs tabular-nums transition-all hover:scale-105 hover:brightness-125",
                   styled.className,
                 )}
               >

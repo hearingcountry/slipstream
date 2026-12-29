@@ -46,7 +46,7 @@ export function ReuiSelect({
       disabled={disabled}
     >
       <BaseSelect.Trigger
-        aria-label={ariaLabel}
+        aria-label={ariaLabel && selected ? `${ariaLabel}: ${selected.label}` : ariaLabel}
         className={cn(
           "inline-flex min-h-11 sm:min-h-9 min-w-[110px] items-center justify-between gap-2 rounded-lg border border-input bg-popover px-2.5 text-xs font-medium text-zinc-100 hover:border-white/60 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-45 cursor-pointer",
           className,

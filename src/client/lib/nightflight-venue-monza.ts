@@ -3,8 +3,10 @@ import type { BuiltCircuit3D, CircuitCorner3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { densifyCircuit, makeCanvasTex } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
-import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildPeople, buildStandCrowd, type StandRow } from "./nightflight-people";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
+import { loadMap } from "./nightflight-map";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Autodromo Nazionale Monza, inside the Parco di Monza. Daylight only.
@@ -34,6 +36,7 @@ import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 // Not built, no source: gravel at the Parabolica (a 2016 plan to bring it back was not carried out, [W1]).
 // Known shared fault: the barrier panels that shared code draws print other app names (ERA COMPARE, WORLD ATLAS, TELEMETRY LAB);
 // this file draws no boards.
+// The houses, streets and trees round the track are from OpenStreetMap (public/3d/monza.bin, made by circuit-3d.mjs map monza).
 // Start time: day.
 // ============================================================================
 
@@ -126,6 +129,7 @@ function clearing(circuit: BuiltCircuit3D, x: number, z: number, d: number) {
 }
 
 export const monza: Venue = {
+  load: () => loadMap("monza"), // made by: node scripts/circuit-3d.mjs map monza
   // Parkland is flat around the track; the hills of the wider park stay far out
   shape: (x, z, h, d, circuit) => {
     const { y } = trackside(circuit, x, z), { paved } = clearing(circuit, x, z, d), base = y - 0.55;
@@ -261,5 +265,10 @@ function buildMonza(kit: VenueKit): ReturnType<Venue["build"]> {
   }
   arch.add(buildForest(trees, rand, keep));
 
-  return { skip: ["stands"] };
+  // --- The real town, from OpenStreetMap: houses and streets fill whatever the landmarks above have left free ---
+  // The park's own woods stay (trees are not skipped); the generic city blocks give way to the real houses
+  const town = buildMapTown(kit, { id: "monza" });
+  if (town) buildPeople(kit, town.people, arch);
+
+  return { skip: town ? ["stands", "city"] : ["stands"], update: town?.update, planHeli: !!town };
 }

@@ -485,3 +485,14 @@ Cabang `feat/s06-silverstone-osm-town` dari `origin/main` di `770a577`. Resep L 
 - Browser Chromium di 1440×810 dan 390×844, 8 bidikan per ukuran (Heli dan Chase pada 10, 30, 50 dan 70 detik). Chase 1440 pada 50 detik dan Chase 390 pada 30 detik memperlihatkan rumah putih-krem dengan balkon di luar pagar sisi kiri, yang tidak ada di foto sebelum perubahan. Heli pada 30, 50 dan 70 detik tidak memperlihatkan rumah. Frame lain belum dilihat satu per satu. Tidak ada error halaman atau konsol.
 - Kredit © OpenStreetMap contributors tampil di bawah tengah layar (tooltip memuat ODbL 1.0 dan lisensi lintasan MIT), sama dengan Baku dan Miami. Kredit datang dari berkas peta, tidak perlu kode tambahan.
 - Belum: GPU fisik, HP asli, Safari. Belum dinilai dari kamera Heli di lebih banyak waktu. Dekat batas draw call; tambahan di Silverstone perlu diukur ulang.
+
+## Monza: kota asli dari OpenStreetMap (28 Desember 2026, cabang `feat/s06-monza-osm-town`, S06.4)
+
+- Resep L di `nightflight-venue-monza.ts`: `loadMap("monza")` dan `buildMapTown(kit, { id: "monza" })`, ditempatkan setelah hutan dan pohon sehingga kota mengisi tanah yang tersisa. Ditambah `buildPeople` untuk penonton di balkon. Tidak ada rumah yang digambar tangan.
+- `public/3d/monza.bin` dari `circuit-3d.mjs map monza` (93 KB): 270 rumah dekat lintasan, 2.172 lebih jauh, 165 jalan, 1.500 pohon. Tinggi 3.662 rumah ditebak skrip (dicetak oleh skrip).
+- `skip` menjadi `["stands", "city"]` saat kota ada. Pohon taman tidak dilewatkan. Jalan, kerb, pagar, kamera tidak diubah.
+- Kredit OpenStreetMap tampil otomatis dari berkas peta (`NightFlightCanvas`): "© OpenStreetMap contributors" di bawah layar, sama seperti Baku dan Miami.
+- Pemeriksaan: `pnpm typecheck` lulus; `check:3d` mencetak `3D clearance: ok`; `check:boundaries` ok; pemeriksa clearance Monza (`.cache/monza.json`, 420 bingkai): 0 titik di jalan, 0 di sampingnya.
+- `measure 2026/race/13`: 404 draw call (batas 450), 0,75 juta segitiga (target 1,2 juta), mobil tertutup di 2 dari 60 momen (8,9 dan 49,8 detik, sama seperti sebelumnya, oleh mesh gedung putih yang sudah ada).
+- Browser, 1440 dan 390 px, Circuit, Heli dan Chase pada 10, 30, 50, 70 detik: tidak ada error halaman. Jalan tidak terhalang; mobil terlihat. Kota hanya tampak sebagai kelompok rumah di tepi taman; hutan menutupi sisanya, sesuai panduan untuk sirkuit dalam taman.
+- Belum: landmark (S06.5 belum ada sumber yang bisa diperiksa, jadi tidak ditambahkan); tinggi rumah masih tebakan; dilihat hanya di Chromium dengan GPU perangkat lunak, belum di GPU nyata, HP atau Safari. Papan pagar bersama masih memuat nama aplikasi lain (kode bersama, di luar file ini).

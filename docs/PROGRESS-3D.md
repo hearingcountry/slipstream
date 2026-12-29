@@ -497,6 +497,17 @@ Cabang `feat/s06-silverstone-osm-town` dari `origin/main` di `770a577`. Resep L 
 - Browser, 1440 dan 390 px, Circuit, Heli dan Chase pada 10, 30, 50, 70 detik: tidak ada error halaman. Jalan tidak terhalang; mobil terlihat. Kota hanya tampak sebagai kelompok rumah di tepi taman; hutan menutupi sisanya, sesuai panduan untuk sirkuit dalam taman.
 - Belum: landmark (S06.5 belum ada sumber yang bisa diperiksa, jadi tidak ditambahkan); tinggi rumah masih tebakan; dilihat hanya di Chromium dengan GPU perangkat lunak, belum di GPU nyata, HP atau Safari. Papan pagar bersama masih memuat nama aplikasi lain (kode bersama, di luar file ini).
 
+## Marina Bay: kota dari OpenStreetMap (29 Desember 2026, cabang `feat/s06-marinabay-osm-town`, S06.4)
+
+- Resep L di `nightflight-venue-marina-bay.ts`: `load: () => loadMap("marina-bay")`, dan `buildMapTown(kit, { id: "marina-bay" })` di `build()` setelah lampu malam dan sebelum pembuatan tanah. Penonton di balkon lewat `buildPeople`; `setNight` masuk ke `onNight`; `update` mengikuti kota (hanya untuk LOD kota). `planHeli` sengaja tidak dipakai: di `src/client/components/nightflight/NightFlightCanvas.tsx` (`rt.env?.heli`) ia mengganti jalur kamera Heli, dan kamera tidak boleh diubah di venue ini. `skip` tidak berubah (`city` dan `trees` sudah dilewati). Jalan, kerb, pagar, kamera dan landmark (menara, bianglala, jembatan) tidak diubah; kota hanya mengisi yang tersisa.
+- `public/3d/marina-bay.bin` dari `circuit-3d.mjs map marina-bay` pada percobaan pertama (98 KB): 67 rumah dalam 150 m dan 391 dalam 500 m dari jalan, 1.524 blok sederhana lebih jauh, 823 jalan, 706 pohon. Tinggi 932 rumah ditebak. Tidak "hampir tanpa bangunan", jadi kota dibuat.
+- Tidak ada crash di `city.js`, jadi tidak ada workaround dan tidak ada shortcut.
+- Pemeriksaan: `pnpm typecheck` lulus; `check:3d` mencetak `3D clearance: ok`, tanpa baris "no room"; `check:boundaries` ok.
+- `measure 2026/race/17` (Singapura 2026 adalah R17; R18 di aplikasi ini adalah GP AS): 273 draw call (batas 450), 0,99 juta segitiga (target 1,2), mobil tertutup di 2 dari 60 momen (54 dan 83 detik, keduanya objek arsitektur Marina Bay, bukan rumah kota; batas 3). `measure 2025/race/18` tidak selesai di sini karena render perangkat lunak terlalu lambat.
+- Browser, 1440 dan 390 px, 2026 R17, Heli dan Chase pada 10, 30, 50 detik: tidak ada error halaman atau konsol. Jalan tidak terhalang; mobil terlihat. Kredit "© OpenStreetMap contributors" terlihat di bawah layar.
+- Kota ada di scene (`MapTown`: 127 mesh, sekitar 0,1 juta segitiga, terlihat). Tetapi di empat bingkai Heli/Chase dan satu bingkai Circuit, rumah hampir tertutup tribun, pohon dan skyline Marina Bay sendiri; hanya beberapa rumah putih di tepi yang terbaca. Belum dinilai bagus oleh pemilik; mungkin perlu pengaturan lain.
+- Belum: landmark tambahan (S06.5); tinggi rumah tebakan; GPU nyata, HP dan Safari belum dicoba; kamera Circuit belum benar-benar tampil (tombol Circuit tidak terpilih di bingkai ini).
+
 ## Suzuka: kota dari OpenStreetMap (29 Desember 2026, cabang `feat/s06-suzuka-osm-town`, S06.4)
 
 - Resep L di `nightflight-venue-suzuka.ts`: `load: () => loadMap("suzuka")`, `buildMapTown(kit, { id: "suzuka" })` di akhir `buildSuzuka` (setelah pagar dan hutan), dan `buildPeople` untuk penonton di balkon. `skip` menambah `"city"` hanya bila kota ada; `update` dan `planHeli` mengikuti kota. Jalan, kerb, pagar dan kamera tidak diubah.

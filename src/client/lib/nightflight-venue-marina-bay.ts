@@ -12,10 +12,13 @@ import { buildPeople, buildStandCrowd, type Person, type StandRow } from "./nigh
 import { bar, buildLandmarks, createParts, loft, prefab, rad, standard, v3, type MapFrame, type Part, type Prefab, type XZ } from "./nightflight-venue-marina-bay-landmarks";
 import { buildNightLights } from "./nightflight-venue-marina-bay-lights";
 import { buildForest } from "./nightflight-vegetation";
+import { loadMap } from "./nightflight-map";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Marina Bay, Singapore. Everything below is laid out on the 2026 telemetry map (metres, x east, z south) and moved
 // onto each season's track by its corner numbers. Positions follow the real city; the shapes are our own.
+// The houses, streets and trees round the track are from OpenStreetMap (public/3d/marina-bay.bin), © OpenStreetMap contributors.
 // ============================================================================
 
 /** Corners 1-15 as they lie on the 2026 map; later corners differ between the old and the new last sector. */
@@ -393,6 +396,13 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   towers.flush(arch);
   parts.flush(arch);
   onNight.push(buildNightLights(kit, { fine, sides: fineSides, lights, bar, loft }));
+
+  // --- The real town, from OpenStreetMap: houses, streets and trees fill whatever the landmarks above have left free ---
+  const town = buildMapTown(kit, { id: "marina-bay" }); // null when the map is missing
+  if (town) {
+    buildPeople(kit, town.people, arch); // guests on the balconies
+    onNight.push(town.setNight);
+  }
 
   // One mesh with painted lawns, streets and paving takes the place of the generic terrain
   function buildGround() {
@@ -1061,6 +1071,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   return {
     skip: ["pit", "stands", "masts", "bridges", "city", "trees"],
+    update: town?.update,
     applyAtmosphere: (a) => {
       const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
       uNight.value = night;
@@ -1070,4 +1081,4 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   };
 }
 
-export const marinaBay: Venue = { shape, build };
+export const marinaBay: Venue = { load: () => loadMap("marina-bay"), shape, build }; // map made by: node scripts/circuit-3d.mjs map marina-bay

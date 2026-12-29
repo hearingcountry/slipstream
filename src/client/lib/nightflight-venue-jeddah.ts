@@ -7,6 +7,9 @@ import { smooth } from "./nightflight-noise";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import { buildWater } from "./nightflight-water";
 import { makeHoardingTex } from "./nightflight-barriers";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Jeddah Corniche Circuit, Saudi Arabia. Night race (20:00 start): night-only build, lamps and signs are the light.
@@ -45,6 +48,7 @@ function shoreOf(circuit: BuiltCircuit3D) {
 }
 
 export const jeddah: Venue = {
+  load: () => loadMap("jeddah"), // made by: node scripts/circuit-3d.mjs map jeddah
   // Flat promenade at the waterline, rising to the generic ground inland; below the sea bed beyond it
   shape: (x, z, h, _d, circuit) => {
     const { coast, seaY } = shoreOf(circuit), s = x - coast(z), prom = seaY + 1.6;
@@ -211,11 +215,20 @@ function buildJeddah(kit: VenueKit): ReturnType<Venue["build"]> {
 
   const fill = new THREE.HemisphereLight(0xc7d3ff, 0x3a3440, 0);
   group.add(fill);
+
+  // --- The real town, from OpenStreetMap (recipe L): houses and streets fill what the venue left free ---
+  // No house within 6 m of the road or its barriers (as Sepang): without it the first run put facades on the road
+  const town = buildMapTown(kit, { id: "jeddah", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch);
+
   towers.flush(arch);
   return {
     skip: ["city"],
+    update: town?.update,
+    planHeli: !!town,
     applyAtmosphere: (a) => {
       const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
+      town?.setNight(night);
       towers.setNight(night);
       domes.emissiveIntensity = 0.5 * night;
       fill.intensity = 0.55 * night;

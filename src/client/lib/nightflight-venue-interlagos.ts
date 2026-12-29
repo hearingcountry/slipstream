@@ -2,9 +2,11 @@ import * as THREE from "three";
 import { extrudeDualWallProfile, groundUniforms, surfaceMaterial, computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { makeHoardingTex } from "./nightflight-barriers";
 import { createTowers, planBox } from "./nightflight-buildings";
-import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildPeople, buildStandCrowd, type StandRow } from "./nightflight-people";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import { fbm, smooth } from "./nightflight-noise";
+import { loadMap } from "./nightflight-map";
+import { buildMapTown } from "./nightflight-town";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
@@ -96,6 +98,11 @@ function openAreas(A: Anchors): Array<[number, number, number]> {
 }
 
 export const interlagos: Venue = {
+  load: async () => {
+    const map = await loadMap("interlagos"); // made by: node scripts/circuit-3d.mjs map interlagos
+    // shortcut: city.js shares this outline with triangulateShape, which drops a closing point in place and crashes the town on a self-closing ring, so the ring is opened here; upgrade: when city.js copies its points, delete this block.
+    if (map.blocks) map.blocks = map.blocks.map(([lo, hi, n, o]): [number, number, number, number[]] => [lo, hi, n, o.length > 6 && o[0] === o[o.length - 2] && o[1] === o[o.length - 1] ? o.slice(0, -2) : o]);
+  },
   // The lake bed is pulled down inside the lake's rim; the rim of the valley lifts into hills, kept off the track
   shape: (x, z, h, d, circuit) => {
     const { lake } = anchors(circuit);
@@ -340,5 +347,9 @@ function buildInterlagos(kit: VenueKit): ReturnType<Venue["build"]> {
 
   towers.flush(arch);
 
-  return { skip: ["pit", "stands", "city"] };
+  // --- The real town, from OpenStreetMap: houses, streets and trees fill whatever the landmarks above have left free ---
+  const town = buildMapTown(kit, { id: "interlagos" }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch);
+
+  return { skip: ["pit", "stands", "city"], update: town?.update, planHeli: !!town };
 }

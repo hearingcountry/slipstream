@@ -5,6 +5,9 @@ import { makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightfli
 import { createTowers, planBox, planRound } from "./nightflight-buildings";
 import { fbm, smooth } from "./nightflight-noise";
 import { makeHoardingTex } from "./nightflight-barriers";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Lusail International Circuit, Qatar. Night race (19:00 local), so this is a night-only build.
@@ -15,6 +18,7 @@ import { makeHoardingTex } from "./nightflight-barriers";
 // Not built: the artificial grass verge that holds back the sand (Wikipedia). Layout and grandstand design are ours.
 // Sources: en.wikipedia.org/wiki/Lusail_International_Circuit (16 turns, 5.419 km, lights from 2007, "just outside the
 // city of Lusail, north of Doha"); en.wikipedia.org/wiki/Lusail_Stadium (about 20 km north of Doha, in Lusail city).
+// The houses, streets and trees round the circuit are from OpenStreetMap (public/3d/lusail.bin, made by circuit-3d.mjs map lusail).
 // Layout 2026: read from kit.circuit. Nothing is in fixed world coordinates: the city sits relative to the lap's centre
 // and radius. "North" is world -z, the same axis marina-bay's telemetry map uses; true north is not verified.
 // ============================================================================
@@ -31,6 +35,7 @@ function lapLevel(circuit: BuiltCircuit3D): number {
 }
 
 export const lusail: Venue = {
+  load: () => loadMap("lusail"), // made by: node scripts/circuit-3d.mjs map lusail
   // Hills fade out well away from the lap; the ground there settles on the lap's own level
   shape: (x, z, h, d, circuit) => h + (lapLevel(circuit) - 0.55 - h) * 0.85 * smooth(260, 1500, d) * (0.9 + 0.1 * fbm(x / 300, z / 300)),
   build: buildLusail,
@@ -200,8 +205,14 @@ function buildLusail(kit: VenueKit): ReturnType<Venue["build"]> {
   const fill = new THREE.HemisphereLight(0xfff1dc, 0x8a7a62, 0);
   group.add(fill);
 
+  // --- The real town, from OpenStreetMap: houses and streets fill whatever the landmarks above have left free ---
+  const town = buildMapTown(kit, { id: "lusail" }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch);
+
   return {
     skip: ["masts", "bridges", "city"],
+    update: town?.update,
+    planHeli: !!town,
     applyAtmosphere: (a) => {
       const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
       lampMat.color.copy(lampOff).lerp(lampOn, night);
@@ -209,6 +220,7 @@ function buildLusail(kit: VenueKit): ReturnType<Venue["build"]> {
       fill.intensity = 0.3 * night;
       towers.setNight(night);
       paddock?.setNight(night);
+      town?.setNight(night);
       poolMat.color.setScalar(0.36 * night);
       roadPool.color.set("#ffe2b8").multiplyScalar(0.16 * night);
       roofLit.color.set("#ffe9c4").multiplyScalar(0.35 + 0.65 * night);

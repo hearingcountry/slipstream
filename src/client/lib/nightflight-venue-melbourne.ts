@@ -4,7 +4,9 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 import { computeCircuitMetrics, computeTrackside, densifyCircuit, makeBox, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { createTowers, planBox } from "./nightflight-buildings";
 import { fbm, mulberry, smooth } from "./nightflight-noise";
-import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildPeople, buildStandCrowd, type StandRow } from "./nightflight-people";
+import { loadMap } from "./nightflight-map";
+import { buildMapTown } from "./nightflight-town";
 import { buildWater } from "./nightflight-water";
 import { buildMarina, type Pier } from "./nightflight-boats";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
@@ -21,6 +23,8 @@ import { makeHoardingTex } from "./nightflight-barriers";
 //   3. Melbourne's skyscrapers as the backdrop north of the park.
 //      Built: createTowers().tower in a block grid, far enough out that it never hides the car from the helicopter.
 //   4. Behind the barrier every 500 m (card 7): an avenue of park trees (recipe G) and hoardings on the right (recipe E).
+//   5. The real houses and streets round the park, from OpenStreetMap (recipe L; "© OpenStreetMap contributors" on screen).
+//      Counted from public/3d/melbourne.bin: 116 houses within 150 m of the road, 2,899 within 500 m.
 //
 // Sources: en.wikipedia.org/wiki/Albert_Park_Circuit (lake, clockwise, Lakeside Drive = T7-T13 with barriers at the shore, 14 turns,
 // 5.278 km, rowing boathouses in the park); travel.grandprix.com.au/blog/grandstand-guide and f1experiences.com/blog/
@@ -219,9 +223,19 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, signs, arch);
   instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, signs, arch);
 
+  // --- The real town, from OpenStreetMap (recipe L): houses, streets and trees fill whatever the landmarks above have left free ---
+  const town = buildMapTown(kit, { id: "melbourne" }); // null when the map is missing
+  if (town) {
+    buildPeople(kit, town.people, arch);
+    nightJobs.push(town.setNight);
+  }
+
   towers.flush(arch);
   nightJobs.push(towers.setNight);
-  return { skip: ["city"], applyAtmosphere: (a) => { const k = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0; for (const job of nightJobs) job(k); } };
+  return { skip: ["city"], update: town?.update, planHeli: !!town, applyAtmosphere: (a) => { const k = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0; for (const job of nightJobs) job(k); } };
 }
 
-export const melbourne: Venue = { shape, woods, build };
+export const melbourne: Venue = {
+  load: () => loadMap("melbourne"), // made by: node scripts/circuit-3d.mjs map melbourne
+  shape, woods, build,
+};

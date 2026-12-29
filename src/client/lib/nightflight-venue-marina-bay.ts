@@ -1071,7 +1071,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   return {
     skip: ["pit", "stands", "masts", "bridges", "city", "trees"],
-    update: town?.update, planHeli: !!town,
+    update: town?.update,
     applyAtmosphere: (a) => {
       const night = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0;
       uNight.value = night;

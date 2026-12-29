@@ -474,3 +474,14 @@ Segitiga pemicu berasal dari rentang `aArcMeters` 877,33–879,39 m dan 910,41�
 - Roda depan belum ikut. Bekas ban dari roda depan mungkin perlu jika ingin lebih terlihat saat understeer.
 - Tidak mengubah jalan, kerb, pagar, kamera, atau file venue. Pemeriksaan: `check:tyre-marks`, ditambahkan ke `check:3d`.
 - Belum: dilihat di browser, GPU nyata, HP, Safari. Tidak diukur dengan `measure`.
+
+## Silverstone: kota dari OpenStreetMap (28 Desember 2026, S06.4)
+
+Cabang `feat/s06-silverstone-osm-town` dari `origin/main` di `770a577`. Resep L dipakai seperti Baku, Miami dan Hungaroring. `public/3d/silverstone.bin` dibuat dengan `node scripts/circuit-3d.mjs map silverstone` pada percobaan pertama: 28 KB, 211 rumah dekat jalan, 89 lebih jauh, 36 jalan, 1.388 pohon. Tinggi 654 rumah ditebak dari jenis dan ukurannya, tidak dari data. Tidak ada landmark yang ditambahkan (S06.5 belum).
+
+- File venue hanya berubah di impor, `load: () => loadMap("silverstone")`, blok kota di akhir `buildSilverstone` (`buildMapTown`, `buildPeople`), dan `update` serta `planHeli` pada nilai balik. Jalan, kerb, pagar dan kamera tidak diubah.
+- Draw call 348 menjadi 435 (batas 450, jarak tipis). Segitiga 0,49 juta menjadi 0,57 juta (target 1,2 juta). Mobil terhalang 0 dari 60 sampel Heli sebelum dan sesudah.
+- `pnpm typecheck`, `pnpm check:3d` dan `pnpm check:boundaries` lulus. Clearance Silverstone 2026 R9 (`.cache/silverstone.json`): `3D clearance: ok`, 420 frame, 0 titik di aspal, 0 di tepi, tanpa baris "no room".
+- Browser Chromium di 1440×810 dan 390×844, 8 bidikan per ukuran (Heli dan Chase pada 10, 30, 50 dan 70 detik). Chase 1440 pada 50 detik dan Chase 390 pada 30 detik memperlihatkan rumah putih-krem dengan balkon di luar pagar sisi kiri, yang tidak ada di foto sebelum perubahan. Heli pada 30, 50 dan 70 detik tidak memperlihatkan rumah. Frame lain belum dilihat satu per satu. Tidak ada error halaman atau konsol.
+- Kredit © OpenStreetMap contributors tampil di bawah tengah layar (tooltip memuat ODbL 1.0 dan lisensi lintasan MIT), sama dengan Baku dan Miami. Kredit datang dari berkas peta, tidak perlu kode tambahan.
+- Belum: GPU fisik, HP asli, Safari. Belum dinilai dari kamera Heli di lebih banyak waktu. Dekat batas draw call; tambahan di Silverstone perlu diukur ulang.

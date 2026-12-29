@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import { computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
@@ -93,6 +96,7 @@ function openAreas(A: Anchors): Array<[number, number, number]> {
 }
 
 export const suzuka: Venue = {
+  load: () => loadMap("suzuka"), // made by: node scripts/circuit-3d.mjs map suzuka
   // Hills roll away from the track through the forest; the straight is levelled with the road
   shape: (x, z, h, d, circuit) => {
     const { progress: p, y } = trackside(circuit, x, z), A = anchors(circuit);
@@ -261,5 +265,9 @@ function buildSuzuka(kit: VenueKit): ReturnType<Venue["build"]> {
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
-  return { skip: ["pit", "stands", "masts", "bridges"] };
+  // --- The real town, from OpenStreetMap: houses, streets and trees fill whatever the landmarks above have left free ---
+  const town = buildMapTown(kit, { id: "suzuka" }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch);
+
+  return { skip: town ? ["pit", "stands", "masts", "bridges", "city"] : ["pit", "stands", "masts", "bridges"], update: town?.update, planHeli: !!town };
 }

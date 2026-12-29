@@ -497,6 +497,17 @@ Cabang `feat/s06-silverstone-osm-town` dari `origin/main` di `770a577`. Resep L 
 - Browser, 1440 dan 390 px, Circuit, Heli dan Chase pada 10, 30, 50, 70 detik: tidak ada error halaman. Jalan tidak terhalang; mobil terlihat. Kota hanya tampak sebagai kelompok rumah di tepi taman; hutan menutupi sisanya, sesuai panduan untuk sirkuit dalam taman.
 - Belum: landmark (S06.5 belum ada sumber yang bisa diperiksa, jadi tidak ditambahkan); tinggi rumah masih tebakan; dilihat hanya di Chromium dengan GPU perangkat lunak, belum di GPU nyata, HP atau Safari. Papan pagar bersama masih memuat nama aplikasi lain (kode bersama, di luar file ini).
 
+## Suzuka: kota dari OpenStreetMap (29 Desember 2026, cabang `feat/s06-suzuka-osm-town`, S06.4)
+
+- Resep L di `nightflight-venue-suzuka.ts`: `load: () => loadMap("suzuka")`, `buildMapTown(kit, { id: "suzuka" })` di akhir `buildSuzuka` (setelah pagar dan hutan), dan `buildPeople` untuk penonton di balkon. `skip` menambah `"city"` hanya bila kota ada; `update` dan `planHeli` mengikuti kota. Jalan, kerb, pagar dan kamera tidak diubah.
+- `public/3d/suzuka.bin` dari `circuit-3d.mjs map suzuka` pada percobaan pertama (26 KB): 158 rumah dekat jalan, 103 lebih jauh, 32 jalan, 913 pohon. Dihitung ulang dari berkas: 83 rumah dalam 150 m dan 192 dalam 500 m dari garis lintasan. Itu tidak "hampir tanpa bangunan", jadi kota dibuat. Tinggi rumah ditebak dari jenis dan ukurannya, tidak dari data.
+- Tidak ada crash di `city.js` (`triangulateShape`), jadi tidak perlu workaround dan tidak ada shortcut.
+- Pemeriksaan: `pnpm typecheck` lulus; `check:3d` mencetak `3D clearance: ok` (tanpa baris "no room"); `check:boundaries` ok; pemeriksa clearance Suzuka 2026 R3 (`.cache/suzuka.json`, 420 bingkai): 0 titik di jalan, 0 di sampingnya.
+- `measure 2026/race/3`: 204 draw call (batas 450), 0,44 juta segitiga (target 1,2 juta), mobil tertutup di 0 dari 60 momen.
+- Browser, 1440 dan 390 px, Heli dan Chase pada 10, 30, 50, 70 detik: tidak ada error halaman atau konsol. Jalan tidak terhalang. Kredit "© OpenStreetMap contributors" terlihat di bawah layar.
+- Belum terkonfirmasi: rumah belum jelas terlihat di bingkai yang sudah dilihat. Hutan menutupi sebagian besar pandangan. Di Chase 390 px pada 30 detik ada bangunan putih di luar pagar; belum dipastikan itu rumah kota atau bangunan yang sudah ada.
+- Belum: landmark (S06.5); tinggi rumah masih tebakan; GPU nyata, HP dan Safari belum dicoba.
+
 ## Kota asli Spielberg dari OpenStreetMap (28 Desember 2026, cabang `feat/s06-spielberg-osm-town`, S06.4)
 
 - Resep L untuk Spielberg. `circuit-3d.mjs map spielberg` mengunduh 56 rumah dekat jalan, 361 lebih jauh, 30 jalan dan 1.500 pohon, ditulis ke `public/3d/spielberg.bin` (28 KB). Skrip menebak tinggi 574 rumah.

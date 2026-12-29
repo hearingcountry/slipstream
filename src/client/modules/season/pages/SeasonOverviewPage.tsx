@@ -266,7 +266,7 @@ export function SeasonOverviewPage() {
         className="gap-5"
       >
         {/* Sticky Workspace Tab Bar */}
-        <div className="sticky top-14 z-30 -mx-3 border-y border-border bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5">
+        <div data-sticky-tabbar className="sticky top-14 z-30 -mx-3 border-y border-border bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5">
           <TabsList className="flex w-full sm:inline-flex sm:w-auto">
             <TabsTrigger value="championship" className="flex-1 px-1.5 sm:px-3">
               <Trophy className="h-3.5 w-3.5 text-amber-400" />

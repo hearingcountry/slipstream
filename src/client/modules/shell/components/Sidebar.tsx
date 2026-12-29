@@ -84,7 +84,7 @@ function RoundStepper({ races, round, hrefFor }: { races: RaceSummary[]; round: 
         <Icon aria-hidden="true" className="size-4" />
       </Link>
     ) : (
-      <span aria-disabled="true" aria-label={label} className={cn(stepClass, "text-zinc-600")}>
+      <span role="img" aria-disabled="true" aria-label={label} className={cn(stepClass, "text-zinc-600")}>
         <Icon aria-hidden="true" className="size-4" />
       </span>
     );

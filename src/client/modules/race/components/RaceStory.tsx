@@ -43,10 +43,11 @@ export function RaceStory({ activeSession, raceDetail, parsedLaps, trackStatusBa
 
   const heading = t(activeSession === "Sprint" ? "race.story.sprint" : "race.story.race", locale);
   return (
-    <Card className="mb-5 px-3.5 py-3 sm:px-5" aria-label={heading}>
-      <h3 className="mb-2 font-display text-sm font-semibold tracking-tight text-zinc-100">
+    <Card className="mb-5 px-3.5 py-3 sm:px-5">
+      {/* h2, not h3: the page's h1 is followed directly by this card (heading-order). The visible heading names the card, so no aria-label on the div. */}
+      <h2 className="mb-2 font-display text-sm font-semibold tracking-tight text-zinc-100">
         {heading}
-      </h3>
+      </h2>
       <ul className="grid gap-x-8 gap-y-1.5 text-sm text-zinc-300 md:grid-cols-2">
         {lines.map((line) => (
           <li key={line.key} className="flex items-baseline gap-2">

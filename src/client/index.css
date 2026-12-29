@@ -98,6 +98,25 @@
 
   html {
     scroll-behavior: smooth;
+    /* Focused controls scroll clear of the sticky header (h-14 = 56 px) and, on phones, the bottom nav (h-16 + safe area). */
+    scroll-padding-top: 4rem;
+  }
+
+  @media (max-width: 1023px) {
+    html {
+      scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* A page tab bar sticks under the header (top-14): 56 px + bar (72 px on phones, 56 px wider) + 8 px for the focus ring. */
+  html:has([data-sticky-tabbar]) {
+    scroll-padding-top: 8.5rem;
+  }
+
+  @media (min-width: 640px) {
+    html:has([data-sticky-tabbar]) {
+      scroll-padding-top: 7.5rem;
+    }
   }
 
   :where(a, button, select, input, [tabindex]):focus-visible {

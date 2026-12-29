@@ -4,6 +4,9 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 import { densifyCircuit, makeBox, makeCanvasTex, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
 import { makeHoardingTex } from "./nightflight-barriers";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Silverstone Circuit, Northamptonshire. Race starts at 15:00, so this is a daylight build only.
@@ -23,6 +26,7 @@ import { makeHoardingTex } from "./nightflight-barriers";
 // offices), and the Wing on the pit side (no source read here). Kept by the owner's decision, not source-checked.
 // The walkway and tree row on the side away from the pit are filler, not a feature. They make every 500 m of the lap
 // hold a stand, a walkway or trees (card 7).
+// The houses, streets and trees round the circuit are from OpenStreetMap (public/3d/silverstone.bin, made by circuit-3d.mjs map silverstone).
 // ============================================================================
 
 type Side = -1 | 1; // -1 left, +1 right of the direction of travel
@@ -71,6 +75,7 @@ function trackside(circuit: BuiltCircuit3D, x: number, z: number) {
 }
 
 export const silverstone: Venue = {
+  load: () => loadMap("silverstone"), // made by: node scripts/circuit-3d.mjs map silverstone
   // Flat airfield: the land stays level with the road out to a couple of hundred metres, then rolls gently
   shape: (x, z, h, d, circuit) => {
     const { y } = trackside(circuit, x, z), base = y - 0.6, roll = fbm(x / 520 + 9, z / 520) - 0.5;
@@ -304,5 +309,9 @@ function buildSilverstone(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, boards, arch);
   instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, boards, arch);
 
-  return { skip: ["stands", "pit"] };
+  // --- The real town, from OpenStreetMap: houses, streets and trees fill whatever the landmarks above have left free ---
+  const town = buildMapTown(kit, { id: "silverstone" }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch);
+
+  return { skip: ["stands", "pit"], update: town?.update, planHeli: !!town };
 }

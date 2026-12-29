@@ -3,6 +3,9 @@ import { extrudeDualWallProfile, groundUniforms, surfaceMaterial, computeTracksi
 import { createTowers, planBox } from "./nightflight-buildings";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import { fbm, smooth } from "./nightflight-noise";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
@@ -28,6 +31,8 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // Also ours: the pit building, boards every few hundred metres (own panels: SLIPSTREAM, PIT WALL, NIGHT FLIGHT only) and the
 // farmsteads. Known shared fault: the barrier panels that shared code draws print other app names (ERA COMPARE, WORLD ATLAS,
 // TELEMETRY LAB, RACE RADIO); this file does not draw them. The T3 stand and sculpture appear together in Chase at 18 s (2026 R8).
+// The town round the circuit (houses, streets, trees) is the real map from OpenStreetMap (recipe L, `loadMap`, made by
+// `circuit-3d.mjs map spielberg`); the credit is shown on screen.
 // Not claimed: where Rindt Turn is (sources
 // give T8 or T9). The lap is 4.326 km by formula1.com; the 2026 telemetry gives 4291 m and nothing is placed at fixed coordinates.
 // Sources: https://www.formula1.com/en/racing/2026/austria
@@ -59,6 +64,7 @@ function trackHeight(circuit: BuiltCircuit3D, x: number, z: number): number {
 }
 
 export const spielberg: Venue = {
+  load: () => loadMap("spielberg"), // made by: node scripts/circuit-3d.mjs map spielberg
   // The bowl: banks rise from the track edge to the rim, then a grey ridge closes the valley
   shape: (x, z, h, d) => {
     const bank = smooth(50, 280, d) * (35 + fbm(x / 210 + 9, z / 210) * 70);
@@ -327,7 +333,11 @@ function buildSpielberg(kit: VenueKit): ReturnType<Venue["build"]> {
   }
   towers.flush(arch);
 
+  // --- The real town, from OpenStreetMap (recipe L): houses, streets and trees fill whatever the landmarks above have left free ---
+  const town = buildMapTown(kit, { id: "spielberg" });
+  if (town) buildPeople(kit, town.people, arch);
+
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
-  return { skip: ["pit", "stands", "masts", "bridges"] };
+  return { skip: town ? ["pit", "stands", "masts", "bridges", "city"] : ["pit", "stands", "masts", "bridges"], update: town?.update, planHeli: !!town };
 }

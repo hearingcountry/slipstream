@@ -8,7 +8,7 @@
 | V02 | Periksa | **Profil 3D di HP fisik** · kriteria V02.1 | Angka desktop di [log teknis](../PROGRESS-3D.md) tidak mewakili HP. |
 | V03 | Rencana | **Uji tugas pemula** · kriteria V03.1–V03.2 | Status target: **Usulan**, perlu validasi dengan uji pengguna. Angka di bawah disetujui pemilik tanpa perubahan (25 Desember 2026) dan belum diuji dengan pengguna. |
 | V04 | Verifikasi | **Pemisahan modul besar** · kriteria V04.1–V04.2 | Ikuti [arsitektur](../ARCHITECTURE.md). Hindari refactor massal. 2026-12-26 · cabang `refactor/v04-split`, digabung ke main di a42923c (PR #51) · Deploy: 2026-12-26 aaa14590 · putaran 1: ChampionshipProgression 2.511 → 2.076 baris (+ lib 176, komponen 292), TelemetryLabPage 2.334 → 2.233 (+ lib 117) · `check:progression`, `check:telemetry-session`, typecheck, boundaries, i18n, build lulus · cek browser sebelum/sesudah, teks identik · [bukti](bukti/v04-2026-12-26.md) · belum: RaceReplayConsole, NightFlightCanvas, openapi, empat pembangun opsi ECharts, Safari/HP. |
-| V05 | Aktif | **Aksesibilitas WCAG 2.2 AA** · kriteria V05.1–V05.5 | Dari tinjauan desain 2026-12-29 (skill comprehensive-design-review) pada /2026 dan /2026/race/6 produksi. Cabang feat/v05-aa-accessibility. Ruang lingkup: AA dan level A yang menjadi prasyaratnya; AAA di luar cakupan. Sisa: perbaikan belum digabung; uji ulang setelah merge. |
+| V05 | Verifikasi | **Aksesibilitas WCAG 2.2 AA** · kriteria V05.1–V05.5 | Dari tinjauan desain 2026-12-29 (skill comprehensive-design-review) pada /2026 dan /2026/race/6 produksi. Cabang feat/v05-aa-accessibility. Ruang lingkup: AA dan level A yang menjadi prasyaratnya; AAA di luar cakupan. · 2026-12-29 · PR #141 digabung ke main di ca43d61: fokus terlihat dan scroll-padding untuk header dan navigasi bawah, label nama aksesibel, target switch 24 px, tombol tidak bisa difokus, ARIA yang diizinkan, urutan heading · pindai /2026: A 6 → 0, AA 60 → 51 (27 dengan reduced motion; sisanya artefak waktu scrollIntoView, uji keyboard tidak menemukan fokus tertutup); /2026/race/6: A 3 → 0, AA 8 → 6 · pengecualian: input tersembunyi dan tautan lompat (2.5.8), teks sr-only (1.4.12) · belum: kontras AA (1.4.3) dan AA sisa perlu ditinjau; uji di HP sungguhan dan pembaca layar; halaman lain belum dipindai · Deploy: Pending ca43d61 |
 
 ## Kriteria selesai
 
@@ -26,10 +26,10 @@ Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit,
   - [x] V04.1 Saat menyentuh modul besar, pisahkan tanggung jawab yang menghambat perubahan. Bukti: putaran 1 memisahkan ChampionshipProgression dan TelemetryLabPage ([bukti](bukti/v04-2026-12-26.md)); modul besar lain menunggu giliran saat disentuh.
   - [x] V04.2 Pertahankan perilaku dengan tes. Bukti: `check:progression` dan `check:telemetry-session`, plus cek browser sebelum/sesudah, untuk dua modul putaran 1.
 - **V05** · Aksesibilitas WCAG 2.2 AA
-  - [ ] V05.1 Fokus keyboard terlihat dan tidak tertutup header atau navigasi bawah (2.4.7, 2.4.11).
-  - [ ] V05.2 Nama aksesibel memuat teks yang terlihat, tombol yang bisa difokus, dan ARIA yang diizinkan (2.5.3, 2.1.1, 4.1.2).
-  - [ ] V05.3 Target operabel minimal 24×24 px dan berjarak; pengecualian untuk input tersembunyi dan tautan lompat tercatat (2.5.8).
-  - [ ] V05.4 Teks tidak terpotong saat spasi teks diperbesar; pengecualian sr-only tercatat (1.4.12).
+  - [x] V05.1 Fokus keyboard terlihat dan tidak tertutup header atau navigasi bawah (2.4.7, 2.4.11).
+  - [x] V05.2 Nama aksesibel memuat teks yang terlihat, tombol yang bisa difokus, dan ARIA yang diizinkan (2.5.3, 2.1.1, 4.1.2).
+  - [x] V05.3 Target operabel minimal 24×24 px dan berjarak; pengecualian untuk input tersembunyi dan tautan lompat tercatat (2.5.8).
+  - [x] V05.4 Teks tidak terpotong saat spasi teks diperbesar; pengecualian sr-only tercatat (1.4.12).
   - [ ] V05.5 Pindai ulang /2026 dan /2026/race/6: nol pelanggaran A dan AA, atau pengecualian tercatat dengan alasan.
 
 ## Pemeriksaan per tugas

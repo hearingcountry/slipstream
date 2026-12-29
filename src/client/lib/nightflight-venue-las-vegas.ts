@@ -3,6 +3,9 @@ import type { StraightZone3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { GLSL_NOISE, computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries } from "./nightflight-scene-builders";
 import { createTowers, planBox, planRound } from "./nightflight-buildings";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Las Vegas Strip, 20:00 start, dark for the whole race: night only, no daylight build.
@@ -26,7 +29,9 @@ import { createTowers, planBox, planRound } from "./nightflight-buildings";
 // Layout: telemetry 6.136 km, 1,734 m longest straight. Wikipedia gives 6.201 km, 17 corners and a 1.9 km straight.
 // Sources read (checked 27 December 2026): en.wikipedia.org/wiki/Las_Vegas_Grand_Prix (no Sphere, no corner numbers for landmarks) and en.wikipedia.org/wiki/Las_Vegas_Strip_Circuit (items 1-4).
 // Filler: low blocks with lit windows on both sides every ~240 m outside the Strip, so the outside is never bare desert. These are
-// generic placeholders, not copies of any real building. Their positions are UNVERIFIED.
+// generic placeholders, not copies of any real building. Their positions are UNVERIFIED. The real town (OpenStreetMap) is built
+// after the hotels and before the fillers, so a filler that would stand on a house of the town is skipped by `clear`.
+// Town map: © OpenStreetMap contributors (ODbL), shown at the bottom edge of the screen.
 // ============================================================================
 
 type Side = 0 | 1; // 0 = left, 1 = right, the order computeTrackside returns them in
@@ -350,8 +355,12 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   bladeAt.forEach((mats, j) => instance(new THREE.PlaneGeometry(6, 24), bladeMats[j], mats, arch));
   signAt.forEach((mats, j) => instance(new THREE.PlaneGeometry(SIGN_W, SIGN_H), signMats[j], mats, arch));
 
+  // --- The real town, from OpenStreetMap: houses and streets fill the lap where the map has them. Built after the Strip, so it keeps off the hotels ---
+  const town = buildMapTown(kit, { id: "las-vegas" }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch);
+
   // --- Filler for the rest of the lap: low blocks on both sides every ~240 m, so no stretch of outside is bare desert.
-  // Generic placeholders, not copies of any real building (see the header) ---
+  // Generic placeholders, not copies of any real building (see the header). Where the town stands, `clear` refuses them ---
   // Space plots by lap distance, including the gap across the finish line.
   const plotCount = Math.max(1, Math.round(L / 240));
   for (let plot = 0, i = 0; plot < plotCount; plot++) {
@@ -376,9 +385,12 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   return {
     skip,
+    update: town?.update,
+    planHeli: !!town,
     applyAtmosphere: (a) => {
       const night = a === "midnight" ? 1 : 0;
       towers.setNight(night);
+      town?.setNight(night);
       if (domeMat) domeMat.uniforms.uNight.value = night;
       for (const f of onNight) f(night);
       fill.intensity = night ? 0.6 : 0;
@@ -386,4 +398,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   };
 }
 
-export const lasVegas: Venue = { build };
+export const lasVegas: Venue = {
+  load: () => loadMap("las-vegas"), // made by: node scripts/circuit-3d.mjs map las-vegas
+  build,
+};

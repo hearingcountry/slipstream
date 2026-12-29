@@ -496,3 +496,13 @@ Cabang `feat/s06-silverstone-osm-town` dari `origin/main` di `770a577`. Resep L 
 - `measure 2026/race/13`: 404 draw call (batas 450), 0,75 juta segitiga (target 1,2 juta), mobil tertutup di 2 dari 60 momen (8,9 dan 49,8 detik, sama seperti sebelumnya, oleh mesh gedung putih yang sudah ada).
 - Browser, 1440 dan 390 px, Circuit, Heli dan Chase pada 10, 30, 50, 70 detik: tidak ada error halaman. Jalan tidak terhalang; mobil terlihat. Kota hanya tampak sebagai kelompok rumah di tepi taman; hutan menutupi sisanya, sesuai panduan untuk sirkuit dalam taman.
 - Belum: landmark (S06.5 belum ada sumber yang bisa diperiksa, jadi tidak ditambahkan); tinggi rumah masih tebakan; dilihat hanya di Chromium dengan GPU perangkat lunak, belum di GPU nyata, HP atau Safari. Papan pagar bersama masih memuat nama aplikasi lain (kode bersama, di luar file ini).
+
+## Kota asli Spielberg dari OpenStreetMap (28 Desember 2026, cabang `feat/s06-spielberg-osm-town`, S06.4)
+
+- Resep L untuk Spielberg. `circuit-3d.mjs map spielberg` mengunduh 56 rumah dekat jalan, 361 lebih jauh, 30 jalan dan 1.500 pohon, ditulis ke `public/3d/spielberg.bin` (28 KB). Skrip menebak tinggi 574 rumah.
+- `nightflight-venue-spielberg.ts`: `load` untuk peta, `buildMapTown` setelah chalet T3/T5/T7/T10 dan sebelum penggabungan mesh, `buildPeople` untuk tamu di balkon, serta `planHeli` dan `update` dari kota. Bila kota ada, `city` ikut dilewati (tidak berpengaruh di Spielberg, yang tidak punya kota umum). Jalan, kerb, pagar, kamera, banteng, stand T3, pit, tribun dan pohon cemara tidak diubah.
+- Kredit "© OpenStreetMap contributors" tampil di layar lewat `mapOf` seperti Baku dan Miami. Tidak perlu tambahan.
+- Clearance: `check:3d` ok, tetapi daftarnya tidak memuat Spielberg. Lap 2026 R8 dari `.cache/spielberg.json` lulus: 420 bingkai, 0 titik di aspal atau bahu, tanpa baris `no room`.
+- `measure 2026/race/8`: 179 draw call dan 0,29 juta segitiga, mobil terhalang 0 dari 60. Venue tanpa kota (`main`) mengukur 296 draw call dan 0,48 juta segitiga. Penurunan belum dijelaskan (dugaan: jalur heli dari `planHeli` atau LOD `update`). Kedua angka di bawah batas.
+- Browser, Chromium bawaan Playwright, GPU perangkat lunak, 1440×810 dan 390×844: tanpa error halaman. Di Chase detik 18 banteng dan stand T3 terlihat di kedua ukuran. Di Heli detik 10 terlihat satu blok rumah berjendela dan berbalkon dekat tikungan 2. Foto kota secara menyeluruh belum diperiksa.
+- Belum: landmark (S06.5), HP fisik, Safari, GPU nyata.

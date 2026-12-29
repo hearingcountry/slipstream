@@ -5,6 +5,8 @@ import { fbm, smooth } from "./nightflight-noise";
 import { createTowers, planBox } from "./nightflight-buildings";
 import { buildPeople, type Person } from "./nightflight-people";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
+import { loadMap } from "./nightflight-map";
+import { buildMapTown } from "./nightflight-town";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
@@ -115,6 +117,7 @@ const during = (p: number, from: number, to: number, soft = 0.008) => {
 };
 
 export const madring: Venue = {
+  load: () => loadMap("madring"), // made by: node scripts/circuit-3d.mjs map madring
   // Dry flat plateau: level with the road out to a few hundred metres, then a slight roll
   shape: (x, z, h, d, circuit) => {
     const { y } = trackside(circuit, x, z), base = y - 0.6, roll = fbm(x / 480 + 4, z / 480) - 0.5;
@@ -319,7 +322,6 @@ function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
     }
   }
   group.add(buildForest(trees, rand, keep));
-  buildPeople(kit, people, arch);
 
   // Boards on posts (recipe E): placed after the stands and halls so they keep clear of them
   const boardMat = new THREE.MeshStandardMaterial({ map: keep(makeHoardingTex()), roughness: 0.6 });
@@ -347,10 +349,14 @@ function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
   });
   const tx = ax - rx * 330, tz = az - rz * 330, ty = ground(tx, tz).h;
   for (const d of [-1, 1]) towers.volume(planBox(tx + d * 24, tz, 30, 30), ty - 3, ty + 118, "glass", { tint: "#7d8f9a", crown: 1, top: planBox(tx + d * 24 - d * 14, tz, 30, 30) });
+  // --- The real town, from OpenStreetMap (recipe L): houses and streets, placed last so they keep off everything claimed above ---
+  // No house within 6 m of the road or its barriers (as Sepang and Jeddah). Daylight race, so no night lights
+  const town = buildMapTown(kit, { id: "madring", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
+  buildPeople(kit, [...people, ...(town?.people ?? [])], arch);
   towers.flush(arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
-  // No generic city: IFEMA-Valdebebas is open plateau and exhibition halls, not a downtown grid
-  return { skip: ["pit", "stands", "masts", "bridges", "city"] };
+  // The generic city stays off: the town above is the real one (IFEMA-Valdebebas is open plateau and exhibition halls, not a downtown grid)
+  return { skip: ["pit", "stands", "masts", "bridges", "city"], update: town?.update };
 }

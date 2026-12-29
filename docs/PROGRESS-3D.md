@@ -615,3 +615,14 @@ Resep L dipakai seperti Silverstone dan Monza. `public/3d/catalunya.bin` dibuat 
 - `measure 2026/race/23`: 339 draw call (batas 450; sebelumnya sekitar 282), 0,55 juta segitiga (target 1,2 juta; sebelumnya sekitar 0,47), mobil tertutup di 0 dari 60 momen.
 - Browser, 1440×810 dan 390×844, 2026 R23, Heli dan Chase pada 10, 30, 50, 70 detik: tidak ada error halaman. Di Chase terlihat rumah krem bertingkat dengan balkon di luar pagar kanan, dan jalan tidak terhalang. Heli dari dekat hampir hanya memperlihatkan aspal dan mobil; kota tidak terlihat jelas dari sana. Kredit "© OpenStreetMap contributors" tampil di bawah tengah layar pada kedua ukuran.
 - Belum: landmark (S06.5), tinggi rumah masih tebakan, GPU fisik, HP asli, Safari. Tidak ada workaround `triangulateShape` yang dibutuhkan; tidak ada fault clearance bersama.
+
+## Kota asli Madring dari OpenStreetMap (29 Desember 2026, cabang `feat/s06-madring-osm-town`, S06.4)
+
+- Cek sebelum membuat kota (jarak titik sudut bangunan ke garis lintasan dari data OSM mentah): dalam 150 m ada 67 bangunan, dalam 500 m ada 278. Tidak "hampir tanpa bangunan", jadi kota dibangun. Tidak ada tanda belum terverifikasi di log untuk lokasi atau tata letak Madring (header venue menyebut tiap tempat dari geometri telemetri dan sumbernya).
+- `node scripts/circuit-3d.mjs map madring` berhasil pada percobaan pertama: 220 rumah dekat, 532 lebih jauh, 387 jalan, 1500 pohon (batas skrip). Tinggi 1224 rumah ditebak skrip.
+- Berkas venue: `load: () => loadMap("madring")`, `buildMapTown(kit, { id: "madring", taken: ... })` dengan rumah minimal 6 m dari jalan dan pagar (aturan Sepang dan Jeddah), satu `buildPeople` untuk penonton venue dan kota, `update` di nilai balik. `planHeli` tidak dipakai. Jalan, kerb, pagar dan kamera tidak diubah. `setNight` tidak dipasang karena balapan siang.
+- Tidak ada crash `triangulateShape`, jadi tidak ada workaround di `load`.
+- `check:3d` mencetak `3D clearance: ok` tanpa baris "no room". Madring tidak ada di daftar `check:3d`, jadi pemeriksa clearance juga dijalankan langsung pada `.cache/madring.json` (2026 R14, 420 bingkai): 0 titik di jalan, 0 di sampingnya, `3D clearance: ok`.
+- `measure 2026/race/14`: 299 draw call (batas 450), 0,51 juta segitiga (target 1,2), mobil tertutup 0 dari 60 momen.
+- Browser Chromium, GPU perangkat lunak, 1440×810 dan 390×844, Heli dan Chase pada 10, 30, 50, 70 s: tidak ada error halaman. Kredit "© OpenStreetMap contributors" terlihat di bawah layar pada 1440 px (diperiksa lewat DOM) dan pada 390 px (dilihat di bidikan Heli 50 s). Tampilan Circuit 30 s: kota terlihat sebagai kelompok atap dan jalan di sisi kiri atas gambar, jalan tidak terhalang. Di bidikan Heli dan Chase rumah jarang terlihat, belum dipisahkan dengan jelas dari bangunan venue.
+- Belum: landmark (S06.5, tidak ditambahkan); tinggi rumah masih tebakan; `measure` hanya sekali; GPU nyata, HP, dan Safari belum diuji.

@@ -4,8 +4,10 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 import { computeTrackside, densifyCircuit, makeBox, makeCanvasTex, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
 import { bake, buildMarina, strut, type Part, type Pier } from "./nightflight-boats";
 import { makeHoardingTex } from "./nightflight-barriers";
-import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildPeople, buildStandCrowd, type StandRow } from "./nightflight-people";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
+import { loadMap } from "./nightflight-map";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Yas Marina Circuit, Yas Island, Abu Dhabi. The race starts at dusk and finishes under the lights, so this is a dusk
@@ -332,13 +334,20 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(makeBox(15, 3.4, 0.2, 0, 1.7, -0.12), steel, boards, arch);
   instance(boardPlane(14.6, 1.2, 3).translate(0, 2.6, 0), boardMat, boards, arch);
 
+  // --- The real town, from OpenStreetMap (recipe L): houses and streets fill what the venue left free ---
+  // No house within 6 m of the road or its barriers (as Sepang and Jeddah); hotel, marina and palms are already claimed
+  const town = buildMapTown(kit, { id: "yas-marina", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch); // guests on the balconies
+
   return {
-    skip: ["masts"],
+    skip: town ? ["masts", "city"] : ["masts"],
+    update: town?.update,
     applyAtmosphere: (a) => {
       const k = a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0; // same scale as the other night-lit venues
       for (const fn of onNight) fn(k);
+      town?.setNight(k);
     },
   };
 }
 
-export const yasMarina: Venue = { build };
+export const yasMarina: Venue = { build, load: () => loadMap("yas-marina") }; // made by: node scripts/circuit-3d.mjs map yas-marina

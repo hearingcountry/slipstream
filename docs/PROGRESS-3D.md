@@ -516,3 +516,14 @@ Cabang `feat/s06-silverstone-osm-town` dari `origin/main` di `770a577`. Resep L 
 - Browser, Chromium Playwright, GPU perangkat lunak, 1440×810 dan 390×844, Circuit/Heli/Chase pada 10, 30, 50, 70 detik: tanpa error halaman atau konsol. Kota terlihat di Chase 1440 pada 50 detik (rumah putih berjendela dan deretan rumah di cakrawala) dan di Heli 1440 pada 70 detik (deretan bangunan di balik pagar, tepi atas bingkai). Heli 1440 pada 30 detik dan Heli 390 pada 50 detik menampilkan lintasan tanpa rumah. Lima dari 16 bidikan dilihat; sisanya belum.
 - Kredit `© OpenStreetMap contributors` tampil di bawah tengah layar pada 1440 px, sama seperti Silverstone.
 - Belum: landmark (S06.5), tinggi rumah masih tebakan, GPU nyata, HP fisik, Safari.
+
+## Catalunya: kota dari OpenStreetMap (29 Desember 2026, cabang `feat/s06-catalunya-osm-town`, S06.4)
+
+Resep L dipakai seperti Silverstone dan Monza. `public/3d/catalunya.bin` dibuat dengan `node scripts/circuit-3d.mjs map catalunya` pada percobaan pertama: 27 KB, 138 rumah dekat jalan, 226 lebih jauh, 155 jalan, 271 pohon. Tinggi 503 rumah ditebak dari jenis dan ukurannya, tidak dari data. Data cukup banyak, jadi kota dibuat. Tidak ada landmark yang ditambahkan (S06.5 belum).
+
+- File venue hanya berubah di impor, `load: () => loadMap("catalunya")`, blok kota di akhir `buildCatalunya` (`buildMapTown`, `buildPeople`), dan nilai balik (`update`, `planHeli`, `city` di `skip` saat kota ada). Jalan, kerb, pagar, kamera dan pinus tidak diubah; `trees` tidak di-skip, karena hutan pinus adalah bagian dari sirkuit taman.
+- Draw call 388 (batas 450), segitiga 0,57 juta (target 1,2 juta). Mobil terhalang 0 dari 60 sampel Heli.
+- `pnpm typecheck`, `pnpm check:3d` dan `pnpm check:boundaries` lulus. Hasil: `3D clearance: ok`, tanpa baris "no room".
+- Browser Chromium di 1440×810 dan 390×844: tidak ada error halaman atau konsol. Heli pada 60 detik (1440) memperlihatkan rumah bertingkat dengan balkon di balik pagar; lintasan dan mobil tetap terlihat. Circuit pada 40 detik memperlihatkan lintasan dan pinus tanpa rumah, sesuai sirkuit taman yang hanya menampilkan kota di cakrawala dan dekat pintu masuk. Frame lain belum dinilai satu per satu.
+- Kredit © OpenStreetMap contributors tampil di bawah tengah layar pada kedua ukuran.
+- Belum: GPU fisik, HP asli, Safari; FPS dan klip belum diukur. Pertanyaan terbuka (pohon Aleppo, punggung Serralada, gantri) tidak diubah dan belum diverifikasi.

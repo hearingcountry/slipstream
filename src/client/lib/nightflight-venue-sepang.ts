@@ -2,9 +2,11 @@ import * as THREE from "three";
 import { computeTrackside, densifyCircuit, extrudeDualWallProfile, groundUniforms, makeBox, makeCanvasTex, mergeGeometries, sampleFrame, surfaceMaterial } from "./nightflight-scene-builders";
 import { makeHoardingTex } from "./nightflight-barriers";
 import { createTowers, planBox } from "./nightflight-buildings";
-import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildPeople, buildStandCrowd, type StandRow } from "./nightflight-people";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import { fbm, smooth } from "./nightflight-noise";
+import { loadMap } from "./nightflight-map";
+import { buildMapTown } from "./nightflight-town";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 
@@ -77,6 +79,7 @@ function wooded(x: number, z: number, d: number, circuit: BuiltCircuit3D): numbe
 }
 
 export const sepang: Venue = {
+  load: () => loadMap("sepang"), // made by: node scripts/circuit-3d.mjs map sepang
   // A flat plain: the land stays at track height near the circuit and rolls only a few metres further out
   shape: (x, z, h, d, circuit) => {
     if (d < 120) return h;
@@ -342,6 +345,11 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
+  // --- The real town, from OpenStreetMap: houses and streets. Before the plantation, so the palms keep off its footprints ---
+  // Houses keep 6 m off the barrier, so none stands in the open verge the clearance check samples (the map's houses reach it here)
+  const town = buildMapTown(kit, { id: "sepang", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch);
+
   // --- Plantation and forest, placed last so they keep clear of everything built above ---
   const { minX, maxX, minZ, maxZ } = circuit.bounds;
   const scatter = (step: number, pick: (x: number, z: number, d: number) => boolean, place: (x: number, z: number) => void) => {
@@ -399,5 +407,5 @@ function buildSepang(kit: VenueKit): ReturnType<Venue["build"]> {
   instance(crown, std(0xffffff, 0.95), treeTop, group, treeTint);
 
   // Trees are placed here, so the generic ones stay off
-  return { skip: ["pit", "stands", "masts", "bridges", "city", "trees"] };
+  return { skip: ["pit", "stands", "masts", "bridges", "city", "trees"], update: town?.update, planHeli: !!town };
 }

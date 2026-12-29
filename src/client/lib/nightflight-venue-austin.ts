@@ -5,6 +5,9 @@ import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { makeHoardingTex } from "./nightflight-barriers";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Circuit of the Americas (COTA), Austin, Texas. Daylight build (ours): no floodlights, no night light.
@@ -89,7 +92,9 @@ function woodsAt(x: number, z: number, d: number, circuit: BuiltCircuit3D) {
   return { wood: clamp01(smooth(open - 4, open + 10, d + rag)), conifer: smooth(0.44, 0.58, fbm(x / 240 + 3, z / 240 + 60)) };
 }
 
+// The houses, streets and trees round the circuit are from OpenStreetMap (public/3d/austin.bin, made by circuit-3d.mjs map austin).
 export const austin: Venue = {
+  load: () => loadMap("austin"), // made by: node scripts/circuit-3d.mjs map austin
   // The road keeps its own height by the verge and the land falls back to a valley floor; then the Hill Country rolls
   // up, and the bank beside the Turn 1 climb rises a little above the rest
   shape: (x, z, _h, d, circuit) => {
@@ -237,6 +242,11 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
   row(A.t11 + 0.01, A.t12 - 0.012, -1, 12, 22);
   if (rows.length) kit.group.add(buildForest(rows, rand, keep));
 
+  // --- The real town, from OpenStreetMap: houses, streets and trees fill the land the recipes above have left free ---
+  // Placed before the scrub below, so the scrub keeps off the houses
+  const town = buildMapTown(kit, { id: "austin" }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch);
+
   // Scrub oak, Ashe juniper and limestone outcrops, scattered over the open ground that the grandstands and the road leave free
   const oakGeo = new THREE.SphereGeometry(1, 9, 6), junGeo = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), rockGeo = new THREE.DodecahedronGeometry(1, 0);
   const oaks: THREE.Matrix4[] = [], oakCols: THREE.Color[] = [], junipers: THREE.Matrix4[] = [], junCols: THREE.Color[] = [], rocks: THREE.Matrix4[] = [], rockCols: THREE.Color[] = [];
@@ -260,5 +270,5 @@ function buildAustin(kit: VenueKit): ReturnType<Venue["build"]> {
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
   // Daylight race: no floodlights, no sponsor bridges, and the generic trees are replaced by the scrub above
-  return { skip: ["stands", "masts", "bridges", "trees"] };
+  return { skip: ["stands", "masts", "bridges", "trees"], update: town?.update, planHeli: !!town };
 }

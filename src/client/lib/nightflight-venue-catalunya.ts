@@ -4,6 +4,9 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 import { densifyCircuit, makeCanvasTex, sampleFrame } from "./nightflight-scene-builders";
 import { fbm, smooth } from "./nightflight-noise";
 import { makeHoardingTex } from "./nightflight-barriers";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Circuit de Barcelona-Catalunya, Montmeló, in the hills north-east of Barcelona. The race starts at 15:00, so this
@@ -16,6 +19,7 @@ import { makeHoardingTex } from "./nightflight-barriers";
 // No source yet for Aleppo pine, the Serralada de la Marina ridge, or the Turn 1 stand's span: questions for the owner.
 // Layout 2026: corners and the longest straight are read from kit.circuit by number and progress. Nothing sits at a
 // fixed world coordinate, so each season's telemetry moves the scenery with the track.
+// The houses, streets and trees round the circuit are from OpenStreetMap (public/3d/catalunya.bin, made by circuit-3d.mjs map catalunya).
 // ============================================================================
 
 type Side = -1 | 1; // -1 left, +1 right of the direction of travel
@@ -85,6 +89,7 @@ function clearing(circuit: BuiltCircuit3D, x: number, z: number, d: number) {
 }
 
 export const catalunya: Venue = {
+  load: () => loadMap("catalunya"), // made by: node scripts/circuit-3d.mjs map catalunya
   // The ground by the track is levelled to the road, then the hills of Montmeló rise beyond the car parks and woods
   shape: (x, z, h, d, circuit) => {
     const { y } = trackside(circuit, x, z), { paved } = clearing(circuit, x, z, d), base = y - 0.55;
@@ -233,5 +238,10 @@ function buildCatalunya(kit: VenueKit): ReturnType<Venue["build"]> {
   for (const [a, b] of [[0.11, 0.15], [0.265, 0.32], [0.35, 0.43], [0.44, 0.54], [0.545, 0.6], [0.975, 1]] as const)
     ribbon(a, b, fence, (i) => front[fence < 0 ? 0 : 1][i] + 2.5, [[0, 0], [0, 2.4]], boards);
 
-  return { skip: ["pit", "stands", "masts", "bridges"] };
+  // --- The real town, from OpenStreetMap: houses, streets and trees fill whatever the landmarks above have left free.
+  // The woods stay: this is a park circuit, so the town only adds to the pine.
+  const town = buildMapTown(kit, { id: "catalunya" }); // null when the map is missing
+  if (town) buildPeople(kit, town.people, arch);
+
+  return { skip: town ? ["pit", "stands", "masts", "bridges", "city"] : ["pit", "stands", "masts", "bridges"], update: town?.update, planHeli: !!town };
 }

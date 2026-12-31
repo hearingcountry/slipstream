@@ -3,6 +3,9 @@ import type {
   CircuitContractInfo,
   DriverPenaltyPointsEntry,
   PirelliAllocationInfo,
+  StewardDocCategory,
+  StewardDocEntry,
+  StewardDocsResponse,
 } from "@shared/types";
 import {
   buildCacheKey,
@@ -249,6 +252,215 @@ export async function fetchPenaltyPoints(
     URLS.penaltyPointsFallback,
   );
   return Array.isArray(raw) ? raw : [];
+}
+
+// ============================================================
+// FIA Stewards Documents (TracingInsights/DDocs)
+// ============================================================
+
+interface RawDdocEventIndexItem {
+  s?: string;
+  n?: string;
+}
+
+interface RawDdocItem {
+  f?: string;
+  t?: string;
+  n?: number;
+  p?: string;
+}
+
+const GP_KEY_SYNONYMS: Readonly<Record<string, string[]>> = {
+  australia: ["australian"],
+  austria: ["austrian"],
+  azerbaijan: ["azerbaijan"],
+  bahrain: ["bahrain"],
+  belgium: ["belgian"],
+  brazil: ["sao paulo", "brazilian"],
+  "sao paulo": ["sao paulo", "brazilian"],
+  britain: ["british"],
+  "great britain": ["british"],
+  canada: ["canadian"],
+  china: ["chinese"],
+  "emilia romagna": ["emilia romagna"],
+  hungary: ["hungarian"],
+  italy: ["italian"],
+  japan: ["japanese"],
+  "las vegas": ["las vegas"],
+  mexico: ["mexico city", "mexican"],
+  "mexico city": ["mexico city", "mexican"],
+  miami: ["miami"],
+  monaco: ["monaco"],
+  netherlands: ["dutch"],
+  qatar: ["qatar"],
+  "saudi arabia": ["saudi arabian"],
+  singapore: ["singapore"],
+  spain: ["spanish", "barcelona catalunya"],
+  "barcelona catalunya": ["barcelona catalunya", "spanish"],
+  "united states": ["united states"],
+  usa: ["united states"],
+  "abu dhabi": ["abu dhabi"],
+};
+
+function matchDdocEvent(
+  events: RawDdocEventIndexItem[],
+  gpHint: string,
+): RawDdocEventIndexItem | null {
+  const trimmed = gpHint.trim();
+  if (!trimmed) return null;
+
+  const lower = trimmed.toLowerCase();
+  const exactSlug = events.find((e) => e.s?.toLowerCase() === lower);
+  if (exactSlug) return exactSlug;
+
+  const normHint = normalizeEventKey(trimmed);
+  if (!normHint) return null;
+
+  const candidates = new Set<string>([normHint]);
+  for (const syn of GP_KEY_SYNONYMS[normHint] ?? []) {
+    candidates.add(syn);
+  }
+
+  for (const ev of events) {
+    if (!ev.s || !ev.n) continue;
+    const normN = normalizeEventKey(ev.n);
+    const normS = normalizeEventKey(ev.s);
+    if (candidates.has(normN) || candidates.has(normS)) {
+      return ev;
+    }
+  }
+
+  for (const ev of events) {
+    if (!ev.s || !ev.n) continue;
+    const normN = normalizeEventKey(ev.n);
+    const normS = normalizeEventKey(ev.s);
+    for (const cand of candidates) {
+      if (
+        (normN && (normN.includes(cand) || cand.includes(normN))) ||
+        (normS && (normS.includes(cand) || cand.includes(normS)))
+      ) {
+        return ev;
+      }
+    }
+  }
+
+  return null;
+}
+
+function classifyStewardDoc(title: string, repoPath: string): StewardDocCategory {
+  if (repoPath.endsWith(".md") || /\btranscript\b/i.test(title)) {
+    return "transcript";
+  }
+  if (/\binfringement\b/i.test(title)) return "infringement";
+  if (/\bdecision\b/i.test(title)) return "decision";
+  if (/\bsummons\b/i.test(title)) return "summons";
+  if (/\b(stewards|right of review|protest|reprimand|penalty)\b/i.test(title)) {
+    return "stewards";
+  }
+  if (/\b(race director|event notes|curfew|sc2|sc1)\b/i.test(title)) {
+    return "race_director";
+  }
+  if (
+    /\b(classification|starting grid|championship points|entry list)\b/i.test(title)
+  ) {
+    return "classification";
+  }
+  if (
+    /\b(scrutineering|parc ferm|pu element|technical|car presentation|parts and parameters)\b/i.test(
+      title,
+    )
+  ) {
+    return "technical";
+  }
+  return "other";
+}
+
+export async function fetchStewardDocs(
+  c: Context<{ Bindings: Env }>,
+  year: number,
+  gpHint?: string | null,
+): Promise<StewardDocsResponse> {
+  const empty: StewardDocsResponse = {
+    year,
+    eventSlug: null,
+    eventName: null,
+    documents: [],
+  };
+
+  if (!Number.isInteger(year) || year < 2015 || year > 2100) {
+    return empty;
+  }
+
+  const events = await fetchExternalJsonCached<RawDdocEventIndexItem[]>(
+    c,
+    `/__ext_cache/ti/ddocs/${year}/index.v1.json`,
+    `https://cdn.jsdelivr.net/gh/TracingInsights/DDocs@main/documents/${year}/index.json`,
+    `https://raw.githubusercontent.com/TracingInsights/DDocs/main/documents/${year}/index.json`,
+  );
+  if (!Array.isArray(events) || events.length === 0) {
+    return empty;
+  }
+
+  if (!gpHint || !gpHint.trim()) {
+    return empty;
+  }
+
+  const matched = matchDdocEvent(events, gpHint);
+  if (!matched?.s) {
+    return empty;
+  }
+
+  const eventSlug = matched.s;
+  const eventName = matched.n ?? eventSlug;
+  const encodedSlug = encodeURIComponent(eventSlug);
+
+  const rawDocs = await fetchExternalJsonCached<RawDdocItem[]>(
+    c,
+    `/__ext_cache/ti/ddocs/${year}/${encodedSlug}/index.v1.json`,
+    `https://cdn.jsdelivr.net/gh/TracingInsights/DDocs@main/documents/${year}/${encodedSlug}/index.json`,
+    `https://raw.githubusercontent.com/TracingInsights/DDocs/main/documents/${year}/${encodedSlug}/index.json`,
+  );
+
+  if (!Array.isArray(rawDocs)) {
+    return { year, eventSlug, eventName, documents: [] };
+  }
+
+  const documents: StewardDocEntry[] = [];
+  for (const item of rawDocs) {
+    const title = typeof item.t === "string" ? item.t.trim() : "";
+    const rawFile = typeof item.f === "string" ? item.f.trim() : "";
+    if (!title || !rawFile) continue;
+
+    const normalized = rawFile.replace(/\\/g, "/").replace(/^\/+/, "");
+    const repoPath = normalized.startsWith("documents/")
+      ? normalized
+      : `documents/${year}/${eventSlug}/${normalized}`;
+    const filename = repoPath.split("/").pop() ?? repoPath;
+    const url = `https://github.com/TracingInsights/DDocs/blob/main/${repoPath
+      .split("/")
+      .map(encodeURIComponent)
+      .join("/")}`;
+
+    documents.push({
+      docNumber: typeof item.n === "number" && item.n > 0 ? item.n : null,
+      title,
+      category: classifyStewardDoc(title, repoPath),
+      publishedTime:
+        typeof item.p === "string" && item.p.trim() ? item.p.trim() : null,
+      filename,
+      url,
+    });
+  }
+
+  // Show highest docNumber first (latest decisions/classifications at top)
+  documents.sort((a, b) => (b.docNumber ?? -1) - (a.docNumber ?? -1));
+
+  return {
+    year,
+    eventSlug,
+    eventName,
+    documents,
+  };
 }
 
 export function getBacingerId(circuitId: string): string | null {

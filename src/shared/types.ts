@@ -69,6 +69,33 @@ export interface DriverPenaltyPointsEntry {
   incidents: DriverPenaltyPointIncident[];
 }
 
+export type StewardDocCategory =
+  | "decision"
+  | "infringement"
+  | "summons"
+  | "classification"
+  | "stewards"
+  | "race_director"
+  | "technical"
+  | "transcript"
+  | "other";
+
+export interface StewardDocEntry {
+  docNumber: number | null;
+  title: string;
+  category: StewardDocCategory;
+  publishedTime: string | null;
+  filename: string;
+  url: string;
+}
+
+export interface StewardDocsResponse {
+  year: number;
+  eventSlug: string | null;
+  eventName: string | null;
+  documents: StewardDocEntry[];
+}
+
 export interface RaceSummary {
   id: number;
   seasonYear: number;

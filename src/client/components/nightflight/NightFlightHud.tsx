@@ -37,7 +37,7 @@ import {
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { ReuiSelect } from "@/components/ui/select";
 import type { CircuitSeasonRaceOption } from "@shared/types";
-import { cornerExitGap, lapKey, lapLabel, timedGaps } from "@/lib/nightflight-duel";
+import { cornerExitGap, keyMoments, lapKey, lapLabel, timedGaps } from "@/lib/nightflight-duel";
 import { RENDER_QUALITY, type RenderQuality } from "@/lib/nightflight-quality";
 import { battleDelta, GAP_STRIP_M, gapStripBehindPct } from "@/lib/nightflight-track";
 import { DataOriginBadge } from "@/components/ui/data-origin-badge";
@@ -410,8 +410,14 @@ const duelLabels = (driver: NightFlightDriverLap, rival: NightFlightDriverLap) =
 
 // The live numbers redraw with every snapshot; the header and its opponent picker must not, or the open list jitters
 const BattleLive = memo(function BattleLive({
-  driver, rival, corners, snapshotStore,
-}: { driver: NightFlightDriverLap; rival: NightFlightDriverLap; corners: CircuitCorner3D[]; snapshotStore: SnapshotStore }) {
+  driver, rival, corners, snapshotStore, onSeekProgress,
+}: {
+  driver: NightFlightDriverLap;
+  rival: NightFlightDriverLap;
+  corners: CircuitCorner3D[];
+  snapshotStore: SnapshotStore;
+  onSeekProgress: (progress: number) => void;
+}) {
   const locale = useSlipstreamStore((s) => s.language);
   const snapshot = useStore(snapshotStore);
   const live = snapshot.rival?.key === rival.key ? snapshot.rival : null;
@@ -429,6 +435,7 @@ const BattleLive = memo(function BattleLive({
     }));
     return { line: `M${points.join("L")}`, area: `M0 ${DELTA_H / 2}L${points.join("L")}L${DELTA_W} ${DELTA_H / 2}Z`, marks };
   }, [driver, rival]);
+  const moments = useMemo(() => keyMoments(driver, rival, corners), [driver, rival, corners]);
 
   const sectors = [[driver.s1Sec, rival.s1Sec], [driver.s2Sec, rival.s2Sec], [driver.s3Sec, rival.s3Sec]] as const;
   const ahead = (live?.gapSec ?? 0) >= 0;
@@ -553,6 +560,33 @@ const BattleLive = memo(function BattleLive({
           );
         })}
       </dl>
+
+      {moments.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5 short:hidden">
+          {moments.map((m) => {
+            const isDriver = m.gainer === "driver";
+            const who = isDriver ? driverLabel : rivalLabel;
+            const sec = formatNumber(Math.abs(m.gainSec), 2, locale);
+            return (
+              <button
+                key={m.progress}
+                type="button"
+                onClick={() => onSeekProgress(m.progress)}
+                title={`${m.label} · ${who} ${sec}s`}
+                className={cn(
+                  "inline-flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums transition-colors",
+                  isDriver
+                    ? "border-emerald-400/25 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20"
+                    : "border-rose-400/25 bg-rose-400/10 text-rose-300 hover:bg-rose-400/20",
+                )}
+              >
+                <span className="text-white">{m.label}</span>
+                <span>{who} {sec}s</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 });
@@ -560,7 +594,7 @@ const BattleLive = memo(function BattleLive({
 interface OpponentPanelProps extends Pick<
   NightFlightHudProps,
   "lineup" | "entries" | "rivals" | "isDuel" | "opponentNote" | "isLoadingOpponents" | "circuitRaces" | "rivalSeason" | "rivalSeasonEntries"
-  | "onSelectRival" | "snapshotStore"
+  | "onSelectRival" | "onSeekProgress" | "snapshotStore"
 > {
   driver: NightFlightDriverLap;
   corners: CircuitCorner3D[];
@@ -576,7 +610,7 @@ const PANEL_TITLE: Partial<Record<NightFlightLineup, MessageKey>> = {
 /** Who the selected car is up against: a duel with its live gap, or the pole laps of every season. */
 const OpponentPanel = memo(function OpponentPanel({
   driver, corners, lineup, entries, rivals, isDuel, opponentNote, isLoadingOpponents, circuitRaces, rivalSeason, rivalSeasonEntries,
-  onSelectRival, onClose, snapshotStore, container,
+  onSelectRival, onSeekProgress, onClose, snapshotStore, container,
 }: OpponentPanelProps) {
   const locale = useSlipstreamStore((s) => s.language);
   const rival = isDuel ? rivals[0] ?? null : null;
@@ -647,7 +681,7 @@ const OpponentPanel = memo(function OpponentPanel({
         </button>
       </div>
 
-      {rival && <BattleLive driver={driver} rival={rival} corners={corners} snapshotStore={snapshotStore} />}
+      {rival && <BattleLive driver={driver} rival={rival} corners={corners} snapshotStore={snapshotStore} onSeekProgress={onSeekProgress} />}
 
       {poles.length > 1 && (
         <ol className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1 text-xs tabular-nums @5xl:grid-cols-1">
@@ -1146,6 +1180,7 @@ export const NightFlightHud = memo(function NightFlightHud(props: NightFlightHud
               rivalSeason={props.rivalSeason}
               rivalSeasonEntries={props.rivalSeasonEntries}
               onSelectRival={onSelectRival}
+              onSeekProgress={props.onSeekProgress}
               onClose={backToSolo}
               snapshotStore={snapshotStore}
               container={rootRef}

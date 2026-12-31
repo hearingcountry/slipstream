@@ -7,6 +7,7 @@ import type {
   DhlPitStopRow,
   DriverDossierResponse,
   DriverPenaltyPointsEntry,
+  StewardDocsResponse,
   DriverStandingRound,
   RaceDetailResponse,
   RadioSearchResponse,
@@ -169,6 +170,13 @@ export const api = {
 
   getPenaltyPoints: () =>
     fetchJson<{ drivers: DriverPenaltyPointsEntry[] }>("/api/v1/external/penalty-points"),
+
+  getStewardDocs: (params: { year: number; gp?: string; round?: number }) => {
+    const sp = new URLSearchParams({ year: String(params.year) });
+    if (params.gp) sp.set("gp", params.gp);
+    if (params.round != null) sp.set("round", String(params.round));
+    return fetchJson<StewardDocsResponse>(`/api/v1/external/steward-docs?${sp.toString()}`);
+  },
 
   getTiAssetUrl: tiAssetUrl,
 };

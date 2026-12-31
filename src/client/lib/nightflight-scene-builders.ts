@@ -226,6 +226,24 @@ export function computeTrackside(circuit: BuiltCircuit3D, street: boolean): [lef
     dropShortRuns(gap.map((g) => 1 - g), 18 / step).forEach((v, i) => { gap[i] = 1 - v; });
     const e = smooth(smooth(edge, 2, "min"), 2);
     for (let i = 0; i < n; i++) e[i] = Math.max(Math.min(e[i], foldLimit(frames, i, side < 0 ? 0 : 1)), hw);
+    // Keep nearby normal rays from crossing on tight bends and chicanes where trackLim skips or misses oblique legs.
+    const maxSteps = Math.ceil(80 / step);
+    for (let i = 0; i < n; i++) {
+      const fi = frames[i], dxi = side * fi.right[0], dzi = side * fi.right[2];
+      for (let d = 1; d <= maxSteps; d++) {
+        const j = (i + d) % n, fj = frames[j], dxj = side * fj.right[0], dzj = side * fj.right[2];
+        const det = -dxi * dzj + dzi * dxj;
+        if (Math.abs(det) <= 0.02) continue;
+        const dx = fj.pos[0] - fi.pos[0], dz = fj.pos[2] - fi.pos[2];
+        const ti = (-dx * dzj + dz * dxj) / det, tj = (dxi * dz - dzi * dx) / det;
+        if (ti > 0 && tj > 0 && ti <= e[i] && tj <= e[j]) {
+          if (e[i] - ti > e[j] - tj && ti >= hw) e[i] = Math.max(hw, Math.min(e[i], ti * 0.92));
+          else if (tj >= hw) e[j] = Math.max(hw, Math.min(e[j], tj * 0.92));
+          else if (ti >= hw) e[i] = Math.max(hw, Math.min(e[i], ti * 0.92));
+        }
+      }
+    }
+    for (let i = 0; i < n; i++) if (!gap[i]) w[i] = Math.min(w[i], Math.max(hw + 0.2, e[i] - 0.3));
     const trackside: TracksideSide = {
       wall: w, edge: e, gap, runoff: smooth(runoff, 3),
       // Signed metres to the nearest kerb end, so that both kerb layers find the end between two frames
@@ -318,8 +336,17 @@ export function foldLimit(frames: SplineFrame3D[], i: number, side: 0 | 1): numb
   const n = frames.length;
   let limit = Infinity;
   for (let k = i + n - 5; k <= i + n + 5; k++) {
-    const a = frames[(k + n - 2) % n], b = frames[(k + 2) % n], right = a.tangent[0] * b.tangent[2] - a.tangent[2] * b.tangent[0];
-    if (right * (side ? 1 : -1) > 0.01) limit = Math.min(limit, (0.92 * Math.hypot(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2])) / Math.abs(right));
+    for (const span of [1, 2]) {
+      const a = frames[(k + n - span) % n], b = frames[(k + span) % n];
+      const lax = a.tangent[0], laz = a.tangent[2], la = Math.hypot(lax, laz) || 1;
+      const lbx = b.tangent[0], lbz = b.tangent[2], lb = Math.hypot(lbx, lbz) || 1;
+      const ax = lax / la, az = laz / la, bx = lbx / lb, bz = lbz / lb;
+      const right = ax * bz - az * bx;
+      if (right * (side ? 1 : -1) > 0.005) {
+        const dTan = Math.hypot(bx - ax, bz - az);
+        if (dTan > 0.005) limit = Math.min(limit, (0.88 * Math.hypot(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2])) / dTan);
+      }
+    }
   }
   return limit;
 }

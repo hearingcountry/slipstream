@@ -398,7 +398,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   onNight.push(buildNightLights(kit, { fine, sides: fineSides, lights, bar, loft }));
 
   // --- The real town, from OpenStreetMap: houses, streets and trees fill whatever the landmarks above have left free ---
-  const town = buildMapTown(kit, { id: "marina-bay" }); // null when the map is missing
+  const town = buildMapTown(kit, { id: "marina-bay", townStyle: "night" }); // null when the map is missing
   if (town) {
     buildPeople(kit, town.people, arch); // guests on the balconies
     onNight.push(town.setNight);

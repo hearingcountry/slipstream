@@ -336,7 +336,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // --- The real town, from OpenStreetMap (recipe L): houses and streets fill what the venue left free ---
   // No house within 6 m of the road or its barriers (as Sepang and Jeddah); hotel, marina and palms are already claimed
-  const town = buildMapTown(kit, { id: "yas-marina", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
+  const town = buildMapTown(kit, { id: "yas-marina", townStyle: "night", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
   if (town) buildPeople(kit, town.people, arch); // guests on the balconies
 
   return {

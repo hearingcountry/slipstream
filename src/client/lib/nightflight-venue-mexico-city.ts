@@ -4,6 +4,9 @@ import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
+import { loadMap } from "./nightflight-map";
+import { buildPeople } from "./nightflight-people";
+import { buildMapTown } from "./nightflight-town";
 
 // ============================================================================
 // Autódromo Hermanos Rodríguez, Mexico City. The race starts at 14:00 local, so this is a daylight build only.
@@ -13,9 +16,8 @@ import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 // low concrete housing blocks with black water tanks on the roofs, and a distant city of towers beyond them.
 // Layout 2026: the stadium section runs between corners 12 and 16 and the longest straight is read from kit.circuit
 // by number and progress. Nothing is in fixed world coordinates.
-// Not used: the OpenStreetMap town (circuit-3d.mjs map mexico-city writes public/3d/mexico-city.bin). buildMapTown
-// throws inside the vendored riviera city builder on this map (src/client/vendor/riviera/world/city.js:295), so the
-// stylised blocks above stay. shortcut: blocks instead of real houses, upgrade when the vendored builder is fixed.
+// Real town: the OpenStreetMap town around Magdalena Mixhuca (Recipe L, `loadMap`, `public/3d/mexico-city.bin`),
+// with stylised concrete housing blocks as fallback when the map is missing.
 // Sources (search snippets, not read in full): formula1.com circuit guide for Mexico City; Wikipedia, Autódromo
 // Hermanos Rodríguez and Foro Sol (1993); Atlas Obscura, Foro Sol; F1 Experiences, Foro Sol grandstands. The sources
 // disagree on the stadium's turn numbers (12-16 in one, 13-15 in another), so the 2026 corner data decides. Tree
@@ -245,31 +247,35 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
     claim(x, z, Math.max(rx, rz) + 8);
   }
 
-  // --- Housing: low concrete blocks with rooftop water tanks, in a ring around the circuit, and a far skyline beyond
-  const blockGeo = makeBox(1, 1, 1, 0, 0.5, 0), tankGeo = new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, 0.5, 0);
-  const blockCols = ["#c9b9a0", "#d8cbb4", "#b56d4f", "#e2d6bd", "#a9a39a", "#c7a27f", "#e7e0cf"].map((c) => new THREE.Color(c));
-  const tankCols = ["#2b3440", "#3f6f9a", "#1f2a30"].map((c) => new THREE.Color(c));
-  const blocks: THREE.Matrix4[] = [], blockC: THREE.Color[] = [], tanks: THREE.Matrix4[] = [], tankC: THREE.Color[] = [];
-  for (let i = 0; i < 6000 && blocks.length < 800; i++) {
-    const a = rand() * Math.PI * 2, dist = radius * (1.05 + rand() * 0.6);
-    const x = cx + Math.cos(a) * dist, z = cz + Math.sin(a) * dist, g = ground(x, z);
-    if (g.d < 70 || !clear(x, z, 16)) continue;
-    const w = 10 + rand() * 10, d = 9 + rand() * 9, h = 9 + rand() * 9, yaw = rand() * Math.PI * 2;
-    blocks.push(facing(x, g.h, z, Math.cos(yaw), Math.sin(yaw), w, h, d)); blockC.push(blockCols[Math.floor(rand() * blockCols.length)]);
-    claim(x, z, Math.max(w, d) / 2 + 4);
-    if (rand() < 0.6) { tanks.push(facing(x, g.h + h, z, 1, 0, 1.3, 1.6 + rand() * 0.6, 1.3)); tankC.push(tankCols[Math.floor(rand() * tankCols.length)]); }
-  }
-  if (blocks.length) instance(blockGeo, std(0xffffff, 0.92), blocks, arch, blockC);
-  if (tanks.length) instance(tankGeo, std(0xffffff, 0.6), tanks, arch, tankC);
+  // --- Recipe L: real town from OpenStreetMap; falls back to stylised housing blocks when the map is missing
+  const town = buildMapTown(kit, { id: "mexico-city" });
+  if (town) buildPeople(kit, town.people, arch);
+  else {
+    const blockGeo = makeBox(1, 1, 1, 0, 0.5, 0), tankGeo = new THREE.CylinderGeometry(1, 1, 1, 10).translate(0, 0.5, 0);
+    const blockCols = ["#c9b9a0", "#d8cbb4", "#b56d4f", "#e2d6bd", "#a9a39a", "#c7a27f", "#e7e0cf"].map((c) => new THREE.Color(c));
+    const tankCols = ["#2b3440", "#3f6f9a", "#1f2a30"].map((c) => new THREE.Color(c));
+    const blocks: THREE.Matrix4[] = [], blockC: THREE.Color[] = [], tanks: THREE.Matrix4[] = [], tankC: THREE.Color[] = [];
+    for (let i = 0; i < 6000 && blocks.length < 800; i++) {
+      const a = rand() * Math.PI * 2, dist = radius * (1.05 + rand() * 0.6);
+      const x = cx + Math.cos(a) * dist, z = cz + Math.sin(a) * dist, g = ground(x, z);
+      if (g.d < 70 || !clear(x, z, 16)) continue;
+      const w = 10 + rand() * 10, d = 9 + rand() * 9, h = 9 + rand() * 9, yaw = rand() * Math.PI * 2;
+      blocks.push(facing(x, g.h, z, Math.cos(yaw), Math.sin(yaw), w, h, d)); blockC.push(blockCols[Math.floor(rand() * blockCols.length)]);
+      claim(x, z, Math.max(w, d) / 2 + 4);
+      if (rand() < 0.6) { tanks.push(facing(x, g.h + h, z, 1, 0, 1.3, 1.6 + rand() * 0.6, 1.3)); tankC.push(tankCols[Math.floor(rand() * tankCols.length)]); }
+    }
+    if (blocks.length) instance(blockGeo, std(0xffffff, 0.92), blocks, arch, blockC);
+    if (tanks.length) instance(tankGeo, std(0xffffff, 0.6), tanks, arch, tankC);
 
-  const towers: THREE.Matrix4[] = [], towerC: THREE.Color[] = [], farDir = rand() * Math.PI * 2;
-  const towerCols = ["#8d96a0", "#a3abb3", "#7f8a95"].map((c) => new THREE.Color(c));
-  for (let i = 0; i < 60; i++) {
-    const a = farDir + (rand() - 0.5) * 0.9, dist = radius * (2.4 + rand() * 0.6);
-    const x = cx + Math.cos(a) * dist, z = cz + Math.sin(a) * dist, g = ground(x, z);
-    towers.push(facing(x, g.h, z, 1, 0, 18 + rand() * 14, 40 + rand() * 90, 18 + rand() * 14)); towerC.push(towerCols[Math.floor(rand() * towerCols.length)]);
+    const towers: THREE.Matrix4[] = [], towerC: THREE.Color[] = [], farDir = rand() * Math.PI * 2;
+    const towerCols = ["#8d96a0", "#a3abb3", "#7f8a95"].map((c) => new THREE.Color(c));
+    for (let i = 0; i < 60; i++) {
+      const a = farDir + (rand() - 0.5) * 0.9, dist = radius * (2.4 + rand() * 0.6);
+      const x = cx + Math.cos(a) * dist, z = cz + Math.sin(a) * dist, g = ground(x, z);
+      towers.push(facing(x, g.h, z, 1, 0, 18 + rand() * 14, 40 + rand() * 90, 18 + rand() * 14)); towerC.push(towerCols[Math.floor(rand() * towerCols.length)]);
+    }
+    instance(blockGeo, std(0xffffff, 0.9), towers, arch, towerC);
   }
-  instance(blockGeo, std(0xffffff, 0.9), towers, arch, towerC);
 
   // --- Dust: bare earth patches on the open basin, a few centimetres proud of the grass, so no face meets the ground
   const plates: THREE.Matrix4[] = [], plateC: THREE.Color[] = [];
@@ -285,6 +291,8 @@ function buildMexico(kit: VenueKit): ReturnType<Venue["build"]> {
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
-  // Daylight race: no floodlights and no sponsor bridges. The generic city and pit are replaced by the blocks and garages above.
-  return { skip: ["pit", "stands", "masts", "bridges", "city"] };
+  // Daylight race: no floodlights and no sponsor bridges. The generic city and pit are replaced by the town/blocks and garages above.
+  return { skip: ["pit", "stands", "masts", "bridges", "city"], update: town?.update, planHeli: !!town };
 }
+
+mexicoCity.load = () => loadMap("mexico-city"); // made by: node scripts/circuit-3d.mjs map mexico-city

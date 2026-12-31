@@ -6,7 +6,7 @@ import { bankRise, computeTrackside, densifyCircuit } from "./nightflight-scene-
 import { clearRoad, fitMap, layOnRoad, mapOf, type CityMap, type MapFit } from "./nightflight-map";
 import { sightCeiling } from "./nightflight-heli";
 import type { Person } from "./nightflight-people";
-import { buildTown, landGeometry, landHeight, makeNoise, openMap, type BuiltTown, type TownPlan } from "../vendor/riviera";
+import { buildTown, landGeometry, landHeight, makeNoise, openMap, type BuiltTown, type TownPlan, type TownStyle } from "../vendor/riviera";
 
 // ============================================================================
 // A real town round a circuit: one call for the venue. Houses, streets, trees and boats come from the map file of the
@@ -57,6 +57,8 @@ export const mapSeaLevel = (circuit: BuiltCircuit3D, id: string, street: boolean
 
 export interface TownOptions extends TownPlan {
   id: string;
+  /** Architectural preset for buildings and roofs (`"riviera"` | `"modern"` | `"night"`). */
+  townStyle?: TownStyle;
   /** Moored yachts and the harbour of the map. */
   boats?: boolean;
   /** True where the venue has built something itself; without it, all that is claimed in the kit. */

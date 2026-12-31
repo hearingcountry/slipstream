@@ -23,6 +23,8 @@ import { MobileFold } from "@/components/ui/mobile-fold";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FirstPaint } from "@/modules/season/components/FirstPaint";
+import { NextRaceCard } from "@/modules/season/components/NextRaceCard";
+import { OnboardingWelcome } from "@/modules/season/components/OnboardingWelcome";
 import { SeasonKpiStrip } from "@/modules/season/components/SeasonKpiStrip";
 import { LatestRaceInSixty } from "@/modules/season/components/LatestRaceInSixty";
 import { PersonalHome } from "@/modules/season/components/PersonalHome";
@@ -256,6 +258,8 @@ export function SeasonOverviewPage() {
           isSyncing && "opacity-85",
         )}
       >
+        <OnboardingWelcome overview={overview} />
+        <NextRaceCard overview={overview} />
         <SeasonKpiStrip overview={overview} />
         <PersonalHome overview={overview} year={activeYear} />
 
@@ -267,7 +271,7 @@ export function SeasonOverviewPage() {
       >
         {/* Sticky Workspace Tab Bar */}
         <div data-sticky-tabbar className="sticky top-14 z-30 -mx-3 border-y border-border bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5">
-          <TabsList className="flex w-full sm:inline-flex sm:w-auto">
+          <TabsList className="flex w-full overflow-x-auto sm:inline-flex sm:w-auto">
             <TabsTrigger value="championship" className="flex-1 px-1.5 sm:px-3">
               <Trophy className="h-3.5 w-3.5 text-amber-400" />
               {t("season.tab.standings", locale)}
@@ -300,16 +304,16 @@ export function SeasonOverviewPage() {
           <LatestRaceInSixty overview={overview} />
           <TimeMachine overview={overview} year={activeYear} />
           <RevealGate year={activeYear} round={latestRound}>
+          <MobileFold label={t("season.resultsFold", locale)}>
           <Deferred minHeight={700}>
-            <MobileFold label={t("season.resultsFold", locale)}>
             <SeasonResultsMatrix
               year={activeYear}
               races={overview.races}
               resultsMatrix={overview.resultsMatrix}
               entrants={overview.entrants}
             />
-            </MobileFold>
           </Deferred>
+          </MobileFold>
           </RevealGate>
         </TabsContent>
 

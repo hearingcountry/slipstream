@@ -636,7 +636,7 @@ export interface PirelliAllocationDataset {
 
 function inferCircuitFromEventName(normalized: string, year: number): string | null {
   if (normalized === "spain" || normalized === "spanish") {
-    return year >= 2026 ? "catalunya" : "catalunya";
+    return year >= 2026 ? "madring" : "catalunya";
   }
   return NORMALIZED_NAME_TO_CIRCUIT_ID[normalized] ?? null;
 }

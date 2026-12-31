@@ -53,7 +53,7 @@ function FavoriteEmpty({ overview }: { overview: SeasonOverviewResponse }) {
             id={`${id}-pick`}
             value=""
             onChange={(e) => e.target.value && setFollowedDriverId(e.target.value)}
-            className="min-h-11 rounded-lg border border-white/15 bg-surface-raised px-3 text-sm text-zinc-100 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none sm:max-w-xs"
+            className="min-h-11 rounded-lg border border-white/15 bg-surface-raised px-3 text-base text-zinc-100 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none sm:max-w-xs sm:text-sm"
           >
             <option value="">{t("home.favorite.choose", locale)}</option>
             {drivers.map((d) => <option key={d.driverId} value={d.driverId}>{d.driverName}</option>)}

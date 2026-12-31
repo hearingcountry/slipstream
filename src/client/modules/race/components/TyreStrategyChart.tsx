@@ -525,13 +525,83 @@ export function TyreStrategyChart({
             </p>
           </div>
         ) : (
-          <EChartBox
-            option={option}
-            height={chartHeight}
-            group={isRaceLike && hasGridColumn ? "race-laps" : undefined}
-            loading={loading}
-            exportName={`tyre-strategy-${activeSession.toLowerCase().replace(/\s+/g, "-")}`}
-          />
+          <div className="space-y-3">
+            {stintItems.length > 0 && (
+              <div className="grid gap-2 rounded-xl border border-white/[0.07] bg-surface-sunken p-3 text-xs text-zinc-300 sm:grid-cols-3">
+                <div>
+                  <span className="block text-[11px] font-semibold text-zinc-400">
+                    {locale === "id" ? "Pola pit stop" : "Pit stop pattern"}
+                  </span>
+                  <span className="font-medium text-white">
+                    {locale === "id"
+                      ? `${driversWithStints.length} pembalap · rata-rata ${(totalTransitions / Math.max(1, driversWithStints.length)).toFixed(1).replace(".", ",")} kali ganti ban`
+                      : `${driversWithStints.length} drivers · avg ${(totalTransitions / Math.max(1, driversWithStints.length)).toFixed(1)} tyre changes`}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[11px] font-semibold text-zinc-400">
+                    {locale === "id" ? "Stint terpanjang" : "Longest stint"}
+                  </span>
+                  <span className="font-medium text-white">
+                    {(() => {
+                      const longest = stintItems.reduce((a, b) => (b.value[4] > a.value[4] ? b : a), stintItems[0]!);
+                      const driverCode = driversWithStints[longest.value[0]] ?? "";
+                      const laps = longest.value[4];
+                      return locale === "id"
+                        ? `${driverCode}: ${laps} lap (${longest.compound})`
+                        : `${driverCode}: ${laps} laps (${longest.compound})`;
+                    })()}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-[11px] font-semibold text-zinc-400">
+                    {locale === "id" ? "Aturan dasar" : "Key rule"}
+                  </span>
+                  <span className="text-zinc-300">
+                    {locale === "id"
+                      ? "Balapan kering wajib memakai minimal 2 kompon ban berbeda."
+                      : "Dry races require using at least 2 different dry compounds."}
+                  </span>
+                </div>
+              </div>
+            )}
+            <EChartBox
+              option={option}
+              height={chartHeight}
+              group={isRaceLike && hasGridColumn ? "race-laps" : undefined}
+              loading={loading}
+              exportName={`tyre-strategy-${activeSession.toLowerCase().replace(/\s+/g, "-")}`}
+              summary={
+                locale === "id"
+                  ? "Linimasa pemakaian kompon ban tiap pembalap sepanjang balapan."
+                  : "Tyre compound timeline for each driver across the race."
+              }
+              explain={{
+                summary:
+                  locale === "id"
+                    ? "Linimasa pemakaian kompon ban tiap pembalap sepanjang balapan."
+                    : "Tyre compound timeline for each driver across the race.",
+                measures:
+                  locale === "id"
+                    ? "Jenis ban (Soft/Medium/Hard/Inter/Wet) dan berapa lap tiap set ban dipakai (satu stint) sebelum pit stop."
+                    : "Which tyre compound each driver ran and how many laps each stint lasted before pitting.",
+                howToRead:
+                  locale === "id"
+                    ? "Tiap pergantian warna menandai pit stop. Ban Soft lebih cepat tetapi cepat habis; ban Hard lebih awet."
+                    : "Each colour change marks a pit stop. Soft tyres are faster early; Hard tyres run longer.",
+                finding:
+                  stintItems.length > 0
+                    ? locale === "id"
+                      ? `Tercatat ${stintItems.length} stint ban dan ${totalTransitions} pergantian ban.`
+                      : `Recorded ${stintItems.length} tyre stints and ${totalTransitions} compound changes.`
+                    : null,
+                emptyNote:
+                  locale === "id"
+                    ? "Data strategi ban belum tersedia."
+                    : "Tyre strategy data is unavailable.",
+              }}
+            />
+          </div>
         )}
       </CardContent>
     </Card>

@@ -26,6 +26,8 @@ interface SlipstreamState {
   homeLayout: HomeLayout;
   /** Podium guesses (E07), keyed "year:round" -> driver ids P1..P3. [] = skipped on purpose. This device only. */
   raceGuesses: Record<string, string[]>;
+  /** Whether the 10-second beginner onboarding card was dismissed (P11). */
+  onboardingSeen: boolean;
 
   // Race Explorer filters
   fuelCorrected: boolean;
@@ -58,6 +60,7 @@ interface SlipstreamState {
   /** Back to the default order and shortcuts. Does not touch the followed driver. */
   resetHomeLayout: () => void;
   setRaceGuess: (key: string, picks: string[] | null) => void;
+  setOnboardingSeen: (val: boolean) => void;
   setFuelCorrected: (val: boolean) => void;
   setCleanLapsOnly: (val: boolean) => void;
   setSelectedRaceDrivers: (drivers: string[]) => void;
@@ -87,6 +90,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
       followedDriverId: null,
       homeLayout: DEFAULT_HOME_LAYOUT,
       raceGuesses: {},
+      onboardingSeen: false,
 
       fuelCorrected: false,
       cleanLapsOnly: true,
@@ -153,6 +157,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
           const { [key]: _old, ...rest } = s.raceGuesses;
           return { raceGuesses: picks ? { ...rest, [key]: picks } : rest };
         }),
+      setOnboardingSeen: (val) => set({ onboardingSeen: val }),
       setFuelCorrected: (val) => set({ fuelCorrected: val }),
       setCleanLapsOnly: (val) => set({ cleanLapsOnly: val }),
       setSelectedRaceDrivers: (drivers) => set({ selectedRaceDrivers: drivers }),
@@ -198,6 +203,7 @@ export const useSlipstreamStore = create<SlipstreamState>()(
         followedDriverId: state.followedDriverId,
         homeLayout: state.homeLayout,
         raceGuesses: state.raceGuesses,
+        onboardingSeen: state.onboardingSeen,
         fuelCorrected: state.fuelCorrected,
         cleanLapsOnly: state.cleanLapsOnly,
         showStraightModeZones: state.showStraightModeZones,

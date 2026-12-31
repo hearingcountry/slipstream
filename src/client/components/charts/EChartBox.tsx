@@ -30,7 +30,7 @@ export interface EChartBoxProps {
 
 // Export and Explain sit over the chart. Fine pointers (mouse) fade them in on hover; touch screens always show them.
 const toolButtonClass =
-  "data-touch-target inline-flex items-center gap-1 rounded-md border border-white/10 bg-surface-sunken/85 px-1.5 py-1 text-xs font-medium text-zinc-400 opacity-90 backdrop-blur transition hover:border-white/25 hover:text-zinc-100 pointer-fine:opacity-0 pointer-fine:group-hover/chart:opacity-90 pointer-fine:hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer";
+  "data-touch-target inline-flex items-center gap-1 rounded-md border border-white/10 bg-surface-sunken/85 px-1.5 py-1 text-xs font-medium text-zinc-400 opacity-90 backdrop-blur transition hover:border-white/25 hover:text-zinc-100 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer";
 
 export function EChartBox({
   option,
@@ -181,15 +181,15 @@ export function EChartBox({
           className="mt-2 space-y-1.5 rounded-lg border border-white/[0.08] bg-surface-sunken/85 px-3 py-2.5 text-xs leading-relaxed text-zinc-300"
         >
           <p>
-            <span className="font-semibold text-zinc-100">What is measured:</span> {explain.measures}
+            <span className="font-semibold text-zinc-100">{t("chart.explainMeasures", locale)}</span> {explain.measures}
           </p>
           <p>
-            <span className="font-semibold text-zinc-100">How to read it:</span> {explain.howToRead}
+            <span className="font-semibold text-zinc-100">{t("chart.explainHowToRead", locale)}</span> {explain.howToRead}
           </p>
           <p>
             {explain.finding ? (
               <>
-                <span className="font-semibold text-zinc-100">Finding:</span> {explain.finding}
+                <span className="font-semibold text-zinc-100">{t("chart.explainFinding", locale)}</span> {explain.finding}
               </>
             ) : (
               explain.emptyNote

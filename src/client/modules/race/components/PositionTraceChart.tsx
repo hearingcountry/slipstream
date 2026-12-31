@@ -606,6 +606,35 @@ export function PositionTraceChart({
               loading={loading}
               exportName={`position-trace-${activeSession.toLowerCase().replace(/\s+/g, "-")}`}
               onChartReady={handleChartReady}
+              summary={
+                locale === "id"
+                  ? `Jejak posisi pembalap dari grid start sampai finis (${totalLaps} lap).`
+                  : `Driver positions from starting grid to finish (${totalLaps} laps).`
+              }
+              explain={{
+                summary:
+                  locale === "id"
+                    ? `Jejak posisi pembalap dari grid start sampai finis (${totalLaps} lap).`
+                    : `Driver positions from starting grid to finish (${totalLaps} laps).`,
+                measures:
+                  locale === "id"
+                    ? "Posisi tiap mobil (P1 di paling atas) pada setiap lap dari garis start hingga finis."
+                    : "Each car's running position (P1 at the top) on every lap from grid to chequered flag.",
+                howToRead:
+                  locale === "id"
+                    ? "Garis yang naik ke atas berarti menyalip; garis turun berarti kehilangan posisi (misalnya masuk pit). Tanda ✕ menandai gagal finis."
+                    : "Lines moving up show overtakes; drops often mark pit stops. An ✕ marks a retirement.",
+                finding:
+                  driverSeriesData.length > 0
+                    ? locale === "id"
+                      ? `Menampilkan ${driverSeriesData.length} pembalap sepanjang ${totalLaps} lap.`
+                      : `Tracking ${driverSeriesData.length} drivers across ${totalLaps} laps.`
+                    : null,
+                emptyNote:
+                  locale === "id"
+                    ? "Data posisi per lap belum tersedia."
+                    : "Lap-by-lap position data is unavailable.",
+              }}
             />
 
             {/* Multi-Driver Interactive Selection Strip */}

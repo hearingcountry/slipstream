@@ -312,7 +312,7 @@ function buildOffscreenTrackCache(
     if (!isMobile) {
       const lx = Math.max(14, Math.min(width - 14, p.x + sec.nx * 16));
       const ly = Math.max(12, Math.min(height - 12, p.y + sec.ny * 16));
-      ctx.font = "700 8.5px 'Chakra Petch', sans-serif";
+      ctx.font = "700 8.5px 'Geist', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillStyle = "rgba(216, 180, 254, 0.72)";
@@ -404,8 +404,8 @@ function buildOffscreenTrackCache(
 
     ctx.save();
     ctx.font = isMobile
-      ? "600 8px 'Chakra Petch', sans-serif"
-      : "600 9px 'Chakra Petch', sans-serif";
+      ? "600 8px 'Geist', sans-serif"
+      : "600 9px 'Geist', sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
@@ -651,8 +651,8 @@ function drawReplayFrame(
 
     ctx.save();
     ctx.font = isMobile
-      ? "700 7.8px 'Chakra Petch', sans-serif"
-      : "700 8.6px 'Chakra Petch', sans-serif";
+      ? "700 7.8px 'Geist', sans-serif"
+      : "700 8.6px 'Geist', sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
 
@@ -1445,7 +1445,7 @@ export function RaceReplayConsole({
               size="sm"
               variant={isPlaying ? "secondary" : "default"}
               onClick={handleTogglePlay}
-              className="h-8 min-w-[84px] gap-1.5 font-semibold"
+              className="h-11 min-w-[84px] gap-1.5 font-semibold sm:h-8"
               aria-label={isPlaying ? t("rp.pauseAria", locale) : t("rp.playAria", locale)}
             >
               {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
@@ -1456,7 +1456,7 @@ export function RaceReplayConsole({
               size="sm"
               variant="secondary"
               onClick={handleReset}
-              className="h-8 px-2.5"
+              className="h-11 px-3 sm:h-8 sm:px-2.5"
               title={t("rp.resetTitle", locale)}
               aria-label={t("rp.resetAria", locale)}
             >
@@ -1553,7 +1553,7 @@ export function RaceReplayConsole({
               onClick={() => setShowTags((v) => !v)}
               aria-pressed={showTags}
               className={cn(
-                "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition",
+                "inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition sm:h-8",
                 showTags
                   ? "border-white/15 bg-[#171b26] text-zinc-100"
                   : "border-white/[0.08] bg-surface-sunken text-zinc-500 hover:text-zinc-300",
@@ -1585,7 +1585,7 @@ export function RaceReplayConsole({
             }}
             onKeyDown={handleScrubKeyDown}
             onKeyUp={handleScrubKeyUp}
-            className="group relative flex h-7 w-full cursor-pointer touch-none items-center select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/60 focus-visible:rounded-md"
+            className="group relative flex h-11 w-full cursor-pointer touch-none items-center select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/60 focus-visible:rounded-md sm:h-8"
           >
             {/* Hover / Drag Floating Time Preview */}
             {hoverPreview && (

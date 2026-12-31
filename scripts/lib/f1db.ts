@@ -141,7 +141,18 @@ export interface F1dbRace {
   laps: number | null;
   distance: number | null;
   scheduledLaps: number | null;
+  freePractice1Date?: string | null;
+  freePractice1Time?: string | null;
+  freePractice2Date?: string | null;
+  freePractice2Time?: string | null;
+  freePractice3Date?: string | null;
+  freePractice3Time?: string | null;
+  qualifyingDate?: string | null;
+  qualifyingTime?: string | null;
+  sprintQualifyingDate?: string | null;
+  sprintQualifyingTime?: string | null;
   sprintRaceDate: string | null;
+  sprintRaceTime?: string | null;
   sprintQualifyingDate: string | null;
 }
 

@@ -687,6 +687,19 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
       Boolean(ti?.sessions.includes("Sprint Shootout")) ||
       Boolean(ti?.sessions.includes("Sprint Qualifying"));
 
+    const toIso = (d?: string | null, tm?: string | null): string | undefined => {
+      if (!d) return undefined;
+      return tm ? `${d}T${tm.length === 5 ? `${tm}:00` : tm}Z` : d;
+    };
+    const schedule: Record<string, string> = {};
+    const fp1 = toIso(r.freePractice1Date, r.freePractice1Time); if (fp1) schedule.fp1 = fp1;
+    const fp2 = toIso(r.freePractice2Date, r.freePractice2Time); if (fp2) schedule.fp2 = fp2;
+    const fp3 = toIso(r.freePractice3Date, r.freePractice3Time); if (fp3) schedule.fp3 = fp3;
+    const sq = toIso(r.sprintQualifyingDate, r.sprintQualifyingTime); if (sq) schedule.sq = sq;
+    const sp = toIso(r.sprintRaceDate, r.sprintRaceTime); if (sp) schedule.sprint = sp;
+    const qu = toIso(r.qualifyingDate, r.qualifyingTime); if (qu) schedule.quali = qu;
+    const scheduleJson = Object.keys(schedule).length > 0 ? JSON.stringify(schedule) : null;
+
     return [
       r.id,
       season,
@@ -704,6 +717,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
       r.courseLength,
       r.turns,
       hasSprint ? 1 : 0,
+      scheduleJson,
       ti?.eventName ?? null,
       JSON.stringify(ti?.sessions ?? []),
       ti?.raceData ? JSON.stringify(ti.raceData) : null,
@@ -769,6 +783,10 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
         const rawPenalty = sg?.gridPenaltyPositions ?? parseInteger(sg?.gridPenalty);
         const gridPenaltyPositions =
           rawPenalty !== null && rawPenalty > 0 ? rawPenalty : null;
+        const gridPenaltyReason =
+          typeof sg?.gridPenalty === "string" && sg.gridPenalty.trim().length > 0
+            ? sg.gridPenalty.trim()
+            : null;
 
         return [
           season,
@@ -792,6 +810,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
           r.gridPositionNumber,
           gridPositionText,
           gridPenaltyPositions,
+          gridPenaltyReason,
           r.positionsGained,
           isFastestLap ? 1 : 0,
           fastestLapTime,
@@ -1050,6 +1069,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
         "course_length_km",
         "turns",
         "has_sprint",
+        "schedule_json",
         "ti_event_name",
         "ti_sessions_json",
         "ti_race_data_json",
@@ -1090,6 +1110,7 @@ async function syncSeason(season: number, args: CliArgs): Promise<void> {
         "grid_position",
         "grid_position_text",
         "grid_penalty_positions",
+        "grid_penalty_reason",
         "positions_gained",
         "fastest_lap",
         "fastest_lap_time",

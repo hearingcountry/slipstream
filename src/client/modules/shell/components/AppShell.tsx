@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
   Activity,
+  BookOpen,
   Flag,
   GitCompareArrows,
   Globe2,
@@ -12,6 +13,7 @@ import {
   Radio,
   Route,
 } from "@/components/ui/icons";
+import { F1GuideDialog, openF1Guide } from "@/components/guide/F1GuideDialog";
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import type { RaceSummary, SeasonSummary } from "@shared/types";
 import { api } from "@/lib/api";
@@ -121,6 +123,7 @@ export function AppShell({ children }: AppShellProps) {
   const pageQuery = new URLSearchParams(location.search);
   const linkSession = pageQuery.get("session") || selectedSession;
 
+  const is3dRoute = /^\/(?:\d{4}\/race\/\d+\/3d|night-flight)(?:\/|$)/.test(cleanPath);
   const isTelemetryRoute = location.pathname.includes("/telemetry");
   const isRaceRoute = location.pathname.includes("/race/");
   const isAtlasRoute = location.pathname.startsWith("/atlas");
@@ -225,7 +228,7 @@ export function AppShell({ children }: AppShellProps) {
   return (
     <div
       data-sidebar={sidebarCollapsed ? "collapsed" : "open"}
-      className="min-h-screen bg-background text-foreground transition-[grid-template-columns] duration-200 lg:grid lg:grid-cols-[var(--sidebar-w)_minmax(0,1fr)]"
+      className="min-h-dvh bg-background text-foreground transition-[grid-template-columns] duration-200 lg:grid lg:grid-cols-[var(--sidebar-w)_minmax(0,1fr)]"
       style={{ "--sidebar-w": sidebarCollapsed ? "68px" : "248px" } as React.CSSProperties}
     >
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-card focus:p-3">
@@ -241,7 +244,7 @@ export function AppShell({ children }: AppShellProps) {
       {/* Bottom clearance for the mobile navigation bar (64 px + the safe-area inset). */}
       <div className="flex min-w-0 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <header className="sticky top-0 z-40 h-14 border-b border-border bg-background/95 backdrop-blur-xl">
-          <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between gap-2 px-3 sm:px-5">
+          <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between gap-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-5">
             <div className="lg:hidden">{brand}</div>
             <p className="hidden text-sm font-semibold text-zinc-200 lg:block">{activeSection}</p>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -250,8 +253,19 @@ export function AppShell({ children }: AppShellProps) {
                 checked={language === "id"}
                 onCheckedChange={(on) => setLanguage(on ? "id" : "en")}
                 label="ID"
+                ariaLabel={language === "id" ? "Ganti bahasa ke Inggris" : "Switch language to Indonesian"}
                 className="min-h-11 sm:min-h-0"
               />
+              <button
+                type="button"
+                onClick={() => openF1Guide("format")}
+                aria-label={language === "id" ? "Panduan F1 101" : "F1 101 Guide"}
+                title={language === "id" ? "Panduan F1 101 & Kuis" : "F1 101 Guide & Quiz"}
+                className="hidden min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground hover:text-white sm:inline-flex"
+              >
+                <BookOpen className="size-4 text-red-400" />
+                <span className="hidden xl:inline">F1 101</span>
+              </button>
               <GlobalSearch year={selectedSeason} />
               {showSeasonSelector && (
                 <Combobox
@@ -288,6 +302,7 @@ export function AppShell({ children }: AppShellProps) {
         )}
 
         <dialog ref={mobileMenu} aria-labelledby="mobile-menu-title"
+          onClick={(e) => { if (e.target === e.currentTarget) mobileMenu.current?.close(); }}
           className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-2xl border border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-foreground backdrop:bg-black/70 lg:hidden">
           <div className="mb-3 flex items-center justify-between">
             <h2 id="mobile-menu-title" className="text-base font-semibold">{t("nav.more", language)}</h2>
@@ -299,17 +314,21 @@ export function AppShell({ children }: AppShellProps) {
                 <Icon aria-hidden="true" className="size-5" /> {label}
               </Link>
             ))}
+            <button type="button" onClick={() => { mobileMenu.current?.close(); openF1Guide("format"); }} className={menuItemClass}>
+              <BookOpen aria-hidden="true" className="size-5" /> {language === "id" ? "Panduan F1 101 & Kuis" : "F1 101 Guide & Quiz"}
+            </button>
             <button type="button" onClick={() => { mobileMenu.current?.close(); window.dispatchEvent(new Event("slipstream:search")); }} className={menuItemClass}>
               <Users aria-hidden="true" className="size-5" /> {t("nav.findDriver", language)}
             </button>
           </nav>
         </dialog>
+        <F1GuideDialog />
 
-        <nav aria-label={t("nav.quickNav", language)} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden">
+        <nav aria-label={t("nav.quickNav", language)} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-md lg:hidden">
           <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2 py-1.5">
             {[
-              { to: `/${selectedSeason}`, label: t("nav.season", language), icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute && !isRadioRoute },
-              { to: `/${selectedSeason}/race/${activeRound}${crossPageSearch(pageQuery, "race", linkSession)}`, label: t("nav.race", language), icon: Flag, active: isRaceRoute && !isTelemetryRoute },
+              { to: `/${selectedSeason}`, label: t("nav.season", language), icon: Trophy, active: !isRaceRoute && !isAtlasRoute && !isCompareRoute && !isDriverRoute && !isConstructorRoute && !isRadioRoute && !is3dRoute },
+              { to: `/${selectedSeason}/race/${activeRound}${crossPageSearch(pageQuery, "race", linkSession)}`, label: t("nav.race", language), icon: Flag, active: isRaceRoute && !isTelemetryRoute && !is3dRoute },
               ...(hasLapData(selectedSeason) ? [{ to: `/${selectedSeason}/race/${activeRound}/telemetry${crossPageSearch(pageQuery, "telemetry", linkSession)}`, label: t("nav.telemetryShort", language), icon: Activity, active: isTelemetryRoute }] : []),
               { to: `/atlas?year=${selectedSeason}`, label: t("nav.atlasShort", language), icon: Globe2, active: isAtlasRoute },
             ].map(({ to, label, icon: Icon, active }) => (
@@ -319,13 +338,13 @@ export function AppShell({ children }: AppShellProps) {
               </Link>
             ))}
             <button type="button" onClick={() => mobileMenu.current?.showModal()}
-              aria-haspopup="dialog" className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium", isCompareRoute || isDriverRoute || isConstructorRoute || isRadioRoute ? "bg-accent text-white" : "text-muted-foreground")}>
+              aria-haspopup="dialog" className={cn("flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium", isCompareRoute || isDriverRoute || isConstructorRoute || isRadioRoute || is3dRoute ? "bg-accent text-white" : "text-muted-foreground")}>
               <Menu className="size-5" /><span>{t("nav.more", language)}</span>
             </button>
           </div>
         </nav>
 
-        <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1520px] flex-1 scroll-mt-16 px-3 py-4 sm:px-5 sm:py-5">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1520px] flex-1 scroll-mt-16 py-4 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-5 sm:py-5">
           {children}
         </main>
 

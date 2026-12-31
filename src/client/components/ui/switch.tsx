@@ -6,11 +6,12 @@ interface SwitchProps {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   label?: string;
+  ariaLabel?: string;
   className?: string;
   disabled?: boolean;
 }
 
-export function Switch({ checked, onCheckedChange, label, className, disabled }: SwitchProps) {
+export function Switch({ checked, onCheckedChange, label, ariaLabel, className, disabled }: SwitchProps) {
   return (
     <label
       className={cn(
@@ -24,6 +25,7 @@ export function Switch({ checked, onCheckedChange, label, className, disabled }:
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
+        aria-label={ariaLabel}
         className="relative inline-flex h-6 w-9 shrink-0 cursor-pointer items-center rounded-full border border-white/12 bg-surface-raised p-0.5 transition-colors data-[checked]:border-red-500/50 data-[checked]:bg-brand"
       >
         <BaseSwitch.Thumb className="block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform data-[checked]:translate-x-4" />

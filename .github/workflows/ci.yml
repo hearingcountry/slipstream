@@ -26,7 +26,25 @@ jobs:
       - run: npm install --global pnpm@10.30.3
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: pnpm roadmap:check
+      - run: pnpm roadmap:test
       - run: pnpm check:3d
+      - run: pnpm check:data
+      - run: pnpm check:standings
+      - run: pnpm check:race-time
+      - run: pnpm check:glossary
+      - run: pnpm check:tour
+      - run: pnpm check:brake
+      - run: pnpm check:circuit-dna
+      - run: pnpm check:strategist
+      - run: pnpm check:time-machine
+      - run: pnpm check:guess
+      - run: pnpm check:follow
+      - run: pnpm check:home
+      - run: pnpm check:explain
+      - run: pnpm check:gap-strip
+      - run: pnpm check:progression
+      - run: pnpm check:telemetry-session
       - run: pnpm check:constructors
       - run: pnpm check:historic
       - run: pnpm check:radio

@@ -447,6 +447,7 @@ async function fetchFromTiUpstream(
   try {
     const primaryRes = await fetch(primaryUrl, {
       headers: { "User-Agent": "Slipstream-Worker/1.0" },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (primaryRes.status === 200) {
@@ -463,6 +464,7 @@ async function fetchFromTiUpstream(
   try {
     const fallbackRes = await fetch(fallbackUrl, {
       headers: { "User-Agent": "Slipstream-Worker/1.0" },
+      signal: AbortSignal.timeout(8000),
     });
 
     if (fallbackRes.status === 200) {

@@ -119,6 +119,14 @@ export class NightFlightAudioEngine {
     }
   }
 
+  /** Synchronously unlocks/resumes AudioContext inside a user tap/click handler (required on iOS Safari). */
+  public unlock(): void {
+    if (this.disposed) return;
+    if (this.ensureGraph() && this.ctx && this.ctx.state === "suspended") {
+      void this.ctx.resume().catch(() => {});
+    }
+  }
+
   public setMode(nextMode: NightFlightAudioMode): void {
     if (this.disposed) return;
     const prevMode = this.mode;
@@ -167,6 +175,9 @@ export class NightFlightAudioEngine {
 
   public update(telemetry: NightFlightAudioTelemetry): void {
     if (this.disposed || this.mode === "off" || !this.ctx) return;
+    if (this.ctx.state === "suspended" && telemetry.isPlaying) {
+      void this.ctx.resume().catch(() => {});
+    }
 
     const now = this.ctx.currentTime;
     const speedKph = clamp(finiteOr(telemetry.speedKph, 0), 0, 390);
@@ -468,7 +479,11 @@ export class NightFlightAudioEngine {
     this.pendingEngines.add(kind);
     try {
       this.workletReady ??= ctx.audioWorklet.addModule(workletUrl);
-      const [, motorBank] = await Promise.all([this.workletReady, kind === "v6" ? this.loadVegasBank() : undefined]);
+      const isCoarsePointer = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+      const [, motorBank] = await Promise.all([
+        this.workletReady,
+        kind === "v6" && !isCoarsePointer ? this.loadVegasBank() : undefined,
+      ]);
       if (this.disposed || !this.engineBusGain) return;
       const usesVegasBank = Boolean(motorBank);
       const node = new AudioWorkletNode(ctx, usesVegasBank ? "vegas-motor" : "f1-engine", {

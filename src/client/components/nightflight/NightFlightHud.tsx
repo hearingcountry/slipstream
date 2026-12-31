@@ -127,7 +127,7 @@ export interface NightFlightHudProps {
 // Breakpoints are container queries (@2xl, @5xl, @7xl) because the sidebar takes part of the window.
 const PANEL = "rounded-xl border border-white/10 bg-surface-sunken/92 shadow-[0_10px_28px_rgba(0,0,0,0.45)]";
 const ICON_BUTTON =
-  "inline-flex h-8 min-w-8 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-zinc-300 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-30 @5xl:h-8 @5xl:min-w-8";
+  "inline-flex h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-zinc-300 transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-30 @5xl:h-8 @5xl:min-w-8";
 
 // 5 emerald -> 5 crimson -> 5 violet, like the lights on the steering wheel
 const RPM_LED_COLORS = Array.from({ length: 15 }, (_, i) => (i < 5 ? "#10b981" : i < 10 ? "#ef4444" : "#a855f7"));
@@ -303,7 +303,7 @@ function Segmented<T extends string>({
           disabled={isDisabled?.(id)}
           onClick={() => onChange(id)}
           className={cn(
-            "inline-flex min-h-8 min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 @5xl:min-h-7 @5xl:px-2.5",
+            "inline-flex min-h-11 min-w-0 flex-auto cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-35 @5xl:min-h-7 @5xl:px-2.5",
             value === id ? "bg-brand text-white" : "text-zinc-400 hover:bg-white/[0.07] hover:text-white",
           )}
         >
@@ -690,7 +690,7 @@ interface TelemetryDockProps {
 function PedalBar({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="hidden w-14 shrink-0 text-xs text-zinc-400 @2xl:block">{label}</span>
+      <span className="w-11 shrink-0 text-[11px] text-zinc-400 @2xl:w-14 @2xl:text-xs">{label}</span>
       <div role="img" aria-label={`${label} ${value}%`} className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
         <div className="h-full origin-left rounded-full" style={{ transform: `scaleX(${value / 100})`, backgroundColor: color }} />
       </div>
@@ -817,7 +817,7 @@ const TelemetryDock = memo(function TelemetryDock({
         >
           {isPaused ? <Play className="size-4" /> : <Pause className="size-4" />}
         </button>
-        <button type="button" onClick={() => onJumpCorner(-1)} aria-label={t("hud.prevCorner", locale)} title={`${t("hud.prevCorner", locale)} (←)`} className={cn(ICON_BUTTON, "hidden @2xl:inline-flex")}>
+        <button type="button" onClick={() => onJumpCorner(-1)} aria-label={t("hud.prevCorner", locale)} title={`${t("hud.prevCorner", locale)} (←)`} className={ICON_BUTTON}>
           <ChevronLeft className="size-4" />
         </button>
 
@@ -850,7 +850,7 @@ const TelemetryDock = memo(function TelemetryDock({
           <span className="pointer-events-none absolute size-3.5 -translate-x-1/2 rounded-full bg-white shadow" style={{ left: `${progressPct}%` }} />
         </div>
 
-        <button type="button" onClick={() => onJumpCorner(1)} aria-label={t("hud.nextCorner", locale)} title={`${t("hud.nextCorner", locale)} (→)`} className={cn(ICON_BUTTON, "hidden @2xl:inline-flex")}>
+        <button type="button" onClick={() => onJumpCorner(1)} aria-label={t("hud.nextCorner", locale)} title={`${t("hud.nextCorner", locale)} (→)`} className={ICON_BUTTON}>
           <ChevronRight className="size-4" />
         </button>
         <button

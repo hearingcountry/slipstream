@@ -25,7 +25,14 @@ export const RENDER_QUALITY: Record<RenderQuality, RenderQualityPreset> = {
 /** The file of an aerial photo for a preset: monaco-town.webp becomes monaco-town-low.webp on Hemat. */
 export const photoFile = (file: string, quality: RenderQuality) => file.replace(/\.webp$/, `${RENDER_QUALITY[quality].photo}.webp`);
 
-export const DEFAULT_RENDER_QUALITY: RenderQuality = "tinggi";
+export function detectDefaultRenderQuality(): RenderQuality {
+  if (typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches) {
+    return "seimbang";
+  }
+  return "tinggi";
+}
+
+export const DEFAULT_RENDER_QUALITY: RenderQuality = detectDefaultRenderQuality();
 
 /** Lowest first: an automatic step-down walks left, a recovery walks right. */
 export const QUALITY_LADDER: readonly RenderQuality[] = ["hemat", "seimbang", "tinggi"];

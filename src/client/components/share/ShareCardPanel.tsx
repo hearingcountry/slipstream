@@ -9,6 +9,7 @@ import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 const FORMAT_KEY: Record<ShareFormat, MessageKey> = { story: "share.format.story", square: "share.format.square" };
 
 interface Made {
+  blob: Blob;
   url: string;
   name: string;
   alt: string;
@@ -48,6 +49,7 @@ export function ShareCardPanel({ cards, resultVisible, fileBase }: { cards: Shar
   const [format, setFormat] = useState<ShareFormat>("story");
   const [made, setMade] = useState<Made | null>(null);
   const [failed, setFailed] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const card = cards[Math.min(kindIndex, cards.length - 1)];
   const copy = useMemo(() => (key: MessageKey, vars?: Record<string, string | number>) => t(key, locale, vars), [locale]);
@@ -70,7 +72,7 @@ export function ShareCardPanel({ cards, resultVisible, fileBase }: { cards: Shar
         if (cancelled) return;
         url = URL.createObjectURL(blob);
         const ratio = SHARE_FORMAT_SIZE[format].ratio.replace(":", "x");
-        setMade({ url, name: `${fileBase}-${layout.kind}-${ratio}.png`, alt: t("share.previewAlt", locale, { kind: layout.eyebrow, format: copy(FORMAT_KEY[format]) }) });
+        setMade({ blob, url, name: `${fileBase}-${layout.kind}-${ratio}.png`, alt: t("share.previewAlt", locale, { kind: layout.eyebrow, format: copy(FORMAT_KEY[format]) }) });
       })
       .catch(() => {
         if (!cancelled) setFailed(true);
@@ -112,12 +114,42 @@ export function ShareCardPanel({ cards, resultVisible, fileBase }: { cards: Shar
           )}
           {made && (
             <div className="flex flex-wrap gap-2">
-              <a href={made.url} download={made.name} className={buttonVariants({ variant: "default" })}>
+              {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    const file = new File([made.blob], made.name, { type: "image/png" });
+                    const canShareFiles = navigator.canShare?.({ files: [file] }) ?? false;
+                    void navigator
+                      .share(
+                        canShareFiles
+                          ? { files: [file], title: document.title, url: window.location.href }
+                          : { title: document.title, url: window.location.href },
+                      )
+                      .catch(() => {});
+                  }}
+                >
+                  {locale === "id" ? "Bagikan" : "Share"}
+                </Button>
+              )}
+              <a href={made.url} download={made.name} className={buttonVariants({ variant: typeof navigator !== "undefined" && typeof navigator.share === "function" ? "secondary" : "default" })}>
                 {t("share.download", locale)}
               </a>
               <a href={made.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline" })}>
                 {t("share.openImage", locale)}
               </a>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(window.location.href).then(() => {
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 2000);
+                  }).catch(() => {});
+                }}
+              >
+                {copied ? (locale === "id" ? "Tersalin!" : "Copied!") : (locale === "id" ? "Salin tautan" : "Copy link")}
+              </Button>
             </div>
           )}
           <p className="text-xs text-zinc-400">{t("share.saveHint", locale)}</p>

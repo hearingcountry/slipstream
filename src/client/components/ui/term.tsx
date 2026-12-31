@@ -9,14 +9,20 @@ import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 const ALIASES: Record<string, string> = {
   apex: "Apex",
   throttle: "Throttle and brake",
+  gas: "Throttle and brake",
   brake: "Throttle and brake",
+  rem: "Throttle and brake",
   delta: "Delta",
+  selisih: "Delta",
   "dirty air": "Dirty air",
+  "udara kotor": "Dirty air",
   "straight mode": "Straight mode / DRS",
   drs: "Straight mode / DRS",
   gear: "Gear and RPM",
+  gigi: "Gear and RPM",
   rpm: "Gear and RPM",
   "g-force": "G-force",
+  "gaya g": "G-force",
 };
 
 const LAB_TERMS = new Set(TELEMETRY_GLOSSARY.map((entry) => entry.term));

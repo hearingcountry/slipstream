@@ -710,6 +710,7 @@ export function ClassificationPanel({
       {
         accessorKey: "teamName",
         header: t("season.table.team", locale),
+        meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => {
           const color = getConstructorColor(
             row.original.constructorId,
@@ -736,6 +737,7 @@ export function ClassificationPanel({
       {
         accessorKey: "q1Millis",
         header: effectiveSubTab === "sprintQuali" ? "SQ1" : "Q1",
+        meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => (
           <span
             className={cn(
@@ -752,6 +754,7 @@ export function ClassificationPanel({
       {
         accessorKey: "q2Millis",
         header: effectiveSubTab === "sprintQuali" ? "SQ2" : "Q2",
+        meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => (
           <span
             className={cn(
@@ -806,6 +809,7 @@ export function ClassificationPanel({
         id: "idealLap",
         header: effectiveQualiSeg === "ALL" ? t("cls.idealTable", locale) : t("cls.segIdeal", locale, { seg: effectiveQualiSeg }),
         enableSorting: false,
+        meta: { className: "hidden md:table-cell" },
         cell: ({ row }) => {
           const tel = driverTelemetryMap.get(row.original.driverCode.toUpperCase());
           if (!tel?.idealSec) {
@@ -859,6 +863,7 @@ export function ClassificationPanel({
             ? t("race.bestSegments", locale)
             : `${effectiveQualiSeg} Mini-Sectors`,
         enableSorting: false,
+        meta: { className: "hidden lg:table-cell" },
         cell: ({ row }) => {
           const tel = driverTelemetryMap.get(row.original.driverCode.toUpperCase());
           return (
@@ -878,6 +883,7 @@ export function ClassificationPanel({
     if (hasLapData(year) || hasQualiLaps) cols.push({
       accessorKey: "laps",
       header: t("lis.laps", locale),
+      meta: { className: "hidden md:table-cell" },
       cell: ({ row }) => (
         <span className="font-mono tabular-nums text-zinc-400">
           {row.original.laps ?? "—"}

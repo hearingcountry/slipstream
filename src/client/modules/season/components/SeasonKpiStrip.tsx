@@ -15,7 +15,7 @@ const formatInteger = new Intl.NumberFormat("en-US");
 function BannerImage({ src, className }: { src: string; className: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (failedSrc === src) return null;
-  return <img src={src} alt="" decoding="async" onError={() => setFailedSrc(src)} className={className} />;
+  return <img src={src} alt="" fetchPriority="high" decoding="sync" onError={() => setFailedSrc(src)} className={className} />;
 }
 
 /** Stands in for a champion banner while the season's latest round is hidden (P06). Same box, so nothing shifts on reveal. */
@@ -146,10 +146,12 @@ export function SeasonKpiStrip({
           <div key={stat.label} className="min-w-0 p-4 sm:p-5">
             <dt className="text-sm text-zinc-400">{stat.label}</dt>
             {/* Only the value and note wait for the latest round; the label stays visible. */}
-            <RevealGate year={season.year} round={"gated" in stat && stat.gated ? latestRound : null}>
-              <dd className="mt-1.5 text-2xl font-semibold tabular-nums text-white">{stat.value}</dd>
-              <dd className="mt-1 truncate text-sm text-zinc-400">{stat.note}</dd>
-            </RevealGate>
+            <dd className="mt-1.5">
+              <RevealGate year={season.year} round={"gated" in stat && stat.gated ? latestRound : null}>
+                <span className="block text-2xl font-semibold tabular-nums text-white">{stat.value}</span>
+                <span className="mt-1 block truncate text-sm text-zinc-400">{stat.note}</span>
+              </RevealGate>
+            </dd>
           </div>
         ))}
       </dl>

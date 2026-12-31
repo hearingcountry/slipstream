@@ -98,7 +98,7 @@ export function LatestRaceInSixty({ overview, compact = false }: { overview: Sea
             </span>
           )}
           {winnerName && !resultVisible && reveal}
-          {championLeader && (
+          {championLeader && resultVisible && (
             <span className="grid min-w-0 gap-0.5">
               <span className="text-xs text-zinc-400">{t("lis.leader", locale)}</span>
               <span className="truncate font-semibold text-white">{championLeader.name}</span>

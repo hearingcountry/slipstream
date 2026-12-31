@@ -91,26 +91,41 @@ radioRoutes.openapi(searchRadioRoute, async (c) => {
   }
   const filter = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
 
-  const [countRes, rowsRes, racesRes, entrantsRes] = await c.env.DB.batch([
+  const [countRes, rowsRes] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT COUNT(*) AS total FROM radio_transcripts ${filter}`).bind(...binds),
     // The last 19 characters are the date, the time and ".MP3".
     c.env.DB.prepare(
       `SELECT season_year, clip_file, transcript, source, session FROM radio_transcripts ${filter}
        ORDER BY substr(clip_file, -19) DESC, clip_file LIMIT ? OFFSET ?`,
     ).bind(...binds, PAGE_SIZE, (page - 1) * PAGE_SIZE),
-    c.env.DB.prepare("SELECT season_year, round, short_name, ti_event_name, date FROM races"),
-    c.env.DB.prepare(
-      `SELECT se.season_year, se.driver_id, se.driver_code, se.driver_number, d.full_name, se.constructor_id, se.team_color
-       FROM season_entrants se JOIN drivers d ON d.id = se.driver_id`,
-    ),
   ]);
 
-  const raceByDate = new Map((racesRes.results as RaceRow[]).map((race) => [race.date, race]));
+  const rows = rowsRes.results as TranscriptRow[];
+  const matchedSeasons = [...new Set(rows.map((r) => r.season_year))];
+  let raceRows: RaceRow[] = [];
+  let entrantRows: EntrantRow[] = [];
+  if (matchedSeasons.length > 0) {
+    const placeholders = matchedSeasons.map(() => "?").join(", ");
+    const [racesRes, entrantsRes] = await c.env.DB.batch([
+      c.env.DB.prepare(
+        `SELECT season_year, round, short_name, ti_event_name, date FROM races WHERE season_year IN (${placeholders})`,
+      ).bind(...matchedSeasons),
+      c.env.DB.prepare(
+        `SELECT se.season_year, se.driver_id, se.driver_code, se.driver_number, d.full_name, se.constructor_id, se.team_color
+         FROM season_entrants se JOIN drivers d ON d.id = se.driver_id
+         WHERE se.season_year IN (${placeholders})`,
+      ).bind(...matchedSeasons),
+    ]);
+    raceRows = racesRes.results as RaceRow[];
+    entrantRows = entrantsRes.results as EntrantRow[];
+  }
+
+  const raceByDate = new Map(raceRows.map((race) => [race.date, race]));
   const entrantByNumber = new Map(
-    (entrantsRes.results as EntrantRow[]).map((entrant) => [`${entrant.season_year}:${entrant.driver_number}`, entrant]),
+    entrantRows.map((entrant) => [`${entrant.season_year}:${entrant.driver_number}`, entrant]),
   );
 
-  const clips = (rowsRes.results as TranscriptRow[]).flatMap((row): RadioSearchClip[] => {
+  const clips = rows.flatMap((row): RadioSearchClip[] => {
     const clip = parseRadioClip(row.clip_file);
     if (!clip) return [];
     const race = clip.raceDates.map((date) => raceByDate.get(date)).find(Boolean);

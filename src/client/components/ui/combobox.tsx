@@ -102,7 +102,7 @@ export function Combobox({
             </BaseCombobox.List>
             {options.length > MAX_ROWS && (
               <p className="shrink-0 border-t border-white/10 px-3 py-2 text-xs text-zinc-400">
-                Type a name to search all {options.length}.
+                {t("ui.typeToSearch", locale, { n: options.length })}
               </p>
             )}
           </BaseCombobox.Popup>

@@ -13,7 +13,7 @@ import type {
 import { api } from "@/lib/api";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import { DEFAULT_RACE_VIEW, parseRaceView, raceViewsFor } from "@/lib/race-views";
-import { t } from "@/lib/i18n";
+import { sessionTitle, t } from "@/lib/i18n";
 import { FIRST_PIT_STOP_SEASON, hasLapData } from "@shared/f1-constants";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,11 +45,15 @@ const RaceReplayConsole = lazy(() =>
 const PitStrategySimulator = lazy(() =>
   import("@/modules/race/components/PitStrategySimulator").then((m) => ({ default: m.PitStrategySimulator })),
 );
-const tabFallback = (
-  <div role="status" aria-live="polite" className="rounded-2xl border border-border bg-card p-8 text-sm text-zinc-400">
-    Loading…
-  </div>
-);
+function TabFallback() {
+  const locale = useSlipstreamStore((s) => s.language);
+  return (
+    <div role="status" aria-live="polite" className="rounded-2xl border border-border bg-card p-8 text-sm text-zinc-400">
+      {t("race.loading", locale)}
+    </div>
+  );
+}
+const tabFallback = <TabFallback />;
 import {
   buildDriverMetaMap,
   extractTrackStatusBands,
@@ -464,17 +468,17 @@ export function RaceExplorerPage() {
           <AlertCircle className="h-8 w-8 text-red-400" />
           <div className="space-y-1">
             <h2 className="font-display text-lg font-semibold text-white">
-              Unable to Load Race Weekend
+              {t("race.error.title", locale)}
             </h2>
             <p className="text-xs text-zinc-400">
               {raceError ??
-                `Round ${round} of the ${year} season could not be found.`}
+                t("race.error.notFound", locale, { round, year })}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             <Button variant="secondary" onClick={() => setReloadNonce((n) => n + 1)}>
               <RefreshCw className="h-3.5 w-3.5" />
-              Retry Request
+              {t("race.error.retry", locale)}
             </Button>
             <Link
               to={`/${year}`}
@@ -496,7 +500,10 @@ export function RaceExplorerPage() {
     <div className="space-y-5">
       {sessionFallback && (
         <p role="status" className="rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-zinc-300">
-          {sessionFallback.requested} is not part of this weekend, so {sessionFallback.shown} is shown.
+          {t("race.sessionFallback", locale, {
+            requested: sessionTitle(sessionFallback.requested, locale),
+            shown: sessionTitle(sessionFallback.shown, locale),
+          })}
         </p>
       )}
       {/* Compact Hero Header + Session Switcher */}

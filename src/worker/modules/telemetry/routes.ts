@@ -508,6 +508,24 @@ telemetryRoutes.get("/assets/ti/:year/*", async (c) => {
     return c.json({ error: `Season ${parsedYear.data.year} not found` }, 404);
   }
 
+  const requestedWidth = Number(c.req.query("w"));
+  const WIDTH_BUCKETS = [64, 96, 160, 320, 640, 1280] as const;
+  const widthBucket =
+    Number.isInteger(requestedWidth) && requestedWidth >= 16 && requestedWidth <= 1280
+      ? (WIDTH_BUCKETS.find((b) => b >= requestedWidth) ?? 1280)
+      : null;
+
+  const cache = (caches as unknown as { default: Cache }).default;
+  const resizedCacheKey =
+    widthBucket && c.env.IMAGES
+      ? new Request(new URL(`/__img_cache/${seasonCtx.year}/${segments.join("/")}?w=${widthBucket}`, c.req.url).toString())
+      : null;
+
+  if (resizedCacheKey && c.req.method === "GET") {
+    const hit = await cache.match(resizedCacheKey);
+    if (hit) return hit;
+  }
+
   const result = await fetchTiResponseCached({
     c,
     repoCtx: seasonCtx,
@@ -518,16 +536,11 @@ telemetryRoutes.get("/assets/ti/:year/*", async (c) => {
   if (result.ok) {
     // Optional on-the-fly downscale: ?w=96 returns a small WebP instead of a
     // multi-hundred-kilobyte original. Any failure serves the original.
-    const width = Number(c.req.query("w"));
     const isImage = (result.response.headers.get("content-type") ?? "").startsWith("image/");
-    if (isImage && Number.isInteger(width) && width >= 16 && width <= 1280 && c.env.IMAGES && result.response.body) {
-      const cache = (caches as unknown as { default: Cache }).default;
-      const cacheKey = new Request(c.req.url);
-      const hit = await cache.match(cacheKey);
-      if (hit) return hit;
+    if (isImage && widthBucket && resizedCacheKey && c.env.IMAGES && result.response.body) {
       try {
         const out = await c.env.IMAGES.input(result.response.clone().body as ReadableStream)
-          .transform({ width })
+          .transform({ width: widthBucket })
           .output({ format: "image/webp", quality: 80 });
         const resized = new Response(out.image(), {
           headers: {
@@ -535,7 +548,7 @@ telemetryRoutes.get("/assets/ti/:year/*", async (c) => {
             "cache-control": "public, max-age=86400, s-maxage=604800",
           },
         });
-        c.executionCtx.waitUntil(cache.put(cacheKey, resized.clone()));
+        c.executionCtx.waitUntil(cache.put(resizedCacheKey, resized.clone()));
         return resized;
       } catch {
         return result.response;

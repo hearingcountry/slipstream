@@ -164,13 +164,29 @@ export default function ConstructorPage() {
         ? (record === undefined || record?.history) && <AllTimeStrip name={teamName} history={record?.history ?? undefined} />
         : !masked && standings.some((row) => row.points > 0) && <PointsSplit year={year} standings={standings} colorOf={(id) => teams.find((entry) => entry.constructorId === id)?.teamColor ?? "#71717a"} />}
     />
-    {loading && <p role="status" className="text-muted-foreground">{t("ctor.loading", locale)}</p>}
+    {loading && (
+      <div role="status" aria-label={t("ctor.loading", locale)} className="space-y-4">
+        <div className="h-11 max-w-md animate-pulse rounded-lg border border-border bg-card" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <div key={i} className="overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="aspect-video animate-pulse bg-white/[0.04]" />
+              <div className="space-y-2.5 p-4 pb-6">
+                <div className="h-6 w-2/3 animate-pulse rounded bg-white/[0.06]" />
+                <div className="h-4 w-1/2 animate-pulse rounded bg-white/[0.04]" />
+                <div className="h-1.5 w-full animate-pulse rounded-full bg-white/[0.04]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
     {error && <p role="alert" className="text-red-300">{t("ctor.loadError", locale)}</p>}
     {!loading && !error && !constructorId && <RevealGate year={year} round={latestRound}>
       <label className="block max-w-md">
         <span className="sr-only">{t("ctor.search", locale)}</span>
         <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)}
-          placeholder={t("ctor.search", locale)} className="min-h-11 w-full rounded-lg border border-input bg-popover px-3 text-sm text-foreground placeholder:text-zinc-400" />
+          placeholder={t("ctor.search", locale)} className="min-h-11 w-full rounded-lg border border-input bg-popover px-3 text-base text-foreground placeholder:text-zinc-400 sm:text-sm" />
       </label>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {visible.map((entry) => {

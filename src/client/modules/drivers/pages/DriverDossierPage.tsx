@@ -1319,7 +1319,7 @@ export function DriverDossierPage() {
                 onChange={(e) => setCircuitFilter(e.target.value)}
                 placeholder={t("dossier.circuits.filter", locale)}
                 aria-label={t("dossier.circuits.filterAria", locale)}
-                className="h-8 w-44 rounded-lg border border-white/10 bg-surface-raised pl-8 pr-2.5 text-xs text-zinc-200 placeholder:text-zinc-500 focus:border-red-500/45 focus:outline-none"
+                className="min-h-10 w-44 rounded-lg border border-white/10 bg-surface-raised pl-8 pr-2.5 text-base text-zinc-200 placeholder:text-zinc-500 focus:border-red-500/45 focus:outline-none sm:h-8 sm:min-h-0 sm:text-xs"
               />
             </div>
           </div>

@@ -157,7 +157,7 @@ export function RaceHeroHeader({
 
       {photo && (
         <>
-          <img src={photo.small} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="100vw" alt="" decoding="async"
+          <img src={photo.small} srcSet={`${photo.small} 640w, ${photo.large} 1280w`} sizes="100vw" alt="" fetchPriority="high" decoding="sync"
             className="pointer-events-none absolute inset-0 size-full object-cover object-[50%_65%]" />
           {/* Left-heavy scrim keeps the text legible; phones get an even one. */}
           <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-surface-raised/75 sm:bg-linear-to-r sm:from-surface-raised sm:from-25% sm:via-surface-raised/80 sm:to-surface-raised/35" />

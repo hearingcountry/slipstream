@@ -15,6 +15,10 @@ Ambil F01 dahulu untuk akurasi atau F02–F05 untuk alur HP. F06–F08 menyentuh
 | F07 | Verifikasi | **Pemulihan WebGL** · kriteria F07.1–F07.2 | Overlay Retry dan alternatif 2D (2e96ac2). Belum diuji di GPU sungguhan atau HP. · 2026-12-26 · build produksi, 390 px sentuh: loseContext, overlay, Retry (kanvas baru, 0:30.00), restoreContext otomatis, Back to 2D map ke /telemetry; [bukti](bukti/qa-sweep-2026-12-26.md) · digabung ke main di 2f58ecd (PR #23); bukti QA 2026-12-26 digabung di dfe38ea (PR #59) · Deploy: 2026-12-26 aaa14590 · semua kriteria tercentang, tetap Verifikasi karena HP atau GPU sungguhan belum diuji |
 | F08 | Verifikasi | **Loading 3D** · kriteria F08.1–F08.2 | Tahap progres dan Retry (f23e67f). Belum diuji cache dingin atau HP. · 2026-12-26 · build produksi, cache dingin, 1,6 Mbps + 700 ms per API, 390 px sentuh: 25 permintaan, 4,53 MB, tahap S1 dan S2 terlihat, HUD siap 26–36 dtk; API ditolak menampilkan panel dengan Retry Load yang berhasil; [bukti](bukti/qa-sweep-2026-12-26.md) · belum: HP dan jaringan seluler · digabung ke main di 2f58ecd (PR #23); bukti QA 2026-12-26 digabung di dfe38ea (PR #59) · Deploy: 2026-12-26 aaa14590 · semua kriteria tercentang, tetap Verifikasi karena HP atau GPU sungguhan belum diuji |
 | F09 | Selesai | **Jam lokal** · kriteria F09.1–F09.2 | [RaceHeroHeader](../../src/client/modules/race/components/RaceHeroHeader.tsx) menampilkan UTC. · 2026-12-25 · cabang feat/dashboard-batch-1 · check:race-time lulus (normal, ganti hari, tengah malam, tanpa atau rusak jam), typecheck · belum: cek tampilan di HP · digabung ke main di f69555d (PR #21) · semua kriteria tercentang dengan bukti tercatat · Deploy: 2026-12-26 aaa14590 |
+| F10 | Verifikasi | **Stabilitas CLS, iOS zoom, dialog & tabel HP** · kriteria F10.1–F10.4 | 2026-12-31 · cabang `feat/batch1-mobile-i18n-perf` · skeleton `/constructors`, `MobileFold` di luar `Deferred`, input `text-base sm:text-sm`, backdrop close & `dvh` dialog, pruning kolom kualifikasi, fix active-state bottom-nav `/3d` & `/night-flight`, proteksi spoiler `championLeader` di `LatestRaceInSixty`, kontrol replay 44 px, `fetchPriority="high"` hero · `typecheck`, `check:boundaries`, `check:i18n`, `check:spoiler`, `build` lulus · belum: QA browser/HP fisik untuk CLS dan iOS Safari |
+| F11 | Rencana | **PWA & dukungan offline dasar** · kriteria F11.1–F11.2 | Usulan 2026-12-31 (Batch 4): `manifest.webmanifest`, `apple-touch-icon`, favicon statis di `index.html`, dan Service Worker ringan untuk aset & fallback offline |
+| F12 | Rencana | **Jadwal sesi lengkap F1DB & Next Race** · kriteria F12.1–F12.2 | Usulan 2026-12-31 (Batch 4): simpan jadwal FP1–Race & alasan penalti grid F1DB ke D1, kartu Next Race + countdown + ekspor `.ics` |
+| F13 | Verifikasi | **Keandalan backend, cache, radio search & CI** · kriteria F13.1–F13.4 | 2026-12-31 · cabang `feat/batch1-mobile-i18n-perf` · cache CF Images sebelum fetch & bucket lebar, `/radio/search` filter `season_year IN (...)` untuk `races` & `season_entrants`, `AbortSignal.timeout(8000)` TracingInsights, fix `madring` 2026, plus `roadmap:check`, `roadmap:test`, dan 16 `check:*` di `ci.yml` · `typecheck`, `check:radio`, `check:boundaries`, `roadmap:check`, `build` lulus · belum: uji CI di GitHub & Worker preview |
 
 ## Kriteria selesai
 
@@ -52,3 +56,19 @@ Kriteria dicentang satu per satu. Centang hanya jika ada bukti tercatat (commit,
 - **F09** · Jam lokal
   - [x] F09.1 Tampilkan zona perangkat dan UTC sebagai rujukan. Bukti: check:race-time (2026-12-25).
   - [x] F09.2 Uji pergantian tanggal dan jadwal tanpa jam. Bukti: check:race-time, kasus ganti hari dan jam hilang (2026-12-25).
+- **F10** · Stabilitas CLS, iOS zoom, dialog & tabel HP
+  - [x] F10.1 Hilangkan CLS besar di `/constructors` (skeleton) dan `SeasonOverviewPage` (`MobileFold` di luar `Deferred`). Bukti: `ConstructorPage.tsx`, `SeasonOverviewPage.tsx`, `build` lulus (2026-12-31).
+  - [x] F10.2 Naikkan input/select mobile ke `text-base sm:text-sm` dan perbaiki backdrop close + `dvh` pada `<dialog>`. Bukti: `GlobalSearch.tsx`, `AppShell.tsx`, `PersonalHome.tsx`, `ConstructorPage.tsx`, `DriverDossierPage.tsx`, `RaceControlPanel.tsx`, `select.tsx` (2026-12-31).
+  - [x] F10.3 Pruning kolom kualifikasi di HP, perbaiki tab aktif `/3d` & `/night-flight`, serta tutup kebocoran `championLeader` di `LatestRaceInSixty compact`. Bukti: `ClassificationPanel.tsx`, `AppShell.tsx`, `LatestRaceInSixty.tsx`, `check:spoiler` lulus (2026-12-31).
+  - [x] F10.4 Perluas target sentuh kontrol replay/search dan tambah `fetchPriority="high"` pada gambar hero utama. Bukti: `RaceReplayConsole.tsx`, `GlobalSearch.tsx`, `SeasonKpiStrip.tsx`, `RaceHeroHeader.tsx`, `build` lulus (2026-12-31).
+- **F11** · PWA & dukungan offline dasar
+  - [ ] F11.1 Tambah `manifest.webmanifest`, `apple-touch-icon`, dan favicon statis di `index.html`.
+  - [ ] F11.2 Tambah Service Worker ringan untuk cache aset dan fallback offline.
+- **F12** · Jadwal sesi lengkap F1DB & Next Race
+  - [ ] F12.1 Simpan jadwal FP1–Race dan alasan penalti grid F1DB ke migrasi D1.
+  - [ ] F12.2 Tampilkan kartu Next Race, countdown lokal, dan tombol ekspor `.ics`.
+- **F13** · Keandalan backend, cache, radio search & CI
+  - [x] F13.1 Perbaiki urutan cache & allowlist lebar pada proxy Cloudflare Images. Bukti: `src/worker/modules/telemetry/routes.ts`, `typecheck` & `build` lulus (2026-12-31).
+  - [x] F13.2 Optimalkan `/api/v1/radio/search` agar tidak memuat penuh tabel `races` dan `season_entrants`. Bukti: `src/worker/modules/radio/routes.ts`, `check:radio` lulus (2026-12-31).
+  - [x] F13.3 Tambah timeout fetch TracingInsights dan perbaiki pemetaan sirkuit `madring` 2026. Bukti: `src/worker/services/tracing-insights.ts`, `src/worker/services/external-datasets.ts`, `typecheck` lulus (2026-12-31).
+  - [x] F13.4 Tambahkan `roadmap:check` dan skrip `check:*` yang belum berjalan ke `.github/workflows/ci.yml`. Bukti: `.github/workflows/ci.yml`, `roadmap:check` lulus (2026-12-31).

@@ -109,15 +109,16 @@ export function GlobalSearch({ year }: { year: number }) {
       <Search className="size-4" /><span className="hidden sm:inline">{t("search.button", locale)}</span>{" "}<span className="hidden text-xs lg:inline">Ctrl K</span>
     </button>
     <dialog ref={dialog} onClose={() => { setOpen(false); setQuery(""); setCategory("all"); }}
-      className="fixed inset-0 m-auto max-h-[min(80vh,700px)] w-[min(94vw,560px)] overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+      onClick={(e) => { if (e.target === e.currentTarget) dialog.current?.close(); }}
+      className="fixed inset-x-0 top-4 mx-auto max-h-[min(85dvh,700px)] w-[min(94vw,560px)] overflow-hidden rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm sm:inset-0 sm:m-auto">
       <div className="flex items-center gap-2 border-b border-border p-4">
         <Search className="size-5 text-muted-foreground" />
         <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} type="search"
           aria-label={t("search.label", locale)} placeholder={t("search.placeholder", locale, { year })}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-        <button type="button" onClick={() => dialog.current?.close()} className="rounded p-2 text-xs text-muted-foreground hover:text-white">{t("nav.close", locale)}</button>
+          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm" />
+        <button type="button" onClick={() => dialog.current?.close()} className="min-h-11 min-w-11 rounded-md px-3 text-xs text-muted-foreground hover:text-white sm:min-h-9">{t("nav.close", locale)}</button>
       </div>
-      <p className="px-4 pt-3 text-xs text-muted-foreground">Showing {year} first. Enter at least two characters to search every season since 1950.</p>
+      <p className="px-4 pt-3 text-xs text-muted-foreground">{t("search.hint", locale, { year })}</p>
       <div className="flex flex-wrap gap-1 px-4 pt-3" role="group" aria-label={t("search.filter", locale)}>
         {(["all", "Driver", "Constructor", "Race"] as const).map((filter) => (
           <button key={filter} type="button" aria-pressed={category === filter}
@@ -132,7 +133,7 @@ export function GlobalSearch({ year }: { year: number }) {
           </button>
         ))}
       </div>
-      <div className="max-h-[55vh] overflow-y-auto p-2">
+      <div className="max-h-[50dvh] overflow-y-auto p-2">
         {archiveLoading && <p className="p-3 text-sm text-muted-foreground" role="status">{t("search.archiveLoading", locale)}</p>}
         {archiveError && <p className="p-3 text-sm text-amber-300" role="status">{t("search.archiveError", locale)}</p>}
         {loading && <p className="p-3 text-sm text-muted-foreground" role="status">{t("search.loading", locale)}</p>}

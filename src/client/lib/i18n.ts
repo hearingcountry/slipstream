@@ -10,7 +10,16 @@ import { radioEn, radioId } from "./i18n-radio";
 
 export const LOCALES = ["en", "id"] as const;
 export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = "en";
+
+export function detectDefaultLocale(): Locale {
+  if (typeof navigator === "undefined") return "en";
+  const langs = Array.isArray(navigator.languages) && navigator.languages.length > 0
+    ? navigator.languages
+    : [navigator.language];
+  return langs.some((l) => typeof l === "string" && l.toLowerCase().startsWith("id")) ? "id" : "en";
+}
+
+export const DEFAULT_LOCALE: Locale = detectDefaultLocale();
 
 const en = {
   "season.tab.standings": "Standings",
@@ -1188,6 +1197,23 @@ const en = {
   "ui.select": "Select…",
   "ui.search": "Search…",
   "ui.noMatch": "No match found.",
+  "ui.typeToSearch": "Type a name to search all {n}.",
+  "chart.explainMeasures": "What is measured:",
+  "chart.explainHowToRead": "How to read it:",
+  "chart.explainFinding": "Finding:",
+  "search.hint": "Showing {year} first. Enter at least two characters to search every season since 1950.",
+  "season.cal.completedCount": "Completed ({n})",
+  "race.loading": "Loading…",
+  "race.error.title": "Unable to Load Race Weekend",
+  "race.error.notFound": "Round {round} of the {year} season could not be found.",
+  "race.error.retry": "Retry Request",
+  "race.sessionFallback": "{requested} is not part of this weekend, so {shown} is shown.",
+  "app.error.eyebrow": "Dashboard recovery",
+  "app.error.title": "This view couldn’t load",
+  "app.error.layout": "The page layout changed unexpectedly. Reload the dashboard to restore this view.",
+  "app.error.generic": "The dashboard could not render this view. Try reloading or returning to the season overview.",
+  "app.error.reload": "Reload dashboard",
+  "app.error.return": "Return to 2026 Season",
   // @@en
   ...labEn,
   ...atlasEn,
@@ -1426,14 +1452,14 @@ const id: Record<MessageKey, string> = {
   "shell.section.race": "Akhir Pekan Balapan",
   "shell.section.atlas": "Atlas Dunia",
   "shell.section.compare": "Bandingkan Era",
-  "shell.section.driver": "Dosir Pembalap",
+  "shell.section.driver": "Profil Pembalap",
   "shell.section.constructors": "Konstruktor",
   "shell.section.radio": "Arsip Radio",
   "shell.section.season": "Ikhtisar Musim",
   "title.season": "Musim {year}",
   "title.atlas": "Atlas dunia {year}",
   "title.compare": "Bandingkan era",
-  "title.driver": "Dosir pembalap",
+  "title.driver": "Profil pembalap",
   "title.constructors": "Konstruktor {year}",
   "title.radio": "Arsip radio",
   "title.round": "Putaran {round} {year}",
@@ -1482,7 +1508,7 @@ const id: Record<MessageKey, string> = {
   "season.kpi.points": "poin",
   "season.kpi.mostPoles": "Pole terbanyak",
   "season.kpi.noQuali": "Belum ada data kualifikasi",
-  "season.kpi.retirements": "Pensiun",
+  "season.kpi.retirements": "Gagal finis (DNF)",
   "season.kpi.noFinish": "Belum ada data finis",
   "season.kpi.finishedPct": "{pct}% start berakhir finis",
   "lis.final": "Balapan final",
@@ -1513,7 +1539,7 @@ const id: Record<MessageKey, string> = {
   "season.line.third": "Cadangan / Rekan #3 (garis titik-titik)",
   "chart.mode": "Mode visualisasi klasemen",
   "chart.trajectory": "Trajektori",
-  "chart.barRace": "Balap batang",
+  "chart.barRace": "Grafik balap",
   "chart.pause": "Jeda",
   "chart.play": "Putar",
   "chart.pauseAria": "Jeda putaran musim",
@@ -1549,7 +1575,7 @@ const id: Record<MessageKey, string> = {
   "season.table.ptsPlus": "+Poin",
   "season.table.noDrivers": "Klasemen pembalap belum tersedia.",
   "season.table.noConstructors": "Klasemen konstruktor belum tersedia.",
-  "season.dossier": "Buka dosir karier {name}",
+  "season.dossier": "Buka profil karier {name}",
   "matrix.dsq": "Didiskualifikasi (DSQ)",
   "matrix.dns": "Tidak start",
   "matrix.dnq": "Tidak lolos kualifikasi",
@@ -1561,7 +1587,7 @@ const id: Record<MessageKey, string> = {
   "matrix.highPoints": "P{n} · Poin tinggi",
   "matrix.midPoints": "P{n} · Poin sedang",
   "matrix.points": "P{n} · Poin",
-  "matrix.retired": "Pensiun (DNF)",
+  "matrix.retired": "Gagal finis (DNF)",
   "matrix.nc": "Tidak terklasifikasi (NC)",
   "matrix.result": "Hasil",
   "matrix.gridFinish": "Grid → Finis",
@@ -1652,13 +1678,13 @@ const id: Record<MessageKey, string> = {
   "race.noQualiClass": "Klasifikasi resmi kualifikasi belum tersedia.",
   "race.noSprintClass": "Klasifikasi sprint belum tersedia.",
   "race.noSprintQualiClass": "Klasifikasi kualifikasi sprint belum tersedia.",
-  "race.trackLimits": "Tally lap dihapus & batas lintasan ({session})",
+  "race.trackLimits": "Catatan lap dihapus & batas lintasan ({session})",
   "race.deletedCount": "{n} dihapus",
   "race.hotspot": "Tikungan rawan:",
   "race.winnerLabel": "Pemenang: {code}",
   "race.dotd": "Driver of the Day — Voting penggemar",
   "race.fanPoll": "Hasil resmi voting penggemar setelah balapan.",
-  "race.noVote": "Porsentase suara belum tersedia",
+  "race.noVote": "Persentase suara belum tersedia",
   "race.pirelli": "Alokasi Pirelli: keras {h}, sedang {m}, lunak {s}",
   "race.tyreH": "K",
   "race.tyreM": "S",
@@ -1677,7 +1703,7 @@ const id: Record<MessageKey, string> = {
   "race.noStintDesc": "Alokasi jenis ban dan putaran garasi yang tercatat sepanjang sesi.",
   "race.tyreTitle": "Strategi ban & linimasa stint",
   "race.posTitle": "Jejak posisi lap demi lap",
-  "race.posDesc": "Grid di kiri, finis di kanan. Klik pembalap untuk mengikuti duelnya; ✕ menandai pensiun.",
+  "race.posDesc": "Grid di kiri, finis di kanan. Klik pembalap untuk mengikuti duelnya; ✕ menandai gagal finis (DNF).",
   "race.pickDrivers": "Pilih pembalap untuk diikuti",
   "race.showFewer": "Tampilkan lebih sedikit pembalap",
   "race.showAllDrivers": "Tampilkan semua {n} pembalap",
@@ -2375,6 +2401,23 @@ const id: Record<MessageKey, string> = {
   "ui.select": "Pilih…",
   "ui.search": "Cari…",
   "ui.noMatch": "Tidak ada yang cocok.",
+  "ui.typeToSearch": "Ketik nama untuk mencari dari {n} pilihan.",
+  "chart.explainMeasures": "Yang diukur:",
+  "chart.explainHowToRead": "Cara membaca:",
+  "chart.explainFinding": "Temuan:",
+  "search.hint": "Menampilkan {year} lebih dulu. Ketik minimal dua huruf untuk mencari semua musim sejak 1950.",
+  "season.cal.completedCount": "Selesai ({n})",
+  "race.loading": "Memuat…",
+  "race.error.title": "Akhir Pekan Balapan Tidak Bisa Dimuat",
+  "race.error.notFound": "Putaran {round} musim {year} tidak ditemukan.",
+  "race.error.retry": "Coba Lagi",
+  "race.sessionFallback": "{requested} tidak ada pada akhir pekan ini, jadi {shown} ditampilkan.",
+  "app.error.eyebrow": "Pemulihan dasbor",
+  "app.error.title": "Tampilan ini tidak bisa dimuat",
+  "app.error.layout": "Tata letak halaman berubah tak terduga. Muat ulang dasbor untuk memulihkan tampilan ini.",
+  "app.error.generic": "Dasbor tidak dapat merender tampilan ini. Coba muat ulang atau kembali ke ringkasan musim.",
+  "app.error.reload": "Muat ulang dasbor",
+  "app.error.return": "Kembali ke Musim 2026",
   // @@id
   ...labId,
   ...atlasId,

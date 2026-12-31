@@ -16,7 +16,7 @@ const REASON_ID: Record<string, string> = {
   "technical infringements": "Pelanggaran teknis", battery: "Baterai", magneto: "Magneto", "push start": "Didorong saat start", axle: "As",
   fire: "Kebakaran", spin: "Spin", "car underweight": "Mobil kurang bobot", "fatal accident": "Kecelakaan fatal", "power loss": "Tenaga hilang",
   "oil pump": "Pompa oli", mechanical: "Masalah mekanis", distributor: "Distributor", "oil pipe": "Pipa oli", vibrations: "Getaran",
-  "accident damage": "Rusak akibat kecelakaan", retirement: "Pensiun", unwell: "Kurang sehat", "broken wing": "Sayap patah",
+  "accident damage": "Rusak akibat kecelakaan", retirement: "Gagal finis", unwell: "Kurang sehat", "broken wing": "Sayap patah",
   "rear wing": "Sayap belakang", "water pressure": "Tekanan air", "wheel nut": "Mur roda", "illegal car change": "Pergantian mobil ilegal",
   "injury in practice": "Cedera saat latihan", "received outside assistance": "Menerima bantuan dari luar",
   "illegal skid block wear": "Keausan skid block melanggar aturan", "puncture damage": "Rusak akibat ban bocor", undertray: "Undertray",

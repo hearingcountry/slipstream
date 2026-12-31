@@ -158,7 +158,7 @@ export function RaceControlPanel({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("rc.search", locale)}
-              className="h-8 w-full rounded-lg border border-white/10 bg-surface-sunken pl-8 pr-7 text-xs text-zinc-100 placeholder:text-zinc-500 focus:border-red-500/50 focus:outline-none"
+              className="min-h-10 w-full rounded-lg border border-white/10 bg-surface-sunken pl-8 pr-7 text-base text-zinc-100 placeholder:text-zinc-500 focus:border-red-500/50 focus:outline-none sm:h-8 sm:min-h-0 sm:text-xs"
             />
             {query && (
               <button

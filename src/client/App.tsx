@@ -6,6 +6,8 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FirstPaint } from "@/modules/season";
+import { t } from "@/lib/i18n";
+import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 
 // Route screens load on demand. Each module exposes them from its pages.ts entry.
 const SeasonOverviewPage = lazy(() => import("@/modules/season/pages").then((m) => ({ default: m.SeasonOverviewPage })));
@@ -51,9 +53,10 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
 
   render() {
     if (this.state.hasError) {
+      const locale = useSlipstreamStore.getState().language;
       const errorMessage = this.state.error?.name === "NotFoundError"
-        ? "The page layout changed unexpectedly. Reload the dashboard to restore this view."
-        : "The dashboard could not render this view. Try reloading or returning to the season overview.";
+        ? t("app.error.layout", locale)
+        : t("app.error.generic", locale);
 
       return (
         <Card className="mx-auto my-10 max-w-xl border-red-500/25">
@@ -63,10 +66,10 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             </div>
             <div className="space-y-1.5">
               <p className="text-xs font-semibold text-red-400">
-                Dashboard recovery
+                {t("app.error.eyebrow", locale)}
               </p>
               <h2 className="font-display text-lg font-semibold text-white">
-                This view couldn’t load
+                {t("app.error.title", locale)}
               </h2>
               <p className="max-w-md break-words font-mono text-xs text-zinc-400">
                 {errorMessage}
@@ -75,7 +78,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <Button type="button" onClick={() => window.location.reload()}>
                 <RefreshCw className="h-3.5 w-3.5" />
-                Reload dashboard
+                {t("app.error.reload", locale)}
               </Button>
               <Link
                 to="/2026"
@@ -83,7 +86,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
                 className={buttonVariants({ variant: "secondary" })}
               >
                 <Trophy className="h-3.5 w-3.5 text-amber-400" />
-                Return to 2026 Season
+                {t("app.error.return", locale)}
               </Link>
             </div>
           </CardContent>

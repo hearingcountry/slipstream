@@ -267,7 +267,7 @@ export function SeasonOverviewPage() {
       >
         {/* Sticky Workspace Tab Bar */}
         <div data-sticky-tabbar className="sticky top-14 z-30 -mx-3 border-y border-border bg-background/95 px-3 py-2 backdrop-blur-md sm:-mx-5 sm:px-5">
-          <TabsList className="flex w-full sm:inline-flex sm:w-auto">
+          <TabsList className="flex w-full overflow-x-auto sm:inline-flex sm:w-auto">
             <TabsTrigger value="championship" className="flex-1 px-1.5 sm:px-3">
               <Trophy className="h-3.5 w-3.5 text-amber-400" />
               {t("season.tab.standings", locale)}
@@ -300,16 +300,16 @@ export function SeasonOverviewPage() {
           <LatestRaceInSixty overview={overview} />
           <TimeMachine overview={overview} year={activeYear} />
           <RevealGate year={activeYear} round={latestRound}>
+          <MobileFold label={t("season.resultsFold", locale)}>
           <Deferred minHeight={700}>
-            <MobileFold label={t("season.resultsFold", locale)}>
             <SeasonResultsMatrix
               year={activeYear}
               races={overview.races}
               resultsMatrix={overview.resultsMatrix}
               entrants={overview.entrants}
             />
-            </MobileFold>
           </Deferred>
+          </MobileFold>
           </RevealGate>
         </TabsContent>
 

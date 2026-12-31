@@ -128,7 +128,7 @@ export function SeasonCalendarGrid({ year, races, entrants }: SeasonCalendarGrid
                   : "text-zinc-400 hover:text-zinc-200",
               )}
             >
-              Completed ({completedCount})
+              {t("season.cal.completedCount", locale, { n: completedCount })}
             </button>
           )}
         </div>

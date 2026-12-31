@@ -1,5 +1,9 @@
 import type { Context } from "hono";
-import type { CircuitContractInfo, PirelliAllocationInfo } from "@shared/types";
+import type {
+  CircuitContractInfo,
+  DriverPenaltyPointsEntry,
+  PirelliAllocationInfo,
+} from "@shared/types";
 import {
   buildCacheKey,
   finalizeMethodResponse,
@@ -208,6 +212,10 @@ const URLS = {
     "https://cdn.jsdelivr.net/gh/VforVitorio/F1-StratLab@main/data/tire_compounds_by_race.json",
   stratLabFallback:
     "https://raw.githubusercontent.com/VforVitorio/F1-StratLab/main/data/tire_compounds_by_race.json",
+  penaltyPointsPrimary:
+    "https://cdn.jsdelivr.net/gh/TracingInsights/PenaltyPoints@main/data/penalty_points.json",
+  penaltyPointsFallback:
+    "https://raw.githubusercontent.com/TracingInsights/PenaltyPoints/main/data/penalty_points.json",
 } as const;
 
 interface IsolateMemoEntry<T> {
@@ -229,6 +237,18 @@ function getIsolateMemo<T>(key: string): T | null {
 
 function setIsolateMemo<T>(key: string, value: T, ttlMs = EXTERNAL_JSON_TTL_MS): void {
   isolateMemo.set(key, { value, expiresAt: Date.now() + ttlMs });
+}
+
+export async function fetchPenaltyPoints(
+  c: Context<{ Bindings: Env }>,
+): Promise<DriverPenaltyPointsEntry[]> {
+  const raw = await fetchExternalJsonCached<DriverPenaltyPointsEntry[]>(
+    c,
+    "/__ext_cache/ti/penalty_points.v1.json",
+    URLS.penaltyPointsPrimary,
+    URLS.penaltyPointsFallback,
+  );
+  return Array.isArray(raw) ? raw : [];
 }
 
 export function getBacingerId(circuitId: string): string | null {

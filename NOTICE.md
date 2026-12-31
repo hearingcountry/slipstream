@@ -7,7 +7,7 @@ own terms. Redistributing a build or database snapshot means following them.
 | Material | Source | License |
 | --- | --- | --- |
 | Championship data, results, FIA pit stops, circuit SVGs | [F1DB](https://github.com/f1db/f1db) | CC BY 4.0 |
-| Lap timing, telemetry, weather, race control, radio, imagery | [TracingInsights](https://github.com/TracingInsights/2026) season repositories | Apache 2.0 or MIT, depending on the season |
+| Lap timing, telemetry, weather, race control, radio, imagery, penalty points | [TracingInsights](https://github.com/TracingInsights/2026) season repositories & [PenaltyPoints](https://github.com/TracingInsights/PenaltyPoints) | Apache 2.0, MIT, or creator permission |
 | DHL pit-stop timings | [TracingInsights PitStops](https://github.com/TracingInsights-Archive/PitStops) | MIT |
 | Team-radio transcripts | [MikCil/f1-team-radio](https://huggingface.co/datasets/MikCil/f1-team-radio); clips it does not cover, including qualifying and sprints, are transcribed with [Whisper](https://github.com/openai/whisper) | CC BY 4.0; Whisper is MIT |
 | 3D car models in `public/models/` | CarlosCG31 on Sketchfab: [Formula F222 Ultimate](https://sketchfab.com/3d-models/formula-f222-ultimate-de780743451748d6b5567b1e190c7908), [Formula F226](https://sketchfab.com/3d-models/formula-f226-a4dd03155ab64a6a9b7c677af189c1a1) | CC BY 4.0 |

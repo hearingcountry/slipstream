@@ -6,6 +6,7 @@ import type {
   CrossSeasonCompareResponse,
   DhlPitStopRow,
   DriverDossierResponse,
+  DriverPenaltyPointsEntry,
   DriverStandingRound,
   RaceDetailResponse,
   RadioSearchResponse,
@@ -165,6 +166,9 @@ export const api = {
 
   getCircuitGeoJson: () =>
     fetchJson<GeoJSON.FeatureCollection>("/api/v1/external/circuit-geojson"),
+
+  getPenaltyPoints: () =>
+    fetchJson<{ drivers: DriverPenaltyPointsEntry[] }>("/api/v1/external/penalty-points"),
 
   getTiAssetUrl: tiAssetUrl,
 };

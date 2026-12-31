@@ -56,6 +56,19 @@ export interface RaceWeekendSchedule {
   quali?: string;
 }
 
+export interface DriverPenaltyPointIncident {
+  points: number;
+  expiryDate: string;
+  grandPrix: string;
+  reason: string;
+}
+
+export interface DriverPenaltyPointsEntry {
+  driver: string;
+  totalPoints: number;
+  incidents: DriverPenaltyPointIncident[];
+}
+
 export interface RaceSummary {
   id: number;
   seasonYear: number;

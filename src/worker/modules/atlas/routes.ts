@@ -17,6 +17,7 @@ import { coWinnerSql, pickQualiLapTime } from "../../services/db-queries";
 import {
   CONTRACTS_ATTRIBUTION,
   fetchBacingerCircuitGeoJsonCached,
+  fetchPenaltyPoints,
   haversineDistanceKm,
   loadBacingerLocations,
   loadCircuitContracts,
@@ -477,4 +478,10 @@ atlasRoutes.get("/external/circuit-geojson", async (c) => {
     { error: `Upstream circuit GeoJSON dataset unavailable (status ${result.status})` },
     502,
   );
+});
+
+atlasRoutes.get("/external/penalty-points", async (c) => {
+  const drivers = await fetchPenaltyPoints(c);
+  c.header("Cache-Control", "public, max-age=3600, s-maxage=21600");
+  return c.json({ drivers }, 200);
 });

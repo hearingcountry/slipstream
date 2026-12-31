@@ -26,6 +26,7 @@ import {
 import type {
   CrossSeasonCompareResponse,
   DriverDossierResponse,
+  DriverPenaltyPointsEntry,
   DriverSeasonProfile,
 } from "@shared/types";
 import { getConstructorColor, hasLapData } from "@shared/f1-constants";
@@ -178,6 +179,7 @@ export function DriverDossierPage() {
   const locale = useSlipstreamStore((s) => s.language);
 
   const [dossier, setDossier] = useState<DriverDossierResponse | null>(null);
+  const [penaltyList, setPenaltyList] = useState<DriverPenaltyPointsEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
@@ -199,6 +201,14 @@ export function DriverDossierPage() {
       .catch(() => {
         // Silent background fetch for quick-switcher; degrade gracefully
       });
+    api
+      .getPenaltyPoints()
+      .then((res) => {
+        if (!cancelled && Array.isArray(res.drivers)) {
+          setPenaltyList(res.drivers);
+        }
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -1250,6 +1260,60 @@ export function DriverDossierPage() {
         </div>
       </section>
       </RevealGate>
+
+      {/* Superlicence Penalty Points (TracingInsights PenaltyPoints) */}
+      {(() => {
+        const entry = penaltyList.find(
+          (p) => p.driver.toLowerCase() === driver.fullName.toLowerCase(),
+        );
+        if (!entry) return null;
+        return (
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 text-amber-400" />
+                    {locale === "id" ? "Poin Penalti Superlicence" : "Superlicence Penalty Points"}
+                  </CardTitle>
+                  <CardDescription>
+                    {locale === "id"
+                      ? "Mengumpulkan 12 poin penalti dalam 12 bulan berakibat larangan tampil 1 balapan."
+                      : "Reaching 12 penalty points within 12 months triggers an automatic 1-race ban."}
+                  </CardDescription>
+                </div>
+                <Badge variant="outline" className="border-amber-500/40 bg-amber-500/15 font-mono text-xs text-amber-300">
+                  {entry.totalPoints} / 12
+                </Badge>
+              </div>
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                <div
+                  className="h-full rounded-full bg-amber-400 transition-all"
+                  style={{ width: `${Math.min(100, (entry.totalPoints / 12) * 100)}%` }}
+                />
+              </div>
+            </CardHeader>
+            {entry.incidents.length > 0 && (
+              <CardContent className="space-y-2 pt-0">
+                {entry.incidents.map((inc, idx) => (
+                  <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-surface-sunken px-3 py-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-semibold text-white">{inc.grandPrix}</span>
+                      <span className="block text-zinc-400">{inc.reason}</span>
+                    </div>
+                    <div className="shrink-0 text-right font-mono">
+                      <span className="font-bold text-amber-300">+{inc.points}</span>
+                      <span className="block text-[11px] text-zinc-500">
+                        {locale === "id" ? `Hangus: ${inc.expiryDate}` : `Expires: ${inc.expiryDate}`}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            )}
+          </Card>
+        );
+      })()}
 
       {/* Season-over-Season Trajectory Dual-Axis Chart */}
       <Card>

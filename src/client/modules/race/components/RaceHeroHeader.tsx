@@ -27,6 +27,7 @@ import { PhotoCredit } from "@/components/ui/photo-credit";
 import { Switch } from "@/components/ui/switch";
 import { localizeCountry } from "@/lib/country-name";
 import { getCircuitPhoto } from "@/lib/photos";
+import { downloadRaceIcs } from "@/lib/race-ics";
 import { formatNumber, sessionTitle, t, type Locale, type MessageKey } from "@/lib/i18n";
 import { useRoundReveal } from "@/store/useRoundReveal";
 import { prepareCircuitSvg } from "@/lib/svg-utils";
@@ -474,6 +475,52 @@ export function RaceHeroHeader({
 
         {shareCards.length > 0 && (
           <ShareCardPanel cards={shareCards} resultVisible={resultVisible} fileBase={`slipstream-${year}-r${String(round).padStart(2, "0")}`} />
+        )}
+
+        {race.schedule && Object.keys(race.schedule).length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5 text-xs text-zinc-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-semibold text-zinc-300">
+                {locale === "id" ? "Jadwal lokal:" : "Local schedule:"}
+              </span>
+              {(
+                [
+                  ["FP1", race.schedule.fp1],
+                  ["FP2", race.schedule.fp2],
+                  ["FP3", race.schedule.fp3],
+                  ["SQ", race.schedule.sq],
+                  ["Sprint", race.schedule.sprint],
+                  [locale === "id" ? "Kualifikasi" : "Quali", race.schedule.quali],
+                  [locale === "id" ? "Balapan" : "Race", race.time ? `${race.date}T${race.time.length === 5 ? `${race.time}:00` : race.time}Z` : race.date],
+                ] as const
+              )
+                .filter(([, iso]) => Boolean(iso))
+                .map(([label, iso]) => {
+                  const d = new Date(iso!);
+                  const formatted = Number.isNaN(d.getTime())
+                    ? iso!
+                    : new Intl.DateTimeFormat(locale === "id" ? "id-ID" : "en-GB", {
+                        weekday: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      }).format(d);
+                  return (
+                    <span key={label} className="inline-flex items-center gap-1 tabular-nums">
+                      <span className="font-semibold text-zinc-200">{label}</span>
+                      <span>{formatted}</span>
+                    </span>
+                  );
+                })}
+            </div>
+            <button
+              type="button"
+              onClick={() => downloadRaceIcs(race)}
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/10 bg-surface-raised px-2.5 text-xs font-medium text-zinc-200 hover:bg-white/10"
+            >
+              <Calendar className="size-3.5 text-red-400" aria-hidden="true" />
+              {locale === "id" ? "Kalender (.ics)" : "Calendar (.ics)"}
+            </button>
+          </div>
         )}
       </div>
     </section>

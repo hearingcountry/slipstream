@@ -23,6 +23,7 @@ import { MobileFold } from "@/components/ui/mobile-fold";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { FirstPaint } from "@/modules/season/components/FirstPaint";
+import { OnboardingWelcome } from "@/modules/season/components/OnboardingWelcome";
 import { SeasonKpiStrip } from "@/modules/season/components/SeasonKpiStrip";
 import { LatestRaceInSixty } from "@/modules/season/components/LatestRaceInSixty";
 import { PersonalHome } from "@/modules/season/components/PersonalHome";
@@ -256,6 +257,7 @@ export function SeasonOverviewPage() {
           isSyncing && "opacity-85",
         )}
       >
+        <OnboardingWelcome overview={overview} />
         <SeasonKpiStrip overview={overview} />
         <PersonalHome overview={overview} year={activeYear} />
 

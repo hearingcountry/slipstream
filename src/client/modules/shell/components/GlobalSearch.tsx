@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Search } from "@/components/ui/icons";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
+import { SEASON_GLOSSARY, TELEMETRY_GLOSSARY, lookupGlossary } from "@/lib/telemetry-glossary";
 import { cn } from "@/lib/utils";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import type { SearchHit, SeasonOverviewResponse } from "@shared/types";
@@ -102,6 +103,24 @@ export function GlobalSearch({ year }: { year: number }) {
     return [...found.values()].filter((item) => category === "all" || item.type === category).slice(0, 40);
   }, [data, hits, term, category, locale]);
 
+  const glossaryMatches = useMemo(() => {
+    if (category !== "all" || term.length < 2) return [];
+    const needle = term.toLocaleLowerCase();
+    return [...SEASON_GLOSSARY, ...TELEMETRY_GLOSSARY]
+      .filter((entry) => {
+        const meaning = lookupGlossary(entry.term, locale) ?? entry.meaning;
+        return (
+          entry.term.toLocaleLowerCase().includes(needle) ||
+          meaning.toLocaleLowerCase().includes(needle)
+        );
+      })
+      .slice(0, 2)
+      .map((entry) => ({
+        term: entry.term,
+        meaning: lookupGlossary(entry.term, locale) ?? entry.meaning,
+      }));
+  }, [category, term, locale]);
+
   return <>
     <button type="button" onClick={() => { dialog.current?.showModal(); setOpen(true); }}
       className="flex min-h-11 items-center gap-2 rounded-lg border border-border bg-card px-3 text-sm text-muted-foreground hover:text-white"
@@ -138,7 +157,19 @@ export function GlobalSearch({ year }: { year: number }) {
         {archiveError && <p className="p-3 text-sm text-amber-300" role="status">{t("search.archiveError", locale)}</p>}
         {loading && <p className="p-3 text-sm text-muted-foreground" role="status">{t("search.loading", locale)}</p>}
         {error && <p className="p-3 text-sm text-red-300" role="alert">{t("search.error", locale)}</p>}
-        {!loading && !error && !archiveLoading && results.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("search.empty", locale)}</p>}
+        {!loading && !error && !archiveLoading && results.length === 0 && glossaryMatches.length === 0 && <p className="p-3 text-sm text-muted-foreground">{t("search.empty", locale)}</p>}
+        {glossaryMatches.length > 0 && (
+          <div className="mb-2 space-y-1.5 border-b border-border/60 pb-2">
+            {glossaryMatches.map((item) => (
+              <div key={item.term} className="rounded-lg border border-white/10 bg-surface-sunken px-3 py-2">
+                <span className="block text-xs font-semibold text-red-400">
+                  {locale === "id" ? "Kamus F1" : "F1 Glossary"} · {item.term}
+                </span>
+                <span className="mt-0.5 block text-xs leading-relaxed text-zinc-200">{item.meaning}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {results.map((item) => <Link key={item.to} to={item.to}
           onClick={() => dialog.current?.close()}
           onMouseEnter={() => prefetch(item)}

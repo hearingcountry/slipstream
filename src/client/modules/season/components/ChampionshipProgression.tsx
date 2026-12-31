@@ -1986,6 +1986,35 @@ export function ChampionshipProgression({ overview }: ChampionshipProgressionPro
                   onChartReady={handleChartReady}
                   height={constructorChartHeight}
                   exportName={`slipstream-${season.year}-wcc-${viewMode}`}
+                  summary={
+                    locale === "id"
+                      ? `Grafik poin konstruktor musim ${season.year} per putaran.`
+                      : `${season.year} Constructors' Championship points by round.`
+                  }
+                  explain={{
+                    summary:
+                      locale === "id"
+                        ? `Grafik poin konstruktor musim ${season.year} per putaran.`
+                        : `${season.year} Constructors' Championship points by round.`,
+                    measures:
+                      locale === "id"
+                        ? "Total poin tiap konstruktor (gabungan kedua pembalap tim) dari putaran 1 hingga putaran terpilih."
+                        : "Each team's cumulative points (both drivers combined) across the season's rounds.",
+                    howToRead:
+                      locale === "id"
+                        ? "Garis yang lebih tinggi dan curam berarti tim mencetak poin lebih cepat setiap akhir pekan."
+                        : "Higher, steeper lines show teams scoring points faster each weekend.",
+                    finding:
+                      activeConstructorRace
+                        ? locale === "id"
+                          ? `Hingga putaran ${activeConstructorRound} (${activeConstructorRace.shortName}), ${constructorProgression.length} tim tercatat dalam klasemen.`
+                          : `Through round ${activeConstructorRound} (${activeConstructorRace.shortName}), ${constructorProgression.length} teams are tracked in the standings.`
+                        : null,
+                    emptyNote:
+                      locale === "id"
+                        ? "Belum ada data poin konstruktor."
+                        : "No constructor points data yet.",
+                  }}
                 />
               ) : (
                 <div className="flex h-[320px] sm:h-[360px] items-center justify-center text-xs text-zinc-500">

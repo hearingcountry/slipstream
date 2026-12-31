@@ -30,7 +30,7 @@ export interface EChartBoxProps {
 
 // Export and Explain sit over the chart. Fine pointers (mouse) fade them in on hover; touch screens always show them.
 const toolButtonClass =
-  "data-touch-target inline-flex items-center gap-1 rounded-md border border-white/10 bg-surface-sunken/85 px-1.5 py-1 text-xs font-medium text-zinc-400 opacity-90 backdrop-blur transition hover:border-white/25 hover:text-zinc-100 pointer-fine:opacity-0 pointer-fine:group-hover/chart:opacity-90 pointer-fine:hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer";
+  "data-touch-target inline-flex items-center gap-1 rounded-md border border-white/10 bg-surface-sunken/85 px-1.5 py-1 text-xs font-medium text-zinc-400 opacity-90 backdrop-blur transition hover:border-white/25 hover:text-zinc-100 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer";
 
 export function EChartBox({
   option,

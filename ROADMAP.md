@@ -6,22 +6,22 @@
 
 | Status | Jumlah |
 |---|---:|
-| Rencana | 8 |
+| Rencana | 4 |
 | Lanjutan | 4 |
 | Periksa | 1 |
-| Verifikasi | 21 |
+| Verifikasi | 25 |
 | Selesai | 15 |
 
-Kriteria selesai: **91/121** (75%).
+Kriteria selesai: **99/121** (82%).
 
 ## Fase
 
 | Fase | ID | Kriteria selesai |
 |---|---:|---:|
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 13 | 30/35 |
-| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 13 | 25/31 |
+| [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 13 | 31/31 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 9 | 13/24 |
-| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 9 | 15/19 |
+| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 9 | 17/19 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 5 | 8/12 |
 
 ## 1 · Fondasi
@@ -56,9 +56,9 @@ Kriteria selesai: **91/121** (75%).
 | [P08](docs/roadmap/02-pemula.md) | Selesai | Asal dan kepastian data | 2/2 |
 | [P09](docs/roadmap/02-pemula.md) | Selesai | Bahasa Indonesia | 6/6 |
 | [P10](docs/roadmap/02-pemula.md) | Verifikasi | Deteksi bahasa ID, kontrol global & tutup kebocoran i18n | 3/3 |
-| [P11](docs/roadmap/02-pemula.md) | Rencana | Onboarding 10 detik & Pocket Guide F1 101 | 0/2 |
-| [P12](docs/roadmap/02-pemula.md) | Rencana | Perluasan Explain this chart & ringkasan strategi | 0/2 |
-| [P13](docs/roadmap/02-pemula.md) | Rencana | Penerjemah FIA Race Control & Kamus Cepat | 0/2 |
+| [P11](docs/roadmap/02-pemula.md) | Verifikasi | Onboarding 10 detik & Pocket Guide F1 101 | 2/2 |
+| [P12](docs/roadmap/02-pemula.md) | Verifikasi | Perluasan Explain this chart & ringkasan strategi | 2/2 |
+| [P13](docs/roadmap/02-pemula.md) | Verifikasi | Penerjemah FIA Race Control & Kamus Cepat | 2/2 |
 
 ## 3 · Sirkuit 3D
 
@@ -86,7 +86,7 @@ Kriteria selesai: **91/121** (75%).
 | [E06](docs/roadmap/04-eksplorasi.md) | Verifikasi | Beranda personal | 2/2 |
 | [E07](docs/roadmap/04-eksplorasi.md) | Verifikasi | Tebak sebelum replay | 2/2 |
 | [E08](docs/roadmap/04-eksplorasi.md) | Rencana | Web Share 1-ketuk & Open Graph bebas spoiler | 0/2 |
-| [E09](docs/roadmap/04-eksplorasi.md) | Rencana | Kuis Mini 60 detik | 0/2 |
+| [E09](docs/roadmap/04-eksplorasi.md) | Verifikasi | Kuis Mini 60 detik | 2/2 |
 
 ## 5 · Pengujian dan arsitektur
 

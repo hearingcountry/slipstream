@@ -25,6 +25,16 @@ export const SEASON_GLOSSARY: Array<{ term: string; meaning: string }> = [
   { term: "Stint", meaning: "One continuous run on one set of tyres, from the start to the first pit stop, or between two stops." },
   { term: "Undercut", meaning: "Pitting before a rival so your fresh tyres gain time on them. Works best when the new tyres are noticeably faster." },
   { term: "WDC", meaning: "World Drivers' Championship: the season's driver title, held since 1950 and won by the driver with the most points under that season's rules. Until 1991 only a set number of each driver's best results counted, so compare titles across eras with care." },
+  { term: "WCC", meaning: "World Constructors' Championship: the season's team title, awarded since 1958 to the constructor whose drivers score the most combined points." },
+  { term: "Q1 / Q2 / Q3", meaning: "The three knockout parts of Qualifying (since 2006): Q1 and Q2 eliminate the slowest cars, while Q3 decides the Top 10 and Pole Position." },
+  { term: "Sprint", meaning: "A shorter ~100 km race on Saturday with no mandatory pit stop, awarding points to the top 8 finishers. Its grid is set by Sprint Qualifying (SQ)." },
+  { term: "Red Flag", meaning: "A session-stopping signal shown when the track is blocked or unsafe. Cars return to the pit lane until it is safe to restart." },
+  { term: "Track Limits", meaning: "The white lines marking the edge of the track. If all four wheels cross them, the lap time can be deleted and repeated breaches bring a penalty." },
+  { term: "Override Mode", meaning: "A 2026 overtaking aid replacing traditional DRS: chasing within 1 second unlocks extra electrical battery boost to help pass." },
+  { term: "Overcut", meaning: "Staying out on track longer than a rival who just pitted, using clear air to set faster laps and emerge ahead after your own pit stop." },
+  { term: "Clean air", meaning: "Smooth, undisturbed air with no car directly ahead, giving maximum aerodynamic grip and cooler tyres." },
+  { term: "Tyre Cliff", meaning: "A sudden, steep drop in grip once a tyre wears past its usable rubber limit, causing lap times to fall off sharply." },
+  { term: "Parc Fermé", meaning: "Rules locking a car's setup from Qualifying onwards so teams cannot rebuild the car specifically for Sunday's race." },
 ];
 
 // Indonesian definitions for both lists, keyed by the English term. Terms stay as written (P1, DNF, Pole position).
@@ -52,6 +62,16 @@ const SEASON_MEANING_ID: Record<string, string> = {
   "Stint": "Satu rangkaian putaran dengan satu set ban, dari start sampai pit stop pertama, atau di antara dua pit stop.",
   "Undercut": "Masuk pit lebih dulu dari lawan agar ban baru memberi keunggulan waktu. Paling efektif jika ban baru jauh lebih cepat.",
   "WDC": "World Drivers' Championship: gelar juara dunia pembalap untuk musim itu, diraih pembalap dengan poin terbanyak menurut aturan musim tersebut. Diberikan sejak 1950. Sampai 1991 hanya sejumlah hasil terbaik tiap pembalap yang dihitung, jadi bandingkan gelar lintas era dengan hati-hati.",
+  "WCC": "World Constructors' Championship: gelar juara dunia tim/konstruktor sejak 1958, dimenangkan tim dengan gabungan poin terbanyak dari kedua pembalapnya.",
+  "Q1 / Q2 / Q3": "Tiga babak sistem gugur Kualifikasi (sejak 2006): Q1 dan Q2 menyisihkan mobil terlambat, sedangkan Q3 menentukan 10 besar dan Pole Position.",
+  "Sprint": "Balapan pendek sekitar 100 km di hari Sabtu tanpa kewajiban pit stop, memberi poin untuk 8 besar. Urutan startnya ditentukan Sprint Qualifying (SQ).",
+  "Red Flag": "Bendera merah: tanda sesi dihentikan sementara karena lintasan terhalang atau kondisi tidak aman. Semua mobil kembali ke pit lane.",
+  "Track Limits": "Garis putih batas lintasan. Jika keempat roda keluar melewati garis ini, waktu lap bisa dihapus dan pelanggaran berulang berujung penalti.",
+  "Override Mode": "Fitur bantu salip mulai musim 2026 pengganti DRS tradisional: membuntuti di bawah 1 detik membuka ekstra tenaga listrik untuk menyalip.",
+  "Overcut": "Bertahan di lintasan lebih lama saat lawan sudah masuk pit, memanfaatkan lintasan kosong (clean air) agar unggul setelah pit stop sendiri.",
+  "Clean air": "Udara bersih tanpa mobil lain di depan, memberi daya cengkeram aerodinamika maksimal dan suhu ban lebih terjaga.",
+  "Tyre Cliff": "Penurunan grip secara drastis dan mendadak ketika ban melewati batas keausannya, membuat waktu lap melambat tajam.",
+  "Parc Fermé": "Aturan yang mengunci setelan mobil sejak Kualifikasi agar tim tidak merombak mobil khusus untuk balapan hari Minggu.",
 };
 
 // Indonesian names for the telemetry terms shown in the lab's glossary list. Terms not listed keep their English name.

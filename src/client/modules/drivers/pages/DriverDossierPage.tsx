@@ -1283,6 +1283,35 @@ export function DriverDossierPage() {
               option={trajectoryOption}
               height={isMobile ? 270 : 320}
               exportName={`slipstream-dossier-${driver.code}-trajectory`}
+              summary={
+                locale === "id"
+                  ? `Perjalanan poin dan peringkat klasemen ${driver.fullName} per musim.`
+                  : `${driver.fullName}'s season-by-season points and championship finish.`
+              }
+              explain={{
+                summary:
+                  locale === "id"
+                    ? `Perjalanan poin dan peringkat klasemen ${driver.fullName} per musim.`
+                    : `${driver.fullName}'s season-by-season points and championship finish.`,
+                measures:
+                  locale === "id"
+                    ? "Total poin yang diraih (batang) dan posisi akhir klasemen pembalap (garis) di setiap musim."
+                    : "Total points scored (bars) alongside final championship standing (line) for each season.",
+                howToRead:
+                  locale === "id"
+                    ? "Perhatikan bahwa sistem poin F1 berubah antar-era, jadi bandingkan posisi klasemen (P1 tertinggi) untuk melihat performa lintas era."
+                    : "Note that F1 points systems changed across eras — compare championship position (P1 at top) across decades.",
+                finding:
+                  seasonsAsc.length > 0
+                    ? locale === "id"
+                      ? `Mencakup ${seasonsAsc.length} musim dari ${seasonsAsc[0]!.seasonYear} sampai ${seasonsAsc[seasonsAsc.length - 1]!.seasonYear}.`
+                      : `Covers ${seasonsAsc.length} seasons from ${seasonsAsc[0]!.seasonYear} to ${seasonsAsc[seasonsAsc.length - 1]!.seasonYear}.`
+                    : null,
+                emptyNote:
+                  locale === "id"
+                    ? "Data riwayat musim belum tersedia."
+                    : "Career season history unavailable.",
+              }}
             />
           ) : (
             <div className="flex h-[260px] items-center justify-center font-mono text-xs text-zinc-500">

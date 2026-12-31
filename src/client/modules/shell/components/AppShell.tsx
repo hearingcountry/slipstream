@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import {
   Activity,
+  BookOpen,
   Flag,
   GitCompareArrows,
   Globe2,
@@ -12,6 +13,7 @@ import {
   Radio,
   Route,
 } from "@/components/ui/icons";
+import { F1GuideDialog, openF1Guide } from "@/components/guide/F1GuideDialog";
 import { SlipstreamMark } from "@/components/brand/SlipstreamMark";
 import type { RaceSummary, SeasonSummary } from "@shared/types";
 import { api } from "@/lib/api";
@@ -254,6 +256,16 @@ export function AppShell({ children }: AppShellProps) {
                 ariaLabel={language === "id" ? "Ganti bahasa ke Inggris" : "Switch language to Indonesian"}
                 className="min-h-11 sm:min-h-0"
               />
+              <button
+                type="button"
+                onClick={() => openF1Guide("format")}
+                aria-label={language === "id" ? "Panduan F1 101" : "F1 101 Guide"}
+                title={language === "id" ? "Panduan F1 101 & Kuis" : "F1 101 Guide & Quiz"}
+                className="hidden min-h-11 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground hover:text-white sm:inline-flex"
+              >
+                <BookOpen className="size-4 text-red-400" />
+                <span className="hidden xl:inline">F1 101</span>
+              </button>
               <GlobalSearch year={selectedSeason} />
               {showSeasonSelector && (
                 <Combobox
@@ -302,11 +314,15 @@ export function AppShell({ children }: AppShellProps) {
                 <Icon aria-hidden="true" className="size-5" /> {label}
               </Link>
             ))}
+            <button type="button" onClick={() => { mobileMenu.current?.close(); openF1Guide("format"); }} className={menuItemClass}>
+              <BookOpen aria-hidden="true" className="size-5" /> {language === "id" ? "Panduan F1 101 & Kuis" : "F1 101 Guide & Quiz"}
+            </button>
             <button type="button" onClick={() => { mobileMenu.current?.close(); window.dispatchEvent(new Event("slipstream:search")); }} className={menuItemClass}>
               <Users aria-hidden="true" className="size-5" /> {t("nav.findDriver", language)}
             </button>
           </nav>
         </dialog>
+        <F1GuideDialog />
 
         <nav aria-label={t("nav.quickNav", language)} className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-md lg:hidden">
           <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2 py-1.5">

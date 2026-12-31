@@ -535,7 +535,40 @@ export function PitStopsPanel({
                   {t("pit.wheelsOff", locale)}
                 </span>
               </div>
-              <EChartBox option={dhlBarOption} height={245} exportName="pitstops-dhl" />
+              <EChartBox
+                option={dhlBarOption}
+                height={245}
+                exportName="pitstops-dhl"
+                summary={
+                  locale === "id"
+                    ? "Waktu ganti ban tercepat oleh kru pit (pengukuran DHL)."
+                    : "Fastest stationary wheel-change times (DHL)."
+                }
+                explain={{
+                  summary:
+                    locale === "id"
+                      ? "Waktu ganti ban tercepat oleh kru pit (pengukuran DHL)."
+                      : "Fastest stationary wheel-change times (DHL).",
+                  measures:
+                    locale === "id"
+                      ? "Durasi mobil berhenti di kotak pit saat kru mengganti keempat roda (biasanya sekitar 2–3 detik)."
+                      : "How long the car stayed stationary in the pit box while the crew changed tyres (typically ~2–3 seconds).",
+                  howToRead:
+                    locale === "id"
+                      ? "Batang lebih pendek (atau angka lebih kecil) berarti kerja kru pit lebih cepat."
+                      : "Shorter bars / lower times indicate faster pit-crew execution.",
+                  finding:
+                    sortedDhl.length > 0
+                      ? locale === "id"
+                        ? `Tercepat: ${sortedDhl[0]!.driverCode} (${sortedDhl[0]!.durationSec.toFixed(2).replace(".", ",")} dtk).`
+                        : `Fastest: ${sortedDhl[0]!.driverCode} (${sortedDhl[0]!.durationSec.toFixed(2)}s).`
+                      : null,
+                  emptyNote:
+                    locale === "id"
+                      ? "Data DHL pit stop belum tersedia."
+                      : "DHL pit-stop timing unavailable.",
+                }}
+              />
             </div>
 
             <div>
@@ -561,7 +594,40 @@ export function PitStopsPanel({
                   {t("pit.entryExit", locale)}
                 </span>
               </div>
-              <EChartBox option={fiaBarOption} height={245} exportName="pitstops-fia" />
+              <EChartBox
+                option={fiaBarOption}
+                height={245}
+                exportName="pitstops-fia"
+                summary={
+                  locale === "id"
+                    ? "Total waktu melintasi jalur pit dari masuk sampai keluar (pengukuran FIA)."
+                    : "Total pit-lane transit time from entry to exit (FIA)."
+                }
+                explain={{
+                  summary:
+                    locale === "id"
+                      ? "Total waktu melintasi jalur pit dari masuk sampai keluar (pengukuran FIA)."
+                      : "Total pit-lane transit time from entry to exit (FIA).",
+                  measures:
+                    locale === "id"
+                      ? "Total waktu sejak mobil masuk batas kecepatan pit lane, berhenti ganti ban, hingga keluar kembali ke trek."
+                      : "Total time from pit-entry speed line, through the stop, back to pit exit.",
+                  howToRead:
+                    locale === "id"
+                      ? "Lebih kecil berarti lebih sedikit waktu hilang di pit; angka jauh lebih besar biasanya menandakan penalti atau perbaikan sayap."
+                      : "Lower times mean less race time lost; noticeably longer stops often include a penalty or wing change.",
+                  finding:
+                    sortedFia.length > 0
+                      ? locale === "id"
+                        ? `Tercepat di pit lane: ${sortedFia[0]!.driverCode}.`
+                        : `Quickest pit-lane transit: ${sortedFia[0]!.driverCode}.`
+                      : null,
+                  emptyNote:
+                    locale === "id"
+                      ? "Data waktu pit lane FIA belum tersedia."
+                      : "FIA pit-lane timing unavailable.",
+                }}
+              />
             </div>
 
             <div>

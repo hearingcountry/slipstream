@@ -1274,6 +1274,35 @@ export function RacePaceChart({
               height={380}
               loading={loading}
               exportName={`pace-distribution-${activeSession.toLowerCase().replace(/\s+/g, "-")}`}
+              summary={
+                locale === "id"
+                  ? "Sebaran kecepatan waktu lap bersih per pembalap."
+                  : "Clean-lap pace distribution by driver."
+              }
+              explain={{
+                summary:
+                  locale === "id"
+                    ? "Sebaran kecepatan waktu lap bersih per pembalap."
+                    : "Clean-lap pace distribution by driver.",
+                measures:
+                  locale === "id"
+                    ? "Waktu lap bersih tiap pembalap (tanpa lap pit/SC). Kotak menunjukkan 50% lap paling konsisten; garis tengah adalah median."
+                    : "Each driver's clean lap times (excluding pit/SC laps). The box shows the middle 50% of laps; the centre line is the median.",
+                howToRead:
+                  locale === "id"
+                    ? "Posisi lebih rendah berarti waktu lap lebih cepat; kotak yang lebih pendek berarti konsistensi lebih tinggi."
+                    : "Lower on the chart means faster lap times; a shorter box means more consistent pace.",
+                finding:
+                  boxplotData.length > 0
+                    ? locale === "id"
+                      ? `Membandingkan sebaran ritme ${boxplotData.length} pembalap.`
+                      : `Comparing pace distributions across ${boxplotData.length} drivers.`
+                    : null,
+                emptyNote:
+                  locale === "id"
+                    ? "Belum ada data lap bersih yang cukup."
+                    : "Not enough clean lap data yet.",
+              }}
             />
           )}
         </CardContent>

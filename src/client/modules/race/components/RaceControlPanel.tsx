@@ -13,6 +13,7 @@ import {
   type ParsedRcmRow,
 } from "./race-utils";
 import { ReplayLapLink } from "./ReplayLapLink";
+import { explainRcmMessage } from "@/modules/race/lib/rcm-plain";
 
 interface RaceControlPanelProps {
   rcm: TiRcmRaw | null;
@@ -264,6 +265,14 @@ export function RaceControlPanel({
                   <p className="font-mono text-xs leading-relaxed text-zinc-200">
                     {row.message}
                   </p>
+                  {(() => {
+                    const plain = explainRcmMessage(row.message, locale);
+                    return plain ? (
+                      <p className="text-xs leading-relaxed text-zinc-400">
+                        {plain}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
               );
             })}

@@ -1,6 +1,6 @@
 // Racing laps of different seasons on one circuit: which laps meet, and whether they drove the same track.
 import type { TiTelemetryPayload } from "@shared/types";
-import { lapTimeAtProgress, lookupLapProgressAtTime, projectPointOntoSplineXZ, sampleFrameAtProgress } from "./nightflight-track";
+import { battleDelta, lapTimeAtProgress, lookupLapProgressAtTime, projectPointOntoSplineXZ, sampleFrameAtProgress } from "./nightflight-track";
 import type {
   BuiltCircuit3D, CircuitCorner3D, NightFlightCameraMode, NightFlightDriverLap, NightFlightLapEntry, NightFlightLineup,
 } from "./nightflight-types";
@@ -94,6 +94,79 @@ export function timedGaps(driver: NightFlightDriverLap, rival: NightFlightDriver
   }
   if (Number.isFinite(driver.lapTimeSec) && Number.isFinite(rival.lapTimeSec)) out.push({ point: "line", progress: 1, gapSec: rival.lapTimeSec - driver.lapTimeSec });
   return out;
+}
+
+/** A stretch of the lap where the duel gap swung sharply in favour of one car. */
+export interface DuelKeyMoment {
+  /** Lap progress 0..1 at the start of the swing so seeking there shows the moment unfold. */
+  progress: number;
+  /** Nearby corner label (e.g. "T4") or formatted lap time (e.g. "0:42"). */
+  label: string;
+  /** Seconds gained during this stretch: positive when `driver` gained, negative when `rival` gained. */
+  gainSec: number;
+  gainer: "driver" | "rival";
+}
+
+const KEY_MOMENT_POINTS = 120;
+const KEY_MOMENT_WINDOW = 5;
+const KEY_MOMENT_MIN_SWING_SEC = 0.02;
+const KEY_MOMENT_MIN_SEPARATION = 0.1;
+
+function formatMomentTime(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${mins}:${String(rem).padStart(2, "0")}`;
+}
+
+/** Up to `maxMoments` biggest non-overlapping delta-swing moments around the lap, ordered chronologically. */
+export function keyMoments(
+  driver: NightFlightDriverLap,
+  rival: NightFlightDriverLap,
+  corners: CircuitCorner3D[],
+  maxMoments = 3,
+): DuelKeyMoment[] {
+  if (driver.samples.length < 2 || rival.samples.length < 2 || maxMoments <= 0) return [];
+  const delta = battleDelta(driver, rival, KEY_MOMENT_POINTS);
+  if (delta.length <= KEY_MOMENT_WINDOW) return [];
+
+  const candidates: Array<{ progress: number; midProgress: number; swing: number }> = [];
+  for (let i = 0; i <= KEY_MOMENT_POINTS - KEY_MOMENT_WINDOW; i++) {
+    const swing = delta[i + KEY_MOMENT_WINDOW] - delta[i];
+    if (Math.abs(swing) < KEY_MOMENT_MIN_SWING_SEC) continue;
+    candidates.push({
+      progress: i / KEY_MOMENT_POINTS,
+      midProgress: (i + KEY_MOMENT_WINDOW / 2) / KEY_MOMENT_POINTS,
+      swing,
+    });
+  }
+  candidates.sort((a, b) => Math.abs(b.swing) - Math.abs(a.swing));
+
+  const picked: typeof candidates = [];
+  for (const cand of candidates) {
+    if (picked.length >= maxMoments) break;
+    if (picked.some((p) => Math.abs(p.midProgress - cand.midProgress) < KEY_MOMENT_MIN_SEPARATION)) continue;
+    picked.push(cand);
+  }
+  picked.sort((a, b) => a.progress - b.progress);
+
+  return picked.map(({ progress, midProgress, swing }) => {
+    let bestCorner: CircuitCorner3D | null = null;
+    let bestDist = Infinity;
+    for (const c of corners) {
+      const d = Math.abs(c.progress - midProgress);
+      if (d < bestDist) { bestDist = d; bestCorner = c; }
+    }
+    const label = bestCorner && bestDist <= 0.045
+      ? bestCorner.label
+      : formatMomentTime(lapTimeAtProgress(driver, progress));
+    return {
+      progress,
+      label,
+      gainSec: swing,
+      gainer: swing >= 0 ? "driver" : "rival",
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------

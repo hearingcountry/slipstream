@@ -80,6 +80,17 @@ const RAINLIGHT_MATS = new Set(["Redlight", "showroom-Redlight"]);
 
 const ENDPLATE_TINT = new THREE.Color("#141821");
 
+const TRAIL_BRAKE_COLOR = new THREE.Color("#ef4444");
+const TRAIL_THROTTLE_COLOR = new THREE.Color("#34d399");
+const TRAIL_COAST_COLOR = new THREE.Color("#fbbf24");
+
+/** Colour for a racing-line ribbon vertex from pedal telemetry: braking red, full-throttle emerald, else coasting amber. */
+export function racingLineColor(throttle: number, brake: number): THREE.Color {
+  if (brake > 15) return TRAIL_BRAKE_COLOR;
+  if (throttle > 60) return TRAIL_THROTTLE_COLOR;
+  return TRAIL_COAST_COLOR;
+}
+
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 const damp = (cur: number, target: number, lambda: number, dt: number): number =>
@@ -615,7 +626,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
   // --- Thin Broadcast Slipstream Ribbon (0.22m wide, opacity <= 0.36) ---
   const TRAIL_SEGS = 28, TRAIL_PTS = TRAIL_SEGS + 1, TRAIL_HALF_W = 0.11;
   const TRAIL_MAX_OPACITY = 0.34;
-  const trailPos = new Float32Array(TRAIL_PTS * 6), trailUVs = new Float32Array(TRAIL_PTS * 4);
+  const trailPos = new Float32Array(TRAIL_PTS * 6), trailCol = new Float32Array(TRAIL_PTS * 6), trailUVs = new Float32Array(TRAIL_PTS * 4);
   const trailIdx: number[] = [];
   for (let i = 0; i < TRAIL_PTS; i++) {
     const u = i / TRAIL_SEGS;
@@ -625,21 +636,23 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
 
   const trailGeo = new THREE.BufferGeometry();
   const trailPosAttr = new THREE.BufferAttribute(trailPos, 3).setUsage(THREE.DynamicDrawUsage);
+  const trailColAttr = new THREE.BufferAttribute(trailCol, 3).setUsage(THREE.DynamicDrawUsage);
   trailGeo.setAttribute("position", trailPosAttr);
+  trailGeo.setAttribute("color", trailColAttr);
   trailGeo.setAttribute("uv", new THREE.BufferAttribute(trailUVs, 2));
   trailGeo.setIndex(trailIdx);
   ownedGeos.push(trailGeo);
 
   const trailMat = new THREE.MeshBasicMaterial({
-    color: teamColor.clone(), map: getSlipstreamTexture(), blending: THREE.NormalBlending,
-    transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+    color: 0xffffff, map: getSlipstreamTexture(), blending: THREE.NormalBlending,
+    transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, vertexColors: true,
   });
   ownedMats.push(trailMat);
 
   const trailMesh = new THREE.Mesh(trailGeo, trailMat);
   trailMesh.frustumCulled = false;
   trailMesh.name = "F1SlipstreamTrail";
-  const trailHistory: Array<{ pos: THREE.Vector3; side: THREE.Vector3 }> = [];
+  const trailHistory: Array<{ pos: THREE.Vector3; side: THREE.Vector3; r: number; g: number; b: number }> = [];
   let trailInit = false;
 
   // --- Subtle Titanium Skid Sparks (18 amber-gold particles at >275 kph) ---
@@ -754,8 +767,8 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
   let sparkAccum = 0, sparkCursor = 0, carVisible = true, showTrail = true;
 
   const clearTrail = (): void => {
-    trailHistory.length = 0; trailInit = false; trailPos.fill(0);
-    trailPosAttr.needsUpdate = true; trailMat.opacity = 0;
+    trailHistory.length = 0; trailInit = false; trailPos.fill(0); trailCol.fill(0);
+    trailPosAttr.needsUpdate = true; trailColAttr.needsUpdate = true; trailMat.opacity = 0;
   };
   const clearSparks = (): void => {
     for (let i = 0; i < SPARK_COUNT; i++) {
@@ -797,21 +810,29 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     p.vz = vFwd.z * carry + vLeft.z * spray + vOrthoUp.z * kick;
   };
 
-  const updateTrail = (speedKph: number): void => {
+  const updateTrail = (speedKph: number, throttle: number, brake: number): void => {
+    const col = racingLineColor(throttle, brake);
     vTail.copy(vPos).addScaledVector(vFwd, -(rearX + 0.08)).addScaledVector(vOrthoUp, 0.42);
     if (!trailInit) {
       trailHistory.length = 0;
-      for (let i = 0; i < TRAIL_PTS; i++) trailHistory.push({ pos: vTail.clone(), side: vLeft.clone() });
+      for (let i = 0; i < TRAIL_PTS; i++) trailHistory.push({ pos: vTail.clone(), side: vLeft.clone(), r: col.r, g: col.g, b: col.b });
       trailInit = true;
     } else {
       const head = trailHistory[0], dist = head.pos.distanceTo(vTail);
       if (dist > 35) {
-        for (let i = 0; i < TRAIL_PTS; i++) { trailHistory[i].pos.copy(vTail); trailHistory[i].side.copy(vLeft); }
+        for (let i = 0; i < TRAIL_PTS; i++) {
+          trailHistory[i].pos.copy(vTail); trailHistory[i].side.copy(vLeft);
+          trailHistory[i].r = col.r; trailHistory[i].g = col.g; trailHistory[i].b = col.b;
+        }
       } else if (dist > 0.55) {
         const tail = trailHistory.pop()!;
         tail.pos.copy(vTail); tail.side.copy(vLeft);
+        tail.r = col.r; tail.g = col.g; tail.b = col.b;
         trailHistory.unshift(tail);
-      } else { head.pos.copy(vTail); head.side.copy(vLeft); }
+      } else {
+        head.pos.copy(vTail); head.side.copy(vLeft);
+        head.r = col.r; head.g = col.g; head.b = col.b;
+      }
     }
     trailMat.opacity = TRAIL_MAX_OPACITY * clamp((speedKph - 40) / 240, 0, 1);
     for (let i = 0; i < TRAIL_PTS; i++) {
@@ -819,8 +840,11 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
       const sx = s.side.x * hw, sy = s.side.y * hw, sz = s.side.z * hw, idx = i * 6;
       trailPos[idx] = s.pos.x - sx; trailPos[idx + 1] = s.pos.y - sy; trailPos[idx + 2] = s.pos.z - sz;
       trailPos[idx + 3] = s.pos.x + sx; trailPos[idx + 4] = s.pos.y + sy; trailPos[idx + 5] = s.pos.z + sz;
+      trailCol[idx] = s.r; trailCol[idx + 1] = s.g; trailCol[idx + 2] = s.b;
+      trailCol[idx + 3] = s.r; trailCol[idx + 4] = s.g; trailCol[idx + 5] = s.b;
     }
     trailPosAttr.needsUpdate = true;
+    trailColAttr.needsUpdate = true;
   };
 
   const update = (params: F1CarUpdateParams): void => {
@@ -870,7 +894,7 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
     mats.rainLight.emissiveIntensity = lerp(0.25, 1.6, curBrakeGlow);
 
     if (jumped) { clearSparks(); clearSmoke(); clearMarks(); }
-    if (showTrail && carVisible) updateTrail(params.speedKph);
+    if (showTrail && carVisible) updateTrail(params.speedKph, params.throttle, params.brake);
     dashSpeed = Math.round(params.speedKph);
 
     vSparkOrigin.copy(vPos).addScaledVector(vFwd, -(rearX - 0.35)).addScaledVector(vOrthoUp, 0.05);
@@ -1007,7 +1031,6 @@ export async function createRealF1CarVisual(options: CreateRealF1CarOptions): Pr
       const color = normalizeTeamColor(hex);
       mats.primary.color.copy(color);
       mats.endplate.color.copy(color).lerp(ENDPLATE_TINT, 0.56);
-      trailMat.color.copy(color);
       // White pinstripe, unless the car itself is nearly white
       livery.uAccent.value.set(color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.55 ? 0xc8102e : 0xf4f5f7);
       bandMat.color.set(COMPOUND_COLORS[compound?.toUpperCase() ?? ""] ?? COMPOUND_COLORS.SOFT);

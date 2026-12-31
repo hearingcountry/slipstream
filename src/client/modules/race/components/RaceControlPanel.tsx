@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
-import { Flag, RadioTower, Search, X } from "@/components/ui/icons";
-import type { TiRcmRaw } from "@shared/types";
+import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router";
+import { ExternalLink, FileCheck2, Flag, RadioTower, Search, X } from "@/components/ui/icons";
+import type { StewardDocCategory, StewardDocsResponse, TiRcmRaw } from "@shared/types";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { rcmBadge, sessionTitle, t } from "@/lib/i18n";
+import { rcmBadge, sessionTitle, t, type Locale } from "@/lib/i18n";
 import { useSlipstreamStore } from "@/store/useSlipstreamStore";
 import {
   formatUtcTimeShort,
@@ -20,7 +22,41 @@ interface RaceControlPanelProps {
   activeSession: string;
   driverMap?: Map<string, DriverMeta>;
   loading?: boolean;
+  year?: number;
+  round?: number;
+  gp?: string;
 }
+
+const DOC_CATEGORY_STYLE: Record<StewardDocCategory, string> = {
+  decision: "border-purple-500/40 bg-purple-500/15 text-purple-200",
+  infringement: "border-rose-500/45 bg-rose-500/20 text-rose-200",
+  summons: "border-amber-400/45 bg-amber-400/15 text-amber-200",
+  stewards: "border-orange-500/40 bg-orange-500/15 text-orange-200",
+  race_director: "border-sky-500/35 bg-sky-500/15 text-sky-200",
+  classification: "border-emerald-500/35 bg-emerald-500/15 text-emerald-300",
+  technical: "border-cyan-500/35 bg-cyan-500/15 text-cyan-200",
+  transcript: "border-indigo-500/35 bg-indigo-500/15 text-indigo-200",
+  other: "border-white/10 bg-white/[0.05] text-zinc-300",
+};
+
+const DOC_CATEGORY_LABEL: Record<StewardDocCategory, Record<Locale, string>> = {
+  decision: { en: "Decision", id: "Keputusan" },
+  infringement: { en: "Infringement", id: "Pelanggaran" },
+  summons: { en: "Summons", id: "Panggilan" },
+  stewards: { en: "Stewards", id: "Steward" },
+  race_director: { en: "Race Director", id: "Direktur Balap" },
+  classification: { en: "Classification", id: "Klasifikasi" },
+  technical: { en: "Technical", id: "Teknis" },
+  transcript: { en: "Transcript", id: "Transkrip" },
+  other: { en: "Document", id: "Dokumen" },
+};
+
+const STEWARD_FOCUS_CATEGORIES: ReadonlySet<StewardDocCategory> = new Set([
+  "decision",
+  "infringement",
+  "summons",
+  "stewards",
+]);
 
 type RcmFilter = "IMPORTANT" | "ALL" | "FLAGS" | "SC" | "STEWARDS" | "TRACK_LIMITS";
 
@@ -48,11 +84,80 @@ export function RaceControlPanel({
   activeSession,
   driverMap,
   loading = false,
+  year,
+  round,
+  gp,
 }: RaceControlPanelProps) {
   const locale = useSlipstreamStore((s) => s.language);
+  const selectedSeason = useSlipstreamStore((s) => s.selectedSeason);
+  const selectedRound = useSlipstreamStore((s) => s.selectedRound);
+  const params = useParams<{ year?: string; round?: string }>();
   const session = sessionTitle(activeSession, locale);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<RcmFilter>("IMPORTANT");
+  const [stewardDocs, setStewardDocs] = useState<StewardDocsResponse | null>(null);
+  const [docsLoading, setDocsLoading] = useState(false);
+  const [docsScope, setDocsScope] = useState<"STEWARDS" | "ALL">("STEWARDS");
+
+  const parsedParamYear = Number(params.year);
+  const parsedParamRound = Number(params.round);
+  const effectiveYear =
+    year ??
+    (Number.isInteger(parsedParamYear) && parsedParamYear >= 1950
+      ? parsedParamYear
+      : selectedSeason);
+  const effectiveRound =
+    round ??
+    (Number.isInteger(parsedParamRound) && parsedParamRound >= 1
+      ? parsedParamRound
+      : selectedRound || 1);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!effectiveYear || effectiveYear < 2015) {
+      setStewardDocs(null);
+      return;
+    }
+    setDocsLoading(true);
+    api
+      .getStewardDocs({
+        year: effectiveYear,
+        gp,
+        round: gp ? undefined : effectiveRound,
+      })
+      .then((res) => {
+        if (!cancelled) setStewardDocs(res);
+      })
+      .catch(() => {
+        if (!cancelled) setStewardDocs(null);
+      })
+      .finally(() => {
+        if (!cancelled) setDocsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveYear, effectiveRound, gp]);
+
+  const stewardDocuments = stewardDocs?.documents ?? [];
+  const stewardFocusCount = useMemo(
+    () => stewardDocuments.filter((d) => STEWARD_FOCUS_CATEGORIES.has(d.category)).length,
+    [stewardDocuments],
+  );
+  const visibleStewardDocs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return stewardDocuments.filter((d) => {
+      if (docsScope === "STEWARDS" && stewardFocusCount > 0 && !STEWARD_FOCUS_CATEGORIES.has(d.category)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        d.title.toLowerCase().includes(q) ||
+        DOC_CATEGORY_LABEL[d.category][locale].toLowerCase().includes(q) ||
+        (d.docNumber != null && `#${d.docNumber}`.includes(q))
+      );
+    });
+  }, [stewardDocuments, docsScope, stewardFocusCount, query, locale]);
 
   const rows = useMemo(() => parseRcmMessages(rcm), [rcm]);
 
@@ -278,6 +383,108 @@ export function RaceControlPanel({
             })}
           </div>
         )}
+
+        {/* FIA Stewards Documents (TracingInsights/DDocs) */}
+        <div className="space-y-2 border-t border-white/[0.07] pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <FileCheck2 className="h-3.5 w-3.5 text-purple-300" />
+              <span className="text-xs font-semibold text-zinc-200">
+                {locale === "id" ? "Dokumen Steward FIA" : "FIA Stewards Documents"}
+              </span>
+              {stewardDocs?.eventName && (
+                <span className="text-xs text-zinc-500">
+                  · {stewardDocs.eventName} {stewardDocs.year}
+                </span>
+              )}
+              {stewardDocuments.length > 0 && (
+                <Badge variant="mono" className="py-0 text-xs">
+                  {visibleStewardDocs.length}/{stewardDocuments.length}
+                </Badge>
+              )}
+            </div>
+
+            {stewardDocuments.length > 0 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setDocsScope("STEWARDS")}
+                  className={cn(
+                    "rounded-md border px-2 py-0.5 text-xs font-medium transition cursor-pointer",
+                    docsScope === "STEWARDS"
+                      ? "border-white/25 bg-surface-elevated text-white"
+                      : "border-white/[0.07] bg-surface-sunken text-zinc-400 hover:text-zinc-200",
+                  )}
+                >
+                  {locale === "id" ? "Keputusan" : "Decisions"} ({stewardFocusCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDocsScope("ALL")}
+                  className={cn(
+                    "rounded-md border px-2 py-0.5 text-xs font-medium transition cursor-pointer",
+                    docsScope === "ALL"
+                      ? "border-white/25 bg-surface-elevated text-white"
+                      : "border-white/[0.07] bg-surface-sunken text-zinc-400 hover:text-zinc-200",
+                  )}
+                >
+                  {locale === "id" ? "Semua" : "All"} ({stewardDocuments.length})
+                </button>
+              </div>
+            )}
+          </div>
+
+          {docsLoading ? (
+            <div className="space-y-1.5">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="h-9 animate-pulse rounded-lg bg-white/[0.04]" />
+              ))}
+            </div>
+          ) : visibleStewardDocs.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-white/10 bg-surface-sunken px-3 py-3 text-center text-xs text-zinc-500">
+              {locale === "id"
+                ? "Belum ada dokumen steward FIA yang cocok untuk seri ini."
+                : "No FIA stewards documents found for this Grand Prix."}
+            </div>
+          ) : (
+            <div className="max-h-[240px] divide-y divide-white/[0.05] overflow-y-auto rounded-xl border border-white/[0.07] bg-surface-sunken">
+              {visibleStewardDocs.map((doc) => (
+                <a
+                  key={`${doc.filename}-${doc.docNumber ?? "x"}`}
+                  href={doc.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-start justify-between gap-2.5 px-3 py-2 transition-colors hover:bg-white/[0.03]"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "inline-flex items-center rounded border px-1.5 py-0 text-[11px] font-semibold",
+                          DOC_CATEGORY_STYLE[doc.category],
+                        )}
+                      >
+                        {DOC_CATEGORY_LABEL[doc.category][locale]}
+                      </span>
+                      {doc.docNumber != null && (
+                        <Badge variant="mono" className="py-0 text-[11px] text-zinc-300">
+                          #{doc.docNumber}
+                        </Badge>
+                      )}
+                      {doc.publishedTime && (
+                        <span className="font-mono text-[11px] tabular-nums text-zinc-500">
+                          {doc.publishedTime}
+                        </span>
+                      )}
+                    </div>
+                    <p className="truncate text-xs text-zinc-200">{doc.title}</p>
+                  </div>
+                  <ExternalLink className="mt-1 h-3.5 w-3.5 shrink-0 text-zinc-500" />
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

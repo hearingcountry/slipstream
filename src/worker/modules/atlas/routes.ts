@@ -18,6 +18,7 @@ import {
   CONTRACTS_ATTRIBUTION,
   fetchBacingerCircuitGeoJsonCached,
   fetchPenaltyPoints,
+  fetchStewardDocs,
   haversineDistanceKm,
   loadBacingerLocations,
   loadCircuitContracts,
@@ -484,4 +485,30 @@ atlasRoutes.get("/external/penalty-points", async (c) => {
   const drivers = await fetchPenaltyPoints(c);
   c.header("Cache-Control", "public, max-age=3600, s-maxage=21600");
   return c.json({ drivers }, 200);
+});
+
+atlasRoutes.get("/external/steward-docs", async (c) => {
+  const rawYear = Number(c.req.query("year"));
+  const year = Number.isInteger(rawYear) && rawYear >= 1950 ? rawYear : getDefaultSeason(c.env);
+  let gpHint = c.req.query("gp")?.trim() || null;
+
+  if (!gpHint) {
+    const rawRound = Number(c.req.query("round"));
+    if (Number.isInteger(rawRound) && rawRound >= 1) {
+      const row = await c.env.DB.prepare(
+        "SELECT short_name, official_name, ti_event_name FROM races WHERE season_year = ? AND round = ? LIMIT 1",
+      )
+        .bind(year, rawRound)
+        .first<{
+          short_name: string | null;
+          official_name: string | null;
+          ti_event_name: string | null;
+        }>();
+      gpHint = row?.ti_event_name || row?.short_name || row?.official_name || null;
+    }
+  }
+
+  const payload = await fetchStewardDocs(c, year, gpHint);
+  c.header("Cache-Control", "public, max-age=3600, s-maxage=21600");
+  return c.json(payload, 200);
 });

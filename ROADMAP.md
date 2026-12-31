@@ -6,22 +6,22 @@
 
 | Status | Jumlah |
 |---|---:|
-| Rencana | 4 |
+| Rencana | 1 |
 | Lanjutan | 4 |
 | Periksa | 1 |
-| Verifikasi | 25 |
+| Verifikasi | 28 |
 | Selesai | 15 |
 
-Kriteria selesai: **99/121** (82%).
+Kriteria selesai: **105/121** (87%).
 
 ## Fase
 
 | Fase | ID | Kriteria selesai |
 |---|---:|---:|
-| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 13 | 30/35 |
+| [1 · Fondasi](docs/roadmap/01-fondasi.md) | 13 | 34/35 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 13 | 31/31 |
 | [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 9 | 13/24 |
-| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 9 | 17/19 |
+| [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 9 | 19/19 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 5 | 8/12 |
 
 ## 1 · Fondasi
@@ -38,8 +38,8 @@ Kriteria selesai: **99/121** (82%).
 | [F08](docs/roadmap/01-fondasi.md) | Verifikasi | Loading 3D | 2/2 |
 | [F09](docs/roadmap/01-fondasi.md) | Selesai | Jam lokal | 2/2 |
 | [F10](docs/roadmap/01-fondasi.md) | Verifikasi | Stabilitas CLS, iOS zoom, dialog & tabel HP | 4/4 |
-| [F11](docs/roadmap/01-fondasi.md) | Rencana | PWA & dukungan offline dasar | 0/2 |
-| [F12](docs/roadmap/01-fondasi.md) | Rencana | Jadwal sesi lengkap F1DB & Next Race | 0/2 |
+| [F11](docs/roadmap/01-fondasi.md) | Verifikasi | PWA & dukungan offline dasar | 2/2 |
+| [F12](docs/roadmap/01-fondasi.md) | Verifikasi | Jadwal sesi lengkap F1DB & Next Race | 2/2 |
 | [F13](docs/roadmap/01-fondasi.md) | Verifikasi | Keandalan backend, cache, radio search & CI | 4/4 |
 
 ## 2 · F1 untuk pemula
@@ -85,7 +85,7 @@ Kriteria selesai: **99/121** (82%).
 | [E05](docs/roadmap/04-eksplorasi.md) | Verifikasi | Kartu berbagi | 2/2 |
 | [E06](docs/roadmap/04-eksplorasi.md) | Verifikasi | Beranda personal | 2/2 |
 | [E07](docs/roadmap/04-eksplorasi.md) | Verifikasi | Tebak sebelum replay | 2/2 |
-| [E08](docs/roadmap/04-eksplorasi.md) | Rencana | Web Share 1-ketuk & Open Graph bebas spoiler | 0/2 |
+| [E08](docs/roadmap/04-eksplorasi.md) | Verifikasi | Web Share 1-ketuk & Open Graph bebas spoiler | 2/2 |
 | [E09](docs/roadmap/04-eksplorasi.md) | Verifikasi | Kuis Mini 60 detik | 2/2 |
 
 ## 5 · Pengujian dan arsitektur

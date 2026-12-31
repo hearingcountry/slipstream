@@ -1,0 +1,18 @@
+{
+  "name": "Slipstream — Motorsport Telemetry & Race Analytics",
+  "short_name": "Slipstream",
+  "description": "Multi-season Formula 1 dashboard with race stories, telemetry lab, pit strategy, and 3D circuits.",
+  "start_url": "/2026",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#101011",
+  "theme_color": "#101011",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

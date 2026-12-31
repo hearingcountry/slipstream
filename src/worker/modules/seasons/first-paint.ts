@@ -29,12 +29,22 @@ export async function seasonFirstPaint(c: Context<{ Bindings: Env }>): Promise<R
     const year = path === "/" ? 2026 : Number(path.slice(1));
     if (c.req.method === "GET" && /^\/(\d{4})?$/.test(path)) {
       const cached = await safeCacheMatch(getDefaultCache(), buildCacheKey(c, overviewCachePath(year)));
-      const html = cached ? renderFirstPaint(year, await cached.json()) : "";
-      if (html) {
+      const overview = cached ? ((await cached.json()) as SeasonOverviewResponse) : null;
+      const html = overview ? renderFirstPaint(year, overview) : "";
+      if (html && overview) {
+        const { title, meta } = seasonHeadline(overview, undefined, true);
+        const ogTitle = `${title} — Slipstream`;
         // No conditional headers: a 304 would have no body to inject into.
         const asset = await c.env.ASSETS.fetch(new Request(c.req.url));
         if (asset.ok) {
           const page = new HTMLRewriter()
+            .on("title", { element: (el) => void el.setInnerContent(escapeHtml(ogTitle)) })
+            .on('meta[property="og:title"], meta[name="twitter:title"]', {
+              element: (el) => void el.setAttribute("content", ogTitle),
+            })
+            .on('meta[property="og:description"], meta[name="twitter:description"]', {
+              element: (el) => void el.setAttribute("content", meta),
+            })
             .on("#root", { element: (el) => void el.setInnerContent(html, { html: true }) })
             .transform(asset);
           page.headers.delete("ETag");

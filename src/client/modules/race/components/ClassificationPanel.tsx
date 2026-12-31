@@ -507,7 +507,11 @@ export function ClassificationPanel({
               )}
               {penalty > 0 && (
                 <span
-                  title={t("race.gridPenalty", locale, { n: penalty })}
+                  title={
+                    r.gridPenaltyReason
+                      ? `${t("race.gridPenalty", locale, { n: penalty })} (${r.gridPenaltyReason})`
+                      : t("race.gridPenalty", locale, { n: penalty })
+                  }
                   className="rounded border border-rose-500/40 bg-rose-500/15 px-1 py-0 font-mono text-xs font-bold tabular-nums text-rose-300"
                 >
                   −{penalty}

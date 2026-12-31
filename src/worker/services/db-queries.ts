@@ -61,6 +61,7 @@ export interface RaceRow {
   course_length_km: number | null;
   turns: number | null;
   has_sprint: number;
+  schedule_json?: string | null;
   ti_event_name: string | null;
   ti_sessions_json: string;
   ti_race_data_json: string | null;
@@ -147,6 +148,7 @@ export interface RaceResultDbRow {
   grid_position: number | null;
   grid_position_text: string | null;
   grid_penalty_positions: number | null;
+  grid_penalty_reason?: string | null;
   positions_gained: number | null;
   fastest_lap: number;
   fastest_lap_time: string | null;
@@ -268,6 +270,7 @@ SELECT
   COALESCE(r.course_length_km, ci.length_km) AS course_length_km,
   COALESCE(r.turns, ci.turns) AS turns,
   r.has_sprint,
+  r.schedule_json,
   r.ti_event_name,
   r.ti_sessions_json,
   r.ti_race_data_json,
@@ -325,6 +328,7 @@ SELECT
   rr.grid_position,
   rr.grid_position_text,
   rr.grid_penalty_positions,
+  rr.grid_penalty_reason,
   rr.positions_gained,
   rr.fastest_lap,
   rr.fastest_lap_time,
@@ -557,6 +561,15 @@ export function mapRaceSummary(row: RaceRow, teamMeta?: Map<string, TeamMeta>): 
     courseLengthKm: row.course_length_km,
     turns: row.turns,
     hasSprint: Boolean(row.has_sprint),
+    schedule: (() => {
+      if (!row.schedule_json) return null;
+      try {
+        const parsed = JSON.parse(row.schedule_json);
+        return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+      } catch {
+        return null;
+      }
+    })(),
     tiEventName: row.ti_event_name,
     tiSessions: parseTiSessions(row.ti_sessions_json),
     tiRaceData: parseRaceSessionData(row.ti_race_data_json),
@@ -661,6 +674,7 @@ export function mapRaceResult(
     gridPosition: row.grid_position,
     gridPositionText: row.grid_position_text ?? null,
     gridPenaltyPositions: row.grid_penalty_positions ?? null,
+    gridPenaltyReason: row.grid_penalty_reason ?? null,
     positionsGained: row.positions_gained,
     fastestLap: Boolean(row.fastest_lap),
     fastestLapTime: row.fastest_lap_time,

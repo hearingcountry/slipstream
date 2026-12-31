@@ -47,6 +47,15 @@ export interface RaceSessionData {
   teamRadio: boolean;
 }
 
+export interface RaceWeekendSchedule {
+  fp1?: string;
+  fp2?: string;
+  fp3?: string;
+  sq?: string;
+  sprint?: string;
+  quali?: string;
+}
+
 export interface RaceSummary {
   id: number;
   seasonYear: number;
@@ -69,6 +78,7 @@ export interface RaceSummary {
   courseLengthKm: number | null;
   turns: number | null;
   hasSprint: boolean;
+  schedule?: RaceWeekendSchedule | null;
   tiEventName: string | null;
   tiSessions: string[];
   tiRaceData: RaceSessionData | null;
@@ -109,6 +119,7 @@ export interface RaceResultRow {
   gridPosition: number | null;
   gridPositionText?: string | null;
   gridPenaltyPositions?: number | null;
+  gridPenaltyReason?: string | null;
   positionsGained: number | null;
   fastestLap: boolean;
   fastestLapTime: string | null;

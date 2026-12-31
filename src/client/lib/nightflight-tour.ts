@@ -1,8 +1,6 @@
 import { findBrakingPoint, type BrakingPoint } from "./nightflight-brake";
 import type { BuiltCircuit3D, CircuitCorner3D, SplineFrame3D, TelemetrySample3D } from "./nightflight-types";
 
-/** Circuits that have a guided tour. Monaco first; the tour picks its corners from the data, not from a list. */
-const TOUR_CIRCUIT_IDS: ReadonlySet<string> = new Set(["monaco"]);
 /** How far before the apex the camera waits, in metres along the lap. */
 const APPROACH_M = 80;
 /** Camera height above the road at the approach. */
@@ -74,8 +72,8 @@ function stopFor(corner: CircuitCorner3D, reason: TourReason, circuit: BuiltCirc
  * Empty for circuits without a tour. Fewer than three when the data does not give three different corners.
  * `samples` is the lap on screen; with it each stop gets its braking point, without it none does.
  */
-export function buildCircuitTour(circuit: BuiltCircuit3D, circuitId: string, samples: TelemetrySample3D[] | null = null): TourStop[] {
-  if (!TOUR_CIRCUIT_IDS.has(circuitId) || circuit.corners.length === 0) return [];
+export function buildCircuitTour(circuit: BuiltCircuit3D, _circuitId: string, samples: TelemetrySample3D[] | null = null): TourStop[] {
+  if (circuit.corners.length === 0) return [];
   const picks: Array<{ corner: CircuitCorner3D; reason: TourReason }> = [];
   const taken = new Set<CircuitCorner3D>();
   const pick = (corner: CircuitCorner3D | undefined, reason: TourReason) => {

@@ -203,4 +203,5 @@ export interface NightFlightEngineHandle {
   jumpCorner: (delta: -1 | 1) => void;
   startRecording: () => boolean;
   stopRecording: () => Promise<Blob | null>;
+  unlockAudio?: () => void;
 }

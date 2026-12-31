@@ -6,13 +6,13 @@
 
 | Status | Jumlah |
 |---|---:|
-| Rencana | 9 |
+| Rencana | 8 |
 | Lanjutan | 4 |
 | Periksa | 1 |
-| Verifikasi | 20 |
+| Verifikasi | 21 |
 | Selesai | 15 |
 
-Kriteria selesai: **88/121** (73%).
+Kriteria selesai: **91/121** (75%).
 
 ## Fase
 
@@ -20,7 +20,7 @@ Kriteria selesai: **88/121** (73%).
 |---|---:|---:|
 | [1 · Fondasi](docs/roadmap/01-fondasi.md) | 13 | 30/35 |
 | [2 · F1 untuk pemula](docs/roadmap/02-pemula.md) | 13 | 25/31 |
-| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 9 | 10/24 |
+| [3 · Sirkuit 3D](docs/roadmap/03-sirkuit.md) | 9 | 13/24 |
 | [4 · Eksplorasi](docs/roadmap/04-eksplorasi.md) | 9 | 15/19 |
 | [5 · Pengujian dan arsitektur](docs/roadmap/validasi.md) | 5 | 8/12 |
 
@@ -72,7 +72,7 @@ Kriteria selesai: **88/121** (73%).
 | [S06](docs/roadmap/03-sirkuit.md) | Lanjutan | Tingkat detail dan landmark | 2/5 |
 | [S07](docs/roadmap/03-sirkuit.md) | Verifikasi | Pemuatan aset bertahap | 2/2 |
 | [S08](docs/roadmap/03-sirkuit.md) | Lanjutan | Efek mobil saat rem | 0/4 |
-| [S09](docs/roadmap/03-sirkuit.md) | Rencana | 3D ramah HP, audio iOS & tur 24 sirkuit | 0/3 |
+| [S09](docs/roadmap/03-sirkuit.md) | Verifikasi | 3D ramah HP, audio iOS & tur 24 sirkuit | 3/3 |
 
 ## 4 · Eksplorasi
 

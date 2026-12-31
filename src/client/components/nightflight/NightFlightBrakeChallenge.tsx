@@ -13,6 +13,7 @@ interface BrakeChallengeProps {
   /** Null when the lap cannot say where this corner's braking starts. */
   point: BrakingPoint | null;
   onReplay: (point: BrakingPoint) => void;
+  onGuessed?: () => void;
 }
 
 const BUTTON = "min-h-11 min-w-11 rounded-lg border border-white/20 bg-white/10 px-4 font-display text-xs font-bold text-white transition motion-reduce:transition-none hover:border-white/35 hover:bg-white/15 cursor-pointer";
@@ -21,7 +22,7 @@ const STEP_M = 10;
 const leftPct = (metres: number) => `${(1 - metres / BRAKE_WINDOW_M) * 100}%`;
 
 /** Tap a strip to guess where the brake goes on, then see the distance to the lap's real braking point and replay it. Opt-in, one corner at a time. */
-export function NightFlightBrakeChallenge({ stop, lap, point, onReplay }: BrakeChallengeProps) {
+export function NightFlightBrakeChallenge({ stop, lap, point, onReplay, onGuessed }: BrakeChallengeProps) {
   const locale = useSlipstreamStore((s) => s.language);
   const [open, setOpen] = useState(false);
   const [guess, setGuess] = useState<number | null>(null);
@@ -51,10 +52,11 @@ export function NightFlightBrakeChallenge({ stop, lap, point, onReplay }: BrakeC
     const box = e.currentTarget.getBoundingClientRect();
     const frac = Math.min(1, Math.max(0, (e.clientX - box.left) / box.width));
     setGuess((1 - frac) * BRAKE_WINDOW_M);
+    onGuessed?.();
   };
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
     if (guess != null) return;
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setGuess(draft); return; }
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setGuess(draft); onGuessed?.(); return; }
     const dir = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0;
     if (dir === 0) return;
     e.preventDefault();

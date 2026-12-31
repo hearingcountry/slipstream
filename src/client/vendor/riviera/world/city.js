@@ -106,7 +106,7 @@ function footprintPts(coords){
 }
 const roofcolors=[0xe5dfcd,0xcec6b5,0xb77d62,0xbba799,0xf3ede5,0xbba894]
 function plate(group,pts,y,c){
- const tris=T.ShapeUtils.triangulateShape(pts,[])
+ const tris=T.ShapeUtils.triangulateShape(pts.slice(),[])
  const start=group.pos.length/3
  for(let p of pts){
   group.pos.push(p.x,y,p.y);group.normal.push(0,1,0);group.uv.push(p.x/4,p.y/4)

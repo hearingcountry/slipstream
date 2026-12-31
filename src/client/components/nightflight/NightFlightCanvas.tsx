@@ -644,7 +644,7 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
 
       const primaryLap = s.activeLap;
       const totalLapSec = Math.max(1, primaryLap?.lapTimeSec ?? 90), startSec = -runUpSec(primaryLap);
-      const shouldSnap = forceSnapshot || nowMs - lastSnapshotMs >= HUD_INTERVAL_MS;
+      const shouldSnap = forceSnapshot || (!s.isPaused && nowMs - lastSnapshotMs >= HUD_INTERVAL_MS);
       const showTrail = s.layers.racingLine || camMode === "orbit";
 
       if (advanceTime && !s.isPaused && primaryLap) {
@@ -851,7 +851,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     };
 
     const engineRefObj = stateRef.current.engineRef;
-    engineRefObj.current = { resetOrbitView, setTopView, seekToProgress, seekToTime, jumpCorner, startRecording, stopRecording };
+    const unlockAudio = () => audio.unlock();
+    engineRefObj.current = { resetOrbitView, setTopView, seekToProgress, seekToTime, jumpCorner, startRecording, stopRecording, unlockAudio };
 
     window.__slipstreamHyperframe = {
       seek: seekToTime,
@@ -920,22 +921,8 @@ export function NightFlightCanvas(props: NightFlightCanvasProps) {
     let rafId = 0, slowMs = 0, slowFrames = 0;
     const loop = (nowMs: number) => {
       rafId = window.requestAnimationFrame(loop);
-      // Below ~52 fps for 60 frames (a steady 60 Hz display averages 16.7 ms, so it must not trip): drop the motion blur, then to 2x MSAA; below ~45 fps: trade resolution for smoothness (gaps over 250 ms are tab switches or loading)
-      // shortcut: quality never climbs back until the page reloads, add recovery if short GPU spikes prove common
       const gapMs = nowMs - lastFrameMs;
       if (!stateRef.current.isPaused) stateRef.current.onFrameGap?.(gapMs);
-      if (gapMs < 250 && quality > 0.5) {
-        slowMs += gapMs; slowFrames++;
-        if (slowFrames === 60) {
-          const mean = slowMs / 60, rts = [composer.renderTarget1, composer.renderTarget2];
-          if (mean > 19 && blurOn) blurOn = false;
-          else if (mean > 19 && rts[0].samples > 2) {
-            // Cheapest first: 2x instead of 4x MSAA saves about 3 ms at 1440x810 on integrated GPUs, and costs less than a smaller picture
-            for (const t of rts) { t.samples = 2; t.dispose(); }
-          } else if (mean > 22) { quality = Math.max(0.5, quality * 0.8); resize(cssW, cssH); }
-          slowMs = slowFrames = 0;
-        }
-      }
       const dt = clamp((nowMs - lastFrameMs) * 0.001, 0.001, 0.05);
       lastFrameMs = nowMs;
       if (document.hidden) return; // A background tab draws nothing; the first frame back clamps dt

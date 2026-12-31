@@ -34,10 +34,10 @@ const circuitWith = (corners: CircuitCorner3D[]) => ({ frames, totalLengthM: TOT
 const angle = (x: number, z: number) => Math.atan2(z, x);
 const wrap = (a: number) => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
 
-// Only Monaco has a tour.
+// Tours work on any circuit with corner data, not only Monaco.
 // T9 is a fast apex with almost no braking (drop 2 km/h): it must not be picked for braking.
 const five = circuitWith([corner(3, 0.5, 210, 230), corner(1, 0.02, 120), corner(6, 0.8, 58, 100), corner(9, 0.3, 300, 302), corner(11, 0.65, null)]);
-assert.deepEqual(buildCircuitTour(five, "spa"), [], "no tour outside Monaco");
+assert.equal(buildCircuitTour(five, "spa").length, 3, "tour works for any circuit with corners");
 
 // First corner after the line (T1), then the biggest braking drop (T3), then the slowest apex (T6), in driving order.
 const tour = buildCircuitTour(five, "monaco");

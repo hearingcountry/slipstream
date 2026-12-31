@@ -509,7 +509,8 @@ export function NightFlight3DPage() {
     [circuit, raceDetail, activeLap],
   );
   const [tourIndex, setTourIndex] = useState<number | null>(null);
-  useEffect(() => { setTourIndex(null); }, [circuit, cameraMode]);
+  useEffect(() => { setTourIndex(null); }, [circuit]);
+  useEffect(() => { if (cameraMode !== "orbit") setTourIndex(null); }, [cameraMode]);
   const tourStop = tourIndex != null ? tourStops[tourIndex] ?? null : null;
   const brakePoint = tourStop?.brakingPoint ?? null;
   const [snapshotStore] = useState<SnapshotStore>(() => createStore(() => EMPTY_SNAPSHOT));
@@ -948,11 +949,18 @@ export function NightFlight3DPage() {
     engineRef.current?.seekToTime(timeSec);
   }, []);
 
-  // Replay the braking: start 3 s before the brake goes on and play. With reduced motion, stop on the frame where it goes on.
+  // Replay the braking: start 3 s before the brake goes on and play in chase camera with the tour card closed.
   const replayBraking = useCallback((point: BrakingPoint) => {
     const still = prefersReducedMotion();
+    setTourIndex(null);
+    handleCameraModeChange("chase");
     engineRef.current?.seekToTime(still ? point.timeSec : Math.max(0, point.timeSec - 3));
     setIsPaused(still);
+  }, [handleCameraModeChange]);
+
+  const handleAudioModeChange = useCallback((next: NightFlightAudioMode) => {
+    if (next !== "off") engineRef.current?.unlockAudio?.();
+    setAudioMode(next);
   }, []);
 
   const handleJumpCorner = useCallback((delta: -1 | 1) => {
@@ -1470,7 +1478,7 @@ export function NightFlight3DPage() {
             onCameraModeChange={handleCameraModeChange}
             atmosphere={atmosphere}
             audioMode={audioMode}
-            onAudioModeChange={setAudioMode}
+            onAudioModeChange={handleAudioModeChange}
             renderQuality={renderQuality}
             onRenderQualityChange={changeQuality}
             layers={layers}
@@ -1495,11 +1503,14 @@ export function NightFlight3DPage() {
             rootRef={rootRef}
           />
 
-          {tourStops.length > 0 && cameraMode === "orbit" && (
+          {tourStops.length > 0 && (cameraMode === "orbit" || (cameraMode === "heli" && tourIndex == null)) && (
             <NightFlightTour
               stops={tourStops}
               index={tourIndex}
-              onStart={() => setTourIndex(0)}
+              onStart={() => {
+                handleCameraModeChange("orbit");
+                setTourIndex(0);
+              }}
               onGo={setTourIndex}
               onExit={() => setTourIndex(null)}
               lap={activeLap}

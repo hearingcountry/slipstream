@@ -6,6 +6,8 @@ import {Batch,at,pos,vec,root,rng,tint,col,drawTex,lambert,std,basic,yaw} from '
 import {sample,diff,L} from '../track.js'
 const {min,max,floor,round,abs}=Math
 const shades=[0xe8e1d5,0xf4debf,0xf3d0ad,0xf7efdf,0xfff9ef,0xe6ddc8,0xf7efdb,0xf4dac2,0xf8dda8,0xe7b89e,0xfff8ed,0xf7f1e4]
+const modernShades=[0x94a3b8,0x64748b,0x475569,0xcbd5e1,0x334155,0x1e293b]
+const modernRoofs=[0x333842,0x2a2f38,0x454b57]
 const choose=(r,a)=>a[Math.floor(r()*a.length)]
 // Each atlas row belongs to one architectural family. An integer hash selects a
 // different interior on each floor and bay, using explicit UV gradients at seams.
@@ -78,15 +80,17 @@ function facadeSheet(){
   }
  })
 }
-function facadeMat(night){
+function facadeMat(night,townStyle='riviera'){
  let m=lambert({map:facadeSheet(),side:T.DoubleSide})
  m.userData.facade=true
+ const nightBoost={value:townStyle==='night'?2.2:1}
  m.onBeforeCompile=shader=>{
   shader.uniforms.night=night
-  shader.fragmentShader='uniform float night;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+  shader.uniforms.nightBoost=nightBoost
+  shader.fragmentShader='uniform float night;\nuniform float nightBoost;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
    // One window in three is lit after dark, each with a warmth of its own
    float luck=fract(sin(dot(id,vec2(12.9898,78.233)))*43758.5453);
-   totalEmissiveRadiance+=night*glass*step(.66,luck)*(.35+1.3*fract(luck*17.))*mix(vec3(1.,.6,.27),vec3(1.,.83,.6),fract(luck*31.));
+   totalEmissiveRadiance+=night*nightBoost*glass*step(.66,luck)*(.35+1.3*fract(luck*17.))*mix(vec3(1.,.6,.27),vec3(1.,.83,.6),fract(luck*31.));
   `).replace('#include <map_fragment>',`
    float typ=floor(vMapUv.y/80.);
    vec2 id=floor(vMapUv);
@@ -115,14 +119,17 @@ function plate(group,pts,y,c){
  for(let [a,b,d] of tris)group.index.push(start+a,start+d,start+b)
 }
 /** blocked(points): true where something of our own already stands; night: uniform, 0 by day to 1 at midnight. */
-export function city(scene,maps,{skip=new Set(),infills=[],blocked=()=>false,night={value:0}}={}){
+export function city(scene,maps,{skip=new Set(),infills=[],blocked=()=>false,night={value:0},townStyle='riviera'}={}){
+ const isModern=townStyle==='modern'||townStyle==='night'
+ const activeShades=isModern?modernShades:shades
+ const activeRoofs=isModern?modernRoofs:roofcolors
  const rootG=root(scene),zones=new Map(),r=rng(49)
- const wall=facadeMat(night)
+ const wall=facadeMat(night,townStyle)
  const roof=lambert({side:T.DoubleSide}),trim=lambert({side:T.DoubleSide})
  function zone(x,z){
-  let k=floor(x/440)+','+floor(z/440)
-  if(!zones.has(k))zones.set(k,{skin:new Batch,stone:new Batch,trim:new Batch,crown:new Batch})
-  return zones.get(k)
+  const chunkKey=floor(x/800)+','+floor(z/800)
+  if(!zones.has(chunkKey))zones.set(chunkKey,{skin:new Batch,stone:new Batch,trim:new Batch,crown:new Batch})
+  return zones.get(chunkKey)
  }
  const perches=[],roofs=[]
  const plantR=rng(3434347)
@@ -148,10 +155,11 @@ export function city(scene,maps,{skip=new Set(),infills=[],blocked=()=>false,nig
     n=Math.min(6,Math.max(3,Math.round((top-61)/3.42)))
     y=Math.min(62,y);survey=[y,Math.max(69,Math.min(83,top)),n]
   }
+  if(isModern)type=r()<.5?3:5
   const close=d<95
   const faceted=d<365&&(type===3||type===5||type===1||n>7)||d<183
   const variations=rng(192357*(id+53))
-  const contemporary=type===3||type===5
+  const contemporary=isModern||type===3||type===5
   const gallery=contemporary?1.56:type===1?1.12:.76
   let slabTone=variations()<.26?0xffedd1:0xfff7ef
   // Intersect the offset planes at the outside of each return. A cap
@@ -162,7 +170,7 @@ export function city(scene,maps,{skip=new Set(),infills=[],blocked=()=>false,nig
     const s=1/max(.69,1+a.dot(b))
     return new T.Vector2(-(a.y+b.y)*s,(a.x+b.x)*s)
   })
-  const geo=zone(x,z),base=tint(choose(r,shades),.96+r()*.31)
+  const geo=zone(x,z),base=tint(choose(r,activeShades),.96+r()*.31)
   const awning=choose(r,[0xe7cbab,0xb54e36,0xbbbeaf,0xdcb180,0xa44632,0xfffbef])
   const height=survey?(survey[1]-y)/n:n>12?3.07:3.23+r()*.33,top=y+n*height
   if(layout){
@@ -173,9 +181,9 @@ export function city(scene,maps,{skip=new Set(),infills=[],blocked=()=>false,nig
   const landing=tint(base,1.16)
   const ledge=tint(slabTone,1.12)
   const dark=tint(base,.42)
-  let roofColor=col(choose(r,roofcolors))
-  if(n>9||type===3)roofColor=col(0xcdc8c0)
-  if(historic)roofColor=col(choose(variations,[0xb57659,0xb2553a,0xcc8261,0xba6f4b,0xe7a87e]))
+  let roofColor=col(choose(r,activeRoofs))
+  if(!isModern&&(n>9||type===3))roofColor=col(0xcdc8c0)
+  if(!isModern&&historic)roofColor=col(choose(variations,[0xb57659,0xb2553a,0xcc8261,0xba6f4b,0xe7a87e]))
   plate(geo.stone,pts,top,roofColor)
   for(let k=0;k<pts.length;k++){
    let a=pts[k],b=pts[(k+1)%pts.length],w=a.distanceTo(b)
@@ -279,11 +287,11 @@ export function city(scene,maps,{skip=new Set(),infills=[],blocked=()=>false,nig
   const key=floor(x/1200)+','+floor(z/1200)
   if(!outer.has(key))outer.set(key,{skin:new Batch,roof:new Batch})
   const b=outer.get(key)
-  const c=tint(choose(hillR,shades),.95+hillR()*.29),low=tint(c,.42)
+  const c=tint(choose(hillR,activeShades),.95+hillR()*.29),low=tint(c,.42)
   const course=(hi-lo)/n,steps=min(6,round(14/max(2.8,course))),foot=lo-steps*course
-  const style=n>7?choose(hillR,[1,3,3,5]):choose(hillR,[0,1,2,4])
-  const slope=s<8&&n<6&&hillR()<.87
-  const tile=slope?tint(choose(hillR,[0x994f32,0x9d6544,0x995b40,0xb46743,0xb97250]),.87+hillR()*.42):col(choose(hillR,roofcolors))
+  const style=isModern?(hillR()<.5?3:5):(n>7?choose(hillR,[1,3,3,5]):choose(hillR,[0,1,2,4]))
+  const slope=!isModern&&s<8&&n<6&&hillR()<.87
+  const tile=slope?tint(choose(hillR,[0x994f32,0x9d6544,0x995b40,0xb46743,0xb97250]),.87+hillR()*.42):col(choose(hillR,activeRoofs))
   const cap=slope?points.map(p=>new T.Vector2(.47*p.x+.53*x,.47*p.y+.53*z)):points
   const top=hi+(slope?1.23:0)
   plate(b.roof,cap,top,tile)

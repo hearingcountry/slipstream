@@ -3,8 +3,10 @@ import type { CityMap } from "../../lib/nightflight-map";
 
 export interface TownMaps { stone: THREE.Texture; noise: THREE.Texture; reflection: THREE.Texture; photos?: Array<{ map: THREE.Texture; box: [west: number, north: number, east: number, south: number] }> }
 export interface TownView { camera: THREE.PerspectiveCamera; time: number; quality: number }
+export type TownStyle = "riviera" | "modern" | "night";
 export interface TownPlan {
   skip?: number[]; infills?: number[][];
+  townStyle?: TownStyle;
   landmarks?: (g: THREE.Group, maps: TownMaps, town: unknown) => unknown[];
 }
 export interface BuiltTown {

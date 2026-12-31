@@ -351,7 +351,7 @@ function buildMadring(kit: VenueKit): ReturnType<Venue["build"]> {
   for (const d of [-1, 1]) towers.volume(planBox(tx + d * 24, tz, 30, 30), ty - 3, ty + 118, "glass", { tint: "#7d8f9a", crown: 1, top: planBox(tx + d * 24 - d * 14, tz, 30, 30) });
   // --- The real town, from OpenStreetMap (recipe L): houses and streets, placed last so they keep off everything claimed above ---
   // No house within 6 m of the road or its barriers (as Sepang and Jeddah). Daylight race, so no night lights
-  const town = buildMapTown(kit, { id: "madring", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
+  const town = buildMapTown(kit, { id: "madring", townStyle: "modern", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
   buildPeople(kit, [...people, ...(town?.people ?? [])], arch);
   towers.flush(arch);
 

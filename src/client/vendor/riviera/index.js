@@ -25,12 +25,12 @@ export const makeNoise=()=>noiseTexture(256,rng(94547))
 /**
  * maps: {stone, noise, reflection, photos}; landmarks(g, maps, town): what is special about one city, may return objects with update({camera, time}).
  */
-export function buildTown({land,maps,night,blocked,height,skip,infills,landmarks,plant,streets,boats=false}){
+export function buildTown({land,maps,night,blocked,height,skip,infills,landmarks,plant,streets,boats=false,townStyle='riviera'}){
  const g=new Group(),live=[],all={...maps,terrain:land}
  const ground=maps.photos?.length>1?landMaterial(all,maps.photos):null
  quaysAndStreets(g,streets,height)
  const houses=new Group();g.add(houses)
- const town=city(houses,all,{skip:new Set(skip),infills,blocked,night});town.update&&live.push(town)
+ const town=city(houses,all,{skip:new Set(skip),infills,blocked,night,townStyle});town.update&&live.push(town)
  for(const o of landmarks?.(g,all,town)??[])if(o?.update)live.push(o)
  const trees=garden(g,town,{skip:plant,own:!!landmarks});live.push(trees)
  const fleet=boats?createFleet(g,all):null

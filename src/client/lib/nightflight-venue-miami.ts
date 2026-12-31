@@ -270,7 +270,7 @@ function buildMiami(kit: VenueKit): ReturnType<Venue["build"]> {
   }
 
   // --- The real town, from OpenStreetMap: houses, streets and trees fill whatever the landmarks above have left free ---
-  const town = buildMapTown(kit, { id: "miami" });
+  const town = buildMapTown(kit, { id: "miami", townStyle: "modern" });
   if (town) buildPeople(kit, town.people, arch);
 
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);

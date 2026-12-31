@@ -266,7 +266,7 @@ function buildBaku(kit: VenueKit): ReturnType<Venue["build"]> {
   }
 
   // --- The real town, from OpenStreetMap: it fills whatever the landmarks above have left free ---
-  const town = buildMapTown(kit, { id: "baku" });
+  const town = buildMapTown(kit, { id: "baku", townStyle: "modern" });
   if (town) buildPeople(kit, town.people, arch);
 
   return { skip: town ? ["city", "bridges", "trees"] : ["bridges"], applyAtmosphere: (a) => town?.setNight(a === "midnight" ? 1 : a === "dusk" ? 0.55 : 0), update: town?.update, planHeli: !!town };

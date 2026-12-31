@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { bankRise, computeTrackside, densifyCircuit, makeBox, mergeGeometries, sampleFrame } from "./nightflight-scene-builders";
-import { buildStandCrowd, type StandRow } from "./nightflight-people";
+import { buildPeople, buildStandCrowd, type StandRow } from "./nightflight-people";
 import { buildForest, type TreeSpot } from "./nightflight-vegetation";
 import { makeHoardingTex } from "./nightflight-barriers";
+import { loadMap } from "./nightflight-map";
+import { buildMapTown } from "./nightflight-town";
 import { fbm, smooth } from "./nightflight-noise";
 import type { BuiltCircuit3D } from "./nightflight-types";
 import type { Venue, VenueKit } from "./nightflight-scenery";
@@ -26,8 +28,7 @@ import type { Venue, VenueKit } from "./nightflight-scenery";
 // Hugenholtzbocht (turn 3, banked 19 degrees per Wikipedia) has no stand of its own: the main straight runs close outside it, so `settle` finds no room.
 // Also ours, not a signature feature: boards on posts on the outside of turn 12, 3,150 to 3,190 m (Recipe E). They show only the
 // NIGHT FLIGHT and SLIPSTREAM panels: TELEMETRY LAB is in the shared texture but is not an allowed name, so it is not shown.
-// Not used: the real town of Zandvoort (OpenStreetMap, recipe L). Its build crashes in shared vendor code (`city`,
-// src/client/vendor/riviera/world/city.js:292, a building footprint with fewer points than its count), so it is left out.
+// Real town: Zandvoort from OpenStreetMap (Recipe L, `loadMap`, `public/3d/zandvoort.bin`). Houses, streets and trees fill the land outside the stands, dunes and belts.
 // Crowds use buildStandCrowd (the helper of Recipe A), called once for all stands; the stand body is our own, in-file.
 // Behind the barrier, per 500 m of the 4,206 m lap: 0-500 main stand to about 230 m, stand at Tarzan, pine belt from 420; 500-1000
 // pine belt to 780 and from 900; 1000-1500 belt to 1150, then the forest from about 1,200 m; 1500-2500
@@ -244,5 +245,11 @@ function buildZandvoort(kit: VenueKit): ReturnType<Venue["build"]> {
   buildStandCrowd(kit, seatRows, arch, 0.85);
   for (const [mat, geos] of parts) instance(mergeGeometries(geos), mat, [new THREE.Matrix4()], arch);
 
-  return { skip: ["stands", "masts", "bridges", "city"] };
+  // --- Recipe L: the real town of Zandvoort from OpenStreetMap, kept off what is claimed above
+  const town = buildMapTown(kit, { id: "zandvoort" }); // null when the map could not be loaded
+  if (town) buildPeople(kit, town.people, arch);
+
+  return { skip: ["stands", "masts", "bridges", "city"], update: town?.update, planHeli: !!town };
 }
+
+zandvoort.load = () => loadMap("zandvoort"); // made by: node scripts/circuit-3d.mjs map zandvoort

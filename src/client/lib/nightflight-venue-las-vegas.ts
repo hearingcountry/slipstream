@@ -356,7 +356,7 @@ function build(kit: VenueKit): ReturnType<Venue["build"]> {
   signAt.forEach((mats, j) => instance(new THREE.PlaneGeometry(SIGN_W, SIGN_H), signMats[j], mats, arch));
 
   // --- The real town, from OpenStreetMap: houses and streets fill the lap where the map has them. Built after the Strip, so it keeps off the hotels ---
-  const town = buildMapTown(kit, { id: "las-vegas" }); // null when the map is missing
+  const town = buildMapTown(kit, { id: "las-vegas", townStyle: "night" }); // null when the map is missing
   if (town) buildPeople(kit, town.people, arch);
 
   // --- Filler for the rest of the lap: low blocks on both sides every ~240 m, so no stretch of outside is bare desert.

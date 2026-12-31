@@ -218,7 +218,7 @@ function buildJeddah(kit: VenueKit): ReturnType<Venue["build"]> {
 
   // --- The real town, from OpenStreetMap (recipe L): houses and streets fill what the venue left free ---
   // No house within 6 m of the road or its barriers (as Sepang): without it the first run put facades on the road
-  const town = buildMapTown(kit, { id: "jeddah", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
+  const town = buildMapTown(kit, { id: "jeddah", townStyle: "night", taken: (x, z) => kit.taken(x, z) || !clear(x, z, 6) }); // null when the map is missing
   if (town) buildPeople(kit, town.people, arch);
 
   towers.flush(arch);

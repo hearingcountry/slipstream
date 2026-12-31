@@ -206,7 +206,7 @@ function buildLusail(kit: VenueKit): ReturnType<Venue["build"]> {
   group.add(fill);
 
   // --- The real town, from OpenStreetMap: houses and streets fill whatever the landmarks above have left free ---
-  const town = buildMapTown(kit, { id: "lusail" }); // null when the map is missing
+  const town = buildMapTown(kit, { id: "lusail", townStyle: "night" }); // null when the map is missing
   if (town) buildPeople(kit, town.people, arch);
 
   return {

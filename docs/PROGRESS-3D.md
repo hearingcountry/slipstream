@@ -668,3 +668,12 @@ Resep L dipakai seperti Silverstone dan Monza. `public/3d/catalunya.bin` dibuat 
 - Batas: GPU nyata, HP fisik, Safari tidak diuji. Sentuh dengan emulasi. Belum diuji: slide di atas 50 km/h tanpa rem. Bahasa EN dan ID serta ukuran 360 px belum diuji. Sekitar 1 bingkai per detik di SwiftShader, jadi simulasi berjalan 1,5× dengan batas dt aplikasi 0,05 dtk.
 - Risiko: asap mungkin tetap ada tetapi tertutup badan mobil di kamera Chase dan T-cam. Pitch mungkin ada tetapi terlalu kecil pada skala kamera ini.
 - Langkah berikutnya: kamera dekat pada S08.1 dan S08.2, serta uji slide di atas 60 km/h untuk S08.4. Setelah itu baru centang kriteria yang terbukti.
+
+## S08.1 dan S08.2 dari kamera kokpit (1 Januari 2027, cabang `docs/s08-brake-effects-verify`, S08)
+
+- Kamera kokpit terpasang pada akar mobil, bukan pivot sasis (`NightFlightCanvas.tsx`, sekitar baris 467 sampai 470). Karena itu hidung bergerak di bingkai saat mobil pitch.
+- Rem dimulai 36,01 dtk (telemetri). Bingkai diambil pada 36,05, 36,25, 36,35, 36,45 dtk, lalu 39,5 dtk setelah lepas rem, pada 0,5×, 1440 px. Sumber bingkai ada di scratchpad (`s08-close/`), tidak di repo.
+- S08.1: kolom piksel tepi hidung menunjukkan 458 px (36,05), 483 px (36,25), 469 px (36,45), 450 px (39,5). Turun sekitar 20 px setelah rem, lalu naik di atas garis awal setelah lepas rem. Pada dua bingkai yang dilihat ulang, perubahan terlihat halus. Bukan bukti kuat. Belum ada pengukuran nilai pegas di browser.
+- S08.2: tidak bisa dipisahkan dari gerak hidung di kamera ini. Gerak heave sekitar 1,4 cm pada 4 g, dan bergerak bersama dengan pitch pada dasbor dan hidung.
+- Kriteria tidak dicentang. S08.1 belum dianggap terlihat jelas; S08.2 belum terpisah.
+- Batas: SwiftShader sekitar 1 bingkai per detik, kualitas turun ke "hemat", tidak diuji di GPU nyata, HP atau Safari.

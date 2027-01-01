@@ -1,6 +1,6 @@
 # Kemajuan: halaman 3D circuit
 
-Terakhir diperbarui: 28 Desember 2026. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
+Terakhir diperbarui: 1 Januari 2027. Cara kerja dan aturannya ada di [playbook-3d](../playbook-3d/README.md).
 
 ## Status
 
@@ -637,3 +637,34 @@ Resep L dipakai seperti Silverstone dan Monza. `public/3d/catalunya.bin` dibuat 
 - `measure 2026/race/14`: 299 draw call (batas 450), 0,51 juta segitiga (target 1,2), mobil tertutup 0 dari 60 momen.
 - Browser Chromium, GPU perangkat lunak, 1440×810 dan 390×844, Heli dan Chase pada 10, 30, 50, 70 s: tidak ada error halaman. Kredit "© OpenStreetMap contributors" terlihat di bawah layar pada 1440 px (diperiksa lewat DOM) dan pada 390 px (dilihat di bidikan Heli 50 s). Tampilan Circuit 30 s: kota terlihat sebagai kelompok atap dan jalan di sisi kiri atas gambar, jalan tidak terhalang. Di bidikan Heli dan Chase rumah jarang terlihat, belum dipisahkan dengan jelas dari bangunan venue.
 - Belum: landmark (S06.5, tidak ditambahkan); tinggi rumah masih tebakan; `measure` hanya sekali; GPU nyata, HP, dan Safari belum diuji.
+
+## Gaya kota modern dan malam, culling 800 m, dan Mexico City dari OSM (31 Desember 2026, cabang `feat/3d-city-styles-culling-osm`, PR #145, commit `824290c`, S06)
+
+- Kota OSM kini punya opsi `townStyle` (`"riviera"`, `"modern"` atau `"night"`) di `TownOptions` (`nightflight-town.ts`). Gaya ini mengatur arsitektur bangunan dan atap.
+- `city.js` (vendor riviera) memotong geometri kota per blok 800 m dan hanya menggambar blok di sekitar kamera. Dengan begitu kota besar tidak membebani satu draw call penuh. Tidak ada perubahan pada jalan, kerb, pagar atau kamera venue.
+- Mexico City: `public/3d/mexico-city.bin` (107.614 byte) dari OSM, dan `nightflight-venue-mexico-city.ts` diubah (64 baris). `nightflight-venue-zandvoort.ts` diubah 15 baris. Venue lain (Baku, Jeddah, Las Vegas, Lusail, Madring, Marina Bay, Miami, Yas Marina) masing-masing berubah 2 baris.
+- Pemeriksaan di cabang `main` setelah merge (1 Januari 2027): `pnpm typecheck` lulus (tsc app dan worker, tanpa error); `pnpm check:3d` keluar dengan kode 0. Di dalamnya `check-3d-clearance` untuk Zandvoort 2026: 420 bingkai, 0 titik di jalan, 0 di sampingnya, `3D clearance: ok`. Pemeriksa lain (engine sound, lap motion, duel, car spring, car smoke, tyre marks) juga ok.
+- Belum dicek di log ini: pemeriksa clearance khusus Mexico City, `measure` (draw call dan segitiga), tampilan browser di gaya modern dan malam, GPU nyata, HP, dan Safari. Jumlah draw call setelah culling belum diukur ulang.
+
+## Jarak bahu jalan, garis balap gas dan rem, momen kunci Ghost, dan DDocs (31 Desember 2026, cabang `feat/3d-learn-clearance-ddocs`, PR #146, commit `cbdf962`, S03 dan S08)
+
+- Perbaikan jarak bahu jalan bersama ada di `nightflight-scene-builders.ts` (31 baris), jadi berlaku untuk semua venue yang memakainya dan tidak perlu perbaikan per venue.
+- Garis balap 3D kini berwarna menurut gas dan rem (`nightflight-car.ts`, 47 baris). Ada tombol "Momen Penentu" di Ghost Battle untuk momen kunci perbandingan (`nightflight-duel.ts`, 75 baris; `NightFlightHud.tsx`, 47 baris). Sumber data gas dan rem belum dibaca ulang untuk log ini.
+- Integrasi TracingInsights dan DDocs di `RaceControlPanel.tsx` (215 baris). Data baru: `src/shared/types.ts` (+27), `src/client/lib/api.ts` (+8), rute atlas (+27) dan `external-datasets.ts` (+212) di worker.
+- Pemeriksaan: `pnpm typecheck` lulus; `pnpm check:3d` keluar dengan kode 0 (termasuk `check-duel` ok, `check-car-smoke` ok, `check-3d-clearance` ok). Tidak ada tes browser baru di log ini.
+- Belum dicek di log ini: tampilan garis gas dan rem di layar sungguhan, tombol Momen Penentu di HP, panel DDocs dan TracingInsights dengan data nyata, dan `measure`. Belum ada uji di GPU nyata atau HP fisik.
+
+## Verifikasi S08 di browser (1 Januari 2027, cabang `docs/s08-brake-effects-verify`, S08)
+
+- Tujuan: menutup kata "dilihat di browser" pada S08.1 sampai S08.4. Tidak ada perubahan kode. Kriteria tidak dicentang karena belum semua terlihat.
+- Build produksi (`vite build` dan `vite preview`), `/api` diarahkan ke produksi. Chromium headless via playwright-core, GPU perangkat lunak (SwiftShader), DPR 1. Sumber bukti tidak masuk repo.
+- Sirkuit: 2026 R23 Abu Dhabi, lap pole VER (lap 14, 84,164 dtk). Zona rem tikungan 6 sekitar 36,0 dtk. Pemutaran 1,5×. Aplikasi menurunkan kualitas ke "hemat" dalam beberapa detik.
+- Hasil per kriteria:
+  - S08.1 (hidung turun): tidak terlihat pada kamera heli (37,00 dtk) dan T-cam (37,93 dtk). Skala terlalu kecil untuk dinilai.
+  - S08.2 (bodi turun): tidak terlihat pada tangkapan yang sama.
+  - S08.3 (asap ban): terlihat di kamera heli, rem 100 %, 1440 px (37,00 dtk, 166 km/h; 37,85 dtk, 101 km/h) dan 390 px sentuh (37,02 dtk, 164 km/h, satu gumpalan; 37,57 dtk, 115 km/h, dua gumpalan). Di kamera Chase dan T-cam 1440 px tidak terlihat. Belum dipastikan asap keluar dari roda belakang.
+  - S08.4 (bekas ban): tidak terbedakan dari aspal pada 41,10 dtk (sekitar 2,4 dtk setelah lepas rem) dan 43,73 dtk, kamera heli 1440 px.
+- Pemeriksaan: `check:car-spring` ok, `check:car-smoke` ok, `check:tyre-marks` ok. Typecheck tidak menampilkan error; kode keluar tidak tercatat, jadi perlu diulang sebelum merge.
+- Batas: GPU nyata, HP fisik, Safari tidak diuji. Sentuh dengan emulasi. Belum diuji: slide di atas 50 km/h tanpa rem. Bahasa EN dan ID serta ukuran 360 px belum diuji. Sekitar 1 bingkai per detik di SwiftShader, jadi simulasi berjalan 1,5× dengan batas dt aplikasi 0,05 dtk.
+- Risiko: asap mungkin tetap ada tetapi tertutup badan mobil di kamera Chase dan T-cam. Pitch mungkin ada tetapi terlalu kecil pada skala kamera ini.
+- Langkah berikutnya: kamera dekat pada S08.1 dan S08.2, serta uji slide di atas 60 km/h untuk S08.4. Setelah itu baru centang kriteria yang terbukti.

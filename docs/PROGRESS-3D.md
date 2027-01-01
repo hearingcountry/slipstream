@@ -677,3 +677,10 @@ Resep L dipakai seperti Silverstone dan Monza. `public/3d/catalunya.bin` dibuat 
 - S08.2: tidak bisa dipisahkan dari gerak hidung di kamera ini. Gerak heave sekitar 1,4 cm pada 4 g, dan bergerak bersama dengan pitch pada dasbor dan hidung.
 - Kriteria tidak dicentang. S08.1 belum dianggap terlihat jelas; S08.2 belum terpisah.
 - Batas: SwiftShader sekitar 1 bingkai per detik, kualitas turun ke "hemat", tidak diuji di GPU nyata, HP atau Safari.
+
+## S08.1 dan S08.2: percobaan lanjutan, terhenti (1 Januari 2027, cabang `docs/s08-brake-effects-verify`, S08)
+
+- A. Nilai pegas di browser: tidak terbaca tanpa hook debug. `pitchSpring.x` dan `heaveSpring.x` ditulis ke `chassisPivot` tiap bingkai (`nightflight-car.ts`, sekitar baris 871 sampai 875), tetapi tidak disimpan di objek yang diekspos halaman (`window.__scene3d` dan `window.__slipstreamHyperframe` hanya punya seek, getDuration, setCamera). Hook debug tidak ditambahkan ke kode produksi. Keputusan menunggu pemilik.
+- B. Pisah heave dari pitch: tidak terukur. Kamera chase hanya berputar lewat seret pointer. Pada sampel di atas 30 titik pada tampilan 3D, `elementFromPoint` tidak pernah mengembalikan canvas; seret mouse sungguhan mengenai DIV layar penuh. Ini mungkin artefak headless, atau seret untuk melihat sekeliling gagal di build ini. Belum diverifikasi di browser sungguhan. Kamera chase tetap di belakang mobil, dan ban depan tertutup bodi. Kokpit hanya menampilkan ban depan. Heli terlalu jauh.
+- Batas: playback 0,25× tidak tersedia di UI (tersedia 0,5×, 1×, 1,5×). Waktu bingkai ±0,15 dtk. SwiftShader sekitar 1 bingkai per detik.
+- Status S08.1 dan S08.2 tetap belum dicentang. Tidak ada perubahan kode.
